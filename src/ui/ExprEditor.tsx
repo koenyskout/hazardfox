@@ -185,9 +185,10 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
         {onRemove && <button className="x" title="Remove group" onClick={onRemove}><Icon name="x" size={12} /></button>}
       </div>
       <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '')}>
+        {x.k === 'hole' && <Row env={env} x={x} path={path} onRemove={() => {}} />}
         {members.map((m, i) => <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} />)}
         {!sole && <div className="rule-add">
-          <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>
+          {x.k !== 'hole' && <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
           <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => add({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
           <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => add({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
           <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>
