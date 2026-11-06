@@ -11,6 +11,7 @@ import { laneOf, laneAt } from './variables'
 import { typeSpec, relEnds } from './create'
 import { predicateOf } from './formal'
 import { reach, pathTrace } from './reach'
+import { every } from './lang'
 import { viaError } from './operations'
 import { postIssues, unexplained } from './traces'
 
@@ -363,5 +364,34 @@ describe('UCA against precondition', () => {
   it('flags a context in which the operation is impossible', () => {
     expect(validate(gate('open')).some((i) => i.rule === 'uca-impossible')).toBe(true)
     expect(validate(gate('closed')).some((i) => i.rule === 'uca-impossible')).toBe(false)
+  })
+})
+
+describe('quantified assignments', () => {
+  it('set every instance the trace names, without a parameter', () => {
+    const { b, e, v } = setup()
+    const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
+    const t: Trace = { lanes: [], steps: [
+      { t: '0', note: '', values: { [laneAt(v, 'p1')]: 'on', [laneAt(v, 'p2')]: 'on' }, events: [] },
+      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] },
+    ] }
+    const st = traceState(b.project, t, 1)
+    expect(st[laneAt(v, 'p1')]).toBe('off')
+    expect(st[laneAt(v, 'p2')]).toBe('off')
+    expect(postDiags(b.project, b.project.items[op] as never)).toEqual([])
+    expect(postIssues(b.project, t)).toEqual([])
+    expect(unexplained(b.project, t)).toEqual([])
+    const row = (b.project.items[op] as never as { post: never[] }).post[0]
+    expect(parseExpr(b.project, formatExpr(row))).toEqual(row)
+    expect(parseExpr(b.project, printExpr(row))).toEqual(row)
+  })
+  it('also reach instances only declared', () => {
+    const { b, e, v } = setup()
+    const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
+    const t: Trace = { lanes: [], instances: { [e]: ['p9'] }, steps: [
+      { t: '0', note: '', values: {}, events: [] },
+      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] },
+    ] }
+    expect(traceState(b.project, t, 1)[laneAt(v, 'p9')]).toBe('off')
   })
 })

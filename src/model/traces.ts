@@ -485,11 +485,13 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
   const active: { e: TraceEvent; o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
   t.steps.forEach((s, i) => {
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
+    const done = new Set<string>()
     for (const { e, phase } of sch[i]) {
       const o = operationOf(p, e.on)
       if (!o) continue
       const st = settle(p, raw), env = envOf(p, getter(st, undefined, t.instances))
-      Object.assign(raw, applyPost(p, e, env, (l) => st[l], phase).assigned)
+      const asg = applyPost(p, e, env, (l) => st[l], phase).assigned
+      Object.assign(raw, asg); Object.keys(asg).forEach((l) => done.add(l))
       ops.push({ o, args: resolveArgs(p, o, e.args, env) })
       const k = active.findIndex((x) => x.e === e)
       if (k >= 0) active.splice(k, 1)
@@ -502,7 +504,7 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
     for (const [lane, v] of Object.entries(s.values)) {
       const w = p.items[laneParts(lane as Lane).id]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
-      if (raw[lane] !== undefined && raw[lane] !== v && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
+      if (raw[lane] !== undefined && raw[lane] !== v && !done.has(lane) && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
     }
     Object.assign(raw, s.values)
   })

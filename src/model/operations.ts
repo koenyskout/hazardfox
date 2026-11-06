@@ -77,6 +77,13 @@ export function preHolds(p: Project, e: TraceEvent, env: Env): boolean | null {
 export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
 /** A row `x' in {a, b}`: the variable may take any of the values (nondeterministic outcome). */
 export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[] } | null => (row.k === 'in' && row.e.k === 'var' && row.e.next ? { l: row.e, set: row.set } : null)
+/** A row `every d in E: x'@d = …` (or `x'@d in {…}`): the instance quantifiers around the assignment, and the assignment or choice itself. Null when the row is not a quantified assignment. */
+export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; inner: Expr } | null {
+  const qs: Extract<Expr, { k: 'quant' }>[] = []
+  let x = row
+  while (x.k === 'quant' && x.q === 'all') { qs.push(x); x = x.body }
+  return qs.length && (assignment(x) || choice(x)) ? { qs, inner: x } : null
+}
 const keyOf = (v: Extract<Expr, { k: 'var' }>) => v.id + '@' + (v.at ?? []).join('|')
 export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
 /** Problems of the rows: types, primes only after assignment (TLC's rule), no variable assigned twice. */
@@ -86,7 +93,7 @@ export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] 
   const done = new Set<string>()
   rows.forEach((row, i) => {
     for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
-    const asg = assignment(row) ?? choice(row)
+    const asg = assignment(row) ?? choice(row) ?? (quantAssign(row) && (assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner)))
     walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row above sets it. Use the old value, or move the row that sets it up`, level: 'error' }) })
     if (asg) { if (done.has(keyOf(asg.l))) out.push({ row: i, msg: 'assigned twice', level: 'error' }); done.add(keyOf(asg.l)) }
   })
@@ -121,22 +128,31 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
   const env2: Env = { ...env, param: (n) => args[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, args, l) ? old(l) : undefined) }
-  for (const row of rows) {
+  const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: Ctx) => {
+    const qa = quantAssign(row)
+    if (qa) {
+      const [q, ...rest] = qa.qs
+      const body = rest.length ? rest.reduceRight((b, x) => ({ ...x, body: b }), qa.inner) : qa.inner
+      const c2 = { ...ctx, scope: { ...ctx.scope, [q.name]: q.entity } }
+      for (const i of env2.instances?.(q.entity) ?? []) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
+      return
+    }
     const c = choice(row)
     const a = assignment(row)
     if (c) {
       const v = p.items[c.l.id]
-      if (v?.kind !== 'variable') continue
+      if (v?.kind !== 'variable') return
       const lane = laneFor(c.l.id, c.l.at, bind)
       const vals = c.set.map((x) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
       choices[lane] = vals
       assigned[lane] = vals.length === 1 ? vals[0] : ''
     } else if (a) {
       const v = p.items[a.l.id]
-      if (v?.kind !== 'variable') continue
+      if (v?.kind !== 'variable') return
       assigned[laneFor(a.l.id, a.l.at, bind)] = rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null))
-    } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(row))
+    } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
   }
+  for (const row of rows) run(row, row, bind, ctx)
   return { assigned, failed, choices }
 }
 
