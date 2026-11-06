@@ -155,7 +155,7 @@ export interface Relationship extends Base<'relationship'> {
 /** The value type shared by variables, control-action parameters and struct fields: enum `states`, boolean, range (`min`/`max`/`unit`) or symbolic; optionally following a named range / enum type. */
 export interface TypeSpec {
   type: VariableType; states: string[]; unit: string; min: number | null; max: number | null; rangeType: string; enumType: string
-  /** symbolic: values are opaque symbolic constants ("t1", "id7"); every symbolic type supports = / ≠, `ordered` also < ≤ > ≥ (natural order of the symbols) */
+  /** symbolic: values are opaque symbolic constants ("t1", "id7"); every symbolic type supports = / ≠, `ordered` also < ≤ > ≥ (natural order of the symbols). enum: `ordered` = the order of `states` ranks the values (s < m < l) */
   ordered: boolean
   /** symbolic, more properties: every new value differs from all earlier ones / never decreases / each change is to the successor (implies ordered) */
   unique: boolean
@@ -193,6 +193,8 @@ export const structOf = (v: Variable) => (isWorld(v) ? v.struct : undefined)
 /** A reusable numeric type: bounds and unit shared by every variable that uses it. */
 export interface RangeType { min: number | null; max: number | null; unit: string }
 /** A reusable opaque type (Timestamp: ordered; ID: no properties): properties shared by every symbolic variable that uses it. */
+/** A reusable list of states; `ordered`: the list order is the order of the values (first = lowest), so conditions may compare them with < ≤ > ≥. */
+export interface EnumType { states: string[]; ordered: boolean }
 export interface SymbolicType { ordered: boolean; unique?: boolean; monotonic?: boolean; sequential?: boolean }
 /** A field of a struct type: a name and a variable type, optionally sharing a named range / enum type. */
 export interface StructField extends TypeSpec { name: string; /** name of another struct type this field is an instance of ('' = plain field) */ structType?: string }
@@ -399,7 +401,7 @@ export interface Project {
   /** Named numeric types (min / max / unit) that range variables can share. */
   rangeTypes?: Record<string, RangeType>
   /** Named reusable state lists for enum variables */
-  enumTypes?: Record<string, string[]>
+  enumTypes?: Record<string, EnumType>
   /** Named opaque types (ordered / unique / …) for symbolic variables */
   symbolicTypes?: Record<string, SymbolicType>
   /** Named composite types that can be applied to entities and relationships */

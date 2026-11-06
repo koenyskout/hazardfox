@@ -159,18 +159,20 @@ export function RangeCell({ v }: { v: Variable }) {
 }
 
 /** Popup to create a named, reusable state list (enum type). `then` gets the saved name. */
-export function EnumTypeDialog({ init, edit, onClose, then }: { init?: string[]; edit?: string; onClose: () => void; then?: (name: string) => void }) {
+export function EnumTypeDialog({ init, ordInit, edit, onClose, then }: { init?: string[]; ordInit?: boolean; edit?: string; onClose: () => void; then?: (name: string) => void }) {
   const p = useProject()
   const [n, setN] = useState(edit ?? '')
-  const [states, setStates] = useState<string[]>(init ?? (edit ? p.enumTypes?.[edit] : undefined) ?? [])
+  const [states, setStates] = useState<string[]>(init ?? (edit ? p.enumTypes?.[edit]?.states : undefined) ?? [])
+  const [ordered, setOrdered] = useState(init ? !!ordInit : !!(edit && p.enumTypes?.[edit]?.ordered))
   const nm = n.trim()
   const bad = !nm ? 'Name required' : nm !== edit && p.enumTypes?.[nm] ? 'Name already used' : ''
-  const save = () => { commit((q) => defineEnumType(edit && nm !== edit ? renameEnumType(q, edit, nm) : q, nm, states.map((x) => x.trim()).filter(Boolean))); then?.(nm); onClose() }
+  const save = () => { commit((q) => defineEnumType(edit && nm !== edit ? renameEnumType(q, edit, nm) : q, nm, states.map((x) => x.trim()).filter(Boolean), ordered)); then?.(nm); onClose() }
   return (
     <Modal title={edit ? `Edit enumeration type “${edit}”` : 'New enumeration type'} onClose={onClose}>
       {edit && <p className="hint">A shared type: changes apply to all {usersOf(p.items, 'enumType', edit).length} variable(s) that use it.</p>}
       <Field single label="Type name"><TextInput autoFocus value={n} onChange={setN} placeholder="e.g. On/Off, Severity" /></Field>
       <Field single label="States"><StringList bullet value={states} onChange={setStates} placeholder="State" addLabel="Add state" /></Field>
+      <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The order of the list is the order of the values (first = lowest), e.g. s, m, l, xl; conditions may then say ‘less than’, ‘at least’ …"><input type="checkbox" checked={ordered} onChange={(e) => setOrdered(e.target.checked)} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>
       <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={save} />
     </Modal>
   )
@@ -187,7 +189,7 @@ function EnumTypes() {
       {creating && <EnumTypeDialog onClose={() => setCreating(false)} />}
       {!names.length && <p className="empty">No enum types yet. Create one here, or in a variable’s States field with “Save as type…”.</p>}
       {editing && <EnumTypeDialog edit={editing} onClose={() => setEditing(null)} />}
-      {names.map((n) => <TypeRow key={n} name={n} def={p.enumTypes![n].join(', ') || 'no states'} vars={usersOf(p.items, 'enumType', n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteEnumType(q, n))} deleteTip="Delete type (variables keep their states)" />)}
+      {names.map((n) => <TypeRow key={n} name={n} def={p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ', ') || 'no states'} vars={usersOf(p.items, 'enumType', n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteEnumType(q, n))} deleteTip="Delete type (variables keep their states)" />)}
     </Section>
   )
 }
@@ -205,9 +207,9 @@ function StructFields({ self, fields, onChange }: { self: string; fields: Struct
             <DataTypeSelect x={f} own="only for this field" noSymbolic structs={nestableStructs(p, self)}
               onChange={(patch) => {
                 const en = patch.enumType ? p.enumTypes?.[patch.enumType] : null, r = patch.rangeType ? p.rangeTypes?.[patch.rangeType] : null
-                set(i, { ...patch, ...(r ?? {}), ...(en ? { states: [...en] } : {}) } as Partial<StructField>)
+                set(i, { ...patch, ...(r ?? {}), ...(en ? { states: [...en.states], ordered: en.ordered } : {}) } as Partial<StructField>)
               }} />
-            {!f.structType && f.type === 'enum' && !f.enumType && <StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" />}
+            {!f.structType && f.type === 'enum' && !f.enumType && <><StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" /><label className="check" style={{ gap: 6 }} title="The order of the list is the order of the values (first = lowest)"><input type="checkbox" checked={!!f.ordered} onChange={(e) => set(i, { ordered: e.target.checked })} /> ordered</label></>}
           </td>
           <td><button className="icon-btn danger" aria-label="Remove field" title="Remove field" onClick={() => onChange(fields.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></td>
         </tr>

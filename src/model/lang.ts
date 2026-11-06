@@ -16,7 +16,7 @@ export type Ty =
   | { t: 'any' }
   | { t: 'bool' }
   | { t: 'num'; unit: string | null; min?: number | null; max?: number | null }
-  | { t: 'enum'; states: string[] }
+  | { t: 'enum'; states: string[]; ordered?: boolean }
   | { t: 'sym'; name: string; ordered: boolean; sequential: boolean }
   | { t: 'inst'; entity: Id<'entity'> }
   | { t: 'event' }
@@ -25,7 +25,9 @@ export const BOOL: Ty = { t: 'bool' }
 export const ANY: Ty = { t: 'any' }
 /** The type of a variable, control-action parameter or struct field. */
 export const tyOfSpec = (s: TypeSpec): Ty =>
-  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : { t: 'enum', states: s.states }
+  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : { t: 'enum', states: s.states, ordered: !!s.ordered }
+/** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */
+const hasOrder = (t: Ty): boolean => t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered) || (t.t === 'enum' && !!t.ordered)
 export const isTime = (unit: string | null): boolean => !!unit && (TIME_UNITS as readonly string[]).includes(unit)
 const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTime(a) && isTime(b))
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
@@ -282,12 +284,12 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
       if (isConst(e.l) && isConst(e.r) && e.l.k === 'const' && e.r.k === 'const') err('compares two constants')
       if (!assignable(p, tl, tr) && !assignable(p, tr, tl)) err(`cannot compare ${tyName(tl)} with ${tyName(tr)}`)
       const t = tl.t === 'any' ? tr : tl
-      if (e.op !== '=' && e.op !== '≠' && !(t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered))) err(`${tyName(t)} has no order`)
+      if (e.op !== '=' && e.op !== '≠' && !hasOrder(t)) err(`${tyName(t)} has no order`)
       return BOOL
     }
     case 'between': {
       const t = sub(e.e, 0)
-      if (!(t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered))) err(`${tyName(t)} has no order`)
+      if (!hasOrder(t)) err(`${tyName(t)} has no order`)
       want(e.lo, 1, t); want(e.hi, 2, t)
       return BOOL
     }
@@ -364,7 +366,7 @@ export function slotType(ctx: Ctx, root: Expr, path: number[]): Ty {
 }
 /** Operators that may follow a left side of this type. */
 export const opsFor = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
-  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? ['=', '≠', 'in'] : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
+  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
 export type Candidate =
   | { k: 'var'; id: Id<'variable'>; ends: { end: number; entity: Id<'entity'>; many: boolean; names: string[] }[] }
   | { k: 'const'; v: string }
@@ -523,6 +525,12 @@ function compare(ctx: Ctx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boole
   if (op === '=') return x === y
   if (op === '≠') return x !== y
   const t = tyOfSide(ctx, el), s = tyOfSide(ctx, er)
+  const en = t.t === 'enum' && t.ordered ? t : s.t === 'enum' && s.ordered ? s : null
+  if (en) {
+    const i = en.states.indexOf(x), j = en.states.indexOf(y)
+    if (i < 0 || j < 0) return null
+    return op === '<' ? i < j : op === '≤' ? i <= j : op === '>' ? i > j : i >= j
+  }
   if (!(t.t === 'sym' && t.ordered) && !(s.t === 'sym' && s.ordered)) return null
   const k = compareSymbols(x, y)
   return op === '<' ? k < 0 : op === '≤' ? k <= 0 : op === '>' ? k > 0 : k >= 0

@@ -584,7 +584,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
   const namedOf = (t: Kind5): Record<string, unknown> | undefined => t === 'range' ? p.rangeTypes : t === 'enum' ? p.enumTypes : t === 'symbolic' ? p.symbolicTypes : t === 'struct' ? Object.fromEntries((structs ?? []).map((s) => [s, 1])) : undefined
   const fieldOf = (t: Kind5) => t === 'range' ? 'rangeType' : t === 'enum' ? 'enumType' : t === 'struct' ? 'structType' : 'symbolicType'
   const curName = (t: Kind5) => (k === t ? (x as unknown as Record<string, string>)[fieldOf(t)] : '') ?? ''
-  const detail = (t: Kind5, n: string) => t === 'struct' ? '' : t === 'range' ? ` (${rangeSum(p.rangeTypes![n])})` : t === 'enum' ? ` (${p.enumTypes![n].join(' | ')})` : ''
+  const detail = (t: Kind5, n: string) => t === 'struct' ? '' : t === 'range' ? ` (${rangeSum(p.rangeTypes![n])})` : t === 'enum' ? ` (${p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ' | ')})` : ''
   const apply = (t: Kind5, name: string) => { close(); onChange(t === 'struct' ? { ...none, structType: name } : { ...none, ...(structs ? { structType: '' } : {}), type: t as Param['type'], ...(name ? { [fieldOf(t)]: name } : {}) }) }
   const names = Object.keys(namedOf(vk) ?? {}).sort()
   const shown = names.filter((n) => (n + detail(vk, n)).toLowerCase().includes(q.toLowerCase()))
@@ -614,7 +614,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
       )}
       {creating === 'range' && <RangeTypeDialog name={null} init={{ min: x.min, max: x.max, unit: x.unit }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'range', rangeType: n })} />}
       {creating === 'symbolic' && <SymbolicTypeDialog init={symProps(x)} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'symbolic', symbolicType: n })} />}
-      {creating === 'enum' && <EnumTypeDialog init={x.states} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'enum', enumType: n })} />}
+      {creating === 'enum' && <EnumTypeDialog init={x.states} ordInit={x.ordered} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'enum', enumType: n })} />}
     </>
   )
 }
@@ -816,20 +816,21 @@ function VariableLinks({ v }: { v: Variable }) {
 }
 
 /** Choose a named, reusable state list for an enum variable or parameter, or save its own states as one. */
-function EnumTypePicker({ x, name, onChange, children }: { x: { enumType: string; states: string[] }; name: string; onChange: (patch: { enumType: string }) => void; children?: ReactNode }) {
+function EnumTypePicker({ x, name, onChange, children }: { x: { enumType: string; states: string[]; ordered?: boolean }; name: string; onChange: (patch: { enumType?: string; ordered?: boolean }) => void; children?: ReactNode }) {
   const p = useProject()
   const [isNew, setNew] = useState(false)
   const [edit, setEdit] = useState(false)
   const names = Object.keys(p.enumTypes ?? {}).sort()
   const save = async () => {
     const n = await askText({ title: 'Save states as a type', label: 'Name for this state list (e.g. On/Off, Severity)', initial: name, confirm: 'Save' })
-    if (n && !p.enumTypes?.[n]) { commit((q) => defineEnumType(q, n, x.states)); onChange({ enumType: n }) }
+    if (n && !p.enumTypes?.[n]) { commit((q) => defineEnumType(q, n, x.states, !!x.ordered)); onChange({ enumType: n }) }
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {children}
-      {x.enumType && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="muted">{x.states.join(' | ')}</span><button className="icon-btn" aria-label="Edit type" title="Edit this type" onClick={() => setEdit(true)}><Icon name="pencil" size={13} /></button></div>}
+      {x.enumType && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="muted">{x.states.join(x.ordered ? ' < ' : ' | ')}</span><button className="icon-btn" aria-label="Edit type" title="Edit this type" onClick={() => setEdit(true)}><Icon name="pencil" size={13} /></button></div>}
       {edit && <EnumTypeDialog edit={x.enumType} onClose={() => setEdit(false)} />}
+      {!x.enumType && x.states.length > 1 && <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The order of the states is the order of the values (first = lowest), e.g. s, m, l, xl; conditions may then compare them with less than / at least …"><input type="checkbox" checked={!!x.ordered} onChange={(e) => onChange({ ordered: e.target.checked })} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>}
       {!x.enumType && (x.states.length > 0
         ? <div><button className="btn" onClick={save} title="Share these states with other variables"><Icon name="save" size={12} /> Save as shared type</button></div>
         : names.length === 0 && <div><button className="btn" onClick={() => setNew(true)} title="Define a shared state list">New shared type…</button></div>)}

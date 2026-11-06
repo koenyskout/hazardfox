@@ -2,13 +2,14 @@ import { UNIT_S, type TimeBound, type TimeUnit, type Id, type Lane, type Compari
 
 const RANGE_OPS: readonly ConditionOp[] = ['=', '≠', '<', '≤', '>', '≥', 'between', 'not between']
 const ENUM_OPS: readonly ConditionOp[] = ['=', '≠', 'in', 'not in']
+const ORDERED_ENUM_OPS: readonly ConditionOp[] = ['=', '≠', '<', '≤', '>', '≥', 'in', 'not in']
 /** Operators as they read in a sentence. */
 export const OP_LABELS: Record<ConditionOp, string> = { '=': 'is', '≠': 'is not', in: 'is one of', 'not in': 'is not one of', '<': 'is less than', '≤': 'is at most', '>': 'is greater than', '≥': 'is at least', between: 'is between', 'not between': 'is not between' }
 export const isRangeOp = (op: ConditionOp) => op === 'between' || op === 'not between'
 export const isSetOp = (op: ConditionOp) => op === 'in' || op === 'not in'
 
 /** Operators that make sense for the variable's type. */
-export const opsFor = (v: Variable | undefined): readonly ConditionOp[] => (v?.type === 'range' ? RANGE_OPS : v?.type === 'boolean' ? ['=', '≠'] : v?.type === 'symbolic' ? symbolicOps(v) : ENUM_OPS)
+export const opsFor = (v: Variable | undefined): readonly ConditionOp[] => (v?.type === 'range' ? RANGE_OPS : v?.type === 'boolean' ? ['=', '≠'] : v?.type === 'symbolic' ? symbolicOps(v) : v?.ordered ? ORDERED_ENUM_OPS : ENUM_OPS)
 
 /** Symbolic properties made consistent: monotonic / sequential imply ordered. */
 export const normSym = (t: Partial<SymbolicType>): SymbolicType => {
@@ -37,7 +38,7 @@ const num = (n: number) => String(n)
 export function describeStates(v: Variable): string {
   if (v.type === 'boolean') return 'true | false'
   if (v.type === 'symbolic') return `${v.symbolicType || 'symbolic'} (${[v.ordered && 'ordered', v.unique && 'unique', v.monotonic && 'monotonic', v.sequential && 'sequential'].filter(Boolean).join(', ')})`
-  if (v.type !== 'range') return v.states.join(' | ')
+  if (v.type !== 'range') return v.ordered ? v.states.join(' < ') : v.states.join(' | ')
   const u = v.unit ? ' ' + v.unit : ''
   if (v.min !== null && v.max !== null) return `${num(v.min)}–${num(v.max)}${u}`
   if (v.min !== null) return `≥ ${num(v.min)}${u}`

@@ -5,7 +5,7 @@ import { effectiveLosses } from './derived'
 import { cascadeSet, getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
 import { children, descendants, groupKey, isTreeKind, ownerKinds, parentKinds, siblings } from './tree'
 import { isWorld, structOf } from './types'
-import type { Id, Item, ItemOf, Kind, Patch, Project, RangeType, StructField, SymbolicType, StructType, ScenarioType, Variable, WorldVariable } from './types'
+import type { EnumType, Id, Item, ItemOf, Kind, Patch, Project, RangeType, StructField, SymbolicType, StructType, ScenarioType, Variable, WorldVariable } from './types'
 
 type Draft = Project
 
@@ -82,8 +82,8 @@ export function updateItem(p: Project, id: Id, patch: Patch): Project {
     if (v.kind === 'variable') {
       const e = d.enumTypes?.[v.enumType]
       if (v.type !== 'enum' || !e) v.enumType = ''
-      else if ('enumType' in patch) v.states = [...e]
-      else if ('states' in patch) setEnumType(d, v.enumType, v.states)
+      else if ('enumType' in patch) { v.states = [...e.states]; v.ordered = e.ordered }
+      else if ('states' in patch || 'ordered' in patch) setEnumType(d, v.enumType, { states: v.states, ordered: v.ordered })
     }
     if (v.kind === 'variable') {
       Object.assign(v, normSym(v))
@@ -111,7 +111,7 @@ type Where = Pick<NamedKind<unknown>, 'registry' | 'field'>
 type NameHolder = { [F in TypeField]?: string }
 
 const RANGE: NamedKind<RangeType> = { registry: 'rangeTypes', field: 'rangeType', apply: (v, t) => Object.assign(v, t), normalize: (t) => ({ ...t }) }
-const ENUM: NamedKind<string[]> = { registry: 'enumTypes', field: 'enumType', apply: (v, t) => { v.states = [...t] }, normalize: (t) => [...t] }
+const ENUM: NamedKind<EnumType> = { registry: 'enumTypes', field: 'enumType', apply: (v, t) => { v.states = [...t.states]; v.ordered = t.ordered }, normalize: (t) => ({ states: [...t.states], ordered: !!t.ordered }) }
 const SYMBOLIC: NamedKind<SymbolicType> = { registry: 'symbolicTypes', field: 'symbolicType', apply: (v, t) => Object.assign(v, t), normalize: normSym }
 const SYM_KEYS = ['ordered', 'unique', 'monotonic', 'sequential']
 
@@ -151,12 +151,12 @@ const deleteNamed = (k: Where) => (p: Project, name: string): Project =>
   })
 
 const setRangeType = (d: Draft, name: string, t: RangeType) => setNamed(d, RANGE, name, t)
-const setEnumType = (d: Draft, name: string, states: string[]) => setNamed(d, ENUM, name, states)
+const setEnumType = (d: Draft, name: string, t: EnumType) => setNamed(d, ENUM, name, t)
 const setSymbolicType = (d: Draft, name: string, t: SymbolicType) => setNamed(d, SYMBOLIC, name, t)
 export const defineRangeType = defineNamed(RANGE)
 export const renameRangeType = renameNamed(RANGE)
 export const deleteRangeType = deleteNamed(RANGE)
-export const defineEnumType = defineNamed(ENUM)
+export const defineEnumType = (p: Project, name: string, states: string[], ordered = false): Project => defineNamed(ENUM)(p, name, { states, ordered })
 export const renameEnumType = renameNamed(ENUM)
 export const deleteEnumType = deleteNamed(ENUM)
 export const defineSymbolicType = defineNamed(SYMBOLIC)
@@ -202,7 +202,7 @@ export function syncStructs(p: Project): Project {
     const want = structLeaves(q, type)
     const have = new Map(vars.map((v) => [structOf(v)!.path, v]))
     for (const { path, f } of want) {
-      const patch: Patch<'variable'> = { title: `${name}.${path}`, type: f.type, states: [...f.states], min: f.min, max: f.max, unit: f.unit, rangeType: f.type === 'range' && q.rangeTypes?.[f.rangeType] ? f.rangeType : '', enumType: f.type === 'enum' && q.enumTypes?.[f.enumType] ? f.enumType : '' }
+      const patch: Patch<'variable'> = { title: `${name}.${path}`, type: f.type, states: [...f.states], ordered: f.type === 'enum' && !!f.ordered, min: f.min, max: f.max, unit: f.unit, rangeType: f.type === 'range' && q.rangeTypes?.[f.rangeType] ? f.rangeType : '', enumType: f.type === 'enum' && q.enumTypes?.[f.enumType] ? f.enumType : '' }
       const v = have.get(path)
       if (v) q = updateItem(q, v.id, patch)
       else q = createItem(q, 'variable', { ...patch, layer: 'domain', parent: vars[0].parent, struct: { id, type, name, path } }).project

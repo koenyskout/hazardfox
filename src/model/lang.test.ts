@@ -148,3 +148,22 @@ describe('typed expression language', () => {
     expect(refsOf(mapRefs(e, (id) => (id === s.door ? s.flag : null)))).toContain(s.flag)
   })
 })
+
+describe('ordered enumerations', () => {
+  it('compare by position in the state list', () => {
+    const s = setup()
+    const size = createItem(s.p, 'variable', { title: 'Size', parent: s.train, type: 'enum', states: ['s', 'm', 'l', 'xl'] } as never)
+    let p = updateItem(size.project, size.id, { ordered: true } as never)
+    const c: Ctx = { p }
+    const v = variable(size.id as Id<'variable'>)
+    expect(checkError(c, ge(v, val('m')))).toBeNull()
+    const at = (x: string): Env => steps([{ v: { [size.id]: x } }], 0)
+    expect(holds(c, ge(v, val('m')), at('l'))).toBe(true)
+    expect(holds(c, ge(v, val('m')), at('s'))).toBe(false)
+    expect(holds(c, lt(v, val('l')), at('m'))).toBe(true)
+    expect(holds(c, between(v, val('m'), val('l')), at('xl'))).toBe(false)
+    expect(parseExpr(p, printExpr(ge(v, val('m'))))).toEqual(ge(v, val('m')))
+    p = updateItem(p, size.id, { ordered: false } as never)
+    expect(checkError({ p }, ge(v, val('m')))).toMatch(/no order/)
+  })
+})

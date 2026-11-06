@@ -30,7 +30,13 @@ export function holds(v: Variable, c: Comparison, value: string | undefined): bo
     const k = compareSymbols(value, c.state)
     return c.op === '=' ? value === c.state : c.op === '≠' ? value !== c.state : !v.ordered ? null : c.op === '<' ? k < 0 : c.op === '≤' ? k <= 0 : c.op === '>' ? k > 0 : c.op === '≥' ? k >= 0 : null
   }
-  if (v.type !== 'range') return c.op === '=' ? value === c.state : c.op === '≠' ? value !== c.state : null
+  if (v.type !== 'range') {
+    if (c.op === '=') return value === c.state
+    if (c.op === '≠') return value !== c.state
+    const i = v.states.indexOf(value), j = v.states.indexOf(c.state)
+    if (!v.ordered || i < 0 || j < 0) return null
+    return c.op === '<' ? i < j : c.op === '≤' ? i <= j : c.op === '>' ? i > j : c.op === '≥' ? i >= j : null
+  }
   const x = Number(value), a = Number(c.state), b = Number(c.to)
   if (!Number.isFinite(x)) return null
   switch (c.op) {
