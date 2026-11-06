@@ -83,6 +83,8 @@ export type Expr =
   /** if c then a else b: both branches of one type; the guard may read old or new values. */
   | { k: 'ite'; c: Expr; a: Expr; b: Expr }
   | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
+  /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
+  | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
   | { k: 'text'; text: string }
   | { k: 'event'; id: EventId }
   | { k: 'hole' }
@@ -95,7 +97,7 @@ export const children = (e: Expr): Expr[] => {
     case 'in': return [e.e, ...e.set]
     case 'not': return [e.e]
     case 'and': case 'or': return e.of
-    case 'quant': return [e.body]
+    case 'quant': case 'count': return [e.body]
     case 'ite': return [e.c, e.a, e.b]
     default: return []
   }
@@ -109,7 +111,7 @@ export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
     case 'in': return { ...e, e: f(e.e, 0), set: e.set.map((x, i) => f(x, i + 1)) }
     case 'not': return { ...e, e: f(e.e, 0) }
     case 'and': case 'or': return { ...e, of: e.of.map(f) }
-    case 'quant': return { ...e, body: f(e.body, 0) }
+    case 'quant': case 'count': return { ...e, body: f(e.body, 0) }
     case 'ite': return { ...e, c: f(e.c, 0), a: f(e.a, 1), b: f(e.b, 2) }
     default: return e
   }
@@ -122,14 +124,14 @@ export const replaceAt = (e: Expr, path: number[], to: Expr): Expr => (path.leng
 /** Items an expression refers to: variables, events, quantified entities, and `@[id]` mentions in words. */
 export function refsOf(e: Expr): Id[] {
   const out = new Set<Id>()
-  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant') out.add(x.entity); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
+  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant' || x.k === 'count') out.add(x.entity); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
   return [...out]
 }
 /** Rewrite the ids an expression refers to (`f` returns the new id, or null to leave it). */
 export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   const m = mapChildren(e, (c) => mapRefs(c, f))
   if (m.k === 'var' || m.k === 'event') return { ...m, id: (f(m.id) ?? m.id) as never }
-  if (m.k === 'quant') return { ...m, entity: (f(m.entity) ?? m.entity) as Id<'entity'> }
+  if (m.k === 'quant' || m.k === 'count') return { ...m, entity: (f(m.entity) ?? m.entity) as Id<'entity'> }
   if (m.k === 'text') return { ...m, text: mentions(m.text).reduce((t, id) => { const to = f(id); return to && to !== id ? t.split(mention(id)).join(mention(to)) : t }, m.text) }
   return m
 }
@@ -141,7 +143,7 @@ export function dropRef(e: Expr, id: Id): Expr | null {
       return of.length === 0 ? null : of.length === 1 && of.length !== e.of.length ? of[0] : { ...e, of }
     }
     case 'not': { const x = dropRef(e.e, id); return x && { ...e, e: x } }
-    case 'quant': { if (e.entity === id) return null; const b = dropRef(e.body, id); return b && { ...e, body: b } }
+    case 'quant': case 'count': { if (e.entity === id) return null; const b = dropRef(e.body, id); return b && { ...e, body: b } }
     case 'text': return e
     default: return refsOf(e).includes(id) ? null : e
   }
@@ -187,6 +189,7 @@ export const or = (...of: Expr[]): Expr => ({ k: 'or', of })
 export const not = (e: Expr): Expr => ({ k: 'not', e })
 export const inWords = (text: string): Expr => ({ k: 'text', text })
 export const quant = (q: Quant, name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'quant', q, name, entity, body })
+export const count = (name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'count', name, entity, body })
 export const some = (name: string, entity: Id<'entity'>, body: Expr) => quant('some', name, entity, body)
 export const every = (name: string, entity: Id<'entity'>, body: Expr) => quant('all', name, entity, body)
 export const none = (name: string, entity: Id<'entity'>, body: Expr) => quant('none', name, entity, body)
@@ -337,7 +340,7 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
     }
     case 'not': want(e.e, 0, BOOL); return BOOL
     case 'and': case 'or': e.of.forEach((x, i) => want(x, i, BOOL)); return BOOL
-    case 'quant': {
+    case 'quant': case 'count': {
       const ent = p.items[e.entity]
       if (ent?.kind !== 'entity') err('a quantifier needs an entity')
       else if (!manyEntity(p, ent.id)) err(`${ent.title || 'the entity'} has a single instance`)
@@ -345,7 +348,7 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
       else if (ctx.scope?.[e.name]) err(`${e.name} is already introduced`)
       infer({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, [...path, 0], d, BOOL)
         .t !== 'bool' && d.push({ path: [...path, 0], msg: 'the body must be true / false', level: 'error' })
-      return BOOL
+      return e.k === 'count' ? { t: 'num', unit: null } : BOOL
     }
     case 'text': if (!e.text.trim()) err('empty text'); return BOOL
     case 'event': { const k = p.items[e.id]?.kind; if (k !== 'ca' && k !== 'feedback' && k !== 'operation') err('not a control action, feedback or operation'); return { t: 'event' } }
@@ -372,7 +375,7 @@ export function scopeAt(ctx: Ctx, root: Expr, path: number[]): Ctx {
   let x: Expr | undefined = root
   for (const i of path) {
     if (!x) break
-    if (x.k === 'quant') scope = { ...scope, [x.name]: x.entity }
+    if (x.k === 'quant' || x.k === 'count') scope = { ...scope, [x.name]: x.entity }
     x = children(x)[i]
   }
   return { ...ctx, scope }
@@ -385,7 +388,7 @@ export function slotType(ctx: Ctx, root: Expr, path: number[]): Ty {
   if (!parent) return ANY
   const c = scopeAt(ctx, root, path.slice(0, -1))
   switch (parent.k) {
-    case 'not': case 'and': case 'or': case 'quant': return BOOL
+    case 'not': case 'and': case 'or': case 'quant': case 'count': return BOOL
     case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
     case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
     case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
@@ -556,6 +559,13 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
       if (e.q === 'all') return kleeneAnd(rs)
       const any = kleeneOr(rs)
       return e.q === 'some' ? any : any === null ? null : !any
+    }
+    case 'count': {
+      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && isA(p, en, e.entity) || n in bind && isA(p, e.entity, en)).map(([n]) => bind[n])
+      const inst = (env.instances?.(e.entity) ?? []).filter((x) => !taken.includes(x))
+      if (!inst.length) return null
+      const rs = inst.map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
+      return rs.includes(null) ? null : rs.filter(Boolean).length
     }
   }
 }
@@ -739,6 +749,21 @@ class Parser {
         return { k: 'ite', c, a, b: this.or() }
       }
       if (t.v === 'true' || t.v === 'false') return { k: 'const', v: t.v }
+      if (t.v === 'count' && this.isOp('(') && this.ts[this.i + 1]?.t === 'word' && this.ts[this.i + 2]?.v === 'in') {
+        this.i++
+        const name = this.ts[this.i++].v
+        this.i++ // in
+        const et = this.ts[this.i++]
+        const ent = et?.t === 'ref' ? this.p.items[et.v] : undefined
+        if (ent?.kind !== 'entity') throw new Error('count needs an entity')
+        this.eat(':')
+        const had = this.scope.has(name)
+        this.scope.add(name)
+        const body = this.or()
+        if (!had) this.scope.delete(name)
+        this.eat(')')
+        return { k: 'count', name, entity: ent.id, body }
+      }
       if (t.v === 'text' && this.isOp('(')) { this.i++; const s = this.ts[this.i++]; if (s?.t !== 'str') throw new Error('text( needs "words"'); this.eat(')'); return { k: 'text', text: s.v } }
       if ((FNS as readonly string[]).includes(t.v) && this.isOp('(')) {
         this.i++
@@ -826,6 +851,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'not': s = `not ${sub(e.e, 4)}`; break
     case 'and': s = e.of.length ? e.of.map((x, i) => sub(x, 3, i === e.of.length - 1)).join(uni ? ' ∧ ' : ' and ') : 'true'; break
     case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ' or ') : 'false'; break
+    case 'count': s = `count(${e.name} in ${name(e.entity)}: ${sub(e.body, 0)})`; break
     case 'quant': s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${e.name} in ${name(e.entity)}: ${sub(e.body, 0)}`; break
   }
   const pr = precOf(e)

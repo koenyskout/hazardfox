@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf } from './lang'
+import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -105,6 +105,25 @@ describe('typed expression language', () => {
     expect(parseExpr(s.p, '@[' + s.speed + '] / 2 + 1')).toEqual(add(div(variable(s.speed), num(2)), num(1)))
     expect(parseExpr(s.p, printExpr(e))).toEqual(e)
     expect(parseExpr(s.p, '@[' + s.flag + '] /\\ @[' + s.flag + ']')).toMatchObject({ k: 'and' })
+  })
+
+  it('counts the instances that satisfy a condition', () => {
+    const s = setup()
+    const p = s.p
+    const c: Ctx = { p }
+    const e = ge(count('t', s.train, lt(variable(s.speed, 't'), num(20))), num(2))
+    expect(checkError(c, e)).toBeNull()
+    expect(checkError(c, count('t', s.train, variable(s.speed)))).toMatch(/true \/ false/)
+    const env = (vals: Record<string, string>): Env => ({ get: (l) => vals[l], before: () => null, time: null, instances: () => ['a', 'b', 'c'] })
+    const at = (x: string) => s.speed + '@' + x
+    expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '9', [at('c')]: '30' }))).toBe(true)
+    expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '25', [at('c')]: '30' }))).toBe(false)
+    expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '9' }))).toBeNull()
+    const text = printExpr(e)
+    expect(text).toContain('count(t in')
+    expect(parseExpr(p, text)).toEqual(e)
+    expect(parseExpr(p, formatExpr(e))).toEqual(e)
+    expect(refsOf(e)).toContain(s.train)
   })
 
   it('prints and parses round-trip', () => {
