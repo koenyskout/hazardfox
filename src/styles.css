@@ -716,11 +716,10 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .ov.new .ov-seg { border-color: var(--accent, #d9622b); }
 .post-editor .ov.new .ov-seg button.on { background: var(--accent, #d9622b); }
 .post-editor .ov-new { color: var(--accent, #d9622b); font-weight: 700; } .post-editor .ov-old { font-weight: 600; }
-.ite-box { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 25%, transparent); border-radius: 4px; }
+.ite-box { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 25%, transparent); border-radius: 4px; }
 .ite-box .ite-line { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.ite-box .ite-line > .cond-word { min-width: 34px; padding-top: 6px; font-weight: 600; }
+.ite-box .ite-line > .cond-word { min-width: 38px; padding-top: 6px; font-weight: 600; }
 .ite-box .ite-cond { flex: 1; min-width: 0; }
-.ite-box { flex: 1 1 100%; }
 .ite-box .rule-add { flex-wrap: wrap; } .ite-box .rule-add button { white-space: nowrap; }
 .ite-box .cond-var, .ite-box .picker-btn { max-width: 100%; }
 .post-editor .post-n, .post-editor .post-row > .x { margin-top: 6px; }
@@ -728,17 +727,8 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .ite-box .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }
 .rule .conds.lone { border-left: 0; padding-left: 0; margin-left: 0; }
 .conds.lone > .cond:before, .conds.lone > .cond:after, .conds.lone > .rule-add:before { display: none; }
-.conds > .ite-box { flex: none; }
-.conds > .ite-box { margin: 3px 0 5px; }
-.conds > .ite-box:before { top: 14px; } .conds > .ite-box:after { top: 18px; }
-.conds > .ite-box { position: relative; margin-right: 34px; }
-.conds > .ite-box > .ite-line:first-child > .x { position: absolute; right: -30px; top: 6px; }
+/* if block as a member of an all-of / any-of group: indented past the rail, own dot, one remove button in the row-remove column */
+.conds.g-all > .ite-box, .conds.g-any > .ite-box { flex: none; margin: 3px 34px 5px 5px; padding: 6px 8px 6px 12px; }
+.conds > .ite-box:before { top: 14px; left: -30px; } .conds > .ite-box:after { top: 18px; left: -24px; width: 20px; }
 .conds > .ite-box > .ite-line { flex-wrap: nowrap; }
-.conds > .ite-box { margin-left: 8px; }
-.conds > .ite-box:before { left: -30px; } .conds > .ite-box:after { left: -24px; width: 20px; }
-.conds > .ite-box:before { left: -33px; } .conds > .ite-box:after { left: -27px; width: 23px; }
-.ite-box { padding-left: 12px; } .ite-box .ite-line > .cond-word { min-width: 38px; }
-.conds > .ite-box { margin-left: 5px; } .ite-box { padding-left: 15px; }
-.conds > .ite-box:before { left: -30px; } .conds > .ite-box:after { left: -24px; width: 20px; }
-.conds > .ite-box { padding: 6px 8px 6px 12px; }
-.conds.g-all > .ite-box, .conds.g-any > .ite-box { padding: 6px 8px 6px 12px; }
+.conds > .ite-box > .ite-line:first-child > .x { position: absolute; right: -30px; top: 6px; }
