@@ -139,8 +139,8 @@ export interface Operation extends Base<'operation'> {
   /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
   post: Expr[]
 }
-/** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). */
-export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec }
+/** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via`: the instance is not named in a trace event but found by following relationship `rel` from the instance of parameter `from` (the related one, as the relationship's predicate holds in the state before). */
+export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
 /** One end of a relationship: the entity, the role it plays (empty: the entity's title) and its cardinality. */
 export interface RelEnd { entity: Id<'entity'>; role: string; card: string }
 /** A relationship R(end1, end2, …) between entities; whether it holds over time is its predicate, a boolean world variable it owns (see `predicateOf`). */

@@ -2,7 +2,7 @@ import { sameInstance, beliefsAbout, feedbackInto, partsOf, signalsOf, worldOf }
 import { variableName } from './labels'
 import { evalExpr, holds as holdsExpr, type Env, type Expr } from './lang'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from './atoms'
-import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf } from './operations'
+import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf, resolveArgs } from './operations'
 import { mention, ucaOf } from './refs'
 import { itemsOfKind } from './tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, isSetOp, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from './variables'
@@ -178,7 +178,7 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
       if (!o.post.length) continue
       const r = applyPost(p, e, envOf(p, getter(st)), (l) => st[l])
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
-      ops.push({ o, args: e.args })
+      ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st))) })
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: postcondition row ${k + 1} does not hold` })
     }
     for (const [lane, v] of Object.entries(s.values)) {

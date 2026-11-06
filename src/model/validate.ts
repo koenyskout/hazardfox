@@ -3,7 +3,7 @@ import { effectiveLosses } from './derived'
 import { argError } from './params'
 import { mentions, refsOf, scenarioTarget } from './refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, updates } from './formal'
-import { postDiags, preDiags } from './operations'
+import { postDiags, preDiags, viaError } from './operations'
 import { diagnose, postIssues, ruleConflicts, symbolViolations, witness } from './traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from './tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from './types'
@@ -62,6 +62,7 @@ export const RULES = {
   'ca-affects-invalid': { title: 'Control action affects an unrelated variable', why: 'A control action changes world variables, or the internal state and beliefs of the controller it is sent to; other variables are not under its control.', fix: 'Remove the variable, or point the action at the node that owns it.' },
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the computed variable under conditions on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
   'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules or the defined value.', fix: 'Clear the value (it is computed) or change the parts.' },
+  'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter that is not named in a trace event is found by following a relationship from another parameter. That works when the relationship connects the two entities and the found instance is the only one related to the given one.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
@@ -181,6 +182,11 @@ export function validate(p: Project): Issue[] {
     if (bad) add('warning', ca, 'param-type', `${nm(ca)}: parameter ${bad.name || '(unnamed)'} has no named type`)
   }
   for (const op of itemsOfKind(p, 'operation')) {
+    for (const x of op.params) {
+      if (!x.via) continue
+      const err = viaError(p, op, x)
+      if (err) add('warning', op, 'op-via', `${nm(op)}: parameter ${x.name || '(unnamed)'}: ${err}`)
+    }
     const bad = op.params.find((x) => x.data && untyped(x.data))
     if (bad) add('warning', op, 'param-type', `${nm(op)}: parameter ${bad.name || '(unnamed)'} has no named type`)
   }

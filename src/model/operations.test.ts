@@ -7,8 +7,10 @@ import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
 import { validate } from './validate'
 import { and, or, not, eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
 import type { Trace } from './types'
-import { laneOf } from './variables'
-import { typeSpec } from './create'
+import { laneOf, laneAt } from './variables'
+import { typeSpec, relEnds } from './create'
+import { predicateOf } from './formal'
+import { viaError } from './operations'
 import { postIssues } from './traces'
 
 function setup() {
@@ -201,5 +203,35 @@ describe('computed variables', () => {
     b.set(run, { computed: eq(variable(flow), num(1)) })
     expect(deleteItems(b.project, [run]).items[flow]).toMatchObject({ computed: null })
     expect(deserialize(serialize(b.project)).items[flow]).toMatchObject({ computed: b.project.items[flow] && (b.project.items[flow] as never as { computed: unknown }).computed })
+  })
+})
+
+describe('parameters found through a relationship', () => {
+  function doors(card = '1') {
+    const b = projectBuilder()
+    const train = b.add('entity', { title: 'Train', many: true })
+    const door = b.add('entity', { title: 'Door', many: true })
+    const rel = b.add('relationship', { title: 'has', ends: relEnds(train, door, '*', card) })
+    const st = b.add('variable', { layer: 'domain', parent: door, title: 'state', type: 'enum', states: ['closed', 'open'] })
+    const op = b.add('operation', { title: 'Open', params: [{ name: 'train', entity: train }, { name: 'door', entity: door, via: { from: 'train', rel } }], post: [eq(primed(st, 'door'), val('open'))] })
+    return { b, rel, st, op }
+  }
+  it('are filled in from the relationship when the event does not name them', () => {
+    const { b, rel, st, op } = doors()
+    const pred = predicateOf(b.project, rel)!.id
+    const t: Trace = { lanes: [], steps: [
+      { t: '0', note: '', values: { [laneAt(pred, 't1|d1')]: 'true', [laneAt(pred, 't2|d2')]: 'true', [laneAt(st, 'd1')]: 'closed', [laneAt(st, 'd2')]: 'closed' }, events: [] },
+      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs', args: { train: 't1' } }] },
+    ] }
+    const s = traceState(b.project, t, 1)
+    expect(s[laneAt(st, 'd1')]).toBe('open')
+    expect(s[laneAt(st, 'd2')]).toBe('closed')
+    expect(viaError(b.project, b.project.items[op] as never, (b.project.items[op] as never as { params: never[] }).params[1])).toBeNull()
+  })
+  it('are flagged when several instances may be related', () => {
+    const { b, op } = doors('*')
+    expect(validate(b.project).some((i) => i.rule === 'op-via')).toBe(true)
+    expect(validate(doors().b.project).some((i) => i.rule === 'op-via')).toBe(false)
+    void op
   })
 })

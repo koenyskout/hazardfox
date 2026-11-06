@@ -57,7 +57,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     else if (refs.includes(f)) info.type = Array.isArray(v) ? 'ref[]' : 'ref'
     if (f === 'notApplicable') info.type = '{guide: not-provided | provided | too-early-late | stopped-too-soon, reason?: string}[]'
     if (f === 'params' && kind === 'ca') info.type = '{name: string (unique), type: enum | boolean | range | symbolic, states?: string[] (enum, in increasing order if ordered), min?: number, max?: number, unit?: string (range), ordered? (enum: the order of states ranks the values; symbolic), unique?, monotonic?, sequential?: boolean (symbolic, default none), enumType?: string, rangeType?: string, symbolicType?: string (names of project types)}[] (typed parameters the control action carries, e.g. a dose)'
-    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity)}[]'
+    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity), via?: {from: parameter name, rel: relationship} (the instance is not named in events but found by following the relationship from the instance of that parameter; needs a single instance at this end)}[]'
     if (f === 'reading') info.type = 'string: how the relationship reads, with the ends as {1}, {2}, … (default "{1} <title> {2}"), e.g. "{1} is approaching {2}"'
     if (f === 'ends') info.type = '{entity: ref (entity), role?: string (name of this end, default the entity title), card?: string (1, 0..1, *, 1..*)}[] (at least two ends; a relationship is a predicate over its ends, e.g. [{entity: Train, card: "*"}, {entity: Crossing, card: "1"}] with title "approaches"; required)'
     if (f === 'pre') info.type = `${WHEN}, or null: precondition of an operation, when it is possible at all (not when it is safe); old values only, any all-of / any-of / not / some / if shape`
@@ -209,7 +209,9 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           const entity = x.entity ? r.resolve(x.entity) : ''
           if (entity && !['entity', 'relationship'].includes(r.p.items[entity]?.kind)) throw new Error(`${r.labels[entity]} is not an entity or relationship`)
           if (!entity && !x.data) throw new Error(`parameter ${x.name} needs an entity (instance parameter) or data (value parameter)`)
-          return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
+          const via = x.via as Rec | undefined
+          if (via && (!isStr(via.from) || !via.rel)) throw new Error('via needs {from: parameter name, rel: relationship}')
+          return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}), ...(via ? { via: { from: via.from as string, rel: r.resolve(via.rel) as Id<'relationship'> } } : {}) }
         })
       } else if (f === 'ends') {
         if (!Array.isArray(v) || v.length < 2) throw new Error('expected at least two ends [{entity, role?, card?}]')
@@ -296,7 +298,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     if (f === 'parent') out.parent = r.label(v as Id)
     else if (refs.has(f)) out[f] = Array.isArray(v) ? v.map((x) => r.label(x as Id)) : r.label(v as Id)
     else if (f === 'when') out[f] = whenView(v as Expr)
-    else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '' }))
+    else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '', ...(x.via ? { via: { ...x.via, rel: r.label(x.via.rel) } } : {}) }))
     else if (f === 'ends' && it.kind === 'relationship') out[f] = it.ends.map((x) => ({ entity: r.label(x.entity), ...(x.role ? { role: x.role } : {}), card: x.card }))
     else if (f === 'pre' && it.kind === 'operation') out[f] = it.pre ? r.externalText(printExpr(it.pre)) : null
     else if (f === 'computed' && it.kind === 'variable') out[f] = v ? r.externalText(printExpr(v as Expr)) : null

@@ -6,7 +6,7 @@ import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
 import { HOLE, printExpr, renameName, usesNames, type Expr } from '../model/lang'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../model/labels'
-import { affectable, attributesOf, generalisations, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
+import { affectable, attributesOf, generalisations, isA, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
 import { guideApplies } from '../model/uca'
 import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } from '../model/operations'
@@ -868,6 +868,10 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
                 <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
+                ...(!x.data && p.items[x.entity]?.kind === 'entity' ? [<Select value={x.via ? `${x.via.from}|${x.via.rel}` : ''} onChange={(e) => { const [from, rel] = e.target.value.split('|'); upd(i, { via: rel ? { from, rel: rel as Id<'relationship'> } : undefined }) }}>
+                  <option value="">named in the trace</option>
+                  {it.params.filter((q, j) => j !== i && q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => itemsOfKind(p, 'relationship').filter((r) => r.ends.some((e) => isA(p, q.entity as Id<'entity'>, e.entity))).map((r) => <option key={q.name + r.id} value={`${q.name}|${r.id}`}>found from {q.name} via {r.title || 'relationship'}</option>))}
+                </Select>] : []),
               ]} />
           )
         })}

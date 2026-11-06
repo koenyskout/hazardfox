@@ -1,8 +1,8 @@
 import { itemsOfKind } from './tree'
 import { paramSummary } from './params'
 import { check, evalExpr, printExpr, laneFor, secs, tyOfSpec, walk, type Ctx, type Expr, type Env } from './lang'
-import { laneParts } from './variables'
-import { generalisations, isA } from './formal'
+import { laneParts, manyEntity } from './variables'
+import { generalisations, isA, predicateOf } from './formal'
 import type { Id, OpParam, ItemOf, Project, TraceEvent, Variable } from './types'
 
 /** Operations with a parameter of this entity or relationship, in order. */
@@ -49,11 +49,27 @@ export function opCtx(p: Project, o: Op): Ctx {
 export const preCtx = (p: Project, o: Op): Ctx => ({ ...opCtx(p, o), primes: false })
 /** Type problems of the precondition. */
 export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pre) : [])
+/** The arguments of an occurrence with the instances of `via` parameters filled in: the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
+export function resolveArgs(p: Project, o: Op, args: Record<string, string> | undefined, env: Env): Record<string, string> {
+  const out = { ...args }
+  for (const x of o.params) {
+    const via = x.via, rel = via && p.items[via.rel], from = via && o.params.find((q) => q.name === via.from)
+    if (!via || rel?.kind !== 'relationship' || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
+    const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
+    const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+    const pred = predicateOf(p, rel.id)
+    if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity as Id<'entity'>)) continue
+    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, names } = laneParts(l as never); return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
+    if (hits.length === 1) out[x.name] = hits[0]
+  }
+  return out
+}
 /** Whether the precondition holds in the old state (null = unknown; no precondition always holds). */
 export function preHolds(p: Project, e: TraceEvent, env: Env): boolean | null {
   const o = operationOf(p, e.on)
   if (!o?.pre) return true
-  return evalExpr(preCtx(p, o), o.pre, { ...env, param: (n) => e.args?.[n] }, bindOf(o, e.args)) as boolean | null
+  const args = resolveArgs(p, o, e.args, env)
+  return evalExpr(preCtx(p, o), o.pre, { ...env, param: (n) => args[n] }, bindOf(o, args)) as boolean | null
 }
 /** A row `x' = e`: the variable it assigns (with its instance names) and the value. */
 export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
@@ -96,8 +112,9 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
   const failed: number[] = []
   if (!o || !o.post.length) return { assigned, failed }
   const ctx = opCtx(p, o)
-  const bind = bindOf(o, e.args)
-  const env2: Env = { ...env, param: (n) => e.args?.[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, e.args, l) ? old(l) : undefined) }
+  const args = resolveArgs(p, o, e.args, env)
+  const bind = bindOf(o, args)
+  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, args, l) ? old(l) : undefined) }
   for (const row of o.post) {
     const a = assignment(row)
     if (a) {
@@ -114,3 +131,18 @@ export const preText = (o: Op, name: (id: Id) => string): string => (o.pre ? pri
 
 /** Post as text, one row per line. */
 export const postText = (o: Op, name: (id: Id) => string): string => o.post.map((r) => printExpr(r, name)).join('; ')
+
+/** Why a `via` parameter cannot be resolved (null when it can): the relationship must connect the other parameter's entity with this one's, with at most one instance at the found end. */
+export function viaError(p: Project, o: Op, x: OpParam): string | null {
+  const via = x.via
+  if (!via) return null
+  const rel = p.items[via.rel], from = o.params.find((q) => q.name === via.from)
+  if (rel?.kind !== 'relationship') return 'the relationship no longer exists'
+  if (!from || from === x || from.data || !from.entity || p.items[from.entity]?.kind !== 'entity') return 'it is found from a parameter that is not an instance of an entity'
+  if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship'
+  const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
+  const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+  if (fi < 0 || ti < 0) return `${rel.title || 'the relationship'} does not connect ${p.items[from.entity]?.title || 'the other parameter'} with ${p.items[x.entity]?.title || 'this one'}`
+  if (!['1', '0..1'].includes(rel.ends[ti].card)) return `${rel.title || 'the relationship'} may relate several ${p.items[x.entity]?.title || 'instances'} to one ${p.items[from.entity]?.title || 'instance'}`
+  return null
+}

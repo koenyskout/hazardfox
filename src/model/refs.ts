@@ -78,7 +78,7 @@ export function refsOf(it: Item): Id[] {
   for (const f of listRefs(it.kind)) out.push(...getList(it, f))
   if ((it.kind === 'uca' || it.kind === 'hazard') && it.when) out.push(...exprRefs(it.when))
   if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
-  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean))
+  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.params.flatMap((x) => (x.via ? [x.via.rel] : [])))
   if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
   if (it.kind === 'operation') for (const r of it.post) out.push(...exprRefs(r))
   if (it.kind === 'variable') for (const r of rulesOf(it)) out.push(...exprRefs(r.when))
@@ -120,7 +120,7 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
   if (it.kind === 'relationship' && to) it.ends = it.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e))
   if (it.kind === 'operation') {
     const gone = it.params.filter((x) => x.entity === from && !to).map((x) => x.name)
-    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
+    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : [])).map((x) => (x.via?.rel === from ? { ...x, via: to && x.via ? { ...x.via, rel: to as Id<'relationship'> } : undefined } : x))
     if (it.pre) { const w = reref(it.pre, from, to); it.pre = w && !usesNames(w, gone) ? w : null }
     it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
   }
