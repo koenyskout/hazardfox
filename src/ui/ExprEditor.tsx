@@ -500,7 +500,9 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
         <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the rows as text">Text</button>
       </div>
-      <p className="muted">What the operation changes, step by step. Each row sets a variable to its new value; a variable it uses is read <span className="ov-old">before</span> the operation unless you click the <span className="ov-new">′</span> next to it to read its new value (set in a row above).</p>
+      <p className="muted">{mode === 'rows'
+        ? <>Each row sets one variable. A variable on the right has its <span className="ov-old">old</span> value (before the operation); click the <span className="ov-new">′</span> next to it to use the <span className="ov-new">new</span> value set by a row above.</>
+        : <>One row per line: <code>x′ = …</code> sets x. A plain <code>x</code> is its old value, <code>x′</code> its new one (only after a row that sets it). <code>UNCHANGED x</code> keeps it.</>}</p>
       {rows.length === 0 && <div className="muted post-empty">No rows: the operation says nothing about the state.</div>}
       {rows.map((row, i) => {
         const asg = assignment(row)

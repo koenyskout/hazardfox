@@ -57,7 +57,7 @@ export function postDiags(p: Project, o: Op): PostDiag[] {
   o.post.forEach((row, i) => {
     for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
     const asg = assignment(row)
-    walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `the new value of ${p.items[x.id]?.title || 'a variable'} is read before a row assigns it (move its row up)`, level: 'error' }) })
+    walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row above sets it. Use the old value, or move the row that sets it up`, level: 'error' }) })
     if (asg) { if (done.has(keyOf(asg.l))) out.push({ row: i, msg: 'assigned twice', level: 'error' }); done.add(keyOf(asg.l)) }
   })
   return out

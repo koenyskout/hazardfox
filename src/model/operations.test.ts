@@ -118,7 +118,7 @@ describe('postconditions', () => {
       eq(primed(level, 'p'), num(2)),
     ] })
     const msgs = postDiags(b.project, b.project.items[op] as never).map((d) => d.msg)
-    expect(msgs.some((m) => m.includes('before'))).toBe(true)
+    expect(msgs.some((m) => m.includes('no row above'))).toBe(true)
     expect(msgs).toContain('assigned twice')
   })
   it('print and parse x\', if and UNCHANGED', () => {
