@@ -25,6 +25,9 @@ export function crossingExampleProject(): Project {
   const vPos = add('variable', { title: 'Position', parent: train, states: ['far', 'approaching', 'on crossing'], definition: 'Where the train is relative to the crossing.' })
   const rel = add('relationship', { title: 'approaches', ends: relEnds(train, crossing, '*', '1') })
   const vNear = predicateOf(b.project, rel)!.id
+  const track = add('entity', { title: 'Track', many: true })
+  const vOcc = add('variable', { title: 'Occupied', parent: track, type: 'boolean', definition: 'A train is on the crossing part of this track.' })
+  const runsOn = add('relationship', { title: 'runs on', ends: relEnds(train, track, '*', '1') })
   const vGate = add('variable', { title: 'Gate position', parent: gate, states: ['open', 'closed'] })
 
   // Operations: a row without a prime is a precondition (checked against the old state; only what makes the operation possible, never what makes it safe: the analysis finds that), rows `x' = e` the postcondition.
@@ -32,8 +35,10 @@ export function crossingExampleProject(): Project {
   const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
   const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
   add('operation', { title: 'Train approaches', params: tp, pre: is(vPos, 'far', 'train'), post: [eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
-  add('operation', { title: 'Train enters crossing', params: tp, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing'))] })
-  add('operation', { title: 'Train leaves crossing', params: tp, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false'))] })
+  // The track is not named in an event: it is the one the train runs on (parameter found through the relationship).
+  const tt = [...tp, { name: 'track', entity: track, via: { from: 'train', rel: runsOn } }]
+  add('operation', { title: 'Train enters crossing', params: tt, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing')), eq(primed(vOcc, 'track'), val('true'))] })
+  add('operation', { title: 'Train leaves crossing', params: tt, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false')), eq(primed(vOcc, 'track'), val('false'))] })
 
   const ctrl = add('node', { title: 'Gate controller', role: 'controller' })
   const gateNode = add('node', { title: 'Crossing gate', role: 'process', entities: [gate, crossing] })
