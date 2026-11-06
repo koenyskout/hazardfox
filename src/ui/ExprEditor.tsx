@@ -5,12 +5,13 @@ import { ChipLabel, Icon } from './Icon'
 import { RichText, TextInput } from './Fields'
 import { useLabels, useProject } from './hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../model/labels'
-import { isPredicate } from '../model/formal'
+import { isA, isPredicate } from '../model/formal'
 import { itemsOfKind } from '../model/tree'
-import { manyEntity } from '../model/variables'
-import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
+import { manyEndsOf, manyEntity } from '../model/variables'
+import { assignment, opCtx, postDiags } from '../model/operations'
+import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
-import { ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, namesOf, num, opsFor, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
+import { ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, namesOf, num, opsFor, primed, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
@@ -451,4 +452,74 @@ function Operand({ env, x, path, ty }: { env: Env; x: Expr; path: number[]; ty: 
     }
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
+}
+
+// ---- operation postcondition
+
+/** The postcondition of an operation as rows: "set [variable] to [value]", "[variable] stays unchanged", or a text row (conditions, constraints). Rows run top to bottom. */
+export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange: (post: Expr[]) => void }) {
+  const p = useProject()
+  const labels = useLabels()
+  const ctx = useMemo(() => opCtx(p, op), [p, op])
+  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  const diags = postDiags(p, op)
+  const [texts, setTexts] = useState<Set<number>>(new Set())
+  const rows = op.post
+  const setRow = (i: number, x: Expr) => onChange(rows.map((r, j) => (j === i ? x : r)))
+  const move = (i: number, d: number) => { const r = [...rows]; const [x] = r.splice(i, 1); r.splice(i + d, 0, x); onChange(r) }
+  /** Instance names of the operation's parameters for the many-ends of a variable. */
+  const namesFor = (v: Variable) => manyEndsOf(p, v).map((e) => op.params.find((q) => q.entity && !q.data && q.name && isA(p, q.entity as Id<'entity'>, e.entity))?.name ?? '')
+  const assign = (id: Id<'variable'>): Expr => { const n = namesFor(p.items[id] as Variable); return eq(primed(id, ...(n.some(Boolean) ? n : [])), HOLE) }
+  const opts = (value: (v: Variable) => string) => varOpts(p, labels, vars, vars, value)
+  const frame = op.params.filter((x) => x.entity && !x.data && x.name)
+  return (
+    <div className="rule post-editor">
+      <p className="muted">What the operation changes, step by step. Each row sets a variable to its new value; the values it reads are those from before the operation, except for variables set in a row above (switch them to <em>new</em>).</p>
+      {rows.length === 0 && <div className="muted post-empty">No rows: the operation says nothing about the state.</div>}
+      {rows.map((row, i) => {
+        const asg = assignment(row)
+        const same = isUnchanged(row)
+        const errs = diags.filter((d) => d.row === i && d.level === 'error')
+        const env: Env = {
+          p, root: row, ctx, vars,
+          edit: (path, to) => {
+            if (same && path.length === 1 && to.k === 'var') return setRow(i, eq({ ...to, next: true }, { ...to, next: undefined }))
+            const x = path.length === 1 && path[0] === 0 && asg && to.k === 'var' ? { ...to, next: true } : to
+            setRow(i, path.length ? replaceAt(row, path, x) : x)
+          },
+          wrap: () => {}, remove: () => {},
+        }
+        const asText = !asg || texts.has(i)
+        const body = row.k === 'hole'
+          ? <Cascade className="cond-var" groups={[{ key: 'var', label: 'Variable', options: opts((v) => v.id) }]} onPick={(v) => setRow(i, assign(v as Id<'variable'>))} display={<span className="muted">variable to set…</span>} />
+          : same && !texts.has(i)
+            ? <><Operand env={env} x={(row as Extract<Expr, { k: 'cmp' }>).r} path={[0]} ty={ANY} /><span className="cond-word">stays unchanged</span><button type="button" className="hold-btn" onClick={() => setRow(i, eq((row as Extract<Expr, { k: 'cmp' }>).l, HOLE))}>set a value…</button></>
+            : asg && !asText
+              ? <>
+                  <span className="cond-word">set</span>
+                  <Operand env={env} x={asg.l} path={[0]} ty={ANY} />
+                  <span className="cond-word">to</span>
+                  <Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} />
+                  {asg.r.k === 'var' && ((r) => <button type="button" className="hold-btn" title={r.next ? 'The value after the rows above (click for the value before the operation)' : 'The value before the operation (click for the value after the rows above)'} onClick={() => setRow(i, eq(asg.l, { ...r, next: r.next ? undefined : true } as Expr))}>{r.next ? 'new' : 'old'}</button>)(asg.r)}
+                  <button type="button" className="hold-btn" title="Leave this variable as it was" onClick={() => setRow(i, eq(asg.l, { ...asg.l, next: undefined } as Expr))}>unchanged</button>
+                </>
+              : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} />
+        return (
+          <div key={i} className="post-row">
+            <span className="post-n">{i + 1}</span>
+            <div className="post-body">{body}</div>
+            <button type="button" className="x" title={asText && asg ? 'Back to the row view' : 'Edit this row as text'} onClick={() => setTexts((t) => { const n = new Set(t); n.has(i) ? n.delete(i) : n.add(i); return n })}>{asText ? '▦' : 'T'}</button>
+            <button type="button" className="x" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button type="button" className="x" title="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button type="button" className="x" title="Remove" onClick={() => onChange(rows.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button>
+            {errs.map((d, k) => <div key={k} className="cond-err">{d.msg}</div>)}
+          </div>
+        )
+      })}
+      <div className="rule-add">
+        <Cascade className="decl-add" groups={[{ key: 'var', label: 'Set a variable', options: opts((v) => v.id) }, { key: 'o', label: 'Other', options: [{ value: '\0text', text: 'condition or constraint in text', node: <>a row in text…</> }] }]} onPick={(v) => { if (v === '\0text') { setTexts((t) => new Set(t).add(rows.length)); onChange([...rows, HOLE]) } else onChange([...rows, assign(v as Id<'variable'>)]) }} display={<><Icon name="plus" size={12} /> row</>} />
+      </div>
+      {rows.length > 0 && frame.length > 0 && <p className="muted post-frame">All other variables of {frame.map((x, i) => <span key={i}>{i > 0 && ', '}<b>{x.name}</b></span>)} stay unchanged.</p>}
+    </div>
+  )
 }

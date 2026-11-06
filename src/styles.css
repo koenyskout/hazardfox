@@ -694,3 +694,17 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .tx-comp li { display: flex; gap: 8px; align-items: baseline; padding: 2px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .tx-comp li.hi { background: var(--sel); }
 .tx-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); min-width: 52px; }
+
+/* operation postcondition editor */
+.post-editor .post-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; }
+.post-editor .post-n { color: var(--muted); font-size: 12px; min-width: 16px; text-align: right; }
+.post-editor .post-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex: 1; min-width: 0; }
+.post-editor .post-body .cond-word { color: var(--muted); }
+.post-editor .post-body select, .post-editor .post-body .select, .post-editor .post-body .picker-btn, .post-editor .post-body input:not([type=range]) { width: auto; min-width: 90px; max-width: 240px; min-height: 30px; font-size: 13px; border-radius: 6px; border: 1px solid var(--line); padding: 4px 8px; }
+.post-editor .post-body .picker-btn { display: inline-flex; align-items: center; }
+.post-editor .post-body textarea { width: 100%; }
+.post-editor .post-body .hold-btn { margin-left: 4px; }
+.post-editor .post-row > .x { margin: 0; }
+.post-editor .cond-err { flex-basis: 100%; padding-left: 24px; }
+.post-editor .post-empty, .post-editor .post-frame { margin: 8px 0; }
+.post-editor .rule-add .picker-btn { width: auto; }
