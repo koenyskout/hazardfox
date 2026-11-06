@@ -710,9 +710,11 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .rule-add .picker-btn { width: auto; }
 .post-editor .ov { display: inline-flex; align-items: center; gap: 2px; border-radius: 8px; }
 .post-editor .ov.new { box-shadow: 0 0 0 1.5px var(--accent, #d9622b); background: color-mix(in srgb, var(--accent, #d9622b) 9%, transparent); padding-right: 2px; }
-.post-editor .ov-tog { width: 16px; height: 16px; padding: 0; line-height: 14px; font-size: 14px; font-weight: 700; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; opacity: .55; }
-.post-editor .ov-tog:hover { opacity: 1; }
-.post-editor .ov.new .ov-tog { border-color: var(--accent, #d9622b); background: var(--accent, #d9622b); color: #fff; opacity: 1; }
+.post-editor .ov-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.post-editor .ov-seg button { font-size: 10px; line-height: 14px; padding: 0 5px; border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.post-editor .ov-seg button.on { background: var(--muted); color: #fff; }
+.post-editor .ov.new .ov-seg { border-color: var(--accent, #d9622b); }
+.post-editor .ov.new .ov-seg button.on { background: var(--accent, #d9622b); }
 .post-editor .ov-new { color: var(--accent, #d9622b); font-weight: 700; } .post-editor .ov-old { font-weight: 600; }
 .post-editor .post-ite { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 25%, transparent); border-radius: 4px; }
 .post-editor .ite-line { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
