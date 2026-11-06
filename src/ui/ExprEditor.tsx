@@ -181,16 +181,18 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
   const sole = members.length === 1 && members[0].k === 'quant'
   // one plain condition needs no group chrome: only a way to add another
   const lone = !!top && members.length === 1 && x.k !== 'hole' && !sole
+  // an unfinished member row already offers every choice: no second bar below it
+  const pending = members.some((m) => { let h = false; walk(m, (n) => { if (n.k === 'hole') h = true }); return h })
   return (
     <>
       <div className="rule-head">
         {head}
-        {top && members.length < 2 ? (sole || lone || x.k === 'hole' ? null : <span className="wv-tag">all of</span>) : <Select className={'tagsel ' + kind} value={kind} onChange={(ev) => edit(path, { k: ev.target.value === 'any' ? 'or' : 'and', of: members })}><option value="all">All of</option><option value="any">Any of</option></Select>}
+        {top && members.length < 2 ? null : <Select className={'tagsel ' + kind} value={kind} onChange={(ev) => edit(path, { k: ev.target.value === 'any' ? 'or' : 'and', of: members })}><option value="all">All of</option><option value="any">Any of</option></Select>}
         {onRemove && <button className="x" title="Remove group" onClick={onRemove}><Icon name="x" size={12} /></button>}
       </div>
       <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '') + (lone ? ' lone' : '')}>
                 {members.map((m, i) => <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} />)}
-        {!sole && <div className="rule-add">
+        {!sole && !pending && <div className="rule-add">
           {x.k === 'hole' ? <>
               <button onClick={() => edit(path, { k: 'and', of: [HOLE] })}><Icon name="plus" size={12} /> condition</button>
               <button title="All of these conditions must hold" onClick={() => edit(path, { k: 'and', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> all of</button>

@@ -182,7 +182,7 @@ export function validate(p: Project): Issue[] {
   }
   // typed check of every condition: hazard states, UCA contexts, refinement rules
   for (const it of [...itemsOfKind(p, 'hazard'), ...ucas, ...itemsOfKind(p, 'variable')])
-    for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => r.when) : [it.when]) if (e) for (const d of check({ p }, e)) add(d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
+    for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => r.when) : [it.when]) if (e) for (const d of check({ p }, e)) add(d.msg.startsWith('incomplete') ? 'info' : d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
   for (const ca of itemsOfKind(p, 'ca')) {
     const names = ca.params.map((x) => x.name.trim())
     if (names.some((n, i) => !n || names.indexOf(n) !== i)) add('warning', ca, 'param-name', `${nm(ca)}: a parameter has no name or the same name as another`)

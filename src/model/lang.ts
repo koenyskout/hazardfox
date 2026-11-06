@@ -248,7 +248,8 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
   switch (e.k) {
     case 'const': {
       if (e.unit) {
-        if (!Number.isFinite(Number(e.v))) err(`"${e.v}" is not a number`)
+        if (e.v.trim() === '') err('incomplete', 'warning')
+        else if (!Number.isFinite(Number(e.v))) err(`"${e.v}" is not a number`)
         if (expect.t !== 'any' && !(expect.t === 'num' && (expect.unit === null || isTime(expect.unit)))) err(`a duration is not ${tyName(expect)}`)
         return { t: 'num', unit: e.unit }
       }
@@ -256,7 +257,8 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
         case 'any': return ANY
         case 'bool': if (e.v !== 'true' && e.v !== 'false') err(`"${e.v}" is not true or false`); return expect
         case 'num':
-          if (e.v.trim() === '' || !Number.isFinite(Number(e.v))) err(`"${e.v}" is not a number`)
+          if (e.v.trim() === '') err('incomplete', 'warning')
+          else if (!Number.isFinite(Number(e.v))) err(`"${e.v}" is not a number`)
           else if ((expect.min != null && Number(e.v) < expect.min) || (expect.max != null && Number(e.v) > expect.max)) err(`${e.v} is outside the range ${expect.min ?? '…'}–${expect.max ?? '…'}`, 'warning')
           return expect
         case 'enum': if (!expect.states.includes(e.v)) err(`"${e.v}" is not one of ${expect.states.join(', ')}`); return expect
