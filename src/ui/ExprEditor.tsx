@@ -384,7 +384,7 @@ function Operand(props: OperandProps) {
   return (
     <span className={'ov' + (next ? ' new' : '')}>
       {inner}
-      <button type="button" className="ov-tog" title={next ? 'The value after the rows above (click for the value before the operation)' : 'The value before the operation (click for the value after the rows above)'} onClick={() => env.edit(path, next ? old : { ...old, next: true })}>{next ? 'after' : 'before'}</button>
+      <button type="button" className="ov-tog" title={next ? 'The value after the rows above (click for the value before the operation)' : 'The value before the operation (click for the value after the rows above, written x′)'} onClick={() => env.edit(path, next ? old : { ...old, next: true })}>′</button>
     </span>
   )
 }
@@ -500,7 +500,7 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
         <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the rows as text">Text</button>
       </div>
-      <p className="muted">What the operation changes, step by step. Each row sets a variable to its new value; a variable it uses is read <span className="ov-old">before</span> the operation unless you switch it to <span className="ov-new">after</span> (its new value, set in a row above).</p>
+      <p className="muted">What the operation changes, step by step. Each row sets a variable to its new value; a variable it uses is read <span className="ov-old">before</span> the operation unless you click the <span className="ov-new">′</span> next to it to read its new value (set in a row above).</p>
       {rows.length === 0 && <div className="muted post-empty">No rows: the operation says nothing about the state.</div>}
       {rows.map((row, i) => {
         const asg = assignment(row)
