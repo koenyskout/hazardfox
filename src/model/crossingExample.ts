@@ -27,10 +27,10 @@ export function crossingExampleProject(): Project {
   const vNear = predicateOf(b.project, rel)!.id
   const vGate = add('variable', { title: 'Gate position', parent: gate, states: ['open', 'closed'] })
 
-  // Operations: a row without a prime is a precondition (checked against the old state), rows `x' = e` the postcondition.
+  // Operations: a row without a prime is a precondition (checked against the old state; only what makes the operation possible, never what makes it safe: the analysis finds that), rows `x' = e` the postcondition.
   const tp = [{ name: 'train', entity: train }]
   const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], post: [is(vGate, 'open'), eq(primed(vGate), val('closed'))] })
-  const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], post: [is(vGate, 'closed'), none('t', train, is(vNear, 'true', 't')), eq(primed(vGate), val('open'))] })
+  const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], post: [is(vGate, 'closed'), eq(primed(vGate), val('open'))] })
   add('operation', { title: 'Train approaches', params: tp, post: [is(vPos, 'far', 'train'), eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
   add('operation', { title: 'Train enters crossing', params: tp, post: [is(vPos, 'approaching', 'train'), eq(primed(vPos, 'train'), val('on crossing'))] })
   add('operation', { title: 'Train leaves crossing', params: tp, post: [is(vPos, 'on crossing', 'train'), eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false'))] })

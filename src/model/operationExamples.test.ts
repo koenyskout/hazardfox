@@ -27,9 +27,11 @@ describe('crossing operations', () => {
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[gate]).toBe('open')
   })
-  it('Raise while another train is near breaks its precondition', () => {
-    const t = trace(p, { [gate]: 'closed', [near + '@t1']: 'false', [near + '@t2']: 'true' }, [['Raise']])
-    expect(postIssues(p, t).map((i) => i.msg)).toEqual(['Raise: postcondition row 2 does not hold'])
+  it('Raise is possible while a train is near (H-1 is then reachable), but not when the gate is already open', () => {
+    const near2 = trace(p, { [gate]: 'closed', [near + '@t1']: 'true', [pos + '@t1']: 'approaching' }, [['Raise']])
+    expect(postIssues(p, near2)).toEqual([])
+    expect(end(p, near2)[gate]).toBe('open')
+    expect(postIssues(p, trace(p, { [gate]: 'open' }, [['Raise']])).map((i) => i.msg)).toEqual(['Raise: postcondition row 1 does not hold'])
   })
 })
 
@@ -37,7 +39,7 @@ describe('infusion pump operations', () => {
   const p = exampleProject()
   const [run, occ, flow, cmd, rx, al] = ['Infusion state', 'Line occlusion', 'Flow', 'Commanded rate', 'Prescribed rate', 'Alarm'].map((t) => vr(p, t))
   it('are well-formed', () => noDiags(p))
-  it('an occlusion stops the flow; a rate above the prescription breaks the precondition of Set rate', () => {
+  it('an occlusion stops the flow; a rate above the prescription is possible and gives an overdose', () => {
     const init = { [run]: 'stopped', [occ]: 'clear', [al]: 'none', [flow]: '0', [rx]: '100', [cmd]: '0' }
     const t = trace(p, init, [['Set rate'], ['Start infusion'], ['Line becomes occluded'], ['Raise occlusion alarm']])
     t.steps[1].events[0].args = { rate: '80' }
@@ -47,7 +49,9 @@ describe('infusion pump operations', () => {
     expect([s[flow], s[run], s[al]]).toEqual(['0', 'paused', 'active'])
     const over = trace(p, init, [['Set rate']])
     over.steps[1].events[0].args = { rate: '150' }
-    expect(postIssues(p, over).map((i) => i.msg)).toEqual(['Set rate: postcondition row 1 does not hold'])
+    expect(postIssues(p, over)).toEqual([])
+    over.steps.push({ t: '2', note: '', values: {}, events: [{ on: op(p, 'Start infusion'), what: 'occurs' }] })
+    expect(end(p, over)[flow]).toBe('150')
   })
 })
 
@@ -58,13 +62,13 @@ describe('train-door operations', () => {
     noDiags(p)
     expect(itemsOfKind(p, 'ca').filter((c) => c.operation).map((c) => c.title).sort()).toEqual(['Close door', 'Open door'])
   })
-  it('closing on a person leaves the door partly open, and the train may still depart', () => {
+  it('closing on a person leaves the door partly open, and the train can still depart', () => {
     const init = { [mot]: 'stopped', [pos]: 'aligned with platform', [em]: 'no emergency', [dp + '@a']: 'fully closed', [way + '@a']: 'person not in doorway', [dp + '@b']: 'fully closed' }
     const t = trace(p, init, [['Open', { door: 'a' }], ['Person steps into doorway', { door: 'a' }], ['Close', { door: 'a' }]])
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[dp + '@a']).toBe('partially open')
     t.steps.push({ t: '4', note: '', values: {}, events: [{ on: op(p, 'Train departs'), what: 'occurs' }] })
-    expect(postIssues(p, t).map((i) => i.msg)).toEqual(['Train departs: postcondition row 1 does not hold'])
+    expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[mot]).toBe('moving')
   })
 })

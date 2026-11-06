@@ -5,7 +5,7 @@ import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
 import { rulesOf } from '../types'
 import type { Id, Item, ItemOf, Project, Variable } from '../types'
-import { and, check, eq, every, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
+import { and, check, eq, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with
@@ -75,7 +75,7 @@ function train(p0: Project): Project {
     if (w !== u.when) set(b, u.id, { when: w })
   }
 
-  // Operations. Open has no precondition: the door opens whenever commanded, the safe envelope is what the UCAs say (a row for it would flag the scenario traces that show those UCAs). (A row without a prime is a precondition, checked on the old state; `x' = e` rows the postcondition).
+  // Operations. Preconditions are only what makes an operation possible, never what makes it safe (that is what the UCAs say). (A row without a prime is a precondition, checked on the old state; `x' = e` rows the postcondition).
   const dp = [{ name: 'door', entity: doorE }], tp = [{ name: 'train', entity: trainE }]
   const op = (title: string, params: { name: string; entity: Id }[], post: Expr[]) => {
     const id = ensure(b, 'operation', title, { params, post })
@@ -86,7 +86,7 @@ function train(p0: Project): Project {
   const opClose = op('Close', dp, [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))])
   op('Person steps into doorway', dp, [isNot(doorPos, 'fully closed', 'door'), eq(primed(way, 'door'), val('person in doorway'))])
   op('Person leaves doorway', dp, [eq(primed(way, 'door'), val('person not in doorway'))])
-  op('Train departs', tp, [every('d', doorE, is(doorPos, 'fully closed', 'd')), is(motion, 'stopped'), eq(primed(motion), val('moving'))])
+  op('Train departs', tp, [is(motion, 'stopped'), eq(primed(motion), val('moving'))])
   op('Train stops at platform', tp, [is(motion, 'moving'), eq(primed(motion), val('stopped')), eq(primed(pos), val('aligned with platform'))])
   op('Train overruns platform', tp, [is(motion, 'moving'), eq(primed(motion), val('stopped')), eq(primed(pos), val('not aligned with platform'))])
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
