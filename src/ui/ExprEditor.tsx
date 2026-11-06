@@ -92,7 +92,7 @@ export function ConditionEditor({ e, onChange, vars, head }: { e: Expr | null; o
   )
 }
 
-export function TextEdit({ e, ctx, onChange }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void }) {
+export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
   const canonical = e.k === 'hole' ? '' : formatExpr(e, name)
@@ -162,7 +162,7 @@ export function TextEdit({ e, ctx, onChange }: { e: Expr; ctx: Ctx; onChange: (e
           </ul>
         )}
       </div>
-      {error ? <div className="tx-msg">{error}</div> : <div className="tx-hint">Variables by name; <code>and</code> / <code>or</code> (shown as ∧ ∨; <code>/\</code> <code>\/</code> also work), as aligned lists like TLA+, <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes, Ctrl+Space suggests; Enter continues a list, Backspace on an empty bullet goes up a level.</div>}
+      {error ? <div className="tx-msg">{error}</div> : brief ? null : <div className="tx-hint">Variables by name; <code>and</code> / <code>or</code> (shown as ∧ ∨; <code>/\</code> <code>\/</code> also work), as aligned lists like TLA+, <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes, Ctrl+Space suggests; Enter continues a list, Backspace on an empty bullet goes up a level.</div>}
     </div>
   )
 }
@@ -535,7 +535,7 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
                   {asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
                   <button type="button" className="hold-btn" title="Leave this variable as it was" onClick={() => setRow(i, eq(asg.l, { ...asg.l, next: undefined } as Expr))}>unchanged</button>
                 </>
-              : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} />
+              : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         return (
           <div key={i} className="post-row">
             <span className="post-n">{i + 1}</span>
