@@ -8,6 +8,7 @@ import { buildDocx } from './export/docx'
 import { defaultOptions } from './export/tables'
 import { buildXlsx } from './export/xlsx'
 import { exampleProject } from './model/example'
+import { loadExample } from './model/examples'
 import { deserialize, serialize } from './model/serialize'
 import { useStore, type View } from './model/store'
 import { validate } from './model/validate'
@@ -28,6 +29,16 @@ describe('smoke', () => {
         useStore.setState({ selected: id })
         renderToString(<App />)
       }
+    }
+  })
+
+  it.each(['hb-autohold', 'pub-aeb', 'pub-train-door', 'hb-crew'])('renders every view and selection of the formalized example %s', (id) => {
+    const p = loadExample(id)
+    useStore.getState().load(p, null)
+    for (const v of VIEWS) {
+      useStore.setState({ view: v, selected: null })
+      renderToString(<App />)
+      for (const it of Object.keys(p.items)) { useStore.setState({ selected: it }); renderToString(<App />) }
     }
   })
 

@@ -22,7 +22,7 @@ Read `PLAN.md` for goals, decisions and milestone status.
   `store.ts` (Zustand: project, selection, view, undo/redo with coalescing), `persist.ts`, `structure.ts`
   (ELK layout + pinned nudges), `uca.ts` (UCA sentence generation), `example.ts` (demo project), `formal.ts` (variable layers:
   `variablesIn`, `beliefsAbout`, `signalsInto`, `controlledBy`, `addBelief`/`addSignal`/`setLayer`), `traces.ts` (scenario traces:
-  `stateAt`, `contextHolds`, `witness`, `mismatches`, `diagnose`, `draftTrace`).
+  `stateAt`, `contextHolds`, `witness`, `mismatches`, `diagnose`, `draftTrace`), `examples.ts` (`loadExample(id)`: the Example menu's single entry point; builds the demo/Handbook/published project and applies its formalizer from `model/formalize/*.ts`, pure `(id, Project) -> Project`, so menu examples include domain models, conditions and operations).
 - `ui/` – React views (`views1.tsx` step 1–4, `views2.tsx` requirements/trace/validation/overview), generic
   `TreeTable<K>` / `FlatTable<K>`, `Details.tsx` side panel, `Structure*.tsx` diagram, `Review.tsx` AI review, `Icon.tsx`,
   `VariableMap.tsx` (world variables × controllers), `Trace.tsx` (trace editor `TraceEditor`, animation `ScenarioPlayer`; `ScenarioTrace` opens from the scenario table's Trace column in a large `Modal huge`).

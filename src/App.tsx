@@ -5,11 +5,9 @@ import { fsAccess, openProject, saveProject } from './model/persist'
 import { newProject } from './model/create'
 import { useStore, type View } from './model/store'
 import { validate } from './model/validate'
-import { exampleProject } from './model/example'
-import { medicationExampleProject } from './model/domainExample'
-import { crossingExampleProject } from './model/crossingExample'
-import { HANDBOOK_EXAMPLES, handbookExampleProject } from './model/handbookExamples'
-import { PUBLISHED_EXAMPLES, publishedExampleProject } from './model/publishedExamples'
+import { loadExample } from './model/examples'
+import { HANDBOOK_EXAMPLES } from './model/handbookExamples'
+import { PUBLISHED_EXAMPLES } from './model/publishedExamples'
 import { Details, EditDialog } from './ui/Details'
 import { DialogHost, askConfirm } from './ui/dialogs'
 import { useProject } from './ui/hooks'
@@ -79,7 +77,7 @@ export default function App() {
         <button onClick={async () => { if (!dirty || (await askConfirm('Your changes have not been saved.', { title: 'Discard unsaved changes?', confirm: 'Discard' }))) load(newProject(), null) }}>New</button>
         <button onClick={() => openProject().catch(() => {})}>Open</button>
         <button onClick={() => saveProject().catch(() => {})} title={fsAccess ? 'Save in place (Ctrl+S)' : 'Download (Ctrl+S)'}><Icon name="save" size={13} /> Save</button>
-        <Select value="" title="Load an example project" onChange={async (e) => { const v = e.target.value; if (v && (!dirty || (await askConfirm('Your changes have not been saved.', { title: 'Discard unsaved changes?', confirm: 'Discard' })))) load(v === 'pump' ? exampleProject() : v === 'medication' ? medicationExampleProject() : v === 'crossing' ? crossingExampleProject() : v.startsWith('pub-') ? publishedExampleProject(v) : handbookExampleProject(v), null, null, true) }}>
+        <Select value="" title="Load an example project" onChange={async (e) => { const v = e.target.value; if (v && (!dirty || (await askConfirm('Your changes have not been saved.', { title: 'Discard unsaved changes?', confirm: 'Discard' })))) load(loadExample(v), null, null, true) }}>
           <option value="">Example…</option>
           <option value="pump">Infusion pump (example)</option>
           <option value="medication">Hospital medication (large domain model)</option>
