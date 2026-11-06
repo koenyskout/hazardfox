@@ -5,7 +5,7 @@ import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
 import { rulesOf } from '../types'
 import type { Id, Item, ItemOf, Project, Variable } from '../types'
-import { and, check, eq, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
+import { and, check, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with
@@ -88,6 +88,8 @@ function train(p0: Project): Project {
   op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
   op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], 'environment')
   op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], 'environment')
+  // One row for every door of the train: no parameter, the doors the trace names are all released.
+  op('Release all doors', [], null, [every('d', doorE, eq(primed(doorPos, 'd'), val('fully open')))])
   set(b, opClose, { duration: '3 s', interrupt: [eq(primed(doorPos, 'door'), val('partially open'))] })
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
     const ca = named(itemsOfKind(b.p, 'ca'), t)

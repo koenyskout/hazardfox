@@ -3,6 +3,9 @@ import { computeLabels, renderText } from '../labels'
 import { publishedExampleProject } from '../publishedExamples'
 import { deserialize, serialize } from '../serialize'
 import { itemsOfKind } from '../tree'
+import { laneAt } from '../variables'
+import { postIssues, traceState } from '../traces'
+import { reach } from '../reach'
 import { rulesOf } from '../types'
 import { generateUcaText } from '../uca'
 import { validate } from '../validate'
@@ -53,6 +56,23 @@ describe('what the formalization adds', () => {
     expect(door.many).toBe(true)
     expect(itemsOfKind(p, 'variable').some((v) => v.title === 'Door-opening situation' && rulesOf(v).length === 1)).toBe(true)
     expect(validate(p).filter((i) => (i.rule ?? '').startsWith('trace') && i.severity !== 'info')).toEqual([])
+  })
+  it('train: one quantified row releases every door, and a way to the hazard is found', () => {
+    const p = formalizeTrainVtt('pub-train-door', publishedExampleProject('pub-train-door'))
+    const op = itemsOfKind(p, 'operation').find((o) => o.title === 'Release all doors')!
+    const pos = itemsOfKind(p, 'variable').find((v) => v.title === 'Door position')!.id
+    const t = { lanes: [], steps: [
+      { t: '0', note: '', values: { [laneAt(pos, 'do1')]: 'fully closed', [laneAt(pos, 'do2')]: 'fully closed' }, events: [] },
+      { t: '1', note: '', values: {}, events: [{ on: op.id, what: 'occurs' as const }] },
+    ] }
+    const st = traceState(p, t, 1)
+    expect([st[laneAt(pos, 'do1')], st[laneAt(pos, 'do2')]]).toEqual(['fully open', 'fully open'])
+    expect(postIssues(p, t)).toEqual([])
+    const h2 = itemsOfKind(p, 'hazard').find((h) => h.title.startsWith('Doors open when the train is moving'))!
+    const motion = itemsOfKind(p, 'variable').find((v) => v.title === 'Train motion')!.id
+    const r = reach(p, { [motion]: 'moving', [laneAt(pos, 'do1')]: 'fully closed' }, h2.when!)
+    console.log(r.found, r.path.map((e) => p.items[e.on]?.title).join(' > '))
+    expect(r.found).toBe(true)
   })
   it('vtt: people, objects, environment; beliefs in the traffic and mission control system', () => {
     const p = formalizeTrainVtt('pub-vtt-am', publishedExampleProject('pub-vtt-am'))
