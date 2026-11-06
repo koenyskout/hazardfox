@@ -479,7 +479,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     case 'const': {
       if (ty.t === 'enum') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option value="" disabled hidden>value…</option>{ty.states.map((s) => <option key={s}>{s}</option>)}</Select>
       if (ty.t === 'bool') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option>true</option><option>false</option></Select>
-      if (ty.t === 'num' && !x.unit) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
+      if (ty.t === 'num' && !isTime(x.unit ?? null)) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
       return <TextInput value={x.v} onChange={(v) => here({ ...x, v })} placeholder={ty.t === 'num' ? 'number' : 'value'} />
     }
     case 'name': return choose(x.name, 'name\0' + x.name)
