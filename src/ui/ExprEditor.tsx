@@ -176,6 +176,7 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
   const base = x.k === 'and' || x.k === 'or' ? path : null
   const pathOf = (i: number) => (base ? [...path, i] : path)
   const add = (m: Expr) => setMembers([...members, m])
+  const put = (m: Expr) => (x.k === 'hole' ? edit(path, m) : add(m))
   // a lone quantifier owns the add bar (inside it): one bar, not one inside and one outside
   const sole = members.length === 1 && members[0].k === 'quant'
   // one plain condition needs no group chrome: only a way to add another
@@ -190,15 +191,24 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
       <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '') + (lone ? ' lone' : '')}>
         {x.k === 'hole' && <Row env={env} x={x} path={path} onRemove={() => {}} />}
         {members.map((m, i) => <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} />)}
-        {lone && <div className="rule-add"><button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button></div>}
-        {!sole && !lone && <div className="rule-add">
-          {x.k !== 'hole' && <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
-          <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => add({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
-          <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => add({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
-          <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>
-          <button title="If a condition holds, one thing must hold, otherwise another" onClick={() => add({ k: 'ite', c: HOLE, a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if</button>
-          <button title="Holds when the condition does not" onClick={() => add({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
-          <button title="About instances of an entity with several instances: some / every / no instance" onClick={() => add(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
+        {!sole && <div className="rule-add">
+          {x.k === 'hole'
+            ? <>
+                <button title="All of these conditions must hold" onClick={() => edit(path, { k: 'and', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> all of</button>
+                <button title="At least one of these conditions must hold" onClick={() => edit(path, { k: 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> any of</button>
+              </>
+            : lone
+              ? <>
+                  <button title="Add a second condition that must also hold" onClick={() => add(HOLE)}><Icon name="plus" size={12} /> and</button>
+                  <button title="Add an alternative: at least one must hold" onClick={() => edit(path, { k: 'or', of: [...members, HOLE] })}><Icon name="plus" size={12} /> or</button>
+                </>
+              : <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
+          <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
+          <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
+          {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
+          <button title="If a condition holds, one thing must hold, otherwise another" onClick={() => put({ k: 'ite', c: HOLE, a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if</button>
+          <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
+          <button title="About instances of an entity with several instances: some / every / no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
         </div>}
       </div>
     </>
