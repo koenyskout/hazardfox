@@ -337,7 +337,8 @@ export type Lane = string & { readonly __lane: true }
 /** `values` sets lanes at this step (unset ones keep their previous value). */
 export interface TraceStep { t: string; note: string; values: Record<Lane, string>; events: TraceEvent[] }
 /** A finite run σ of the system (world, signals, beliefs, internal state) that exhibits the scenario. */
-export interface Trace { lanes: Lane[]; steps: TraceStep[] }
+/** `instances`: entity id → instance names the trace declares up front (closed world for `all`/`none`); names in the lanes count too. */
+export interface Trace { lanes: Lane[]; steps: TraceStep[]; instances?: Record<string, string[]> }
 
 interface ScenarioBase extends Base<'scenario'> {
   kind: 'scenario'

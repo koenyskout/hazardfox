@@ -1,6 +1,6 @@
 import { sameInstance, beliefsAbout, feedbackInto, partsOf, signalsOf, worldOf } from './formal'
 import { variableName } from './labels'
-import { evalExpr, holds as holdsExpr, type Env, type Expr } from './lang'
+import { evalExpr, holds as holdsExpr, walk, type Env, type Expr } from './lang'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from './atoms'
 import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf, resolveArgs } from './operations'
 import { mention, ucaOf } from './refs'
@@ -54,8 +54,8 @@ export function holds(v: Variable, c: Comparison, value: string | undefined): bo
 
 /** Reads trace values; `lanes` lists the lanes with a value (variable lanes "<variable>@t1" per instance). */
 /** Timing at one trace step: seconds since an event last occurred (null when step times are not numeric or it never did), the step before and the step time. */
-export interface Clock { since(on: Id): number | null; /** value at the previous step */ prev(id: Id): string | undefined; back(): Getter | null; now: number | null }
-export type Getter = ((id: Id) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock }
+export interface Clock { since(on: Id): number | null; /** value at the previous step */ prev(id: Id): string | undefined; back(): Getter | null; now: number | null; /** instances the trace declares per entity */ declared?: Record<string, string[]> }
+export type Getter = ((id: Id) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock; declared?: Record<string, string[]> }
 
 /** The clock at step i: needs numeric step times ("5", "200 ms"; `parseTime`) from step 0 to i. */
 export function clockAt(p: Project, t: Trace, i: number): Clock {
@@ -64,6 +64,7 @@ export function clockAt(p: Project, t: Trace, i: number): Clock {
   const states: Record<number, Record<Id, string>> = {}
   const st = (k: number) => (states[k] ??= traceState(p, t, k))
   return {
+    declared: t.instances,
     prev: (id) => (i > 0 ? st(i - 1)[id] : undefined),
     back: () => (i > 0 ? getter(st(i - 1), clockAt(p, t, i - 1)) : null),
     now: ok ? times[i]! : null,
@@ -74,11 +75,12 @@ export function clockAt(p: Project, t: Trace, i: number): Clock {
     },
   }
 }
-export const getter = (state: Record<Id, string>, clock?: Clock): Getter => Object.assign((id: Id) => state[id], { clock, lanes: () => laneKeys(state).filter((k) => state[k] !== '') })
+export const getter = (state: Record<Id, string>, clock?: Clock, declared?: Record<string, string[]>): Getter => Object.assign((id: Id) => state[id], { clock, declared: declared ?? clock?.declared, lanes: () => laneKeys(state).filter((k) => state[k] !== '') })
 
-/** The instances of an entity a trace talks about: those named in its domain lanes, or the one undistinguished instance ('') when there are none. */
+/** The instances of an entity a trace talks about: those it declares (`Trace.instances`) and those named in its domain lanes, or the one undistinguished instance ('') when there are none. */
 function universe(p: Project, get: Getter, entity: Id): string[] {
   const out = new Set<string>()
+  for (const [en, names] of Object.entries(get.declared ?? {})) if (sameInstance(p, en as Id<'entity'>, entity as Id<'entity'>)) names.forEach((n) => n && out.add(n))
   for (const l of get.lanes?.() ?? []) {
     const { id, names } = laneParts(l)
     const v = p.items[id]
@@ -180,7 +182,7 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
   const raw: Record<Id, string> = {}
   const sch = schedule(p, t)
   for (const [k, s] of t.steps.slice(0, i + 1).entries()) {
-    for (const { e, phase } of sch[k]) { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st)), (l) => st[l], phase).assigned) }
+    for (const { e, phase } of sch[k]) { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st[l], phase).assigned) }
     Object.assign(raw, s.values)
   }
   return settle(p, raw)
@@ -197,15 +199,15 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args?: Record<string, string> }[] = []
     for (const e of s.events) {
       const o = e.what === 'occurs' ? operationOf(p, e.on) : null
-      if (o && preHolds(p, e, envOf(p, getter(settle(p, raw)))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
+      if (o && preHolds(p, e, envOf(p, getter(settle(p, raw), undefined, t.instances))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
     }
     for (const { e, phase } of sch[i]) {
       const o = operationOf(p, e.on)
       if (!o || !(phase === 'post' ? o.post : o.interrupt).length) continue
       const st = settle(p, raw)
-      const r = applyPost(p, e, envOf(p, getter(st)), (l) => st[l], phase)
+      const r = applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st[l], phase)
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
-      ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st))) })
+      ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st, undefined, t.instances))) })
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: ${phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold` })
       Object.assign(choices, r.choices)
     }
@@ -465,6 +467,15 @@ export function draftTrace(p: Project, s: Scenario): Trace {
 }
 
 /** Changes in a trace that no operation explains: a world variable (not computed) takes a new value at a step where no occurring operation's postcondition covers its instance. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */
+/** Entities that a `none`/`all` in the conditions a trace evaluates (the UCA's context, preconditions of operations that occur) ranges over, although the trace names no instance of them at any step: the quantifier is vacuous. */
+export function emptyUniverses(p: Project, t: Trace, conds: (Expr | null)[]): Id<'entity'>[] {
+  const ents = new Set<Id<'entity'>>()
+  for (const c of conds) if (c) walk(c, (x) => { if (x.k === 'quant' && x.q !== 'some' && p.items[x.entity]?.kind === 'entity') ents.add(x.entity) })
+  if (!ents.size || !t.steps.length) return []
+  const gets = t.steps.map((_, i) => getter(traceState(p, t, i), undefined, t.instances))
+  return [...ents].filter((en) => gets.every((g) => !universe(p, g, en).length))
+}
+
 export function unexplained(p: Project, t: Trace): { step: number; lane: string }[] {
   const out: { step: number; lane: string }[] = []
   if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
@@ -477,7 +488,7 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
     for (const { e, phase } of sch[i]) {
       const o = operationOf(p, e.on)
       if (!o) continue
-      const st = settle(p, raw), env = envOf(p, getter(st))
+      const st = settle(p, raw), env = envOf(p, getter(st, undefined, t.instances))
       Object.assign(raw, applyPost(p, e, env, (l) => st[l], phase).assigned)
       ops.push({ o, args: resolveArgs(p, o, e.args, env) })
       const k = active.findIndex((x) => x.e === e)
@@ -485,7 +496,7 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
     }
     for (const e of s.events) {
       const o = e.what === 'occurs' ? operationOf(p, e.on) : null
-      if (o?.duration && !sch[i].some((y) => y.e === e)) active.push({ e, o, args: resolveArgs(p, o, e.args, envOf(p, getter(settle(p, raw)))) })
+      if (o?.duration && !sch[i].some((y) => y.e === e)) active.push({ e, o, args: resolveArgs(p, o, e.args, envOf(p, getter(settle(p, raw), undefined, t.instances))) })
     }
     ops.push(...active.filter((x) => !ops.some((y) => y.o === x.o)))
     for (const [lane, v] of Object.entries(s.values)) {

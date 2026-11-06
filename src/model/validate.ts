@@ -1,10 +1,10 @@
 import { computeLabels } from './labels'
 import { effectiveLosses } from './derived'
 import { argError } from './params'
-import { mentions, refsOf, scenarioTarget } from './refs'
+import { mentions, refsOf, scenarioTarget, ucaOf } from './refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, updates } from './formal'
-import { postDiags, preDiags, ucaImpossible, viaError } from './operations'
-import { diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness } from './traces'
+import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from './operations'
+import { diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from './traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from './tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from './types'
 import { guideApplies } from './uca'
@@ -68,6 +68,7 @@ export const RULES = {
   'uca-impossible': { title: 'UCA context contradicts the operation\'s precondition', why: 'The UCA says the action is provided in a context, but the operation the control action carries out is not possible there (its precondition says so). Either the UCA cannot happen as written, or the precondition is stricter than the real system (a precondition says when the operation is possible, not when it is safe).', fix: 'Check the context and the precondition: weaken the precondition if the action can in fact be provided there, or reconsider the UCA.' },
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit, such as 3 s or 200 ms; it decides when the postcondition applies in a trace with numeric step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
+  'trace-no-instances': { title: 'Quantifier over instances the trace does not name', why: 'A condition such as "no door is open" or "all doors are closed" ranges over every instance, so with no instance named in the trace it can neither be shown nor refuted.', fix: 'Name the instances in the trace (set a value on an instance lane such as Position@d1) or declare them with the trace\'s instances.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (source: environment for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
   'trace-post': { title: 'Trace disagrees with an operation\'s postcondition', why: 'When an operation occurs, its postcondition says what it changes: variables of its instances that no row assigns stay unchanged, and constraint rows must hold afterwards.', fix: 'Remove the conflicting value from the trace, or add a row to the operation (or `UNCHANGED x`) if the change is intended.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
@@ -227,6 +228,10 @@ export function validate(p: Project): Issue[] {
       if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [c[0]])
       const pi = postIssues(p, s.trace)[0]
       if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
+      const ucaT = ucaOf(s) ? p.items[ucaOf(s)!] : null
+      const conds = [ucaT?.kind === 'uca' ? ucaT.when : null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
+      const eu = emptyUniverses(p, s.trace, conds)[0]
+      if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const un = unexplained(p, s.trace)[0]
       if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane as Lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane as Lane).id])
       const sv = symbolViolations(p, s.trace)[0]

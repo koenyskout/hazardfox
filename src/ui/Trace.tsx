@@ -81,6 +81,17 @@ export function TraceEditor({ s }: { s: Scenario }) {
   }) : []
   const manyVars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' && isMany(p, v))
   const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, { ...t, lanes: [...new Set([...t.lanes, laneAt(id!, n)])] }) }
+  const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
+  const declare = (id: Id | null) => {
+    const en = id ? p.items[id] : null
+    if (en?.kind !== 'entity') return
+    const n = prompt(`Instances of ${en.title} in this trace (comma separated, e.g. d1, d2)`, (t.instances?.[en.id] ?? []).join(', '))
+    if (n === null) return
+    const names = n.split(',').map((x) => x.trim()).filter(Boolean)
+    const { [en.id]: _, ...rest } = t.instances ?? {}
+    const instances = names.length ? { ...rest, [en.id]: names } : rest
+    save(s, Object.keys(instances).length ? { ...t, instances } : (({ instances: _i, ...r }) => r)(t))
+  }
   const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
@@ -136,6 +147,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
           {instPick.map(({ k, label }) => <option key={k} value={k}>{label}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
+        {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so quantifiers (all / none) range over them">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, { ...t, lanes: [...t.lanes, asLane(e.target.value)] })}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k} value={k}>{renderText(labels, laneText(k)!)}</option>)}</Select>}
         {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to a state where the hazard's condition holds, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
           <option value="">Find a way to a hazard…</option>

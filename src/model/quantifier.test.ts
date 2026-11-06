@@ -7,7 +7,7 @@ import { addSignal, beliefsAbout, signalsOf } from './formal'
 import { say } from './say'
 import { varsOf } from './atoms'
 import { deserialize, serialize } from './serialize'
-import { whenHolds, diagnose, draftTrace, getter, mismatches } from './traces'
+import { whenHolds, diagnose, draftTrace, emptyUniverses, getter, mismatches } from './traces'
 import { generateUcaText } from './uca'
 import { computeLabels } from './labels'
 import { validate } from './validate'
@@ -180,5 +180,23 @@ describe('variable mentions in free-text conditions', () => {
     const rt = deserialize(serialize(s.p))
     expect(varsOf(null)).toEqual([])
     expect(say(rt, (rt.items[hz] as unknown as { when: never }).when)).toContain(mention(s.speed))
+  })
+})
+
+describe('closed-world instances of a trace', () => {
+  it('declared instances count, and a quantifier over none is reported', () => {
+    const s = setup()
+    s.p = updateItem(s.p, s.train, { many: true })
+    const w = none('t1', s.train, zero(s.speed, 't1'))
+    const step = (values: Record<string, string>) => ({ t: '0', note: '', values, events: [] })
+    expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [w])).toEqual([s.train])
+    expect(emptyUniverses(s.p, { lanes: [], steps: [step({ [`${s.speed}@a`]: '3' })] }, [w])).toEqual([])
+    expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], instances: { [s.train]: ['a'] } }, [w])).toEqual([])
+    expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [some('t1', s.train, zero(s.speed, 't1'))])).toEqual([])
+    // a declared instance without a value: still undecided, not true
+    const get = getter({}, undefined, { [s.train]: ['a'] })
+    expect(whenHolds(s.p, w, get)).toBeNull()
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter({ [`${s.speed}@a`]: '5' }, undefined, { [s.train]: ['a', 'b'] }))).toBeNull()
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }, undefined, { [s.train]: ['a', 'b'] }))).toBe(true)
   })
 })
