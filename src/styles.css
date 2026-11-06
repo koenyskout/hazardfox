@@ -740,3 +740,5 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .ite-box { padding-left: 12px; } .ite-box .ite-line > .cond-word { min-width: 38px; }
 .conds > .ite-box { margin-left: 5px; } .ite-box { padding-left: 15px; }
 .conds > .ite-box:before { left: -30px; } .conds > .ite-box:after { left: -24px; width: 20px; }
+.conds > .ite-box { padding: 6px 8px 6px 12px; }
+.conds.g-all > .ite-box, .conds.g-any > .ite-box { padding: 6px 8px 6px 12px; }
