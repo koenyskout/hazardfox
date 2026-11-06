@@ -33,6 +33,9 @@ describe.each(cases)('operations of %s', (_id, base, formalize) => {
   it('raise no operation findings in validation', () => {
     expect(validate(p).filter((i) => /op-|operation/i.test(`${i.rule ?? ''} ${i.message}`) && i.severity !== 'info').map((i) => i.message)).toEqual([])
   })
+  it('have well-typed expressions everywhere', () => {
+    expect(validate(p).filter((i) => /expr-type|refinement/.test(i.rule ?? '') && i.severity !== 'info').map((i) => i.message)).toEqual([])
+  })
   it.skipIf(/crew|bscu|autohold|htv/.test(_id))('is idempotent', () => { expect(serialize(formalize(p))).toBe(serialize(p)) })
 })
 
@@ -58,5 +61,15 @@ describe('operations run on traces', () => {
     const a = run(p, { [force + '@w1']: '0', [force + '@w2']: '0' }, [['Apply brakes', { force: '60' }]])
     expect(a.issues).toEqual([])
     expect([a.end[force + '@w1'], a.end[force + '@w2']]).toEqual(['60', '60'])
+  })
+  it('auto-hold: pressure increments add up, the rest timer follows the event', () => {
+    const p = formalizeAutoholdHtv('hb-autohold', handbookExampleProject('hb-autohold'))
+    const [hold, pr, wheel, rest] = ['Brake hold', 'Brake pressure', 'Wheel speed', 'Time at rest'].map((t) => v(p, t))
+    const a = run(p, { [hold]: 'holding', [pr]: '2' }, [['Add pressure', { step: '3' }], ['Add pressure', { step: '1' }]])
+    expect(a.issues).toEqual([])
+    expect(a.end[pr]).toBe('6')
+    const b = run(p, { [wheel]: '5', [rest]: '0' }, [['Vehicle comes to rest']])
+    expect(b.issues).toEqual([])
+    expect(b.end[wheel]).toBe('0')
   })
 })

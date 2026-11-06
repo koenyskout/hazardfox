@@ -158,6 +158,9 @@ function vtt(p0: Project): Project {
   op('Object clears the way', tp, is(inWay, 'true', 'thing'), [eq(primed(inWay, 'thing'), val('false'))], 'environment')
   op('Extraordinary conditions begin', [], is(cnd, 'normal'), [eq(primed(cnd), val('extraordinary'))], 'environment')
   op('Extraordinary conditions end', [], is(cnd, 'extraordinary'), [eq(primed(cnd), val('normal'))], 'environment')
+  // The movement itself: one operation with several effects, each a choice (what the AM does on the path is not decided by the command alone).
+  const opMove = op('Move', [], is(motion, 'moving'), [oneOf(primed(motion), 'moving', 'stationary'), oneOf(primed(loc), 'inside operating area', 'outside operating area'), oneOf(primed(prog), 'on the path to a route point', 'at a route point')])
+  if (move && !move.operation) set(b, move.id, { operation: opMove })
   const drive = named(itemsOfKind(b.p, 'ca'), 'Drive command to route point')
   if (drive && !drive.operation) set(b, drive.id, { operation: opDrive })
 

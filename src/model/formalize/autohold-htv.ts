@@ -3,7 +3,7 @@ import { relEnds, typeSpec } from '../create'
 import { itemsOfKind } from '../tree'
 import { createItem, defineRangeType, updateItem } from '../ops'
 import { varsOf } from '../atoms'
-import { and, cmp as cmpE, eq as eqE, gt, is, isNot, num, param, primed, some, val, variable, type CmpOp, type Expr } from '../lang'
+import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable, type CmpOp, type Expr } from '../lang'
 import type { Id, Kind, Patch, Project } from '../types'
 
 /**
@@ -140,10 +140,13 @@ function autohold(p: Project): Project {
     add('operation', { title, pre, post, source, params } as never)
   const opHold = op('Hold', is(brakeHold, 'released'), [eqE(primed(brakeHold), val('holding'))])
   const opRelease = op('Release', is(brakeHold, 'holding'), [eqE(primed(brakeHold), val('released')), eqE(primed(pressure), num(0))])
-  const opPressure = op('Add pressure', is(brakeHold, 'holding'), [eqE(primed(pressure), param('to'))], 'controller',
-    [{ name: 'to', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }])
-  op('Vehicle comes to rest', gt(variable(wheelSpeed), num(0)), [eqE(primed(wheelSpeed), num(0)), eqE(primed(timeAtRest), num(0))], 'environment')
-  op('Vehicle starts to slip', is(slipping, 'false'), [eqE(primed(slipping), val('true')), eqE(primed(slipTime), num(0))], 'environment')
+  const opPressure = op('Add pressure', is(brakeHold, 'holding'), [eqE(primed(pressure), addE(variable(pressure), param('step')))], 'controller',
+    [{ name: 'step', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }])
+  const opRest = op('Vehicle comes to rest', gt(variable(wheelSpeed), num(0)), [eqE(primed(wheelSpeed), num(0))], 'environment')
+  const opSlip = op('Vehicle starts to slip', is(slipping, 'false'), [eqE(primed(slipping), val('true'))], 'environment')
+  // timers are derived from the events (needs numeric step times), not assigned by every operation
+  set(timeAtRest, { computed: ite(is(motion, 'stopped'), since(opRest), num(0)) })
+  set(slipTime, { computed: ite(is(slipping, 'true'), since(opSlip), num(0)) })
   op('Driver applies accelerator', is(accel, 'released'), [eqE(primed(accel), val('applied'))], 'environment')
   op('Driver releases accelerator', is(accel, 'applied'), [eqE(primed(accel), val('released'))], 'environment')
   op('Driver applies brake pedal', is(brakePedal, 'released'), [eqE(primed(brakePedal), val('applied'))], 'environment')
@@ -218,9 +221,11 @@ function htv(p: Project): Project {
   const op = (title: string, pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => add('operation', { title, pre, post, source } as never)
   const opAbort = op('Abort', isNot(mode, 'abort'), [eqE(primed(mode), val('abort'))])
   const opCapture = op('Capture', is(mode, 'free drift'), [eqE(primed(captured.pred), val('true'))])
-  const opDrift = op('Free drift', is(mode, 'hold'), [eqE(primed(mode), val('free drift')), eqE(primed(timeDrift), num(0))])
+  const opDrift = op('Free drift', is(mode, 'hold'), [eqE(primed(mode), val('free drift'))])
   op('Release capture', is(captured.pred, 'true'), [eqE(primed(captured.pred), val('false'))])
-  op('HTV stops', is(mode, 'approach'), [eqE(primed(mode), val('hold')), eqE(primed(timeHold), num(0))], 'environment')
+  const opStops = op('HTV stops', is(mode, 'approach'), [eqE(primed(mode), val('hold'))], 'environment')
+  set(timeHold, { computed: ite(is(mode, 'hold'), since(opStops), num(0)) })
+  set(timeDrift, { computed: ite(is(mode, 'free drift'), since(opDrift), num(0)) })
   op('HTV retreats', is(mode, 'abort'), [eqE(primed(mode), val('retreat'))], 'environment')
   op('Emergency arises', is(emergency, 'false'), [eqE(primed(emergency), val('true'))], 'environment')
 
