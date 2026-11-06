@@ -1,4 +1,4 @@
-import { and, every, is, none, some } from './lang'
+import { and, eq, every, is, none, primed, some, val } from './lang'
 import { relEnds } from './create'
 import { projectBuilder } from './build'
 import { predicateOf } from './formal'
@@ -27,8 +27,8 @@ export function crossingExampleProject(): Project {
   const vNear = predicateOf(b.project, rel)!.id
   const vGate = add('variable', { title: 'Gate position', parent: gate, states: ['open', 'closed'] })
 
-  const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], effects: [{ variable: vGate, state: 'closed', on: 'gate' }] })
-  const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], effects: [{ variable: vGate, state: 'open', on: 'gate' }] })
+  const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], post: [eq(primed(vGate), val('closed'))] })
+  const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], post: [eq(primed(vGate), val('open'))] })
 
   const ctrl = add('node', { title: 'Gate controller', role: 'controller' })
   const gateNode = add('node', { title: 'Crossing gate', role: 'process', entities: [gate, crossing] })

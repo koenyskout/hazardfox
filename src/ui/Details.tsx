@@ -1,19 +1,19 @@
 import { ControllerEditorButton } from './VariableMap'
 import { Select } from './Select'
 import { WhenView } from './WhenView'
-import { ConditionEditor } from './ExprEditor'
+import { ConditionEditor, TextEdit } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
-import { HOLE, type Expr } from '../model/lang'
+import { HOLE, eq, primed, printExpr, renameName, usesNames, type Expr } from '../model/lang'
 import { renderText, variableName, defaultReading, readingValid, readRel, endName } from '../model/labels'
 import { affectable, attributesOf, generalisations, isA, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
 import { guideApplies } from '../model/uca'
-import { effectText, inheritedOperations, opSignature, operationsOf, paramText } from '../model/operations'
+import { inheritedOperations, opCtx, postDiags, opSignature, operationsOf, paramText } from '../model/operations'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
-import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
+import { manyEndsOf, describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
-import { type TypeSpec, type Effect, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf } from '../model/types'
+import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
 import { updateItem, setScenarioType } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
@@ -21,7 +21,7 @@ import { ApplyStruct, EnumTypeDialog, RangeTypeDialog, SymbolicPicker, SymbolicT
 import { generateUcaText } from '../model/uca'
 import { refineUca } from '../model/refinement'
 import { itemsOfKind, isLeaf } from '../model/tree'
-import { incoming } from '../model/refs'
+import { incoming, mention } from '../model/refs'
 import { useStore } from '../model/store'
 import { askText } from './dialogs'
 import { addItemInDialog, commit, toggled, useIds, useLabels, useProject } from './hooks'
@@ -34,7 +34,7 @@ import { createPortal } from 'react-dom'
 import { ChoicePicker, Picker } from './Picker'
 import { ReviewItem } from './Review'
 import { SubjectPicker } from './Subject'
-import { Field, ItemHover, Ref, RefList, RichText, SingleRef, Tags, TextInput, VIEW_OF } from './Fields'
+import { Field, Ref, RefList, RichText, SingleRef, Tags, TextInput, VIEW_OF } from './Fields'
 import type { View } from '../model/store'
 
 /** Kinds that may be selected in a view although they belong to another one. */
@@ -205,7 +205,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
             <OpParamsSummary p={p} it={it} set={set} />
           </Field>
           <Field single label="Effects" hint="World variables that get a given value after the operation. In a trace they change when the operation (or a control action that carries it out) occurs. Optional.">
-            <EffectsSummary p={p} it={it} set={set} />
+            <PostSummary p={p} it={it} set={set} />
           </Field>
           <Field label="Realized by"><div className="reflist">{of('ca').filter((c) => c.operation === it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!of('ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
         </>
@@ -350,7 +350,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
                 <option value="">— none —</option>
                 {of('operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
               </Select>
-              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).effects.length > 0 && <div className="muted">Effects: {(p.items[it.operation] as ItemOf<'operation'>).effects.map((ef) => renderText(labels, effectText(ef))).join('; ')}</div>}
+              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).post.length > 0 && <div className="muted">Post: {(p.items[it.operation] as ItemOf<'operation'>).post.map((r) => renderText(labels, printExpr(r, mention))).join('; ')}</div>}
             </Field>
           )}
           {it.kind === 'ca' && (
@@ -850,9 +850,9 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
           const setData = (patch: Partial<Param>) => upd(i, { data: { ...x.data!, ...patch } })
           return (
             <ParamRow key={i}
-              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), effects: it.effects.map((ef) => (ef.on === x.name ? { ...ef, on: undefined } : ef.from === x.name ? { ...ef, from: undefined, state: '' } : ef)) })}
+              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post })}
               cells={[
-                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), effects: it.effects.map((ef) => ({ ...ef, ...(ef.on === x.name ? { on: name } : {}), ...(ef.from === x.name ? { from: name } : {}) })) }) }} />,
+                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
               ]} />
@@ -864,32 +864,38 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
   )
 }
 
-/** Effects of an operation as lines, edited in a dialog. */
-function EffectsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; set: Set }) {
+/** Postcondition of an operation: one row per variable (`x' = …`, TLA+ style: x the old value, x' the new one; later rows may read earlier new values), edited in a dialog. Variables of the parameters' instances that no row assigns stay unchanged. */
+function PostSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; set: Set }) {
   const labels = useLabels()
   const vars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')
-  const upd = (i: number, patch: Partial<Effect>) => set({ effects: it.effects.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+  const ctx = opCtx(p, it)
+  const diags = postDiags(p, it)
+  const move = (i: number, d: number) => { const r = [...it.post]; const [x] = r.splice(i, 1); r.splice(i + d, 0, x); set({ post: r }) }
+  const add = (v: Variable) => {
+    const at = manyEndsOf(p, v).map((e) => it.params.find((q) => q.entity && !q.data && q.name && isA(p, q.entity as Id<'entity'>, e.entity))?.name ?? '')
+    set({ post: [...it.post, eq(primed(v.id, ...at.filter(Boolean)), HOLE)] })
+  }
   return (
-    <EditPopup title={`Effects of ${it.title || 'operation'}`} lines={it.effects.filter((e) => e.variable && e.state).map((e) => renderText(labels, effectText(e)))} empty="No effects" button="Edit effects…">
+    <EditPopup title={`Postcondition of ${it.title || 'operation'}`} lines={it.post.map((r) => renderText(labels, printExpr(r, mention)))} empty="No postcondition" button="Edit postcondition…">
       <div className="params">
-        {it.effects.map((ef, i) => {
-          const v = p.items[ef.variable] as Variable | undefined, values = v?.kind === 'variable' ? valuesOf(v) : null
-          return (
-            <div key={i} className="cond cond-ev">
-              <SubjectPicker choices={() => vars.map((x) => ({ key: x.id, variable: x, text: `${variableName(p, x)} ${labels[x.id]}`, pick: () => { const par = it.params.filter((q) => q.entity && x.parent && isA(p, q.entity, x.parent)); upd(i, { variable: x.id, state: '', on: par.length === 1 ? par[0].name : undefined }) } }))}>
-                {v ? <ItemHover id={v.id}><span className={'chip k-' + v.kind}><ChipLabel it={v} label={labels[v.id]} /></span></ItemHover> : <span className="muted">variable…</span>}
-              </SubjectPicker>
-              {it.params.some((q) => q.entity && v?.parent && isA(p, q.entity, v.parent)) && <Select value={ef.on ?? ''} onChange={(e) => upd(i, { on: e.target.value || undefined })}><option value="">of any instance</option>{it.params.filter((q) => q.entity && v?.parent && isA(p, q.entity, v.parent)).map((q) => <option key={q.name} value={q.name}>of {q.name}</option>)}</Select>}
-              <span className="cond-word">becomes</span>
-              {it.params.some((q) => q.data) && <Select value={ef.from ?? ''} onChange={(e) => upd(i, { from: e.target.value || undefined, state: '' })}><option value="">a fixed value</option>{it.params.filter((q) => q.data).map((q) => <option key={q.name} value={q.name}>the value of {q.name}</option>)}</Select>}
-              {ef.from ? null : values ? <Select value={ef.state} onChange={(e) => upd(i, { state: e.target.value })}><option value="" disabled hidden>value…</option>{values.map((s) => <option key={s}>{s}</option>)}</Select>
-                : <input className="time-amount" type={v?.kind === 'variable' && v.type === 'symbolic' ? 'text' : 'number'} placeholder={v?.kind === 'variable' && v.type === 'symbolic' ? 'symbol…' : 'value…'} value={ef.state} onChange={(e) => upd(i, { state: e.target.value })} />}
-              {!ef.from && v?.kind === 'variable' && v.type === 'range' && v.unit && <span className="muted">{v.unit}</span>}
-              <button className="x" title="Remove" onClick={() => set({ effects: it.effects.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
-            </div>
-          )
-        })}
-        <div className="rule-add"><button onClick={() => set({ effects: [...it.effects, { variable: '', state: '' }] })}><Icon name="plus" size={12} /> effect</button></div>
+        <div className="muted">One row per variable: <code>x' = value</code> sets the new value; a name without ' is the old value. Rows run in order, so a later row may read an earlier new value. Unassigned variables of the parameters' instances stay unchanged; <code>UNCHANGED x</code>, <code>if … then … else …</code> and constraints like <code>x' ≤ 10</code> work too.</div>
+        {it.post.map((row, i) => (
+          <div key={i} className="post-row">
+            <TextEdit e={row} ctx={ctx} onChange={(x) => set({ post: it.post.map((r, j) => (j === i ? x : r)) })} />
+            <span className="post-btns">
+              <button className="x" title="Up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+              <button className="x" title="Down" disabled={i === it.post.length - 1} onClick={() => move(i, 1)}>↓</button>
+              <button className="x" title="Remove" onClick={() => set({ post: it.post.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
+            </span>
+            {diags.filter((d) => d.row === i && d.level === 'error').map((d, k) => <div key={k} className="expr-err">{d.msg}</div>)}
+          </div>
+        ))}
+        <div className="rule-add">
+          <SubjectPicker choices={() => vars.map((x) => ({ key: x.id, variable: x, text: `${variableName(p, x)} ${labels[x.id]}`, pick: () => add(x) }))}>
+            <span className="btn-like"><Icon name="plus" size={12} /> assign a variable</span>
+          </SubjectPicker>
+          <button onClick={() => set({ post: [...it.post, HOLE] })}><Icon name="plus" size={12} /> row</button>
+        </div>
       </div>
     </EditPopup>
   )

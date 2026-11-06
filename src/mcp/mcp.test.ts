@@ -81,7 +81,7 @@ describe('mcp tools', () => {
     ;({ p } = run(p, 'create_items', { items: [
       { kind: 'entity', fields: { title: 'Train', many: true }, alias: 't' },
       { kind: 'variable', fields: { title: 'Speed', parent: '$t', type: 'range', min: 0, max: 100 }, alias: 'sp' },
-      { kind: 'operation', fields: { title: 'Brake', params: [{ name: 'train', entity: '$t' }], effects: [{ variable: '$sp', state: '0', on: 'train' }] }, alias: 'op' },
+      { kind: 'operation', fields: { title: 'Brake', params: [{ name: 'train', entity: '$t' }], post: ["@[V-1]@train' = 0"] }, alias: 'op' },
       { kind: 'node', fields: { title: 'Ctrl' }, alias: 'c' },
       { kind: 'node', fields: { title: 'Brakes' }, alias: 'b' },
       { kind: 'ca', fields: { title: 'Brake', from: '$c', to: '$b', operation: '$op' }, alias: 'ca' },
@@ -93,7 +93,7 @@ describe('mcp tools', () => {
     expect(run(p, 'get_item', { ref: 'CA-1' }).r.operation).toBe('OP-1')
     const op = run(p, 'get_item', { ref: 'OP-1' }).r
     expect(op.params).toEqual([{ name: 'train', entity: 'E-1' }])
-    expect(op.effects).toEqual([{ variable: 'V-1', state: '0', on: 'train' }])
+    expect(op.post).toEqual(["@[V-1]@train' = 0"])
     const u = run(p, 'get_item', { ref: 'UCA-1' }).r
     expect(u.when).toContain('all x in @[E-1]')
     const sc = Object.values(p.items).find((i) => i.kind === 'scenario')!

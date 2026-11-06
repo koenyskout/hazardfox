@@ -16,12 +16,13 @@ function varText(p: Project, e: Extract<Expr, { k: 'var' }>, bare = true): strin
   const par = p.items[v.parent ?? '']
   if (par?.kind === 'relationship' && !v.title.trim() && bare) return readRel(par, par.ends.map((x, i) => at[i] || endName(p, x)))
   const names = at.filter(Boolean)
-  return shortName(p, v) + (names.length ? ' of ' + names.join(' and ') : '')
+  return (e.next ? 'new ' : '') + shortName(p, v) + (names.length ? ' of ' + names.join(' and ') : '')
 }
 function operand(p: Project, e: Expr): string {
   switch (e.k) {
     case 'const': return e.unit ? `${e.v} ${e.unit}` : e.v
     case 'var': return varText(p, e, false)
+    case 'ite': return `${say(p, e.c, false)}: ${operand(p, e.a)}, otherwise ${operand(p, e.b)}`
     case 'name': return e.name
     case 'param': return e.name
     case 'event': return mention(e.id)
@@ -44,6 +45,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'text': return e.text.trim()
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
     case 'var': return varText(p, e)
+    case 'ite': return operand(p, e)
     case 'between': return `${operand(p, e.e)} is between ${operand(p, e.lo)} and ${operand(p, e.hi)}${unitOf(p, e.e)}`
     case 'in': return `${operand(p, e.e)} is one of {${e.set.map((x) => operand(p, x)).join(', ')}}`
     case 'cmp': {

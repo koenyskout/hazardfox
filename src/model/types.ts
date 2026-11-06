@@ -129,17 +129,16 @@ export interface Entity extends Base<'entity', Id<'entity'>> {
   /** Manual layout nudge in the domain diagram, relative offset applied on top of the auto layout */
   nudge: Offset | null
 }
-/** Something that can happen in the domain (e.g. lower the gate, a train enters the crossing). Free-standing, with typed parameters and effects on any world variables. A control action may realize it, and traces apply its effects when it occurs. */
+/** Something that can happen in the domain (e.g. lower the gate, a train enters the crossing). Free-standing, with typed parameters and a postcondition on world variables. A control action may realize it, and traces apply its postcondition when it occurs. */
 export interface Operation extends Base<'operation'> {
   kind: 'operation'
   /** What it acts on: named parameters typed by an entity or relationship (e.g. `gate: Gate`); an event on the operation names an instance per parameter. */
   params: OpParam[]
-  effects: Effect[]
+  /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
+  post: Expr[]
 }
 /** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). */
 export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec }
-/** After the operation, world variable `variable` has value `state`; `on` names the parameter whose instance the variable belongs to (else it is global). */
-export interface Effect { variable: Id<'variable'>; state: string; on?: string; /** name of a value parameter whose argument becomes the value (instead of `state`) */ from?: string }
 /** One end of a relationship: the entity, the role it plays (empty: the entity's title) and its cardinality. */
 export interface RelEnd { entity: Id<'entity'>; role: string; card: string }
 /** A relationship R(end1, end2, …) between entities; whether it holds over time is its predicate, a boolean world variable it owns (see `predicateOf`). */

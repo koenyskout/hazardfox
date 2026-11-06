@@ -2,7 +2,7 @@ import { StructViewToggle, useStructView } from './structView'
 import { structOf } from '../model/types'
 import type { ItemOf } from '../model/types'
 import { useState } from 'react'
-import { effectText, operationsOf } from '../model/operations'
+import { postText, operationsOf } from '../model/operations'
 import { paramSummary } from '../model/params'
 import { clusterStructs, isPredicate, structPath } from '../model/formal'
 import { effectiveLosses } from '../model/derived'
@@ -10,7 +10,7 @@ import { describeStates } from '../model/variables'
 import { say } from '../model/say'
 import { byLabel, renderText } from '../model/labels'
 import { updateItem, updateMeta } from '../model/ops'
-import { scenarioTarget } from '../model/refs'
+import { mention, scenarioTarget } from '../model/refs'
 import { itemsOfKind } from '../model/tree'
 import { generateUcaText, guideApplies } from '../model/uca'
 import { GUIDE_WORD_LABELS, GUIDE_WORDS, KINDS, KIND_PLURALS, type GuideWord } from '../model/types'
@@ -123,7 +123,7 @@ export function Domain() {
       {tab === 'types' && <TypesPage />}
       {tab === 'operation' && (
         <FlatTable kind="operation" titleEditable
-          columns={[{ head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }, { head: 'Effects', cell: (o) => o.kind === 'operation' ? <span className="muted">{o.effects.filter((e) => e.variable && e.state).map((e) => renderText(labels, effectText(e))).join('; ')}</span> : null }]}
+          columns={[{ head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }, { head: 'Postcondition', cell: (o) => o.kind === 'operation' ? <span className="muted">{renderText(labels, postText(o, mention))}</span> : null }]}
           items={itemsOfKind(p, 'operation')} />
       )}
       {tab === 'relationship' && (

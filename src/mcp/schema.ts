@@ -60,7 +60,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity)}[]'
     if (f === 'reading') info.type = 'string: how the relationship reads, with the ends as {1}, {2}, … (default "{1} <title> {2}"), e.g. "{1} is approaching {2}"'
     if (f === 'ends') info.type = '{entity: ref (entity), role?: string (name of this end, default the entity title), card?: string (1, 0..1, *, 1..*)}[] (at least two ends; a relationship is a predicate over its ends, e.g. [{entity: Train, card: "*"}, {entity: Crossing, card: "1"}] with title "approaches"; required)'
-    if (f === 'effects') info.type = '{variable: ref (world variable), state: string, on?: string (name of the parameter whose instance the variable belongs to), from?: string (name of a value parameter whose argument becomes the value)}[] (what the operation changes)'
+    if (f === 'post') info.type = 'string[]: postcondition rows in order, TLA+ style: "@[V-1]\' = closed" assigns the new value (a name without \' is the old value; later rows may read earlier new values), "UNCHANGED @[V-2]", "if c then a else b", constraints like "@[V-3]\' <= 10"; parameters are instance names or $value; variables of the parameters\' instances that no row assigns stay unchanged'
     if (f === 'args') info.type = '{param: string (name of a parameter of the UCA\'s control action), op?: =, ≠, in, not in (set), < ≤ > ≥ between (range), state, to?, set?}[] (conditions on the control action\'s parameters, e.g. {param: "dose", op: ">", state: "5"})'
     if (f === 'when') info.type = `${WHEN}, or null`
     if (f === 'rules') info.type = `{state: string (a value of this variable), when: ${WHEN} over lower-level world variables}[] (refinement of a world variable: the first rule whose condition holds gives its value, else otherwise)`
@@ -216,13 +216,9 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           checkKind(entity, 'entity')
           return { entity, role: isStr(x.role) ? x.role.trim() : '', card: isStr(x.card) && x.card ? x.card : '1' }
         })
-      } else if (f === 'effects') {
-        if (!Array.isArray(v)) throw new Error('expected an array')
-        out[f] = v.map((x: Rec) => {
-          const variable = r.resolve(x?.variable)
-          checkKind(variable, 'variable')
-          return { variable, state: x.state === undefined ? '' : String(x.state), ...(isStr(x.on) && x.on ? { on: x.on } : {}), ...(isStr(x.from) && x.from ? { from: x.from } : {}) }
-        })
+      } else if (f === 'post') {
+        if (!Array.isArray(v) || v.some((x) => !isStr(x) || !x.trim())) throw new Error('expected an array of row strings, e.g. ["@[V-1]\' = closed"]')
+        out[f] = v.map((x) => parseExpr(r.p, r.internalText(x as string)))
       } else if (f === 'params') {
         if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !(VARIABLE_TYPES as readonly string[]).includes(x.type as string))) throw new Error(`expected [{name, type}] with type among ${VARIABLE_TYPES.join(', ')}`)
         if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')
@@ -296,7 +292,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     else if (f === 'when') out[f] = whenView(v as Expr)
     else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '' }))
     else if (f === 'ends' && it.kind === 'relationship') out[f] = it.ends.map((x) => ({ entity: r.label(x.entity), ...(x.role ? { role: x.role } : {}), card: x.card }))
-    else if (f === 'effects' && it.kind === 'operation') out[f] = it.effects.map((x) => ({ ...x, variable: r.label(x.variable) }))
+    else if (f === 'post' && it.kind === 'operation') out[f] = it.post.map((x) => r.externalText(printExpr(x)))
     else if (f === 'rules') out[f] = (v as Rule[]).map((x) => ({ ...x, when: whenView(x.when) }))
     else if (f === 'trace') {
       const t = v as Trace

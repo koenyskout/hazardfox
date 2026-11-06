@@ -3,18 +3,19 @@ import { projectBuilder } from './build'
 import { deserialize, serialize } from './serialize'
 import { clockAt, traceState } from './traces'
 import { deleteItems } from './ops'
-import { operationOfCa, operationsOf } from './operations'
+import { operationOfCa, operationsOf, postDiags } from './operations'
+import { eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
 import type { Trace } from './types'
 import { laneOf } from './variables'
 import { typeSpec } from './create'
 
 function setup() {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
+  const e = b.add('entity', { title: 'Pump', many: true })
   const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
   const n = b.add('node', { title: 'Nurse', role: 'controller' })
   const pr = b.add('node', { title: 'Patient', role: 'process' })
-  const op = b.add('operation', { title: 'Stop', params: [{ name: 'pump', entity: e }], effects: [{ variable: v, state: 'off', on: 'pump' }] })
+  const op = b.add('operation', { title: 'Stop', params: [{ name: 'pump', entity: e }], post: [eq(primed(v, 'pump'), val('off'))] })
   const ca = b.add('ca', { from: n, to: pr, title: 'Stop pump', operation: op })
   const u = b.add('uca', { ca, guide: 'not-provided' })
   const s = b.add('scenario', { scenarioType: 'uca', uca: u, cause: 'control-algorithm' })
@@ -44,7 +45,7 @@ describe('operations', () => {
     const b = projectBuilder()
     const e = b.add('entity', { title: 'Pump' })
     const v = b.add('variable', { layer: 'domain', parent: e, title: 'rate', type: 'range', min: 0, max: 10 })
-    const op = b.add('operation', { title: 'Set rate', params: [{ name: 'r', entity: '', data: typeSpec({ type: 'range', states: [], min: 0, max: 10, unit: 'ml/h' }) }], effects: [{ variable: v, state: '', from: 'r' }] })
+    const op = b.add('operation', { title: 'Set rate', params: [{ name: 'r', entity: '', data: typeSpec({ type: 'range', states: [], min: 0, max: 10, unit: 'ml/h' }) }], post: [eq(primed(v), param('r'))] })
     const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: {}, events: [{ on: op, what: 'occurs', args: { r: '7' } }] }] }
     expect(traceState(b.project, t, 0)[v]).toBe('7')
   })
@@ -66,6 +67,67 @@ describe('operations', () => {
   it('lose the parameter and its effects when the entity is deleted, and are unlinked from control actions', () => {
     const { b, e, op, ca } = setup()
     expect(deleteItems(b.project, [op]).items[ca]).toMatchObject({ operation: null })
-    expect(deleteItems(b.project, [e]).items[op]).toMatchObject({ params: [], effects: [] })
+    expect(deleteItems(b.project, [e]).items[op]).toMatchObject({ params: [], post: [] })
   })
 })
+
+describe('postconditions', () => {
+  function pump() {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump', many: true })
+    const level = b.add('variable', { layer: 'domain', parent: e, title: 'level', type: 'range', min: 0, max: 10 })
+    const mode = b.add('variable', { layer: 'domain', parent: e, title: 'mode', type: 'enum', states: ['idle', 'run', 'full'] })
+    const other = b.add('entity', { title: 'Tank' })
+    const temp = b.add('variable', { layer: 'domain', parent: other, title: 'temp', type: 'range', min: 0, max: 100 })
+    return { b, e, level, mode, temp }
+  }
+  const run = (b: ReturnType<typeof pump>['b'], op: string, values: Record<string, string>, args?: Record<string, string>): Record<string, string> =>
+    traceState(b.project, { lanes: [], steps: [{ t: '0', note: '', values, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op as never, what: 'occurs', args }] }] }, 1)
+  it('later rows read earlier new values; conditionals read the old state', () => {
+    const { b, e, level, mode } = pump()
+    const op = b.add('operation', { title: 'Fill', params: [{ name: 'p', entity: e }], post: [
+      eq(primed(level, 'p'), ite(le(variable(level, 'p'), num(8)), add(variable(level, 'p'), num(2)), variable(level, 'p'))),
+      eq(primed(mode, 'p'), ite(eq(primed(level, 'p'), num(10)), val('full'), val('run'))),
+    ] })
+    expect(postDiags(b.project, b.project.items[op] as never)).toEqual([])
+    const st = run(b, op, { [level + '@p1']: '8', [mode + '@p1']: 'idle' }, { p: 'p1' })
+    expect(st[level + '@p1']).toBe('10')
+    expect(st[mode + '@p1']).toBe('full')
+  })
+  it('leave other instances and entities alone, and unassigned footprint variables unchanged', () => {
+    const { b, e, level, mode, temp } = pump()
+    const op = b.add('operation', { title: 'Run', params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), val('run'))] })
+    const st = run(b, op, { [level + '@p1']: '3', [level + '@p2']: '4', [mode + '@p2']: 'idle', [temp]: '20' }, { p: 'p1' })
+    expect(st[mode + '@p1']).toBe('run')
+    expect(st[level + '@p1']).toBe('3')
+    expect(st[mode + '@p2']).toBe('idle')
+    expect(st[temp]).toBe('20')
+  })
+  it('an unknown guard gives an unknown value; an empty post says nothing', () => {
+    const { b, e, level, mode } = pump()
+    const op = b.add('operation', { title: 'Run', params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), ite(le(variable(level, 'p'), num(8)), val('run'), val('idle')))] })
+    expect(run(b, op, {}, { p: 'p1' })[mode + '@p1']).toBe('')
+    const none = b.add('operation', { title: 'Nothing', params: [{ name: 'p', entity: e }], post: [] })
+    expect(run(b, none, { [mode + '@p1']: 'idle' }, { p: 'p1' })[mode + '@p1']).toBe('idle')
+  })
+  it('flags a primed variable read before its assignment, primes outside posts, and double assignment', () => {
+    const { b, e, level, mode } = pump()
+    const op = b.add('operation', { title: 'Bad', params: [{ name: 'p', entity: e }], post: [
+      eq(primed(mode, 'p'), ite(eq(primed(level, 'p'), num(10)), val('full'), val('run'))),
+      eq(primed(level, 'p'), num(1)),
+      eq(primed(level, 'p'), num(2)),
+    ] })
+    const msgs = postDiags(b.project, b.project.items[op] as never).map((d) => d.msg)
+    expect(msgs.some((m) => m.includes('before'))).toBe(true)
+    expect(msgs).toContain('assigned twice')
+  })
+  it('print and parse x\', if and UNCHANGED', () => {
+    const { b, e, level, mode } = pump()
+    const rows = [eq(primed(level, 'p'), ite(le(variable(level, 'p'), num(8)), num(1), num(2))), eq(primed(mode, 'p'), variable(mode, 'p'))]
+    for (const r of rows) expect(parseExpr(b.project, printExpr(r))).toEqual(r)
+    expect(printExpr(rows[1])).toMatch(/^UNCHANGED /)
+    expect(parseExpr(b.project, formatExpr(rows[0]))).toEqual(rows[0])
+    void e
+  })
+})
+

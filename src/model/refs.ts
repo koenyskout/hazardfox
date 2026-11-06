@@ -1,6 +1,6 @@
 import type { Lane } from './types'
 import { laneEntries, laneKeys, laneLike, laneOf, laneParts, laneText, textLane } from './variables'
-import { dropRef, mapRefs, refsOf as exprRefs } from './lang'
+import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from './lang'
 import { rulesOf } from './types'
 import type { Expr } from './lang'
 import type { Id, Item, ItemOf, Kind, Project, Scenario, Trace } from './types'
@@ -78,7 +78,8 @@ export function refsOf(it: Item): Id[] {
   for (const f of listRefs(it.kind)) out.push(...getList(it, f))
   if ((it.kind === 'uca' || it.kind === 'hazard') && it.when) out.push(...exprRefs(it.when))
   if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
-  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.effects.map((e) => e.variable).filter(Boolean))
+  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean))
+  if (it.kind === 'operation') for (const r of it.post) out.push(...exprRefs(r))
   if (it.kind === 'variable') for (const r of rulesOf(it)) out.push(...exprRefs(r.when))
   if (it.kind === 'scenario') out.push(...traceRefs(it.trace))
   for (const f of textFields(it.kind)) out.push(...mentions(getField(it, f) as string))
@@ -118,7 +119,7 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
   if (it.kind === 'operation') {
     const gone = it.params.filter((x) => x.entity === from && !to).map((x) => x.name)
     it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
-    it.effects = it.effects.flatMap((e) => (e.variable === from ? (to ? [{ ...e, variable: to }] : []) : e.on && gone.includes(e.on) ? [] : [e]))
+    it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
   }
   if (it.kind === 'variable' && it.layer === 'domain') it.rules = rulesOf(it).flatMap((r) => { const w = reref(r.when, from, to); return w ? [{ ...r, when: w }] : [] })
   if (it.kind === 'scenario' && traceRefs(it.trace).includes(from)) {

@@ -2,7 +2,7 @@ import { sameInstance, beliefsAbout, feedbackInto, partsOf, signalsOf, worldOf }
 import { variableName } from './labels'
 import { holds as holdsExpr, type Env, type Expr } from './lang'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from './atoms'
-import { appliedEffects, isOccurrence } from './operations'
+import { applyPost, inFootprint, isOccurrence, operationOf } from './operations'
 import { mention, ucaOf } from './refs'
 import { itemsOfKind } from './tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, isSetOp, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from './variables'
@@ -123,7 +123,7 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
   // effects of operations that occurred (directly or through a control action) apply before the values set at the same step
   const raw: Record<Id, string> = {}
   for (const s of t.steps.slice(0, i + 1)) {
-    for (const e of s.events) if (e.what === 'occurs') for (const ef of appliedEffects(p, e)) raw[ef.key] = ef.state
+    for (const e of s.events) if (e.what === 'occurs') { const g = getter(raw); Object.assign(raw, applyPost(p, e, envOf(p, g), (l) => raw[l]).assigned) }
     Object.assign(raw, s.values)
   }
   const out = { ...raw }
@@ -147,6 +147,31 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
     const x = derive(b.about, belief, undefined)
     if (x !== undefined) out[b.id] = x
   }
+  return out
+}
+
+/** Where a trace disagrees with the postcondition of an operation that occurred: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
+export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string }[] {
+  const out: ReturnType<typeof postIssues> = []
+  const raw: Record<string, string> = {}
+  t.steps.forEach((s, i) => {
+    const assigned: Record<string, string> = {}
+    const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args?: Record<string, string> }[] = []
+    for (const e of s.events) {
+      if (e.what !== 'occurs') continue
+      const o = operationOf(p, e.on)
+      if (!o?.post.length) continue
+      const r = applyPost(p, e, envOf(p, getter(raw)), (l) => raw[l])
+      Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
+      ops.push({ o, args: e.args })
+      for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: postcondition row ${k + 1} does not hold` })
+    }
+    for (const [lane, v] of Object.entries(s.values)) {
+      const o = ops.find((x) => !(lane in assigned) && inFootprint(p, x.o, x.args, lane))
+      if (o && raw[lane] !== undefined && raw[lane] !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[laneParts(lane as Lane).id]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
+    }
+    Object.assign(raw, s.values)
+  })
   return out
 }
 
