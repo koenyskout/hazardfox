@@ -178,17 +178,20 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
   const add = (m: Expr) => setMembers([...members, m])
   // a lone quantifier owns the add bar (inside it): one bar, not one inside and one outside
   const sole = members.length === 1 && members[0].k === 'quant'
+  // one plain condition needs no group chrome: only a way to add another
+  const lone = !!top && members.length === 1 && x.k !== 'hole' && !sole
   return (
     <>
       <div className="rule-head">
         {head}
-        {top && members.length < 2 ? (sole ? null : <span className="wv-tag">all of</span>) : <Select className={'tagsel ' + kind} value={kind} onChange={(ev) => edit(path, { k: ev.target.value === 'any' ? 'or' : 'and', of: members })}><option value="all">All of</option><option value="any">Any of</option></Select>}
+        {top && members.length < 2 ? (sole || lone || x.k === 'hole' ? null : <span className="wv-tag">all of</span>) : <Select className={'tagsel ' + kind} value={kind} onChange={(ev) => edit(path, { k: ev.target.value === 'any' ? 'or' : 'and', of: members })}><option value="all">All of</option><option value="any">Any of</option></Select>}
         {onRemove && <button className="x" title="Remove group" onClick={onRemove}><Icon name="x" size={12} /></button>}
       </div>
-      <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '')}>
+      <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '') + (lone ? ' lone' : '')}>
         {x.k === 'hole' && <Row env={env} x={x} path={path} onRemove={() => {}} />}
         {members.map((m, i) => <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} />)}
-        {!sole && <div className="rule-add">
+        {lone && <div className="rule-add"><button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button></div>}
+        {!sole && !lone && <div className="rule-add">
           {x.k !== 'hole' && <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
           <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => add({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
           <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => add({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>

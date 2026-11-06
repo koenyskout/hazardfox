@@ -726,3 +726,5 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .post-n, .post-editor .post-row > .x { margin-top: 6px; }
 .post-editor .ite-cond > .cond { grid-template-columns: minmax(0, 2fr) 124px minmax(0, 1fr) 24px; }
 .post-editor .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }
+.rule .conds.lone { border-left: 0; padding-left: 0; margin-left: 0; }
+.conds.lone > .cond:before, .conds.lone > .cond:after, .conds.lone > .rule-add:before { display: none; }
