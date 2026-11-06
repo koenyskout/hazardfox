@@ -1,6 +1,6 @@
 import { projectBuilder } from './build'
 import { relEnds, typeSpec } from './create'
-import { and, eq, gt, ite, is, isNot, num, param, primed, val, variable, type Expr } from './lang'
+import { and, eq, gt, ite, is, isNot, num, param, primed, val, variable } from './lang'
 import { mention } from './refs'
 import { laneOf, laneParts } from './variables'
 import { draftTrace } from './traces'
@@ -30,20 +30,20 @@ export function exampleProject(): Project {
   const vRun = add('variable', { title: 'Infusion state', parent: pump, states: ['running', 'stopped', 'paused'] })
   const vAlarm = add('variable', { title: 'Alarm', parent: pump, states: ['none', 'active'] })
   const vOcc = add('variable', { title: 'Line occlusion', parent: pump, states: ['clear', 'occluded'], definition: 'The line downstream of the pump is blocked (kink, closed clamp, clot), so the drug does not reach the patient.' })
-  const vFlow = add('variable', { title: 'Flow', parent: patient, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Actual rate at which the drug enters the patient.' })
+  const vFlow = add('variable', { title: 'Flow', parent: patient, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Actual rate at which the drug enters the patient: the commanded rate while the pump runs and the line is clear, else nothing.' })
 
   const vRx = add('variable', { title: 'Prescribed rate', parent: patient, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Rate prescribed for the patient.' })
   const vSrc = add('variable', { title: 'Therapy change source', parent: pump, states: ['authorised', 'unauthorised'], definition: 'Who issued the last therapy change: an authenticated, authorised user or anyone else.' })
   const vCmd = add('variable', { title: 'Commanded rate', parent: pump, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Rate the motor is programmed to deliver.' })
-  // Operations. A row without a prime is a precondition (checked on the old state; only what makes the operation possible, not what makes it safe), `x' = e` rows the postcondition. The pump and the patient it infuses are two parameters because an operation cannot follow the relationship.
+  b.set(vFlow, { computed: ite(and(is(vRun, 'running'), is(vOcc, 'clear')), variable(vCmd), num(0)) })
+  // Operations. A row without a prime is a precondition (checked on the old state; only what makes the operation possible, not what makes it safe), `x' = e` rows the postcondition. The pump and the patient it infuses are two parameters because an operation cannot follow the relationship. Flow is a defined value of the patient, so no operation repeats it.
   const pp = [{ name: 'pump', entity: pump }, { name: 'patient', entity: patient }]
   const rateParam = { name: 'rate', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: 500, unit: 'ml/h' }) }
-  const delivering = (run: Expr) => and(run, is(vOcc, 'clear'))
-  add('operation', { title: 'Start infusion', params: pp, pre: isNot(vRun, 'running'), post: [eq(primed(vRun), val('running')), eq(primed(vFlow), ite(is(vOcc, 'clear'), variable(vCmd), num(0)))] })
-  add('operation', { title: 'Stop infusion', params: pp, post: [eq(primed(vRun), val('stopped')), eq(primed(vFlow), num(0))] })
-  add('operation', { title: 'Set rate', params: [...pp, rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vFlow), ite(delivering(is(vRun, 'running')), param('rate'), num(0)))] })
-  add('operation', { title: 'Line becomes occluded', params: pp, pre: is(vOcc, 'clear'), post: [eq(primed(vOcc), val('occluded')), eq(primed(vFlow), num(0))] })
-  add('operation', { title: 'Line is cleared', params: pp, pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear')), eq(primed(vFlow), ite(is(vRun, 'running'), variable(vCmd), num(0)))] })
+  add('operation', { title: 'Start infusion', params: pp, pre: isNot(vRun, 'running'), post: [eq(primed(vRun), val('running'))] })
+  add('operation', { title: 'Stop infusion', params: pp, post: [eq(primed(vRun), val('stopped'))] })
+  add('operation', { title: 'Set rate', params: [...pp, rateParam], post: [eq(primed(vCmd), param('rate'))] })
+  add('operation', { title: 'Line becomes occluded', params: pp, pre: is(vOcc, 'clear'), post: [eq(primed(vOcc), val('occluded'))] })
+  add('operation', { title: 'Line is cleared', params: pp, pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear'))] })
   add('operation', { title: 'Raise occlusion alarm', params: [pp[0]], post: [eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
   b.set(h11, { variables: [vFlow, vRx], when: and(gt(variable(vFlow), variable(vRx))) })
   b.set(h12, { variables: [vFlow, vOcc], when: and(is(vRun, 'running'), is(vOcc, 'occluded')) })

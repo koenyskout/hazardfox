@@ -1,7 +1,7 @@
 import type { Lane } from './types'
 import { laneEntries, laneKeys, laneLike, laneOf, laneParts, laneText, textLane } from './variables'
 import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from './lang'
-import { rulesOf } from './types'
+import { rulesOf, computedOf } from './types'
 import type { Expr } from './lang'
 import type { Id, Item, ItemOf, Kind, Project, Scenario, Trace } from './types'
 
@@ -82,6 +82,7 @@ export function refsOf(it: Item): Id[] {
   if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
   if (it.kind === 'operation') for (const r of it.post) out.push(...exprRefs(r))
   if (it.kind === 'variable') for (const r of rulesOf(it)) out.push(...exprRefs(r.when))
+  if (it.kind === 'variable' && computedOf(it)) out.push(...exprRefs(computedOf(it)!))
   if (it.kind === 'scenario') out.push(...traceRefs(it.trace))
   for (const f of textFields(it.kind)) out.push(...mentions(getField(it, f) as string))
   return out
@@ -124,6 +125,7 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
     it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
   }
   if (it.kind === 'variable' && it.layer === 'domain') it.rules = rulesOf(it).flatMap((r) => { const w = reref(r.when, from, to); return w ? [{ ...r, when: w }] : [] })
+  if (it.kind === 'variable' && it.layer === 'domain' && it.computed) it.computed = reref(it.computed, from, to)
   if (it.kind === 'scenario' && traceRefs(it.trace).includes(from)) {
     const t = it.trace
     // lanes of single instances ("<variable>@t1") follow their variable

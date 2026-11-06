@@ -4,8 +4,9 @@ import { createItem } from './ops'
 import { variableName } from './labels'
 import { mentions } from './refs'
 import { itemsOfKind } from './tree'
-import { aboutOf, structOf, rulesOf } from './types'
+import { aboutOf, structOf, rulesOf, computedOf } from './types'
 import { isWorld } from './types'
+import type { Expr } from './lang'
 import type { Feedback, Id, Project, Rule, Variable, VariableLayer, WorldVariable } from './types'
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
@@ -51,7 +52,7 @@ export const isPredicate = (p: Project, v: Variable) => p.items[v.parent ?? '']?
 
 /** Variables a refined world variable is defined from (refinement ρ: its rules, and @-mentions in its definition). */
 export const refines = (p: Project, v: Variable): Id<'variable'>[] =>
-  [...new Set([...rulesOf(v).flatMap((r) => varsOf(r.when)), ...mentions(v.definition)])].filter((id) => id !== v.id && p.items[id]?.kind === 'variable')
+  [...new Set([...rulesOf(v).flatMap((r) => varsOf(r.when)), ...(computedOf(v) ? varsOf(computedOf(v)!) : []), ...mentions(v.definition)])].filter((id) => id !== v.id && p.items[id]?.kind === 'variable')
 
 /** All lower-level variables v is refined into, transitively (includes v itself only on a cycle). */
 export function partsOf(p: Project, v: Id<'variable'>): Id<'variable'>[] {
@@ -118,9 +119,9 @@ export const setLayer = (p: Project, id: Id, layer: VariableLayer, parent: Id | 
   produce(p, (d) => {
     const v = d.items[id]
     if (v?.kind !== 'variable') return
-    const { about: _a, rules: _r, otherwise: _o, struct: _s, ...rest } = v as Variable & { about?: Id | null; rules?: Rule[]; otherwise?: string; struct?: WorldVariable['struct'] }
+    const { about: _a, rules: _r, otherwise: _o, computed: _c, struct: _s, ...rest } = v as Variable & { about?: Id | null; rules?: Rule[]; otherwise?: string; computed?: Expr | null; struct?: WorldVariable['struct'] }
     const base = { ...rest, parent }
-    d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '' } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
+    d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '', computed: null } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
   })
 
 /** The groups a struct-generated variable sits under: the instance name, then the nested struct fields (`motion.position.x` → motion, position). */

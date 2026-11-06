@@ -87,7 +87,7 @@ export function inFootprint(p: Project, o: Op, args: Record<string, string> | un
 export const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(o.params.filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
 
 /** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
-const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
+export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
 
 /** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Later rows read earlier new values; constraint rows are not applied. */
 export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: string) => string | undefined): { assigned: Record<string, string>; failed: number[] } {

@@ -37,7 +37,7 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
   entity: () => ({ nudge: null, relation: 'specialisation', many: false }),
   operation: () => ({ params: [], pre: null, post: [] }),
   relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', nudge: null }),
-  variable: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '' }),
+  variable: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
   node: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }),
   ca: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuator: '', notApplicable: [], bend: null, labelShift: null }),
   feedback: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }),
@@ -51,7 +51,7 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
 /** Keep only the fields that belong to a variable's layer: rules / otherwise / struct on world variables, `about` on signals and beliefs. */
 function layerFields(v: Record<string, unknown>) {
   const layer = v.layer
-  if (layer !== 'domain') { delete v.rules; delete v.otherwise; delete v.struct }
+  if (layer !== 'domain') { delete v.rules; delete v.otherwise; delete v.computed; delete v.struct }
   if (layer === 'signal' || layer === 'belief') v.about ??= null
   else delete v.about
 }

@@ -177,6 +177,8 @@ export interface WorldVariable extends VariableBase {
   struct?: { id: string; type: string; name: string; path: string }
   rules: Rule[]
   otherwise: string
+  /** Defined value: an expression over other world variables (old values) that gives this variable's value in every state, like a spreadsheet cell (`Flow = if running then Rate else 0`). null = set directly in traces / by operations. */
+  computed: Expr | null
 }
 /** An observed signal o (of a feedback) or a belief x̂ (of a controller): `about` is the world variable it observes / stands for (designation δ). */
 export interface SignalVariable extends VariableBase { layer: 'signal'; about: Id<'variable'> | null }
@@ -189,6 +191,7 @@ export const isWorld = (v: Variable): v is WorldVariable => v.layer === 'domain'
 export const aboutOf = (v: Variable): Id<'variable'> | null => ('about' in v ? v.about : null)
 /** A world variable's refinement rules, `otherwise` value and struct instance; empty on other layers. */
 export const rulesOf = (v: Variable): Rule[] => (isWorld(v) ? v.rules : [])
+export const computedOf = (v: Variable): Expr | null => (isWorld(v) ? v.computed : null)
 export const otherwiseOf = (v: Variable): string => (isWorld(v) ? v.otherwise : '')
 export const structOf = (v: Variable) => (isWorld(v) ? v.struct : undefined)
 /** A reusable numeric type: bounds and unit shared by every variable that uses it. */

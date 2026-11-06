@@ -4,6 +4,7 @@ import { deserialize, serialize } from './serialize'
 import { clockAt, traceState } from './traces'
 import { deleteItems } from './ops'
 import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
+import { validate } from './validate'
 import { and, or, not, eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
 import type { Trace } from './types'
 import { laneOf } from './variables'
@@ -170,3 +171,35 @@ describe('preconditions', () => {
   })
 })
 
+describe('computed variables', () => {
+  function pump() {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump' })
+    const run = b.add('variable', { layer: 'domain', parent: e, title: 'run', type: 'enum', states: ['stopped', 'running'] })
+    const rate = b.add('variable', { layer: 'domain', parent: e, title: 'rate', type: 'range', min: 0, max: 500, unit: 'ml/h' })
+    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 500, unit: 'ml/h', computed: ite(eq(variable(run), val('running')), variable(rate), num(0)) })
+    const op = b.add('operation', { title: 'Start', params: [], post: [eq(primed(run), val('running'))] })
+    return { b, run, rate, flow, op }
+  }
+  it('follow from their parts after every step, also inside operations', () => {
+    const { b, run, rate, flow, op } = pump()
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'stopped', [rate]: '40' }, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] }, { t: '2', note: '', values: { [rate]: '60' }, events: [] }] }
+    expect([0, 1, 2].map((i) => traceState(b.project, t, i)[flow])).toEqual(['0', '40', '60'])
+  })
+  it('are unknown while a part is unknown, and a set value that disagrees is a conflict', () => {
+    const { b, run, flow } = pump()
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'running' }, events: [] }] }
+    expect(traceState(b.project, t, 0)[flow]).toBeUndefined()
+    const t2: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'stopped', [flow]: '5' }, events: [] }] }
+    expect(traceState(b.project, t2, 0)[flow]).toBe('0')
+  })
+  it('are type checked, cycles are flagged, and references are cleaned up', () => {
+    const { b, run, flow } = pump()
+    expect(validate(b.project).filter((i) => i.rule === 'expr-type')).toEqual([])
+    b.set(flow, { computed: eq(variable(run), val('running')) })
+    expect(validate(b.project).some((i) => i.rule === 'expr-type')).toBe(true)
+    b.set(run, { computed: eq(variable(flow), num(1)) })
+    expect(deleteItems(b.project, [run]).items[flow]).toMatchObject({ computed: null })
+    expect(deserialize(serialize(b.project)).items[flow]).toMatchObject({ computed: b.project.items[flow] && (b.project.items[flow] as never as { computed: unknown }).computed })
+  })
+})

@@ -6,11 +6,11 @@ import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, u
 import { postDiags, preDiags } from './operations'
 import { diagnose, postIssues, ruleConflicts, symbolViolations, witness } from './traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from './tree'
-import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf } from './types'
+import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from './types'
 import { guideApplies } from './uca'
 import { endName, readingValid } from './labels'
 import { varsOf } from './atoms'
-import { check } from './lang'
+import { check, eq, variable } from './lang'
 import { valuesOf } from './variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
@@ -61,7 +61,7 @@ export const RULES = {
   'refinement-cycle': { title: 'Variable refined into itself', why: 'A variable can be computed from more detailed ones. If one of those is in turn computed from the first, the value can never be determined.', fix: 'Remove the variable from the rules of the variables that are computed from it.' },
   'ca-affects-invalid': { title: 'Control action affects an unrelated variable', why: 'A control action changes world variables, or the internal state and beliefs of the controller it is sent to; other variables are not under its control.', fix: 'Remove the variable, or point the action at the node that owns it.' },
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the computed variable under conditions on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
-  'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules.', fix: 'Clear the value (it is computed) or change the parts.' },
+  'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules or the defined value.', fix: 'Clear the value (it is computed) or change the parts.' },
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
@@ -164,6 +164,13 @@ export function validate(p: Project): Issue[] {
     }
   }
 
+  // a defined value must have the variable's type and use only world variables
+  for (const v of itemsOfKind(p, 'variable')) {
+    const c = computedOf(v)
+    if (!c) continue
+    for (const d of check({ p }, eq(variable(v.id), c))) add(d.level, v, 'expr-type', `${nm(v)}: defined value: ${d.msg}`)
+    for (const id of varsOf(c)) { const w = p.items[id]; if (w?.kind === 'variable' && w.layer !== 'domain') add('warning', v, 'refinement-invalid', `${nm(v)}: defined from ${w.layer} variable ${w.title}`) }
+  }
   // typed check of every condition: hazard states, UCA contexts, refinement rules
   for (const it of [...itemsOfKind(p, 'hazard'), ...ucas, ...itemsOfKind(p, 'variable')])
     for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => r.when) : [it.when]) if (e) for (const d of check({ p }, e)) add(d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
@@ -202,7 +209,7 @@ export function validate(p: Project): Issue[] {
     }
     if (s.trace.steps.length) {
       const c = s.trace.steps.map((_, i) => ruleConflicts(p, s.trace, i)).find((x) => x.length)?.[0]
-      if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules give ${c[2]}`, [c[0]])
+      if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [c[0]])
       const pi = postIssues(p, s.trace)[0]
       if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
       const sv = symbolViolations(p, s.trace)[0]

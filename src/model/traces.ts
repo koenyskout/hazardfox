@@ -1,12 +1,12 @@
 import { sameInstance, beliefsAbout, feedbackInto, partsOf, signalsOf, worldOf } from './formal'
 import { variableName } from './labels'
-import { holds as holdsExpr, type Env, type Expr } from './lang'
+import { evalExpr, holds as holdsExpr, type Env, type Expr } from './lang'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from './atoms'
-import { applyPost, inFootprint, isOccurrence, operationOf, preHolds } from './operations'
+import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf } from './operations'
 import { mention, ucaOf } from './refs'
 import { itemsOfKind } from './tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, isSetOp, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from './variables'
-import { aboutOf, otherwiseOf, rulesOf } from './types'
+import { aboutOf, computedOf, otherwiseOf, rulesOf } from './types'
 import type { Cause, Comparison, ConditionOp, Id, Lane, Project, Scenario, Trace, TraceStep, Uca, Variable } from './types'
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
@@ -89,7 +89,7 @@ function universe(p: Project, get: Getter, entity: Id): string[] {
 type Tri = boolean | null | undefined
 /** Texts of all conditions in words in the project (candidate trace lanes). */
 export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>
-  (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'variable' ? rulesOf(it).flatMap((r) => textLanes(r.when)) : []).map(textLane)))]
+  (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'variable' ? [...rulesOf(it).flatMap((r) => textLanes(r.when)), ...textLanes(computedOf(it))] : []).map(textLane)))]
 
 /** Whether a condition holds (three-valued: null while it depends on an unknown value; undefined for no condition). Quantified names range over the trace's instances. */
 export function whenHolds(p: Project, e: Expr | null, get: Getter): Tri {
@@ -118,28 +118,22 @@ export function ruleValue(p: Project, v: Variable, get: Getter): string | undefi
   return otherwiseOf(v) || undefined
 }
 
-/** State at step i, with refined world variables (and a controller's beliefs about them, from its beliefs about the parts) computed by their rules. */
-export function traceState(p: Project, t: Trace, i: number): Record<Id, string> {
-  // effects of operations that occurred (directly or through a control action) apply before the values set at the same step
-  const raw: Record<Id, string> = {}
-  for (const s of t.steps.slice(0, i + 1)) {
-    for (const e of s.events) if (e.what === 'occurs') { const g = getter(raw); Object.assign(raw, applyPost(p, e, envOf(p, g), (l) => raw[l]).assigned) }
-    Object.assign(raw, s.values)
-  }
+/** Raw values with the computed ones filled in: world variables with a defined value (`computed`) or refinement rules, and a controller's beliefs about refined variables (from its beliefs about the parts). */
+export function settle(p: Project, raw: Record<Id, string>): Record<Id, string> {
   const out = { ...raw }
   const vars = itemsOfKind(p, 'variable')
-  if (!vars.some((v) => rulesOf(v).length)) return out
+  if (!vars.some((v) => rulesOf(v).length || computedOf(v))) return out
   const busy = new Set<Id>()
   const derive = (id: Id, get: (id: Id) => string | undefined, own: string | undefined): string | undefined => {
     const v = p.items[id]
-    if (v?.kind !== 'variable' || !rulesOf(v).length || busy.has(id)) return own
+    if (v?.kind !== 'variable' || !(rulesOf(v).length || computedOf(v)) || busy.has(id)) return own
     busy.add(id)
-    const x = ruleValue(p, v, get)
+    const x = computedOf(v) ? computedValue(p, v, get) : ruleValue(p, v, get)
     busy.delete(id)
     return x ?? own
   }
   const world = (id: Id): string | undefined => derive(id, world, raw[id])
-  for (const v of vars) if (rulesOf(v).length) { const x = world(v.id); if (x !== undefined) out[v.id] = x }
+  for (const v of vars) if (rulesOf(v).length || computedOf(v)) { const x = world(v.id); if (x !== undefined) out[v.id] = x }
   for (const b of vars) {
     if (b.layer !== 'belief' || !b.parent || !b.about) continue
     const ctrl = b.parent
@@ -148,6 +142,24 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
     if (x !== undefined) out[b.id] = x
   }
   return out
+}
+
+/** The value a variable's defined expression gives (undefined while a needed value is unknown). */
+export function computedValue(p: Project, v: Variable, get: (id: Id) => string | undefined): string | undefined {
+  const e = computedOf(v)
+  if (!e) return undefined
+  const x = evalExpr({ p }, e, envOf(p, get), {}, v.type === 'range' ? v.unit.trim() : null)
+  return x === null ? undefined : rawOf(v, x)
+}
+
+/** State at step i: operations that occurred apply their effects before the values set at the same step; computed variables follow from the rest. */
+export function traceState(p: Project, t: Trace, i: number): Record<Id, string> {
+  const raw: Record<Id, string> = {}
+  for (const s of t.steps.slice(0, i + 1)) {
+    for (const e of s.events) if (e.what === 'occurs') { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st)), (l) => st[l]).assigned) }
+    Object.assign(raw, s.values)
+  }
+  return settle(p, raw)
 }
 
 /** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
@@ -161,9 +173,10 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
       if (e.what !== 'occurs') continue
       const o = operationOf(p, e.on)
       if (!o) continue
-      if (preHolds(p, e, envOf(p, getter(raw))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
+      const st = settle(p, raw)
+      if (preHolds(p, e, envOf(p, getter(st))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
       if (!o.post.length) continue
-      const r = applyPost(p, e, envOf(p, getter(raw)), (l) => raw[l])
+      const r = applyPost(p, e, envOf(p, getter(st)), (l) => st[l])
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
       ops.push({ o, args: e.args })
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: postcondition row ${k + 1} does not hold` })

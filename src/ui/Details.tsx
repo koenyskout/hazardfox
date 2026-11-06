@@ -1,7 +1,7 @@
 import { ControllerEditorButton } from './VariableMap'
 import { Select } from './Select'
 import { WhenView } from './WhenView'
-import { ConditionEditor, PostEditor } from './ExprEditor'
+import { ComputedEditor, ConditionEditor, PostEditor } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
 import { HOLE, printExpr, renameName, usesNames, type Expr } from '../model/lang'
@@ -13,7 +13,7 @@ import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } fr
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
-import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf } from '../model/types'
+import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
 import { updateItem, setScenarioType } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
@@ -682,20 +682,30 @@ function RulesSummary({ it, set }: { it: Variable; set: Set }) {
   const p = useProject()
   const labels = useLabels()
   const [open, setOpen] = useState(false)
+  const computed = computedOf(it)
   const lines = rulesOf(it).map((r) => `${r.state || '?'} when ${renderText(labels, say(p, r.when)) || '?'}`)
   return (
     <div className="ctx-summary">
-      {lines.length ? (
+      {computed ? <span>= {renderText(labels, printExpr(computed, mention))}</span> : lines.length ? (
         <ul>
           {lines.map((l, i) => <li key={i}>{i ? 'else ' : ''}{l}</li>)}
           <li>otherwise {otherwiseOf(it) || 'unknown'}</li>
         </ul>
       ) : <span className="muted">Not computed: set directly</span>}
-      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> Edit rules…</button>
+      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> Edit…</button>
       {open && (
-        <Modal title={`Compute ${it.title || 'variable'} from its parts`} onClose={() => setOpen(false)} wide>
-          <p className="muted">Rules are checked in order; the first one whose condition holds decides the value.</p>
-          <RulesEditor it={it} set={set} />
+        <Modal title={`Compute ${it.title || 'variable'} from other variables`} onClose={() => setOpen(false)} wide>
+          {computed
+            ? <>
+                <p className="muted">The value follows from other world variables in every state, also after an operation; operations need not repeat it.</p>
+                <ComputedEditor v={it} e={computed} onChange={(e) => set({ computed: e })} />
+                <div className="rule-add"><button onClick={() => set({ computed: null })}>Use rules instead</button></div>
+              </>
+            : <>
+                <p className="muted">Rules are checked in order; the first one whose condition holds decides the value.</p>
+                <RulesEditor it={it} set={set} />
+                {!rulesOf(it).length && <div className="rule-add"><button onClick={() => set({ computed: HOLE })}><Icon name="plus" size={12} /> defined value (an expression)</button></div>}
+              </>}
           <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
         </Modal>
       )}

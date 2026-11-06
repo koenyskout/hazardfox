@@ -11,7 +11,7 @@ import { manyEndsOf, manyEntity } from '../model/variables'
 import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
-import { ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
+import { ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
@@ -573,6 +573,42 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
         <Cascade className="decl-add" groups={[{ key: 'var', label: 'Set a variable', options: opts((v) => v.id) }, { key: 'o', label: 'Other', options: [{ value: '\0text', text: 'constraint in text', node: <>a constraint in text…</> }] }]} onPick={(v) => { if (v === '\0text') { setTexts((t) => new Set(t).add(rows.length)); onChange([...rows, HOLE]) } else onChange([...rows, assign(v as Id<'variable'>)]) }} display={<><Icon name="plus" size={12} /> row</>} />
       </div>
       {rows.length > 0 && frame.length > 0 && <p className="muted post-frame">All other variables of {frame.map((x, i) => <span key={i}>{i > 0 && ', '}<b>{x.name}</b></span>)} stay unchanged.</p>}
+    </div>
+  )
+}
+
+// ---- defined value of a variable
+
+/** The value a world variable has in every state, as one expression over other world variables: "x = [value]", with if…then…else and a text form. */
+export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null; onChange: (e: Expr | null) => void }) {
+  const p = useProject()
+  const ctx = useMemo<Ctx>(() => ({ p }), [p])
+  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((w) => w.layer === 'domain' && w.id !== v.id), [p, v.id])
+  const [text, setText] = useState(false)
+  const row = eq(variable(v.id as Id<'variable'>), e ?? HOLE)
+  const diags = e ? check(ctx, row).filter((d) => d.level === 'error') : []
+  const set = (x: Expr) => onChange(x.k === 'cmp' ? x.r : null)
+  const env: Env = { p, root: row, ctx, vars, edit: (path, to) => set(path.length ? replaceAt(row, path, to) : to), wrap: () => {}, remove: () => {} }
+  const name = variableName(p, v)
+  return (
+    <div className="rule post-editor">
+      <div className="tx-tabs">
+        <button type="button" className={text ? '' : 'on'} onClick={() => setText(false)}>Value</button>
+        <button type="button" className={text ? 'on' : ''} onClick={() => setText(true)} title="Edit as text">Text</button>
+      </div>
+      <div className="post-row">
+        <div className="post-body">
+          {text
+            ? <TextEdit e={row} ctx={ctx} onChange={set} brief />
+            : <>
+                <span className="cond-word">{name} =</span>
+                <Operand env={env} x={e ?? HOLE} path={[1]} ty={slotType(ctx, row, [1])} />
+                {e && e.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => onChange(ite(HOLE, e, HOLE))}>if…then…else</button>}
+              </>}
+        </div>
+        {e && <button type="button" className="x" title="Remove" onClick={() => onChange(null)}><Icon name="x" size={12} /></button>}
+      </div>
+      {diags.map((d, k) => <div key={k} className="cond-err">{d.msg}</div>)}
     </div>
   )
 }
