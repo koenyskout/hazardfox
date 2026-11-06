@@ -277,6 +277,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
   const labels = useLabels()
   const pick = (v: string) => {
     if (v === '\0words') return edit(path, { k: 'text', text: '' })
+    if (v === '\0true' || v === '\0false') return edit(path, { k: 'const', v: v.slice(1) })
     if (v === '\0all') return edit(path, { k: 'and', of: [HOLE, HOLE] })
     if (v === '\0any') return edit(path, { k: 'or', of: [HOLE, HOLE] })
     if (v === '\0not') return edit(path, { k: 'not', e: HOLE })
@@ -289,6 +290,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
   }
   const groups: CGroup[] = [
     { key: 'var', label: 'Variable', options: varOpts(p, labels, vars, vars, (v) => v.id) },
+    { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
     { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
   return <Cascade className="cond-var" groups={groups} onPick={pick} display={<span className="muted">variable or condition…</span>} />
@@ -324,6 +326,12 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     </div>
   )
   if (x.k === 'cmp' && x.l.k === 'app' && x.l.fn === 'since') return <SinceRow env={env} x={x} path={path} remove={remove} />
+  if (x.k === 'const' && (x.v === 'true' || x.v === 'false')) return (
+    <div className="cond xr">
+      <Select className="cond-op" value={x.v} onChange={(ev) => edit(path, { k: 'const', v: ev.target.value })}><option value="true">true (always holds)</option><option value="false">false (never holds)</option></Select>
+      {remove}
+    </div>
+  )
   const l = x.k === 'cmp' || x.k === 'between' || x.k === 'in' ? (x.k === 'cmp' ? x.l : x.e) : x
   const lpath = [...path, 0]
   const sc = scopeAt(env.ctx, env.root, path)
