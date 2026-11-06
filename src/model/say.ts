@@ -26,7 +26,7 @@ function operand(p: Project, e: Expr): string {
     case 'name': return e.name
     case 'param': return e.name
     case 'event': return mention(e.id)
-    case 'app': return e.args.length === 2 && '+−×'.includes(e.fn) ? `${operand(p, e.args[0])} ${e.fn} ${operand(p, e.args[1])}` : `${e.fn}(${e.args.map((x) => operand(p, x)).join(', ')})`
+    case 'app': return e.args.length === 2 && '+−×÷'.includes(e.fn) ? `${operand(p, e.args[0])} ${e.fn} ${operand(p, e.args[1])}` : `${e.fn}(${e.args.map((x) => operand(p, x)).join(', ')})`
     default: return say(p, e)
   }
 }

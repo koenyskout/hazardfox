@@ -59,9 +59,9 @@ export function tyName(t: Ty): string {
 
 export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
 export type CmpOp = (typeof CMP_OPS)[number]
-export const FNS = ['+', '−', '×', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor'] as const
+export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor'] as const
 export type Fn = (typeof FNS)[number]
-const ARITY: Record<Fn, number> = { '+': 2, '−': 2, '×': 2, min: 2, max: 2, abs: 1, prev: 1, succ: 1, pred: 1, since: 1, heldFor: 1 }
+const ARITY: Record<Fn, number> = { '+': 2, '−': 2, '×': 2, '÷': 2, min: 2, max: 2, abs: 1, prev: 1, succ: 1, pred: 1, since: 1, heldFor: 1 }
 export const QUANTS = ['some', 'all', 'none'] as const
 export type Quant = (typeof QUANTS)[number]
 export type EventId = Id<'ca' | 'feedback' | 'operation'>
@@ -161,6 +161,7 @@ export const app = (fn: Fn, ...args: Expr[]): Expr => ({ k: 'app', fn, args })
 export const add = (l: Expr, r: Expr) => app('+', l, r)
 export const sub = (l: Expr, r: Expr) => app('−', l, r)
 export const mul = (l: Expr, r: Expr) => app('×', l, r)
+export const div = (l: Expr, r: Expr) => app('÷', l, r)
 export const min = (l: Expr, r: Expr) => app('min', l, r)
 export const max = (l: Expr, r: Expr) => app('max', l, r)
 export const abs = (e: Expr) => app('abs', e)
@@ -291,9 +292,9 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
           if (!unitOk(ua, ub)) err(`units differ: ${ua || 'none'} and ${ub || 'none'}`)
           return { t: 'num', unit: ua ?? ub }
         }
-        case '×': {
+        case '×': case '÷': {
           const [ta, tb] = pair(a, b, 0, 1)
-          if (!nums(ta, tb)) err('× needs numbers')
+          if (!nums(ta, tb)) err(`${e.fn} needs numbers`)
           return { t: 'num', unit: null }
         }
         case 'abs': { const t = want(a, 0, { t: 'num', unit: null }); return t.t === 'num' ? t : { t: 'num', unit: null } }
@@ -427,7 +428,7 @@ export function fills(ctx: Ctx, ty: Ty): Candidate[] {
   if (ty.t === 'sym') out.push({ k: 'symbol' })
   if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
   for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
-  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)]]
+  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)]]
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
   return out
 }
@@ -522,7 +523,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
           const n = e.args.map((x) => numeric(ev(x, u)))
           if (n.includes(null)) return null
           const [x, y] = n as number[]
-          return e.fn === '+' ? x + y : e.fn === '−' ? x - y : e.fn === '×' ? x * y : e.fn === 'abs' ? Math.abs(x) : e.fn === 'min' ? Math.min(x, y) : Math.max(x, y)
+          return e.fn === '+' ? x + y : e.fn === '−' ? x - y : e.fn === '×' ? x * y : e.fn === '÷' ? (y === 0 ? null : x / y) : e.fn === 'abs' ? Math.abs(x) : e.fn === 'min' ? Math.min(x, y) : Math.max(x, y)
         }
       }
     }
@@ -605,7 +606,7 @@ function tokens(src: string, names: NameEntry[]): Tok[] {
     if ((m = /^\d+(\.\d+)?/.exec(rest))) { out.push({ ...pos(), t: 'num', v: m[0] }); i += m[0].length; continue }
     if ((m = /^"([^"]*)"/.exec(rest))) { out.push({ ...pos(), t: 'str', v: m[1] }); i += m[0].length; continue }
     if ((m = WORD.exec(rest))) { out.push({ ...pos(), t: 'word', v: m[0] }); i += m[0].length; continue }
-    if ((m = /^(\/\\|\\\/|∧|∨|<=|>=|!=|≠|≤|≥|[=<>+\-−×*(),{}:?@|$'])/.exec(rest))) { out.push({ ...pos(), t: 'op', v: ({ '<=': '≤', '>=': '≥', '!=': '≠', '-': '−', '*': '×', '/\\': '∧', '\\/': '∨' } as Record<string, string>)[m[1]] ?? m[1] }); i += m[0].length; continue }
+    if ((m = /^(\/\\|\\\/|∧|∨|<=|>=|!=|≠|≤|≥|[=<>+\-−×÷*/(),{}:?@|$'])/.exec(rest))) { out.push({ ...pos(), t: 'op', v: ({ '<=': '≤', '>=': '≥', '!=': '≠', '-': '−', '*': '×', '/': '÷', '/\\': '∧', '\\/': '∨' } as Record<string, string>)[m[1]] ?? m[1] }); i += m[0].length; continue }
     throw new Error(`unexpected "${rest[0]}"`)
   }
   return out
@@ -693,7 +694,7 @@ class Parser {
   }
   prod(): Expr {
     let l = this.unary()
-    while (this.isOp('×')) { this.i++; l = { k: 'app', fn: '×', args: [l, this.unary()] } }
+    while (this.isOp('×') || this.isOp('÷')) { const o = this.ts[this.i++].v as '×' | '÷'; l = { k: 'app', fn: o, args: [l, this.unary()] } }
     return l
   }
   unary(): Expr {
@@ -794,7 +795,7 @@ export function formatExpr(e: Expr, name: (id: Id) => string = mention): string 
 
 /** x' = x, written UNCHANGED x. */
 export const isUnchanged = (e: Expr): boolean => e.k === 'cmp' && e.op === '=' && e.l.k === 'var' && !!e.l.next && e.r.k === 'var' && !e.r.next && e.l.id === e.r.id && (e.l.at ?? []).join('|') === (e.r.at ?? []).join('|')
-const PREC: Record<string, number> = { quant: 0, ite: 0, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6 }
+const PREC: Record<string, number> = { quant: 0, ite: 0, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
 const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : `"${e.v}"`)
 /** Text of an expression; `name` writes the item an id refers to (as a reference `@[id]` by default, as a label in the UI). */
@@ -810,7 +811,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'event': return name(e.id)
     case 'hole': return '?'
     case 'app':
-      if (e.fn === '+' || e.fn === '−' || e.fn === '×') {
+      if (e.fn === '+' || e.fn === '−' || e.fn === '×' || e.fn === '÷') {
         const pr = PREC[e.fn]
         s = `${sub(e.args[0], pr)} ${e.fn} ${sub(e.args[1], pr + 1)}`
         return pr < parent ? `(${s})` : s

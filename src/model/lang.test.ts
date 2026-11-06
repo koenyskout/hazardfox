@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf } from './lang'
+import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -92,6 +92,19 @@ describe('typed expression language', () => {
     // no instances seen: the aggregate lane stands in
     expect(holds(c, some('x', s.train, is(s.door, 'open', 'x')), steps([{ v: { [s.door]: 'open' } }], 0))).toBe(true)
     expect(holds(c, inWords('foo'), steps([{ v: { 'text:foo': 'true' } }], 0))).toBe(true)
+  })
+
+  it('divides, with division by zero unknown', () => {
+    const s = setup()
+    const c: Ctx = { p: s.p }
+    const rows = [{ t: 0, v: { [s.speed]: '10', [s.gap]: '4' } }, { t: 1, v: { [s.speed]: '10', [s.gap]: '0' } }]
+    const e = eq(div(variable(s.speed), variable(s.gap)), num(2.5))
+    expect(checkError(c, e)).toBeNull()
+    expect(holds(c, e, steps(rows, 0))).toBe(true)
+    expect(holds(c, e, steps(rows, 1))).toBeNull()
+    expect(parseExpr(s.p, '@[' + s.speed + '] / 2 + 1')).toEqual(add(div(variable(s.speed), num(2)), num(1)))
+    expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+    expect(parseExpr(s.p, '@[' + s.flag + '] /\\ @[' + s.flag + ']')).toMatchObject({ k: 'and' })
   })
 
   it('prints and parses round-trip', () => {

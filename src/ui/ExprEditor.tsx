@@ -17,7 +17,7 @@ type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
 interface Env { /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
 
-const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for' }
+const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for' }
 
 /** A variable as a pill (layer icon, short name); the owner follows when the name does not say it (or other listed variables share the name). */
 function VarPill({ v, vars, owned }: { v: Variable; vars: Variable[]; /** the owner is shown elsewhere (a heading) */ owned?: boolean }) {
@@ -496,7 +496,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       const a = x.args
       return (
         <span className="cond-fn">
-          {a.length === 2 && ['+', '−', '×'].includes(x.fn)
+          {a.length === 2 && ['+', '−', '×', '÷'].includes(x.fn)
             ? <><Operand env={env} x={a[0]} path={[...path, 0]} ty={slotType(env.ctx, env.root, [...path, 0])} />{choose(ARITY_WORD[x.fn], 'fn\0' + x.fn)}<Operand env={env} x={a[1]} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /></>
             : <>{choose(ARITY_WORD[x.fn], 'fn\0' + x.fn)}{a.map((m, i) => <Operand key={i} env={env} x={m} path={[...path, i]} ty={slotType(env.ctx, env.root, [...path, i])} />)}</>}
         </span>

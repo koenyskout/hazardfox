@@ -3,7 +3,7 @@ import { addBelief, addSignal, beliefsAbout } from '../formal'
 import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
 import { typeSpec } from '../create'
-import { and, eq, is, lt, gt, num, or, param, primed, some, val, variable, type Expr } from '../lang'
+import { and, div, eq, is, lt, gt, mul, num, or, param, primed, some, val, variable, type Expr } from '../lang'
 import type { Entity, Hazard, Id, ItemOf, Patch, Project, Uca, Variable } from '../types'
 
 /**
@@ -60,7 +60,9 @@ function aeb(c: Ctx) {
   const speed = k.rng(av, 'Speed', 'm/s')
   const brake = k.rng(av, 'Braking deceleration', 'm/s²', 'Deceleration actually applied by the brakes. 0 when the braking force command is disengaged.')
   const msd = k.rng(av, 'Minimum safe distance (MSD)', 'm', 'Smallest distance to an object at which the AV can still be considered safe (depends on speed, source gives no formula).')
-  const cibd = k.rng(av, 'Collision imminent braking distance (CIBd)', 'm', 'Distance to an object at which only immediate full braking still avoids the collision (a function of speed and maximum deceleration, not given by the source).')
+  const aMax = k.rng(av, 'Maximum braking deceleration', 'm/s²', 'Strongest deceleration the brakes can apply (a property of the AV; the source gives no value).')
+  const cibd = k.rng(av, 'Collision imminent braking distance (CIBd)', 'm', 'Distance to an object at which only immediate full braking still avoids the collision: speed² / (2 × maximum deceleration). The source gives no formula; this is the stopping distance.')
+  k.set(cibd, { computed: div(mul(variable(speed), variable(speed)), mul(num(2), variable(aMax))) })
   const rdr = k.rng(av, 'Required deceleration rate (RDR)', 'm/s²', 'Deceleration needed to stop before the object.')
   const g = k.rng(av, 'Occupant g-force', 'g')
   const gMax = k.rng(av, 'Occupant g-force safety threshold', 'g', 'Safety threshold of the AV (the source gives no value).')
