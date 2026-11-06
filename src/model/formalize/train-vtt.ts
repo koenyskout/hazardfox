@@ -77,15 +77,15 @@ function train(p0: Project): Project {
 
   // Operations. Preconditions are only what makes an operation possible, never what makes it safe (that is what the UCAs say). (`pre` is checked on the old state; `x' = e` rows are the postcondition).
   const dp = [{ name: 'door', entity: doorE }], tp = [{ name: 'train', entity: trainE }]
-  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[]) => {
-    const id = ensure(b, 'operation', title, { params, pre, post })
-    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post })
+  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => {
+    const id = ensure(b, 'operation', title, { params, pre, post, source })
+    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, source })
     return id
   }
   const opOpen = op('Open', dp, null, [eq(primed(doorPos, 'door'), val('fully open'))])
   const opClose = op('Close', dp, null, [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))])
-  op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))])
-  op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))])
+  op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))], 'environment')
+  op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
   op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))])
   op('Train stops at platform', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), eq(primed(pos), val('aligned with platform'))])
   op('Train overruns platform', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), eq(primed(pos), val('not aligned with platform'))])

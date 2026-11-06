@@ -20,7 +20,7 @@ describe.each(IDS)('formalized %s', (id) => {
     const issues = validate(p)
     for (const i of issues) console.log(id, i.severity, i.message)
     expect(issues.filter((i) => i.severity === 'error')).toEqual([])
-    expect(issues.filter((i) => /^(instance|context|refinement|trace|quantifier|belief|signal|variable)/.test(i.rule ?? ''))).toEqual([])
+    expect(issues.filter((i) => /^(instance|context|refinement|trace|quantifier|belief|signal|variable)/.test(i.rule ?? '') && i.severity !== 'info')).toEqual([])
   })
 
   it('gives every leaf hazard and every UCA complete conditions', () => {
@@ -52,7 +52,7 @@ describe('what the formalization adds', () => {
     const door = itemsOfKind(p, 'entity').find((e) => e.title === 'Door')!
     expect(door.many).toBe(true)
     expect(itemsOfKind(p, 'variable').some((v) => v.title === 'Door-opening situation' && rulesOf(v).length === 1)).toBe(true)
-    expect(validate(p).filter((i) => (i.rule ?? '').startsWith('trace'))).toEqual([])
+    expect(validate(p).filter((i) => (i.rule ?? '').startsWith('trace') && i.severity !== 'info')).toEqual([])
   })
   it('vtt: people, objects, environment; beliefs in the traffic and mission control system', () => {
     const p = formalizeTrainVtt('pub-vtt-am', publishedExampleProject('pub-vtt-am'))

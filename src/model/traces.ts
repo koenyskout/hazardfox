@@ -433,3 +433,28 @@ export function draftTrace(p: Project, s: Scenario): Trace {
     : 'The action arrives but is not carried out; the process does not change, yet the controller assumes it did.'
   return { lanes, steps: [init, send, result] }
 }
+
+/** Changes in a trace that no operation explains: a world variable (not computed) takes a new value at a step where no occurring operation's postcondition covers its instance. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */
+export function unexplained(p: Project, t: Trace): { step: number; lane: string }[] {
+  const out: { step: number; lane: string }[] = []
+  if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
+  if (!t.steps.some((s) => s.events.some((e) => e.what === 'occurs' && operationOf(p, e.on)))) return out
+  const raw: Record<string, string> = {}
+  t.steps.forEach((s, i) => {
+    const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
+    for (const e of s.events) {
+      const o = e.what === 'occurs' ? operationOf(p, e.on) : null
+      if (!o) continue
+      const st = settle(p, raw), env = envOf(p, getter(st))
+      Object.assign(raw, applyPost(p, e, env, (l) => st[l]).assigned)
+      ops.push({ o, args: resolveArgs(p, o, e.args, env) })
+    }
+    for (const [lane, v] of Object.entries(s.values)) {
+      const w = p.items[laneParts(lane as Lane).id]
+      if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
+      if (raw[lane] !== undefined && raw[lane] !== v && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
+    }
+    Object.assign(raw, s.values)
+  })
+  return out
+}

@@ -11,7 +11,7 @@ import { laneOf, laneAt } from './variables'
 import { typeSpec, relEnds } from './create'
 import { predicateOf } from './formal'
 import { viaError } from './operations'
-import { postIssues } from './traces'
+import { postIssues, unexplained } from './traces'
 
 function setup() {
   const b = projectBuilder()
@@ -233,5 +233,24 @@ describe('parameters found through a relationship', () => {
     expect(validate(b.project).some((i) => i.rule === 'op-via')).toBe(true)
     expect(validate(doors().b.project).some((i) => i.rule === 'op-via')).toBe(false)
     void op
+  })
+})
+
+describe('unexplained changes', () => {
+  it('are reported only in traces where an operation occurs', () => {
+    const { b, v, op } = setup()
+    const l = laneOf(v)
+    const steps = (events: Trace['steps'][number]['events']): Trace => ({ lanes: [], steps: [
+      { t: '0', note: '', values: { [l]: 'on' }, events: [] },
+      { t: '1', note: '', values: { [l]: 'off' }, events },
+    ] })
+    expect(unexplained(b.project, steps([]))).toEqual([])
+    const withOp: Trace = { lanes: [], steps: [...steps([]).steps, { t: '2', note: '', values: { [l]: 'on' }, events: [] }, { t: '3', note: '', values: {}, events: [{ on: op, what: 'occurs' }] }] }
+    expect(unexplained(b.project, withOp).map((x) => x.step)).toEqual([1, 2])
+    expect(validate(b.project).some((i) => i.rule === 'trace-unexplained')).toBe(false)
+  })
+  it('operations default to the controller side', () => {
+    const { b, op } = setup()
+    expect((b.project.items[op] as { source: string }).source).toBe('controller')
   })
 })

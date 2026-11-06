@@ -13,7 +13,7 @@ import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } fr
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
-import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf } from '../model/types'
+import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
 import { updateItem, setScenarioType } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
@@ -200,6 +200,9 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
     case 'operation':
       return (
         <>
+          <Field single label="Source" hint="Who causes it: the controller side (usually carried out by a control action), or the environment (events the analysis does not control, e.g. a person steps into the doorway). In a trace, a change that no operation explains is reported.">
+            <Select value={it.source} onChange={(e) => set({ source: e.target.value as OpSource })}>{OP_SOURCES.map((d) => <option key={d} value={d}>{OP_SOURCE_LABELS[d]}</option>)}</Select>
+          </Field>
           <Field single label="Parameters" hint="What the operation acts on, e.g. gate: Gate. When the operation occurs in a trace, you choose which instance each parameter refers to.">
             <OpParamsSummary p={p} it={it} set={set} />
           </Field>

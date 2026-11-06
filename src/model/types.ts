@@ -37,6 +37,10 @@ export const LAYER_SHORT: Record<VariableLayer, string> = { domain: 'World', sig
 export const CONDITION_OPS = ['=', '≠', 'in', 'not in', '<', '≤', '>', '≥', 'between', 'not between'] as const
 export type ConditionOp = (typeof CONDITION_OPS)[number]
 
+/** Who causes an operation: the controlled system's own `controller` side (carried out through control actions), or the `environment` (events the analysis does not control: a person steps into the doorway, the line gets occluded). */
+export const OP_SOURCES = ['controller', 'environment'] as const
+export type OpSource = (typeof OP_SOURCES)[number]
+export const OP_SOURCE_LABELS: Record<OpSource, string> = { controller: 'Controller side (a control action carries it out)', environment: 'Environment (an event the analysis does not control)' }
 export const DURATIONS = ['continuous', 'instantaneous'] as const
 export type Duration = (typeof DURATIONS)[number]
 export const DURATION_LABELS: Record<Duration, string> = {
@@ -132,6 +136,8 @@ export interface Entity extends Base<'entity', Id<'entity'>> {
 /** Something that can happen in the domain (e.g. lower the gate, a train enters the crossing). Free-standing, with typed parameters and a postcondition on world variables. A control action may realize it, and traces apply its postcondition when it occurs. */
 export interface Operation extends Base<'operation'> {
   kind: 'operation'
+  /** Who causes it (default `controller`); `environment` operations are the events that explain changes no control action causes. */
+  source: OpSource
   /** What it acts on: named parameters typed by an entity or relationship (e.g. `gate: Gate`); an event on the operation names an instance per parameter. */
   params: OpParam[]
   /** Precondition: when the operation is possible at all, a boolean condition of any shape (all of / any of / not / quantifiers / if) over the old state and the parameters. Not when it is safe: that is what the analysis finds. null = always possible. */
