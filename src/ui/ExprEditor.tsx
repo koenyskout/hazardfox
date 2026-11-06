@@ -11,7 +11,7 @@ import { manyEndsOf, manyEntity } from '../model/variables'
 import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
-import { ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
+import { isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
@@ -428,7 +428,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     switch (k) {
       case 'var': return ensureNames(env, path, mkVar(a as Id<'variable'>), (e) => here(x.k === 'var' && x.next && e.k === 'var' ? { ...e, next: true } : e))
       case 'const': return here({ k: 'const', v: a })
-      case 'number': return here({ k: 'const', v: '', ...(unit ? { unit: unit as never } : {}) })
+      case 'number': return here({ k: 'const', v: '', ...(isTime(unit) ? { unit: unit as never } : {}) })
       case 'duration': return here({ k: 'const', v: '', unit: 's' })
       case 'symbol': return here({ k: 'const', v: '' })
       case 'name': return here({ k: 'name', name: a })
@@ -479,6 +479,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     case 'const': {
       if (ty.t === 'enum') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option value="" disabled hidden>value…</option>{ty.states.map((s) => <option key={s}>{s}</option>)}</Select>
       if (ty.t === 'bool') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option>true</option><option>false</option></Select>
+      if (ty.t === 'num' && !x.unit) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
       return <TextInput value={x.v} onChange={(v) => here({ ...x, v })} placeholder={ty.t === 'num' ? 'number' : 'value'} />
     }
     case 'name': return choose(x.name, 'name\0' + x.name)
