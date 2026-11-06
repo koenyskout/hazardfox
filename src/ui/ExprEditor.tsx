@@ -172,7 +172,7 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
   const members = x.k === 'and' || x.k === 'or' ? x.of : x.k === 'hole' ? [] : [x]
   const kind = x.k === 'or' ? 'any' : 'all'
   const { edit } = env
-  const setMembers = (of: Expr[]) => edit(path, of.length === 1 && top ? of[0] : { k: x.k === 'or' ? 'or' : 'and', of })
+  const setMembers = (of: Expr[]) => edit(path, !of.length && top ? HOLE : of.length === 1 && top ? of[0] : { k: x.k === 'or' ? 'or' : 'and', of })
   const base = x.k === 'and' || x.k === 'or' ? path : null
   const pathOf = (i: number) => (base ? [...path, i] : path)
   const add = (m: Expr) => setMembers([...members, m])
