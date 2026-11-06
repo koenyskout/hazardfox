@@ -168,6 +168,7 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
   const raw: Record<string, string> = {}
   t.steps.forEach((s, i) => {
     const assigned: Record<string, string> = {}
+    const choices: Record<string, string[]> = {}
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args?: Record<string, string> }[] = []
     for (const e of s.events) {
       if (e.what !== 'occurs') continue
@@ -180,8 +181,11 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
       ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st))) })
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: postcondition row ${k + 1} does not hold` })
+      Object.assign(choices, r.choices)
     }
     for (const [lane, v] of Object.entries(s.values)) {
+      const ch = choices[lane]
+      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[laneParts(lane as Lane).id]?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
       const o = ops.find((x) => !(lane in assigned) && inFootprint(p, x.o, x.args, lane))
       if (o && raw[lane] !== undefined && raw[lane] !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[laneParts(lane as Lane).id]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
     }

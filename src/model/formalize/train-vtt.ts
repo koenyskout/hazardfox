@@ -5,7 +5,7 @@ import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
 import { rulesOf } from '../types'
 import type { Id, Item, ItemOf, Project, Variable } from '../types'
-import { and, check, eq, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
+import { and, check, eq, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with
@@ -87,8 +87,7 @@ function train(p0: Project): Project {
   op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))], 'environment')
   op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
   op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))])
-  op('Train stops at platform', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), eq(primed(pos), val('aligned with platform'))])
-  op('Train overruns platform', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), eq(primed(pos), val('not aligned with platform'))])
+  op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], 'environment')
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
     const ca = named(itemsOfKind(b.p, 'ca'), t)
     if (ca && !ca.operation) set(b, ca.id, { operation: o })

@@ -5,7 +5,7 @@ import { clockAt, traceState } from './traces'
 import { deleteItems } from './ops'
 import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
 import { validate } from './validate'
-import { and, or, not, eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
+import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
 import type { Trace } from './types'
 import { laneOf, laneAt } from './variables'
 import { typeSpec, relEnds } from './create'
@@ -252,5 +252,33 @@ describe('unexplained changes', () => {
   it('operations default to the controller side', () => {
     const { b, op } = setup()
     expect((b.project.items[op] as { source: string }).source).toBe('controller')
+  })
+})
+
+describe('nondeterministic outcomes', () => {
+  function stop() {
+    const { b, e, v } = setup()
+    const op = b.add('operation', { title: 'Settle', params: [{ name: 'pump', entity: e }], post: [oneOf(primed(v, 'pump'), 'on', 'off')] })
+    const l = laneAt(v, 'p1')
+    const trace = (val: string): Trace => ({ lanes: [], steps: [
+      { t: '0', note: '', values: { [l]: 'on' }, events: [] },
+      { t: '1', note: '', values: { [l]: val }, events: [{ on: op, what: 'occurs', args: { pump: 'p1' } }] },
+    ] })
+    return { b, op, trace }
+  }
+  it("a row x' in {a, b} accepts either value", () => {
+    const { b, op, trace } = stop()
+    expect(postDiags(b.project, b.project.items[op] as never)).toEqual([])
+    expect(postIssues(b.project, trace('off'))).toEqual([])
+    expect(postIssues(b.project, trace('on'))).toEqual([])
+  })
+  it('flags a value outside the set', () => {
+    const { b, trace } = stop()
+    expect(postIssues(b.project, trace('broken')).some((i) => /allows only on, off/.test(i.msg))).toBe(true)
+  })
+  it('prints with a set', () => {
+    const { b, op } = stop()
+    const o = b.project.items[op] as unknown as { post: never[] }
+    expect(printExpr(o.post[0], (id: string) => b.project.items[id]?.title ?? id)).toContain('in {')
   })
 })
