@@ -86,7 +86,7 @@ function train(p0: Project): Project {
   const opClose = op('Close', dp, null, [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))])
   op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))], 'environment')
   op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
-  op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))])
+  op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], 'environment')
   op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], 'environment')
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
     const ca = named(itemsOfKind(b.p, 'ca'), t)
