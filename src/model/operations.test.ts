@@ -10,6 +10,7 @@ import type { Trace } from './types'
 import { laneOf, laneAt } from './variables'
 import { typeSpec, relEnds } from './create'
 import { predicateOf } from './formal'
+import { reach, pathTrace } from './reach'
 import { viaError } from './operations'
 import { postIssues, unexplained } from './traces'
 
@@ -316,5 +317,51 @@ describe('duration and interruption', () => {
     expect(unexplained(b.project, t)).toEqual([])
     expect(validate(b.project).some((i) => i.rule === 'op-duration')).toBe(false)
     expect(validate(closing('soon').b.project).some((i) => i.rule === 'op-duration')).toBe(true)
+  })
+})
+
+describe('reachability', () => {
+  function plant() {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump', many: true })
+    const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['off', 'on', 'broken'] })
+    const start = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('off')), post: [eq(primed(v, 'p'), val('on'))] })
+    const brk = b.add('operation', { title: 'Break', source: 'environment', params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('on')), post: [oneOf(primed(v, 'p'), 'on', 'broken')] })
+    return { b, e, v, start, brk }
+  }
+  it('finds a shortest sequence of operations to a state', () => {
+    const { b, v, start, brk } = plant()
+    const l = laneAt(v, 'p1')
+    const r = reach(b.project, { [l]: 'off' }, eq(variable(v, 'p1'), val('broken')))
+    expect(r.found).toBe(true)
+    expect(r.path.map((e) => e.on)).toEqual([start, brk])
+    const t = pathTrace(b.project, { [l]: 'off' }, r.path, r.chosen)
+    expect(postIssues(b.project, t)).toEqual([])
+    expect(traceState(b.project, t, 2)[l]).toBe('broken')
+  })
+  it('respects preconditions and the depth', () => {
+    const { b, v } = plant()
+    const l = laneAt(v, 'p1')
+    expect(reach(b.project, { [l]: 'off' }, eq(variable(v, 'p1'), val('broken')), { depth: 1 }).found).toBe(false)
+    expect(reach(b.project, { [l]: 'broken' }, eq(variable(v, 'p1'), val('on'))).found).toBe(false)
+    expect(reach(b.project, { [l]: 'on' }, eq(variable(v, 'p1'), val('on'))).path).toEqual([])
+  })
+})
+
+describe('UCA against precondition', () => {
+  function gate(when: string) {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Gate' })
+    const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'closed'] })
+    const n = b.add('node', { title: 'Controller', role: 'controller' })
+    const pr = b.add('node', { title: 'Gate', role: 'process' })
+    const op = b.add('operation', { title: 'Open gate', pre: eq(variable(v), val('closed')), post: [eq(primed(v), val('open'))] })
+    const ca = b.add('ca', { from: n, to: pr, title: 'Open', operation: op })
+    b.add('uca', { ca, guide: 'provided', when: eq(variable(v), val(when)) })
+    return b.project
+  }
+  it('flags a context in which the operation is impossible', () => {
+    expect(validate(gate('open')).some((i) => i.rule === 'uca-impossible')).toBe(true)
+    expect(validate(gate('closed')).some((i) => i.rule === 'uca-impossible')).toBe(false)
   })
 })

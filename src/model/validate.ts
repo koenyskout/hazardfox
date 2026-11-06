@@ -3,7 +3,7 @@ import { effectiveLosses } from './derived'
 import { argError } from './params'
 import { mentions, refsOf, scenarioTarget } from './refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, updates } from './formal'
-import { postDiags, preDiags, viaError } from './operations'
+import { postDiags, preDiags, ucaImpossible, viaError } from './operations'
 import { diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness } from './traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from './tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from './types'
@@ -65,6 +65,7 @@ export const RULES = {
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter that is not named in a trace event is found by following a relationship from another parameter. That works when the relationship connects the two entities and the found instance is the only one related to the given one.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
+  'uca-impossible': { title: 'UCA context contradicts the operation\'s precondition', why: 'The UCA says the action is provided in a context, but the operation the control action carries out is not possible there (its precondition says so). Either the UCA cannot happen as written, or the precondition is stricter than the real system (a precondition says when the operation is possible, not when it is safe).', fix: 'Check the context and the precondition: weaken the precondition if the action can in fact be provided there, or reconsider the UCA.' },
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit, such as 3 s or 200 ms; it decides when the postcondition applies in a trace with numeric step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (source: environment for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
@@ -206,6 +207,8 @@ export function validate(p: Project): Issue[] {
       else if (v.layer === 'domain' && ca?.kind === 'ca' && p.items[ca.from]?.kind === 'node' && !beliefsAbout(p, ca.from, v.id).length && !partsOf(p, v.id).some((w) => beliefsAbout(p, ca.from, w).length))
         add('warning', u, 'context-unrepresented', `${L[u.id]}: ${p.items[ca.from].title} has no belief about ${v.title}`, [v.id])
     }
+    const imp = ucaImpossible(p, u)
+    if (imp) add('warning', u, 'uca-impossible', `${L[u.id]}: ${imp.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there`)
     if (u.hazards.length === 0) add('warning', u, 'uca-no-hazard', `${L[u.id]}: no hazard linked`)
     nonLeafTargets(u, u.hazards)
     if (!u.constraint.trim()) add('info', u, 'uca-no-constraint', `${L[u.id]}: no controller constraint`)

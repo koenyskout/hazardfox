@@ -5,6 +5,7 @@ import { updateItem } from '../model/ops'
 import { isRef, parseRich } from '../model/richtext'
 import { applyOverrides, layoutStructure, pointAt, type Drawn, type Pt } from '../model/structure'
 import { operationOf } from '../model/operations'
+import { pathTrace, reach } from '../model/reach'
 import { clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../model/traces'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn } from '../model/formal'
 import { itemsOfKind } from '../model/tree'
@@ -61,6 +62,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
+  const [found, setFound] = useState('')
   const vars = lanesOf(p, t)
   const u = ucaOf(s) ? p.items[ucaOf(s)!] : null
   const uca = u?.kind === 'uca' ? u : null
@@ -81,6 +83,18 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, { ...t, lanes: [...new Set([...t.lanes, laneAt(id!, n)])] }) }
   const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
+  const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
+  const findPath = (id: Id) => {
+    const h = p.items[id]
+    if (h?.kind !== 'hazard' || !h.when) return
+    if (!t.steps.length) { setFound('Add a start state first: the search starts from the last step.'); return }
+    const start = Object.fromEntries(Object.entries(traceState(p, t, t.steps.length - 1)).filter(([, v]) => v !== ''))
+    const r = reach(p, start, h.when)
+    if (!r.found) { setFound(`No way found within 6 operations (${r.explored} states tried${r.truncated ? ', search cut off' : ''}).`); return }
+    const add = pathTrace(p, start, r.path, r.chosen)
+    setFound(r.path.length ? `Reached by ${r.path.length} operation${r.path.length > 1 ? 's' : ''}, added as steps.` : 'The hazard condition already holds.')
+    save(s, { lanes: [...new Set([...t.lanes, ...add.lanes])], steps: [...t.steps, ...add.steps.slice(1).map((x, k) => ({ ...x, t: 't' + (t.steps.length + k) }))] })
+  }
   const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'operation')]
   const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(laneOf(v.id)))
   // Conditions in words are boolean lanes keyed by their text.
@@ -123,6 +137,11 @@ export function TraceEditor({ s }: { s: Scenario }) {
         </Select>}
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, { ...t, lanes: [...t.lanes, asLane(e.target.value)] })}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k} value={k}>{renderText(labels, laneText(k)!)}</option>)}</Select>}
+        {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to a state where the hazard's condition holds, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
+          <option value="">Find a way to a hazard…</option>
+          {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
+        </Select>}
+        {found && <span className="hint">{found}</span>}
         <span className="hint">A trace is a sequence of steps. A value stays the same until a later step changes it. Red marks where a signal or belief differs from the actual world.</span>
       </div>
       <TraceChecks s={s} />
