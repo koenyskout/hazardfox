@@ -221,7 +221,7 @@ function Row({ env, x, path, onRemove }: { env: Env; x: Expr; path: number[]; on
     )
     case 'quant': return <QuantRow env={env} x={x} path={path} remove={remove} />
     case 'ite': return (
-      <div className="post-ite">
+      <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.c} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
         <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
         <div className="ite-line"><span className="cond-word">else</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 2]} onRemove={() => edit([...path, 2], HOLE)} /></div></div>
@@ -481,7 +481,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       )
     }
     case 'ite': return (
-      <div className="post-ite">
+      <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond">{(() => {
           const one = (x.c.k === 'and' || x.c.k === 'or') && x.c.of.length === 1
           const g = one ? (x.c as Extract<Expr, { k: 'and' }>).of[0] : x.c
