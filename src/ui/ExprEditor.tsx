@@ -522,7 +522,7 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
           newOk: (path) => {
             if (!asg || same || (path.length === 1 && path[0] === 0)) return false
             let x: Expr | undefined = row
-            for (const i of path) { if (!x || (x.k === 'ite' && i === 0)) return false; x = children(x)[i] }
+            for (const i of path) { if (!x) return false; x = children(x)[i] }
             return true
           },
         }

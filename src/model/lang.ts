@@ -80,7 +80,7 @@ export type Expr =
   | { k: 'not'; e: Expr }
   | { k: 'and'; of: Expr[] }
   | { k: 'or'; of: Expr[] }
-  /** if c then a else b: both branches of one type; the guard reads the old state. */
+  /** if c then a else b: both branches of one type; the guard may read old or new values. */
   | { k: 'ite'; c: Expr; a: Expr; b: Expr }
   | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
   | { k: 'text'; text: string }
