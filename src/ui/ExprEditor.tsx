@@ -538,7 +538,6 @@ export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange
                   <span className="cond-word">to</span>
                   <Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} />
                   {asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
-                  <button type="button" className="hold-btn" title="Leave this variable as it was" onClick={() => setRow(i, eq(asg.l, { ...asg.l, next: undefined } as Expr))}>unchanged</button>
                 </>
               : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         return (
