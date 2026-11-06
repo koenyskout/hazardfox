@@ -78,11 +78,11 @@ export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[]
 const keyOf = (v: Extract<Expr, { k: 'var' }>) => v.id + '@' + (v.at ?? []).join('|')
 export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
 /** Problems of the rows: types, primes only after assignment (TLC's rule), no variable assigned twice. */
-export function postDiags(p: Project, o: Op): PostDiag[] {
+export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] {
   const out: PostDiag[] = []
   const ctx = opCtx(p, o)
   const done = new Set<string>()
-  o.post.forEach((row, i) => {
+  rows.forEach((row, i) => {
     for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
     const asg = assignment(row) ?? choice(row)
     walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row above sets it. Use the old value, or move the row that sets it up`, level: 'error' }) })
@@ -108,17 +108,18 @@ export const bindOf = (o: Op, args: Record<string, string> | undefined): Record<
 export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
 
 /** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Later rows read earlier new values; constraint rows are not applied. */
-export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: string) => string | undefined): { assigned: Record<string, string>; failed: number[]; choices: Record<string, string[]> } {
+export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: string) => string | undefined, phase: 'post' | 'interrupt' = 'post'): { assigned: Record<string, string>; failed: number[]; choices: Record<string, string[]> } {
   const o = operationOf(p, e.on)
   const assigned: Record<string, string> = {}
   const failed: number[] = []
   const choices: Record<string, string[]> = {}
-  if (!o || !o.post.length) return { assigned, failed, choices }
+  const rows = phase === 'post' ? o?.post : o?.interrupt
+  if (!o || !rows?.length) return { assigned, failed, choices }
   const ctx = opCtx(p, o)
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
   const env2: Env = { ...env, param: (n) => args[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, args, l) ? old(l) : undefined) }
-  for (const row of o.post) {
+  for (const row of rows) {
     const c = choice(row)
     const a = assignment(row)
     if (c) {
@@ -132,7 +133,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
       const v = p.items[a.l.id]
       if (v?.kind !== 'variable') continue
       assigned[laneFor(a.l.id, a.l.at, bind)] = rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null))
-    } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(o.post.indexOf(row))
+    } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(row))
   }
   return { assigned, failed, choices }
 }

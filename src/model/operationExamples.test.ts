@@ -65,9 +65,10 @@ describe('train-door operations', () => {
   it('closing on a person leaves the door partly open, and the train can still depart', () => {
     const init = { [mot]: 'stopped', [pos]: 'aligned with platform', [em]: 'no emergency', [dp + '@a']: 'fully closed', [way + '@a']: 'person not in doorway', [dp + '@b']: 'fully closed' }
     const t = trace(p, init, [['Open', { door: 'a' }], ['Person steps into doorway', { door: 'a' }], ['Close', { door: 'a' }]])
+    t.steps.push({ t: '10', note: '', values: {}, events: [] })
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[dp + '@a']).toBe('partially open')
-    t.steps.push({ t: '4', note: '', values: {}, events: [{ on: op(p, 'Train departs'), what: 'occurs' }] })
+    t.steps.push({ t: '11', note: '', values: {}, events: [{ on: op(p, 'Train departs'), what: 'occurs' }] })
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[mot]).toBe('moving')
   })

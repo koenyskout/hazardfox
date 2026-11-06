@@ -282,3 +282,39 @@ describe('nondeterministic outcomes', () => {
     expect(printExpr(o.post[0], (id: string) => b.project.items[id]?.title ?? id)).toContain('in {')
   })
 })
+
+describe('duration and interruption', () => {
+  function closing(duration = '3 s') {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Door', many: true })
+    const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'partly', 'closed'] })
+    const op = b.add('operation', { title: 'Close', duration, params: [{ name: 'd', entity: e }], post: [eq(primed(v, 'd'), val('closed'))], interrupt: [eq(primed(v, 'd'), val('partly'))] })
+    const l = laneAt(v, 'd1')
+    const trace = (times: string[], events: Record<number, 'occurs' | 'interrupted'>): Trace => ({ lanes: [], steps: times.map((t, i) => ({ t, note: '', values: i === 0 ? { [l]: 'open' } : {}, events: events[i] ? [{ on: op, what: events[i], args: { d: 'd1' } }] : [] })) })
+    return { b, op, l, trace }
+  }
+  it('applies the postcondition after the duration', () => {
+    const { b, l, trace } = closing()
+    const t = trace(['0', '1', '3', '4'], { 1: 'occurs' })
+    expect([1, 2, 3].map((i) => traceState(b.project, t, i)[l])).toEqual(['open', 'open', 'closed'])
+  })
+  it('applies the interrupt rows instead when interrupted', () => {
+    const { b, l, trace } = closing()
+    const t = trace(['0', '1', '2', '6'], { 1: 'occurs', 2: 'interrupted' })
+    expect([1, 2, 3].map((i) => traceState(b.project, t, i)[l])).toEqual(['open', 'partly', 'partly'])
+  })
+  it('is instantaneous without a duration or when times are not numbers', () => {
+    const a = closing('')
+    expect(traceState(a.b.project, a.trace(['0', '1'], { 1: 'occurs' }), 1)[a.l]).toBe('closed')
+    const c = closing()
+    expect(traceState(c.b.project, c.trace(['start', 'now'], { 1: 'occurs' }), 1)[c.l]).toBe('closed')
+  })
+  it('explains the change in progress and validates the duration', () => {
+    const { b, l, trace } = closing()
+    const t = trace(['0', '1', '2', '3'], { 1: 'occurs' })
+    t.steps[2].values = { [l]: 'partly' }
+    expect(unexplained(b.project, t)).toEqual([])
+    expect(validate(b.project).some((i) => i.rule === 'op-duration')).toBe(false)
+    expect(validate(closing('soon').b.project).some((i) => i.rule === 'op-duration')).toBe(true)
+  })
+})

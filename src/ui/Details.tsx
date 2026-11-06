@@ -212,6 +212,14 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field single label="Postcondition" hint="How the operation changes the world: x' = value for the new value. In a trace the rows apply when the operation (or a control action that carries it out) occurs. Optional.">
             <PostSummary it={it} set={set} />
           </Field>
+          <Field single label="Duration" hint="How long it takes, e.g. 3 s. Empty: instantaneous. With numeric step times in a trace, the postcondition applies at the first step at or after start + duration, unless an 'interrupted' event on the operation comes first. Optional.">
+            <input placeholder="instantaneous" value={it.duration} onChange={(e) => set({ duration: e.target.value })} />
+          </Field>
+          {it.duration.trim() && (
+            <Field single label="If interrupted" hint="Rows (like the postcondition) that apply instead of it when the operation is interrupted, e.g. the door stays partly open. Empty: the trace says what the state is.">
+              <PostSummary it={it} set={set} field="interrupt" />
+            </Field>
+          )}
           <Field label="Realized by"><div className="reflist">{of('ca').filter((c) => c.operation === it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!of('ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
         </>
       )
@@ -866,9 +874,9 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
           const setData = (patch: Partial<Param>) => upd(i, { data: { ...x.data!, ...patch } })
           return (
             <ParamRow key={i}
-              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), pre: x.name && it.pre && usesNames(it.pre, [x.name]) ? null : it.pre, post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post })}
+              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), pre: x.name && it.pre && usesNames(it.pre, [x.name]) ? null : it.pre, post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post, interrupt: x.name ? it.interrupt.filter((r) => !usesNames(r, [x.name])) : it.interrupt })}
               cells={[
-                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post }) }} />,
+                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post, interrupt: x.name && name ? it.interrupt.map((r) => renameName(r, x.name, name)) : it.interrupt }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
                 ...(!x.data && p.items[x.entity]?.kind === 'entity' ? [<Select value={x.via ? `${x.via.from}|${x.via.rel}` : ''} onChange={(e) => { const [from, rel] = e.target.value.split('|'); upd(i, { via: rel ? { from, rel: rel as Id<'relationship'> } : undefined }) }}>
@@ -899,11 +907,12 @@ function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
 }
 
 /** Postcondition of an operation, edited in a dialog (`PostEditor`). */
-function PostSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
+function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation'>; set: Set; field?: 'post' | 'interrupt' }) {
   const labels = useLabels()
+  const what = field === 'post' ? 'Postcondition' : 'Interrupted outcome'
   return (
-    <EditPopup title={`Postcondition of ${it.title || 'operation'}`} lines={it.post.map((r) => renderText(labels, printExpr(r, mention)))} empty="No postcondition" button="Edit postcondition…">
-      <PostEditor op={it} onChange={(post) => set({ post })} />
+    <EditPopup title={`${what} of ${it.title || 'operation'}`} lines={it[field].map((r) => renderText(labels, printExpr(r, mention)))} empty={`No ${what.toLowerCase()}`} button={`Edit ${what.toLowerCase()}…`}>
+      <PostEditor op={it} rows={it[field]} onChange={(rows) => set({ [field]: rows })} />
     </EditPopup>
   )
 }

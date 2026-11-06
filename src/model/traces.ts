@@ -7,7 +7,7 @@ import { mention, ucaOf } from './refs'
 import { itemsOfKind } from './tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, isSetOp, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from './variables'
 import { aboutOf, computedOf, otherwiseOf, rulesOf } from './types'
-import type { Cause, Comparison, ConditionOp, Id, Lane, Project, Scenario, Trace, TraceStep, Uca, Variable } from './types'
+import type { Cause, Comparison, ConditionOp, Id, Lane, Project, Scenario, Trace, TraceEvent, TraceStep, Uca, Variable } from './types'
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
 export function valueAt(t: Trace, i: number, id: Lane): { value: string | undefined; set: boolean } {
@@ -152,11 +152,35 @@ export function computedValue(p: Project, v: Variable, get: (id: Id) => string |
   return x === null ? undefined : rawOf(v, x)
 }
 
+const sameArgs = (a?: Record<string, string>, b?: Record<string, string>) => !a || !b || Object.keys(a).every((k) => !(k in b) || a[k] === b[k])
+/** When the effects of operation occurrences apply, per step: an instantaneous one (or any, when step times are not all numeric) at its own step; one with a `duration` at the first step at or after start + duration, or as `interrupt` at the step of a matching `interrupted` event. */
+export function schedule(p: Project, t: Trace): { e: TraceEvent; phase: 'post' | 'interrupt' }[][] {
+  const times = t.steps.map((s) => parseTime(s.t))
+  const timed = times.length > 0 && times.every((x) => x !== null)
+  const pend: { e: TraceEvent; due: number }[] = []
+  return t.steps.map((s, i) => {
+    const out: { e: TraceEvent; phase: 'post' | 'interrupt' }[] = []
+    for (const e of s.events) {
+      if (e.what !== 'interrupted') continue
+      const k = pend.findIndex((x) => operationOf(p, e.on) === operationOf(p, x.e.on) && sameArgs(x.e.args, e.args))
+      if (k >= 0) { out.push({ e: pend[k].e, phase: 'interrupt' }); pend.splice(k, 1) }
+    }
+    if (timed) for (let k = 0; k < pend.length;) { if (pend[k].due <= times[i]!) { out.push({ e: pend[k].e, phase: 'post' }); pend.splice(k, 1) } else k++ }
+    for (const e of s.events) {
+      if (e.what !== 'occurs') continue
+      const d = timed ? parseTime(operationOf(p, e.on)?.duration ?? '') : null
+      if (d) pend.push({ e, due: times[i]! + d }); else out.push({ e, phase: 'post' })
+    }
+    return out
+  })
+}
+
 /** State at step i: operations that occurred apply their effects before the values set at the same step; computed variables follow from the rest. */
 export function traceState(p: Project, t: Trace, i: number): Record<Id, string> {
   const raw: Record<Id, string> = {}
-  for (const s of t.steps.slice(0, i + 1)) {
-    for (const e of s.events) if (e.what === 'occurs') { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st)), (l) => st[l]).assigned) }
+  const sch = schedule(p, t)
+  for (const [k, s] of t.steps.slice(0, i + 1).entries()) {
+    for (const { e, phase } of sch[k]) { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st)), (l) => st[l], phase).assigned) }
     Object.assign(raw, s.values)
   }
   return settle(p, raw)
@@ -166,21 +190,23 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
 export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string; pre?: boolean }[] {
   const out: ReturnType<typeof postIssues> = []
   const raw: Record<string, string> = {}
+  const sch = schedule(p, t)
   t.steps.forEach((s, i) => {
     const assigned: Record<string, string> = {}
     const choices: Record<string, string[]> = {}
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args?: Record<string, string> }[] = []
     for (const e of s.events) {
-      if (e.what !== 'occurs') continue
+      const o = e.what === 'occurs' ? operationOf(p, e.on) : null
+      if (o && preHolds(p, e, envOf(p, getter(settle(p, raw)))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
+    }
+    for (const { e, phase } of sch[i]) {
       const o = operationOf(p, e.on)
-      if (!o) continue
+      if (!o || !(phase === 'post' ? o.post : o.interrupt).length) continue
       const st = settle(p, raw)
-      if (preHolds(p, e, envOf(p, getter(st))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
-      if (!o.post.length) continue
-      const r = applyPost(p, e, envOf(p, getter(st)), (l) => st[l])
+      const r = applyPost(p, e, envOf(p, getter(st)), (l) => st[l], phase)
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
       ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st))) })
-      for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: postcondition row ${k + 1} does not hold` })
+      for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: ${phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold` })
       Object.assign(choices, r.choices)
     }
     for (const [lane, v] of Object.entries(s.values)) {
@@ -444,15 +470,24 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
   if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
   if (!t.steps.some((s) => s.events.some((e) => e.what === 'occurs' && operationOf(p, e.on)))) return out
   const raw: Record<string, string> = {}
+  const sch = schedule(p, t)
+  const active: { e: TraceEvent; o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
   t.steps.forEach((s, i) => {
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
-    for (const e of s.events) {
-      const o = e.what === 'occurs' ? operationOf(p, e.on) : null
+    for (const { e, phase } of sch[i]) {
+      const o = operationOf(p, e.on)
       if (!o) continue
       const st = settle(p, raw), env = envOf(p, getter(st))
-      Object.assign(raw, applyPost(p, e, env, (l) => st[l]).assigned)
+      Object.assign(raw, applyPost(p, e, env, (l) => st[l], phase).assigned)
       ops.push({ o, args: resolveArgs(p, o, e.args, env) })
+      const k = active.findIndex((x) => x.e === e)
+      if (k >= 0) active.splice(k, 1)
     }
+    for (const e of s.events) {
+      const o = e.what === 'occurs' ? operationOf(p, e.on) : null
+      if (o?.duration && !sch[i].some((y) => y.e === e)) active.push({ e, o, args: resolveArgs(p, o, e.args, envOf(p, getter(settle(p, raw)))) })
+    }
+    ops.push(...active.filter((x) => !ops.some((y) => y.o === x.o)))
     for (const [lane, v] of Object.entries(s.values)) {
       const w = p.items[laneParts(lane as Lane).id]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue

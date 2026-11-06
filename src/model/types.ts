@@ -144,6 +144,10 @@ export interface Operation extends Base<'operation'> {
   pre: Expr | null
   /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
   post: Expr[]
+  /** How long it takes, a number with a time unit (`3 s`); empty = instantaneous. Only evaluated when step times are numeric: the postcondition then applies at the first step at or after start + duration, unless the trace has an `interrupted` event on it before. */
+  duration: string
+  /** Rows (like `post`) applied instead of `post` when the operation is interrupted; empty = the trace says what the state is. */
+  interrupt: Expr[]
 }
 /** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via`: the instance is not named in a trace event but found by following relationship `rel` from the instance of parameter `from` (the related one, as the relationship's predicate holds in the state before). */
 export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
@@ -323,9 +327,9 @@ export const CAUSE_LABELS = Object.fromEntries(
 ) as Record<Cause, string>
 export const isCauseOf = (t: ScenarioType, c: string): c is Cause => CAUSES[t].some((x) => x.value === c)
 /** What happens to a control action or feedback in a trace step. */
-export const TRACE_EVENTS = ['occurs', 'absent', 'lost'] as const
+export const TRACE_EVENTS = ['occurs', 'absent', 'lost', 'interrupted'] as const
 export type TraceEventKind = (typeof TRACE_EVENTS)[number]
-export const TRACE_EVENT_LABELS: Record<TraceEventKind, string> = { occurs: 'sent', absent: 'not sent', lost: 'sent but lost / not executed' }
+export const TRACE_EVENT_LABELS: Record<TraceEventKind, string> = { occurs: 'sent', absent: 'not sent', lost: 'sent but lost / not executed', interrupted: 'interrupted (an operation under way)' }
 /** `args`: the instance (or, for a value parameter, the value) of each parameter of the operation (by parameter name), e.g. `{ train: 't1' }`; a relationship's two ends are "t1|c1". */
 export interface TraceEvent { on: Id<'ca' | 'feedback' | 'operation'>; what: TraceEventKind; args?: Record<string, string> }
 /** A column of a trace: a variable id, `<variable>@<instances>` for one instance of a many-instance variable, or `text:<condition>` for a condition in words (build with `laneOf`/`instLane`/`condKey`, take apart with `laneParts`/`laneText`). */

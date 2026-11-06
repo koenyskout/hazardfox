@@ -88,6 +88,7 @@ function train(p0: Project): Project {
   op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
   op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], 'environment')
   op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], 'environment')
+  set(b, opClose, { duration: '3 s', interrupt: [eq(primed(doorPos, 'door'), val('partially open'))] })
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
     const ca = named(itemsOfKind(b.p, 'ca'), t)
     if (ca && !ca.operation) set(b, ca.id, { operation: o })

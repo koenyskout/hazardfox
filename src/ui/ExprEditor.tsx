@@ -521,15 +521,14 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
 // ---- operation postcondition
 
 /** The postcondition of an operation as rows: "set [variable] to [value]", "[variable] stays unchanged", or a text row (conditions, constraints). Rows run top to bottom. */
-export function PostEditor({ op, onChange }: { op: ItemOf<'operation'>; onChange: (post: Expr[]) => void }) {
+export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'operation'>; rows?: Expr[]; onChange: (post: Expr[]) => void }) {
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => opCtx(p, op), [p, op])
   const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
-  const diags = postDiags(p, op)
+  const diags = postDiags(p, op, rows)
   const [texts, setTexts] = useState<Set<number>>(new Set())
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
-  const rows = op.post
   const setRow = (i: number, x: Expr) => onChange(rows.map((r, j) => (j === i ? x : r)))
   const move = (i: number, d: number) => { const r = [...rows]; const [x] = r.splice(i, 1); r.splice(i + d, 0, x); onChange(r) }
   /** Instance names of the operation's parameters for the many-ends of a variable. */

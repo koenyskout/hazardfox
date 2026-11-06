@@ -11,7 +11,7 @@ import { guideApplies } from './uca'
 import { endName, readingValid } from './labels'
 import { varsOf } from './atoms'
 import { check, eq, variable } from './lang'
-import { laneParts, valuesOf } from './variables'
+import { laneParts, parseTime, valuesOf } from './variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -65,6 +65,7 @@ export const RULES = {
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter that is not named in a trace event is found by following a relationship from another parameter. That works when the relationship connects the two entities and the found instance is the only one related to the given one.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
+  'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit, such as 3 s or 200 ms; it decides when the postcondition applies in a trace with numeric step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (source: environment for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
   'trace-post': { title: 'Trace disagrees with an operation\'s postcondition', why: 'When an operation occurs, its postcondition says what it changes: variables of its instances that no row assigns stay unchanged, and constraint rows must hold afterwards.', fix: 'Remove the conflicting value from the trace, or add a row to the operation (or `UNCHANGED x`) if the change is intended.' },
@@ -123,6 +124,10 @@ export function validate(p: Project): Issue[] {
 
   for (const o of itemsOfKind(p, 'operation')) for (const d of preDiags(p, o)) add(d.level, o, 'op-pre', `${nm(o)}: precondition: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) for (const d of postDiags(p, o)) add(d.level, o, 'op-post', `${nm(o)}: row ${d.row + 1}: ${d.msg}`)
+  for (const o of itemsOfKind(p, 'operation')) {
+    for (const d of postDiags(p, o, o.interrupt)) add(d.level, o, 'op-post', `${nm(o)}: interrupted outcome, row ${d.row + 1}: ${d.msg}`)
+    if (o.duration.trim() && !parseTime(o.duration)) add('warning', o, 'op-duration', `${nm(o)}: duration "${o.duration}" is not a positive time`)
+  }
 
   // control structure
   for (const ca of itemsOfKind(p, 'ca')) {

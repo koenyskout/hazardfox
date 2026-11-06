@@ -63,6 +63,8 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'ends') info.type = '{entity: ref (entity), role?: string (name of this end, default the entity title), card?: string (1, 0..1, *, 1..*)}[] (at least two ends; a relationship is a predicate over its ends, e.g. [{entity: Train, card: "*"}, {entity: Crossing, card: "1"}] with title "approaches"; required)'
     if (f === 'pre') info.type = `${WHEN}, or null: precondition of an operation, when it is possible at all (not when it is safe); old values only, any all-of / any-of / not / some / if shape`
     if (f === 'computed') info.type = 'string | null: defined value of a world variable, an expression over other world variables (old values) that holds in every state, e.g. "if @[V-1] = running then @[V-2] else 0"; operations then need not repeat it (takes precedence over rules)'
+    if (f === 'interrupt') info.type = 'string[]: rows like post, applied instead of post when the operation is interrupted (trace event "interrupted" while it is under way); empty = the trace says what the state is'
+    if (f === 'duration' && kind === 'operation') info.type = 'string: how long the operation takes, a number with a time unit ("3 s"), empty = instantaneous; the postcondition then applies at the first trace step at or after start + duration (only when step times are numeric)'
     if (f === 'post') info.type = 'string[]: postcondition rows in order, TLA+ style: "@[V-1]\' = closed" assigns the new value (a name without \' is the old value; later rows may read earlier new values), "UNCHANGED @[V-2]", "if c then a else b", constraints like "@[V-3]\' <= 10"; parameters are instance names or $value; variables of the parameters\' instances that no row assigns stay unchanged'
     if (f === 'args') info.type = '{param: string (name of a parameter of the UCA\'s control action), op?: =, ≠, in, not in (set), < ≤ > ≥ between (range), state, to?, set?}[] (conditions on the control action\'s parameters, e.g. {param: "dose", op: ">", state: "5"})'
     if (f === 'when') info.type = `${WHEN}, or null`
@@ -225,7 +227,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
         out[f] = v === null || v === '' ? null : parseExpr(r.p, r.internalText(String(v)))
       } else if (f === 'computed') {
         out[f] = v === null || v === '' ? null : parseExpr(r.p, r.internalText(String(v)))
-      } else if (f === 'post') {
+      } else if (f === 'post' || f === 'interrupt') {
         if (!Array.isArray(v) || v.some((x) => !isStr(x) || !x.trim())) throw new Error('expected an array of row strings, e.g. ["@[V-1]\' = closed"]')
         out[f] = v.map((x) => parseExpr(r.p, r.internalText(x as string)))
       } else if (f === 'params') {
@@ -303,7 +305,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     else if (f === 'ends' && it.kind === 'relationship') out[f] = it.ends.map((x) => ({ entity: r.label(x.entity), ...(x.role ? { role: x.role } : {}), card: x.card }))
     else if (f === 'pre' && it.kind === 'operation') out[f] = it.pre ? r.externalText(printExpr(it.pre)) : null
     else if (f === 'computed' && it.kind === 'variable') out[f] = v ? r.externalText(printExpr(v as Expr)) : null
-    else if (f === 'post' && it.kind === 'operation') out[f] = it.post.map((x) => r.externalText(printExpr(x)))
+    else if ((f === 'post' || f === 'interrupt') && it.kind === 'operation') out[f] = (it[f] as Expr[]).map((x) => r.externalText(printExpr(x)))
     else if (f === 'rules') out[f] = (v as Rule[]).map((x) => ({ ...x, when: whenView(x.when) }))
     else if (f === 'trace') {
       const t = v as Trace
