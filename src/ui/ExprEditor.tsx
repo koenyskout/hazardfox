@@ -221,13 +221,10 @@ function Row({ env, x, path, onRemove }: { env: Env; x: Expr; path: number[]; on
     )
     case 'quant': return <QuantRow env={env} x={x} path={path} remove={remove} />
     case 'ite': return (
-      <div className="cond xr cond-q">
-        <div className="decl"><span className="cond-word">if</span>{remove}</div>
-        <div className="cond-in"><Row env={env} x={x.c} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>
-        <div className="decl"><span className="cond-word">then</span></div>
-        <div className="cond-in"><Row env={env} x={x.a} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div>
-        <div className="decl"><span className="cond-word">else</span></div>
-        <div className="cond-in"><Row env={env} x={x.b} path={[...path, 2]} onRemove={() => edit([...path, 2], HOLE)} /></div>
+      <div className="post-ite">
+        <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.c} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
+        <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
+        <div className="ite-line"><span className="cond-word">else</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 2]} onRemove={() => edit([...path, 2], HOLE)} /></div></div>
       </div>
     )
     case 'text': return (

@@ -716,15 +716,15 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .ov.new .ov-seg { border-color: var(--accent, #d9622b); }
 .post-editor .ov.new .ov-seg button.on { background: var(--accent, #d9622b); }
 .post-editor .ov-new { color: var(--accent, #d9622b); font-weight: 700; } .post-editor .ov-old { font-weight: 600; }
-.post-editor .post-ite { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 25%, transparent); border-radius: 4px; }
-.post-editor .ite-line { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.post-editor .ite-line > .cond-word { min-width: 34px; padding-top: 6px; font-weight: 600; }
-.post-editor .ite-cond { flex: 1; min-width: 0; }
-.post-editor .post-ite { flex: 1 1 100%; }
-.post-editor .post-ite .rule-add { flex-wrap: wrap; } .post-editor .post-ite .rule-add button { white-space: nowrap; }
-.post-editor .post-ite .cond-var, .post-editor .post-ite .picker-btn { max-width: 100%; }
+.post-ite { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; padding: 6px 8px; border-left: 3px solid var(--line); background: color-mix(in srgb, var(--line) 25%, transparent); border-radius: 4px; }
+.post-ite .ite-line { display: flex; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.post-ite .ite-line > .cond-word { min-width: 34px; padding-top: 6px; font-weight: 600; }
+.post-ite .ite-cond { flex: 1; min-width: 0; }
+.post-ite { flex: 1 1 100%; }
+.post-ite .rule-add { flex-wrap: wrap; } .post-ite .rule-add button { white-space: nowrap; }
+.post-ite .cond-var, .post-ite .picker-btn { max-width: 100%; }
 .post-editor .post-n, .post-editor .post-row > .x { margin-top: 6px; }
-.post-editor .ite-cond > .cond { grid-template-columns: minmax(0, 2fr) 124px minmax(0, 1fr) 24px; }
-.post-editor .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }
+.post-ite .ite-cond > .cond { grid-template-columns: minmax(0, 2fr) 124px minmax(0, 1fr) 24px; }
+.post-ite .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }
 .rule .conds.lone { border-left: 0; padding-left: 0; margin-left: 0; }
 .conds.lone > .cond:before, .conds.lone > .cond:after, .conds.lone > .rule-add:before { display: none; }
