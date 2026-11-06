@@ -31,7 +31,7 @@ describe('crossing operations', () => {
     const near2 = trace(p, { [gate]: 'closed', [near + '@t1']: 'true', [pos + '@t1']: 'approaching' }, [['Raise']])
     expect(postIssues(p, near2)).toEqual([])
     expect(end(p, near2)[gate]).toBe('open')
-    expect(postIssues(p, trace(p, { [gate]: 'open' }, [['Raise']])).map((i) => i.msg)).toEqual(['Raise: postcondition row 1 does not hold'])
+    expect(postIssues(p, trace(p, { [gate]: 'open' }, [['Raise']])).map((i) => i.msg)).toEqual(['Raise: precondition does not hold, it cannot happen in this state'])
   })
 })
 

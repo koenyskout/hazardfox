@@ -3,11 +3,12 @@ import { projectBuilder } from './build'
 import { deserialize, serialize } from './serialize'
 import { clockAt, traceState } from './traces'
 import { deleteItems } from './ops'
-import { operationOfCa, operationsOf, postDiags } from './operations'
-import { eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
+import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
+import { and, or, not, eq, ite, primed, variable, val, param, le, add, num, printExpr, parseExpr, formatExpr } from './lang'
 import type { Trace } from './types'
 import { laneOf } from './variables'
 import { typeSpec } from './create'
+import { postIssues } from './traces'
 
 function setup() {
   const b = projectBuilder()
@@ -128,6 +129,44 @@ describe('postconditions', () => {
     expect(printExpr(rows[1])).toMatch(/^UNCHANGED /)
     expect(parseExpr(b.project, formatExpr(rows[0]))).toEqual(rows[0])
     void e
+  })
+})
+
+describe('preconditions', () => {
+  function pump() {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump' })
+    const mode = b.add('variable', { layer: 'domain', parent: e, title: 'mode', type: 'enum', states: ['idle', 'run', 'full'] })
+    const level = b.add('variable', { layer: 'domain', parent: e, title: 'level', type: 'range', min: 0, max: 10 })
+    return { b, e, mode, level }
+  }
+  const trace = (op: string, values: Record<string, string>): Trace => ({ lanes: [], steps: [{ t: '0', note: '', values, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op as never, what: 'occurs' }] }] })
+  it('is any boolean expression, including or / not / if, over old values', () => {
+    const { b, e, mode, level } = pump()
+    const pre = and(or(eq(variable(mode), val('idle')), eq(variable(mode), val('full'))), ite(eq(variable(mode), val('idle')), le(variable(level), num(5)), not(eq(variable(level), num(0)))))
+    const op = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre, post: [eq(primed(mode), val('run'))] })
+    const o = b.project.items[op] as never
+    expect(preDiags(b.project, o)).toEqual([])
+    const ok = (v: Record<string, string>) => postIssues(b.project, trace(op, v)).map((x) => x.msg)
+    expect(ok({ [mode]: 'idle', [level]: '3' })).toEqual([])
+    expect(ok({ [mode]: 'idle', [level]: '8' })).toEqual(['Start: precondition does not hold, it cannot happen in this state'])
+    expect(ok({ [mode]: 'full', [level]: '0' }).length).toBe(1)
+    expect(ok({ [mode]: 'full', [level]: '4' })).toEqual([])
+    expect(ok({ [mode]: 'run', [level]: '4' }).length).toBe(1)
+    expect(ok({})).toEqual([])
+  })
+  it('may not use new values, and must be true / false', () => {
+    const { b, e, mode, level } = pump()
+    const op = b.add('operation', { title: 'X', params: [{ name: 'p', entity: e }], pre: eq(primed(mode), val('run')) })
+    expect(preDiags(b.project, b.project.items[op] as never).length).toBeGreaterThan(0)
+    const op2 = b.add('operation', { title: 'Y', params: [], pre: variable(level) })
+    expect(preDiags(b.project, b.project.items[op2] as never).length).toBeGreaterThan(0)
+  })
+  it('follows renames in cascade deletes and round-trips', () => {
+    const { b, e, mode } = pump()
+    const op = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre: eq(variable(mode), val('idle')), post: [] })
+    expect(deserialize(serialize(b.project)).items[op]).toMatchObject({ pre: eq(variable(mode), val('idle')) })
+    expect(deleteItems(b.project, [mode]).items[op]).toMatchObject({ pre: null })
   })
 })
 

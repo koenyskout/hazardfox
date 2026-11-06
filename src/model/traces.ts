@@ -2,7 +2,7 @@ import { sameInstance, beliefsAbout, feedbackInto, partsOf, signalsOf, worldOf }
 import { variableName } from './labels'
 import { holds as holdsExpr, type Env, type Expr } from './lang'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from './atoms'
-import { applyPost, inFootprint, isOccurrence, operationOf } from './operations'
+import { applyPost, inFootprint, isOccurrence, operationOf, preHolds } from './operations'
 import { mention, ucaOf } from './refs'
 import { itemsOfKind } from './tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, isSetOp, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from './variables'
@@ -150,8 +150,8 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
   return out
 }
 
-/** Where a trace disagrees with the postcondition of an operation that occurred: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
-export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string }[] {
+/** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
+export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string; pre?: boolean }[] {
   const out: ReturnType<typeof postIssues> = []
   const raw: Record<string, string> = {}
   t.steps.forEach((s, i) => {
@@ -160,7 +160,9 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
     for (const e of s.events) {
       if (e.what !== 'occurs') continue
       const o = operationOf(p, e.on)
-      if (!o?.post.length) continue
+      if (!o) continue
+      if (preHolds(p, e, envOf(p, getter(raw))) === false) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
+      if (!o.post.length) continue
       const r = applyPost(p, e, envOf(p, getter(raw)), (l) => raw[l])
       Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
       ops.push({ o, args: e.args })

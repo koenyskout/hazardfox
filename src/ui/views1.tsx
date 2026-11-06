@@ -2,7 +2,7 @@ import { StructViewToggle, useStructView } from './structView'
 import { structOf } from '../model/types'
 import type { ItemOf } from '../model/types'
 import { useState } from 'react'
-import { postText, operationsOf } from '../model/operations'
+import { postText, preText, operationsOf } from '../model/operations'
 import { paramSummary } from '../model/params'
 import { clusterStructs, isPredicate, structPath } from '../model/formal'
 import { effectiveLosses } from '../model/derived'
@@ -123,7 +123,7 @@ export function Domain() {
       {tab === 'types' && <TypesPage />}
       {tab === 'operation' && (
         <FlatTable kind="operation" titleEditable
-          columns={[{ head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }, { head: 'Postcondition', cell: (o) => o.kind === 'operation' ? <span className="muted">{renderText(labels, postText(o, mention))}</span> : null }]}
+          columns={[{ head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }, { head: 'Precondition', cell: (o) => o.kind === 'operation' && o.pre ? <span className="muted">{renderText(labels, preText(o, mention))}</span> : null }, { head: 'Postcondition', cell: (o) => o.kind === 'operation' ? <span className="muted">{renderText(labels, postText(o, mention))}</span> : null }]}
           items={itemsOfKind(p, 'operation')} />
       )}
       {tab === 'relationship' && (

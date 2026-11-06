@@ -9,7 +9,7 @@ import { renderText, defaultReading, readingValid, readRel, endName } from '../m
 import { affectable, attributesOf, generalisations, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
 import { guideApplies } from '../model/uca'
-import { inheritedOperations,  opSignature, operationsOf, paramText } from '../model/operations'
+import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } from '../model/operations'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
@@ -29,7 +29,7 @@ import { ChipLabel, Icon, LayerIcon, StatusIcon } from './Icon'
 import { DeleteDialog } from './TreeTable'
 import { Modal } from './Modal'
 import { StringList } from './StringList'
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChoicePicker, Picker } from './Picker'
 import { ReviewItem } from './Review'
@@ -203,6 +203,9 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field single label="Parameters" hint="What the operation acts on, e.g. gate: Gate. When the operation occurs in a trace, you choose which instance each parameter refers to.">
             <OpParamsSummary p={p} it={it} set={set} />
           </Field>
+          <Field single label="Precondition" hint="When the operation is possible at all (any all-of / any-of / not / if condition over the state before it, and the parameters). Not when it is safe. Empty: always possible. In a trace an operation that occurs where this is false is flagged. Optional.">
+            <PreSummary it={it} set={set} />
+          </Field>
           <Field single label="Postcondition" hint="How the operation changes the world: x' = value for the new value. In a trace the rows apply when the operation (or a control action that carries it out) occurs. Optional.">
             <PostSummary it={it} set={set} />
           </Field>
@@ -349,6 +352,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
                 <option value="">— none —</option>
                 {of('operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
               </Select>
+              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).pre && <div className="muted">Pre: {renderText(labels, printExpr((p.items[it.operation] as ItemOf<'operation'>).pre!, mention))}</div>}
               {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).post.length > 0 && <div className="muted">Post: {(p.items[it.operation] as ItemOf<'operation'>).post.map((r) => renderText(labels, printExpr(r, mention))).join('; ')}</div>}
             </Field>
           )}
@@ -849,9 +853,9 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
           const setData = (patch: Partial<Param>) => upd(i, { data: { ...x.data!, ...patch } })
           return (
             <ParamRow key={i}
-              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post })}
+              onRemove={() => set({ params: it.params.filter((_, j) => j !== i), pre: x.name && it.pre && usesNames(it.pre, [x.name]) ? null : it.pre, post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post })}
               cells={[
-                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post }) }} />,
+                <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
               ]} />
@@ -859,6 +863,20 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
         })}
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
       </div>
+    </EditPopup>
+  )
+}
+
+/** Precondition of an operation, edited in a dialog: any true / false condition over the old state and the parameters. */
+function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
+  const p = useProject()
+  const labels = useLabels()
+  const ctx = useMemo(() => preCtx(p, it), [p, it])
+  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  return (
+    <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(it.pre, mention))] : []} empty="Always possible" button="Edit precondition…">
+      <p className="muted">When the operation is <em>possible</em> at all, in the state before it. Not when it is safe: finding those conditions is what the analysis is for.</p>
+      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} />
     </EditPopup>
   )
 }

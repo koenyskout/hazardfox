@@ -3,7 +3,7 @@ import { effectiveLosses } from './derived'
 import { argError } from './params'
 import { mentions, refsOf, scenarioTarget } from './refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, updates } from './formal'
-import { postDiags } from './operations'
+import { postDiags, preDiags } from './operations'
 import { diagnose, postIssues, ruleConflicts, symbolViolations, witness } from './traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from './tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf } from './types'
@@ -62,6 +62,8 @@ export const RULES = {
   'ca-affects-invalid': { title: 'Control action affects an unrelated variable', why: 'A control action changes world variables, or the internal state and beliefs of the controller it is sent to; other variables are not under its control.', fix: 'Remove the variable, or point the action at the node that owns it.' },
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the computed variable under conditions on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
   'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules.', fix: 'Clear the value (it is computed) or change the parts.' },
+  'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
+  'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'trace-post': { title: 'Trace disagrees with an operation\'s postcondition', why: 'When an operation occurs, its postcondition says what it changes: variables of its instances that no row assigns stay unchanged, and constraint rows must hold afterwards.', fix: 'Remove the conflicting value from the trace, or add a row to the operation (or `UNCHANGED x`) if the change is intended.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
@@ -117,6 +119,7 @@ export function validate(p: Project): Issue[] {
     nonLeafTargets(c, c.hazards)
   }
 
+  for (const o of itemsOfKind(p, 'operation')) for (const d of preDiags(p, o)) add(d.level, o, 'op-pre', `${nm(o)}: precondition: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) for (const d of postDiags(p, o)) add(d.level, o, 'op-post', `${nm(o)}: row ${d.row + 1}: ${d.msg}`)
 
   // control structure
@@ -201,7 +204,7 @@ export function validate(p: Project): Issue[] {
       const c = s.trace.steps.map((_, i) => ruleConflicts(p, s.trace, i)).find((x) => x.length)?.[0]
       if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules give ${c[2]}`, [c[0]])
       const pi = postIssues(p, s.trace)[0]
-      if (pi) add('warning', s, 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
+      if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
       const sv = symbolViolations(p, s.trace)[0]
       if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
       const w = witness(p, s)

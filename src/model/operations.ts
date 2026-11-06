@@ -45,6 +45,16 @@ export function opCtx(p: Project, o: Op): Ctx {
   }
   return { p, scope, rels, params, primes: true }
 }
+/** What a precondition may mention: the same as a postcondition, but only old values (no primes). */
+export const preCtx = (p: Project, o: Op): Ctx => ({ ...opCtx(p, o), primes: false })
+/** Type problems of the precondition. */
+export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pre) : [])
+/** Whether the precondition holds in the old state (null = unknown; no precondition always holds). */
+export function preHolds(p: Project, e: TraceEvent, env: Env): boolean | null {
+  const o = operationOf(p, e.on)
+  if (!o?.pre) return true
+  return evalExpr(preCtx(p, o), o.pre, { ...env, param: (n) => e.args?.[n] }, bindOf(o, e.args)) as boolean | null
+}
 /** A row `x' = e`: the variable it assigns (with its instance names) and the value. */
 export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
 const keyOf = (v: Extract<Expr, { k: 'var' }>) => v.id + '@' + (v.at ?? []).join('|')
@@ -98,6 +108,9 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
   }
   return { assigned, failed }
 }
+
+/** Pre as text, empty when always possible. */
+export const preText = (o: Op, name: (id: Id) => string): string => (o.pre ? printExpr(o.pre, name) : '')
 
 /** Post as text, one row per line. */
 export const postText = (o: Op, name: (id: Id) => string): string => o.post.map((r) => printExpr(r, name)).join('; ')

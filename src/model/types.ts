@@ -134,6 +134,8 @@ export interface Operation extends Base<'operation'> {
   kind: 'operation'
   /** What it acts on: named parameters typed by an entity or relationship (e.g. `gate: Gate`); an event on the operation names an instance per parameter. */
   params: OpParam[]
+  /** Precondition: when the operation is possible at all, a boolean condition of any shape (all of / any of / not / quantifiers / if) over the old state and the parameters. Not when it is safe: that is what the analysis finds. null = always possible. */
+  pre: Expr | null
   /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
   post: Expr[]
 }

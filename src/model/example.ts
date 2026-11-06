@@ -39,11 +39,11 @@ export function exampleProject(): Project {
   const pp = [{ name: 'pump', entity: pump }, { name: 'patient', entity: patient }]
   const rateParam = { name: 'rate', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: 500, unit: 'ml/h' }) }
   const delivering = (run: Expr) => and(run, is(vOcc, 'clear'))
-  add('operation', { title: 'Start infusion', params: pp, post: [isNot(vRun, 'running'), eq(primed(vRun), val('running')), eq(primed(vFlow), ite(is(vOcc, 'clear'), variable(vCmd), num(0)))] })
+  add('operation', { title: 'Start infusion', params: pp, pre: isNot(vRun, 'running'), post: [eq(primed(vRun), val('running')), eq(primed(vFlow), ite(is(vOcc, 'clear'), variable(vCmd), num(0)))] })
   add('operation', { title: 'Stop infusion', params: pp, post: [eq(primed(vRun), val('stopped')), eq(primed(vFlow), num(0))] })
   add('operation', { title: 'Set rate', params: [...pp, rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vFlow), ite(delivering(is(vRun, 'running')), param('rate'), num(0)))] })
-  add('operation', { title: 'Line becomes occluded', params: pp, post: [is(vOcc, 'clear'), eq(primed(vOcc), val('occluded')), eq(primed(vFlow), num(0))] })
-  add('operation', { title: 'Line is cleared', params: pp, post: [is(vOcc, 'occluded'), eq(primed(vOcc), val('clear')), eq(primed(vFlow), ite(is(vRun, 'running'), variable(vCmd), num(0)))] })
+  add('operation', { title: 'Line becomes occluded', params: pp, pre: is(vOcc, 'clear'), post: [eq(primed(vOcc), val('occluded')), eq(primed(vFlow), num(0))] })
+  add('operation', { title: 'Line is cleared', params: pp, pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear')), eq(primed(vFlow), ite(is(vRun, 'running'), variable(vCmd), num(0)))] })
   add('operation', { title: 'Raise occlusion alarm', params: [pp[0]], post: [eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
   b.set(h11, { variables: [vFlow, vRx], when: and(gt(variable(vFlow), variable(vRx))) })
   b.set(h12, { variables: [vFlow, vOcc], when: and(is(vRun, 'running'), is(vOcc, 'occluded')) })
