@@ -1,5 +1,6 @@
 import { projectBuilder } from './build'
 import { relEnds, typeSpec } from './create'
+import { defineRangeType } from './ops'
 import { and, eq, gt, ite, is, isNot, num, param, primed, val, variable } from './lang'
 import { mention } from './refs'
 import { laneOf, laneParts } from './variables'
@@ -38,7 +39,8 @@ export function exampleProject(): Project {
   b.set(vFlow, { computed: ite(and(is(vRun, 'running'), is(vOcc, 'clear')), variable(vCmd), num(0)) })
   // Operations. A row without a prime is a precondition (checked on the old state; only what makes the operation possible, not what makes it safe), `x' = e` rows the postcondition. The pump and the patient it infuses are two parameters because an operation cannot follow the relationship. Flow is a defined value of the patient, so no operation repeats it.
   const pp = [{ name: 'pump', entity: pump }, { name: 'patient', entity: patient }]
-  const rateParam = { name: 'rate', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: 500, unit: 'ml/h' }) }
+  b.update((p) => defineRangeType(p, 'Rate', { min: 0, max: 500, unit: 'ml/h' }))
+  const rateParam = { name: 'rate', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: 500, unit: 'ml/h', rangeType: 'Rate' }) }
   add('operation', { title: 'Start infusion', params: pp, pre: isNot(vRun, 'running'), post: [eq(primed(vRun), val('running'))] })
   add('operation', { title: 'Stop infusion', params: pp, post: [eq(primed(vRun), val('stopped'))] })
   add('operation', { title: 'Set rate', params: [...pp, rateParam], post: [eq(primed(vCmd), param('rate'))] })

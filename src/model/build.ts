@@ -20,5 +20,6 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}) {
     return r.id as Id<typeof kind>
   }
   const set = (id: Id, patch: Patch | ((p: Project) => Patch)) => { project = updateItem(project, id, typeof patch === 'function' ? patch(project) : patch) }
-  return { add, set, get project() { return project } }
+  const update = (fn: (p: Project) => Project) => { project = fn(project) }
+  return { add, set, update, get project() { return project } }
 }
