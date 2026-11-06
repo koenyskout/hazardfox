@@ -204,7 +204,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field single label="Parameters" hint="What the operation acts on, e.g. gate: Gate. When the operation occurs in a trace, you choose which instance each parameter refers to.">
             <OpParamsSummary p={p} it={it} set={set} />
           </Field>
-          <Field single label="Effects" hint="World variables that get a given value after the operation. In a trace they change when the operation (or a control action that carries it out) occurs. Optional.">
+          <Field single label="Postcondition" hint="How the operation changes the world: x' = value for the new value. In a trace the rows apply when the operation (or a control action that carries it out) occurs. Optional.">
             <PostSummary p={p} it={it} set={set} />
           </Field>
           <Field label="Realized by"><div className="reflist">{of('ca').filter((c) => c.operation === it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!of('ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
