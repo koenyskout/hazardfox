@@ -123,7 +123,7 @@ export function Domain() {
       {tab === 'types' && <TypesPage />}
       {tab === 'operation' && (
         <FlatTable kind="operation" titleEditable
-          columns={[{ head: 'Source', cell: (o) => o.kind === 'operation' && o.source === 'environment' ? <span className="muted">environment</span> : null }, { head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }]}
+          columns={[{ head: 'Source', cell: (o) => o.kind === 'operation' ? <span className="muted">{o.source === 'environment' ? 'environment' : 'controller'}</span> : null }, { head: 'Parameters', cell: (o) => o.kind === 'operation' ? <span>{o.params.map((x, i) => <span key={i}>{i > 0 && ', '}{x.data ? paramSummary(p, { ...x.data, name: x.name }) : <><span className="muted">{x.name}:</span> {x.entity ? <Ref id={x.entity} /> : '?'}</>}</span>)}</span> : null }]}
           items={itemsOfKind(p, 'operation')} />
       )}
       {tab === 'relationship' && (
