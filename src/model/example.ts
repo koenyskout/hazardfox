@@ -1,10 +1,10 @@
 import { projectBuilder } from './build'
-import { relEnds } from './create'
-import { and, gt, is, variable } from './lang'
+import { relEnds, typeSpec } from './create'
+import { and, eq, gt, ite, is, isNot, le, num, param, primed, val, variable, type Expr } from './lang'
 import { mention } from './refs'
 import { laneOf, laneParts } from './variables'
 import { draftTrace } from './traces'
-import type { Project, Scenario, Variable } from './types'
+import type { Id, Project, Scenario, Variable } from './types'
 
 /** Small infusion-pump example (safety + security) for trying out the tool. */
 export function exampleProject(): Project {
@@ -25,7 +25,7 @@ export function exampleProject(): Project {
   add('constraint', { title: 'Pump must only accept authenticated, authorised therapy changes', hazards: [h2] })
 
   const patient = add('entity', { title: 'Patient' })
-  const pump = add('entity', { title: 'Pump', operations: ['Start infusion', 'Stop infusion', 'Set rate'] })
+  const pump = add('entity', { title: 'Pump' })
   add('relationship', { title: 'infuses', ends: relEnds(pump, patient, '1', '1') })
   const vRun = add('variable', { title: 'Infusion state', parent: pump, states: ['running', 'stopped', 'paused'] })
   const vAlarm = add('variable', { title: 'Alarm', parent: pump, states: ['none', 'active'] })
@@ -34,6 +34,17 @@ export function exampleProject(): Project {
 
   const vRx = add('variable', { title: 'Prescribed rate', parent: patient, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Rate prescribed for the patient.' })
   const vSrc = add('variable', { title: 'Therapy change source', parent: pump, states: ['authorised', 'unauthorised'], definition: 'Who issued the last therapy change: an authenticated, authorised user or anyone else.' })
+  const vCmd = add('variable', { title: 'Commanded rate', parent: pump, type: 'range', min: 0, max: 500, unit: 'ml/h', definition: 'Rate the motor is programmed to deliver.' })
+  // Operations. A row without a prime is a precondition (checked on the old state), `x' = e` rows the postcondition. The pump and the patient it infuses are two parameters because an operation cannot follow the relationship.
+  const pp = [{ name: 'pump', entity: pump }, { name: 'patient', entity: patient }]
+  const rateParam = { name: 'rate', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: 500, unit: 'ml/h' }) }
+  const delivering = (run: Expr) => and(run, is(vOcc, 'clear'))
+  add('operation', { title: 'Start infusion', params: pp, post: [isNot(vRun, 'running'), is(vAlarm, 'none'), gt(variable(vCmd), num(0)), eq(primed(vRun), val('running')), eq(primed(vFlow), ite(is(vOcc, 'clear'), variable(vCmd), num(0)))] })
+  add('operation', { title: 'Stop infusion', params: pp, post: [eq(primed(vRun), val('stopped')), eq(primed(vFlow), num(0))] })
+  add('operation', { title: 'Set rate', params: [...pp, rateParam], post: [le(param('rate'), variable(vRx)), eq(primed(vCmd), param('rate')), eq(primed(vFlow), ite(delivering(is(vRun, 'running')), param('rate'), num(0)))] })
+  add('operation', { title: 'Line becomes occluded', params: pp, post: [eq(primed(vOcc), val('occluded')), eq(primed(vFlow), num(0))] })
+  add('operation', { title: 'Line is cleared', params: pp, post: [eq(primed(vOcc), val('clear')), eq(primed(vFlow), ite(is(vRun, 'running'), variable(vCmd), num(0)))] })
+  add('operation', { title: 'Raise occlusion alarm', params: [pp[0]], post: [is(vOcc, 'occluded'), is(vRun, 'running'), eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
   b.set(h11, { variables: [vFlow, vRx], when: and(gt(variable(vFlow), variable(vRx))) })
   b.set(h12, { variables: [vFlow, vOcc], when: and(is(vRun, 'running'), is(vOcc, 'occluded')) })
   b.set(h2, { variables: [vSrc], when: and(is(vSrc, 'unauthorised')) })

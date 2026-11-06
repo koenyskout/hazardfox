@@ -5,7 +5,7 @@ import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
 import { rulesOf } from '../types'
 import type { Id, Item, ItemOf, Project, Variable } from '../types'
-import { and, check, inWords, is, isNot, mapChildren, none, or, some, type Expr } from '../lang'
+import { and, check, eq, every, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with
@@ -20,7 +20,7 @@ export function formalizeTrainVtt(id: 'pub-train-door' | 'pub-vtt-am', p: Projec
 type Box = { p: Project }
 const all = (b: Box) => Object.values(b.p.items)
 const named = <T extends Item>(xs: T[], title: string) => xs.find((x) => x.title.trim() === title)
-function ensure<K extends 'entity' | 'relationship' | 'variable'>(b: Box, kind: K, title: string, init: Record<string, unknown>, owner?: Id): Id {
+function ensure<K extends 'entity' | 'relationship' | 'variable' | 'operation'>(b: Box, kind: K, title: string, init: Record<string, unknown>, owner?: Id): Id {
   const have = all(b).find((i) => i.kind === kind && i.title.trim() === title && (!owner || i.parent === owner || (i.kind === 'relationship' && i.ends[0]?.entity === owner)))
   if (have) return have.id
   const r = createItem(b.p, kind, { title, ...init } as never)
@@ -73,6 +73,25 @@ function train(p0: Project): Project {
   for (const u of itemsOfKind(b.p, 'uca')) {
     const w = oneInstance(u.when, doorVars, d1, (b.p.items[doorVars[0]] as Variable).parent as Id<'entity'>)
     if (w !== u.when) set(b, u.id, { when: w })
+  }
+
+  // Operations. Open has no precondition: the door opens whenever commanded, the safe envelope is what the UCAs say (a row for it would flag the scenario traces that show those UCAs). (A row without a prime is a precondition, checked on the old state; `x' = e` rows the postcondition).
+  const dp = [{ name: 'door', entity: doorE }], tp = [{ name: 'train', entity: trainE }]
+  const op = (title: string, params: { name: string; entity: Id }[], post: Expr[]) => {
+    const id = ensure(b, 'operation', title, { params, post })
+    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { post })
+    return id
+  }
+  const opOpen = op('Open', dp, [eq(primed(doorPos, 'door'), val('fully open'))])
+  const opClose = op('Close', dp, [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))])
+  op('Person steps into doorway', dp, [isNot(doorPos, 'fully closed', 'door'), eq(primed(way, 'door'), val('person in doorway'))])
+  op('Person leaves doorway', dp, [eq(primed(way, 'door'), val('person not in doorway'))])
+  op('Train departs', tp, [every('d', doorE, is(doorPos, 'fully closed', 'd')), is(motion, 'stopped'), eq(primed(motion), val('moving'))])
+  op('Train stops at platform', tp, [is(motion, 'moving'), eq(primed(motion), val('stopped')), eq(primed(pos), val('aligned with platform'))])
+  op('Train overruns platform', tp, [is(motion, 'moving'), eq(primed(motion), val('stopped')), eq(primed(pos), val('not aligned with platform'))])
+  for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
+    const ca = named(itemsOfKind(b.p, 'ca'), t)
+    if (ca && !ca.operation) set(b, ca.id, { operation: o })
   }
 
   const [h1, h2, h3] = ['Doors close on a person in the doorway', 'Doors open when the train is moving or not aligned with a platform', 'Passengers or personnel are unable to exit the train during an emergency']
