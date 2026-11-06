@@ -696,7 +696,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .tx-k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); min-width: 52px; }
 
 /* operation postcondition editor */
-.post-editor .post-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; }
+.post-editor .post-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; font-size: 13px; }
 .post-editor .post-n { color: var(--muted); font-size: 12px; min-width: 16px; text-align: right; }
 .post-editor .post-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; flex: 1; min-width: 0; }
 .post-editor .post-body .cond-word { color: var(--muted); }
@@ -723,3 +723,6 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .post-ite { flex: 1 1 100%; }
 .post-editor .post-ite .rule-add { flex-wrap: wrap; } .post-editor .post-ite .rule-add button { white-space: nowrap; }
 .post-editor .post-ite .cond-var, .post-editor .post-ite .picker-btn { max-width: 100%; }
+.post-editor .post-n, .post-editor .post-row > .x { margin-top: 6px; }
+.post-editor .ite-cond > .cond { grid-template-columns: minmax(0, 2fr) 124px minmax(0, 1fr) 24px; }
+.post-editor .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }

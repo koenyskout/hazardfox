@@ -462,14 +462,20 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       const a = x.args
       return (
         <span className="cond-fn">
-          {choose(ARITY_WORD[x.fn], 'fn\0' + x.fn)}
-          {a.map((m, i) => <Operand key={i} env={env} x={m} path={[...path, i]} ty={slotType(env.ctx, env.root, [...path, i])} />)}
+          {a.length === 2 && ['+', '−', '×'].includes(x.fn)
+            ? <><Operand env={env} x={a[0]} path={[...path, 0]} ty={slotType(env.ctx, env.root, [...path, 0])} />{choose(ARITY_WORD[x.fn], 'fn\0' + x.fn)}<Operand env={env} x={a[1]} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /></>
+            : <>{choose(ARITY_WORD[x.fn], 'fn\0' + x.fn)}{a.map((m, i) => <Operand key={i} env={env} x={m} path={[...path, i]} ty={slotType(env.ctx, env.root, [...path, i])} />)}</>}
         </span>
       )
     }
     case 'ite': return (
       <div className="post-ite">
-        <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Group env={env} x={x.c} path={[...path, 0]} top /></div></div>
+        <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond">{(() => {
+          const one = (x.c.k === 'and' || x.c.k === 'or') && x.c.of.length === 1
+          const g = one ? (x.c as Extract<Expr, { k: 'and' }>).of[0] : x.c
+          if (!one && (x.c.k === 'and' || x.c.k === 'or')) return <Group env={env} x={x.c} path={[...path, 0]} top />
+          return <><Row env={env} x={g} path={one ? [...path, 0, 0] : [...path, 0]} onRemove={() => edit([...path, 0], HOLE)} />{g.k !== 'hole' && <button type="button" className="hold-btn" title="Add a second condition" onClick={() => edit([...path, 0], { k: 'and', of: [g, HOLE] })}>+ condition</button>}</>
+        })()}</div></div>
         <div className="ite-line"><span className="cond-word">then</span><Operand env={env} x={x.a} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /></div>
         <div className="ite-line"><span className="cond-word">else</span><Operand env={env} x={x.b} path={[...path, 2]} ty={slotType(env.ctx, env.root, [...path, 2])} /><button type="button" className="hold-btn" title="Drop the condition and keep the 'then' value" onClick={() => edit(path, x.a)}>no condition</button></div>
       </div>
