@@ -1,9 +1,10 @@
-import { createItem, updateItem } from '../ops'
+import { createItem, defineRangeType, updateItem } from '../ops'
 import { addBelief, addSignal, beliefsAbout } from '../formal'
 import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
-import { and, is, or, some, variable, type Expr, lt, gt } from '../lang'
-import type { Entity, Hazard, Id, Patch, Project, Uca, Variable } from '../types'
+import { typeSpec } from '../create'
+import { and, eq, is, lt, gt, num, or, param, primed, some, val, variable, type Expr } from '../lang'
+import type { Entity, Hazard, Id, ItemOf, Patch, Project, Uca, Variable } from '../types'
 
 /**
  * Adds the formal layers (domain model, typed world variables, `many` entities, conditions on leaf hazards and UCAs,
@@ -25,6 +26,12 @@ const kit = (c: Ctx) => {
   }
   const rng = (owner: Id<'entity' | 'relationship'>, title: string, unit: string, definition = '') => world(owner, title, { type: 'range', min: 0, max: null, unit, definition })
   const set = (id: Id, patch: Patch) => { c.p = updateItem(c.p, id, patch) }
+  /** An operation by title (created with its pre/post when missing; an existing one is left as it is). */
+  const operation = (title: string, pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller', params: ItemOf<'operation'>['params'] = []): Id<'operation'> => {
+    const have = itemsOfKind(c.p, 'operation').find((o) => o.title === title)
+    if (have) return have.id
+    const r = createItem(c.p, 'operation', { title, pre, post, source, params }); c.p = r.project; return r.id
+  }
   const hazard = (title: string): Hazard => { const h = itemsOfKind(c.p, 'hazard').find((x) => x.title === title); if (!h) throw new Error('hazard not found: ' + title); return h }
   const node = (title: string) => { const n = itemsOfKind(c.p, 'node').find((x) => x.title.startsWith(title)); if (!n) throw new Error('node not found: ' + title); return n.id }
   const feedback = (title: string, from: Id<'node'>, to: Id<'node'>) => { const f = itemsOfKind(c.p, 'feedback').find((x) => x.title.startsWith(title) && x.from === from && x.to === to); if (!f) throw new Error('feedback not found: ' + title); return f.id }
@@ -43,7 +50,7 @@ const kit = (c: Ctx) => {
   }
   const belief = (ctrl: Id<'node'>, w: Id<'variable'>) => { if (!beliefsAbout(c.p, ctrl, w).length) c.p = addBelief(c.p, ctrl, w).project }
   const signal = (fb: Id<'feedback'>, w: Id<'variable'>) => { c.p = addSignal(c.p, fb, w).project }
-  return { find, entity, world, rng, set, hazard, node, feedback, hazardConditions, ucaConditions, belief, signal }
+  return { find, entity, operation, world, rng, set, hazard, node, feedback, hazardConditions, ucaConditions, belief, signal }
 }
 function aeb(c: Ctx) {
   const k = kit(c)
@@ -82,6 +89,18 @@ function aeb(c: Ctx) {
   k.set(k.node('Vehicle'), { entities: [av] })
   k.set(k.node('Environment'), { entities: [fmo, pa] })
   for (const ca of itemsOfKind(c.p, 'ca')) k.set(ca.id, { affects: [brake] })
+
+  // operations: the braking force command sets the deceleration (0 = disengaged); objects closing in are the environment's doing
+  const decel = { name: 'decel', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm/s²', rangeType: 'Deceleration' }) }
+  c.p = defineRangeType(c.p, 'Deceleration', { min: 0, max: null, unit: 'm/s²' })
+  c.p = defineRangeType(c.p, 'Distance', { min: 0, max: null, unit: 'm' })
+  const opBrake = k.operation('Brake', null, [eq(primed(brake), param('decel'))], 'controller', [decel])
+  k.operation('Release brake', gt(variable(brake), num(0)), [eq(primed(brake), num(0))])
+  k.operation('Object closes in', lt(param('to'), variable(dF, 'fmo')), [eq(primed(dF, 'fmo'), param('to'))], 'environment',
+    [{ name: 'fmo', entity: fmo }, { name: 'to', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm', rangeType: 'Distance' }) }])
+  k.operation('Prohibited area comes closer', lt(param('to'), variable(dP, 'pa')), [eq(primed(dP, 'pa'), param('to'))], 'environment',
+    [{ name: 'pa', entity: pa }, { name: 'to', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm', rangeType: 'Distance' }) }])
+  for (const ca of itemsOfKind(c.p, 'ca')) if (!ca.operation) k.set(ca.id, { operation: opBrake })
 
   // information flow: sensors -> state estimator -> AEB controller; the AEB needs beliefs about everything its contexts use
   const aebN = k.node('AEB controller'), estN = k.node('State estimator'), vehN = k.node('Vehicle'), envN = k.node('Environment')
@@ -135,6 +154,15 @@ function msiv(c: Ctx) {
   // control structure
   k.set(k.node('MSIV'), { entities: [msivE] })
   for (const ca of itemsOfKind(c.p, 'ca').filter((x) => x.title.startsWith('Close MSIV') && (c.p.items[x.to] as { title: string }).title.match(/^(PM|MSIV)/))) k.set(ca.id, { affects: [pos] })
+  // operations: closing is possible while open; the failures and their consequences are environment events
+  const opClose = k.operation('Close MSIV', is(pos, 'open'), [eq(primed(pos), val('closed'))])
+  for (const ca of itemsOfKind(c.p, 'ca')) if (ca.title.startsWith('Close MSIV') && ca.affects.includes(pos) && !ca.operation) k.set(ca.id, { operation: opClose })
+  k.operation('Steam generator tube ruptures', is(sgtr, 'not ruptured'), [eq(primed(sgtr), val('ruptured')), eq(primed(press), val('high'))], 'environment')
+  k.operation('Main steam line leaks', is(sl, 'no leak'), [eq(primed(sl), val('leak'))], 'environment')
+  k.operation('Main feedwater pipe leaks', is(fw, 'no leak'), [eq(primed(fw), val('leak'))], 'environment')
+  k.operation('Radioactive material is released', and(is(sgtr, 'ruptured'), is(pos, 'open')), [eq(primed(rad), val('released outside primary system'))], 'environment')
+  k.operation('Reactor temperature rises', is(temp, 'acceptable'), [eq(primed(temp), val('too high'))], 'environment')
+  k.operation('Equipment exceeds its limits', is(eqOp, 'within limits', 'eq'), [eq(primed(eqOp, 'eq'), val('beyond limits'))], 'environment', [{ name: 'eq', entity: equip }])
   const opN = k.node('Operator')
   for (const w of [leak, secLeak]) k.belief(opN, w)
   // feedback to the operator: process indications and outside information (loose: indications only hint at the leak state)

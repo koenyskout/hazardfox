@@ -141,6 +141,26 @@ function vtt(p0: Project): Project {
   signalFor(b, 'Locations of tagged entities within range', [near, inWay])
   signalFor(b, 'Environmental conditions', [cnd])
 
+  // Operations: the drive command makes the AM drive along a path; people, objects and the weather are the environment's doing.
+  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => {
+    const id = ensure(b, 'operation', title, { params, pre, post, source })
+    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, source })
+    return id
+  }
+  const opDrive = op('Start driving', [], is(motion, 'stationary'), [eq(primed(motion), val('moving')), eq(primed(prog), val('on the path to a route point'))])
+  op('Arrive at route point', [], is(prog, 'on the path to a route point'), [eq(primed(motion), val('stationary')), eq(primed(prog), val('at a route point'))])
+  op('Leave the operating area', [], is(loc, 'inside operating area'), [eq(primed(loc), val('outside operating area'))], 'environment')
+  op('Return to the operating area', [], is(loc, 'outside operating area'), [eq(primed(loc), val('inside operating area'))], 'environment')
+  const pp = [{ name: 'person', entity: person }], tp = [{ name: 'thing', entity: thing }]
+  op('Person comes near', pp, is(near, 'false', 'person'), [eq(primed(near, 'person'), val('true'))], 'environment')
+  op('Person moves away', pp, is(near, 'true', 'person'), [eq(primed(near, 'person'), val('false'))], 'environment')
+  op('Object gets in the way', tp, is(inWay, 'false', 'thing'), [eq(primed(inWay, 'thing'), val('true'))], 'environment')
+  op('Object clears the way', tp, is(inWay, 'true', 'thing'), [eq(primed(inWay, 'thing'), val('false'))], 'environment')
+  op('Extraordinary conditions begin', [], is(cnd, 'normal'), [eq(primed(cnd), val('extraordinary'))], 'environment')
+  op('Extraordinary conditions end', [], is(cnd, 'extraordinary'), [eq(primed(cnd), val('normal'))], 'environment')
+  const drive = named(itemsOfKind(b.p, 'ca'), 'Drive command to route point')
+  if (drive && !drive.operation) set(b, drive.id, { operation: opDrive })
+
   const hz = (re: RegExp) => itemsOfKind(b.p, 'hazard').find((h) => re.test(h.title))!
   const hzs: [ReturnType<typeof hz>, Expr][] = [
     [hz(/people nearby/), some('pe1', person, and(is(motion, 'moving'), is(near, 'true', 'pe1')))],

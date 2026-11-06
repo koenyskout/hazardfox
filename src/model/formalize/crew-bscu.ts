@@ -1,10 +1,10 @@
 import { addBelief, predicateOf } from '../formal'
-import { relEnds } from '../create'
-import { createItem, updateItem } from '../ops'
+import { relEnds, typeSpec } from '../create'
+import { createItem, defineRangeType, updateItem } from '../ops'
 import { itemsOfKind } from '../tree'
 import { mention } from '../refs'
 import { varsOf } from '../atoms'
-import { and, cmp, inWords, is, isNot, num, oneOf, or, some, variable, type CmpOp, type Expr } from '../lang'
+import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable, type CmpOp, type Expr } from '../lang'
 import type { Id, Patch, Project } from '../types'
 
 /**
@@ -14,7 +14,7 @@ import type { Id, Patch, Project } from '../types'
  */
 export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Project {
   let q = p
-  const add = <K extends 'entity' | 'relationship' | 'variable'>(kind: K, init: Patch<K>): Id<K> => { const r = createItem(q, kind, init); q = r.project; return r.id }
+  const add = <K extends 'entity' | 'relationship' | 'variable' | 'operation'>(kind: K, init: Patch<K>): Id<K> => { const r = createItem(q, kind, init); q = r.project; return r.id }
   const set = (item: Id, patch: Patch) => { q = updateItem(q, item, patch) }
 
   // ---- domain model -------------------------------------------------------------------------------------------------
@@ -61,6 +61,20 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   const collideV = predicateOf(q, collide)!.id
   set(closeV, { definition: 'Clearance to the object is below the minimum separation (TBD).' })
   set(collideV, { definition: 'The aircraft would reach the object if braking stayed as it is.' })
+
+  // ---- operations (what the actions do to the world; preconditions say when possible, not when safe) ----------------------
+  const op = (title: string, params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') =>
+    add('operation', { title, params, pre, post, source } as never) as Id<'operation'>
+  q = defineRangeType(q, 'Brake force', { min: 0, max: 100, unit: '%' })
+  const sys: { name: string; entity: Id }[] = []
+  const opArm = op('Arm autobrake', sys, is(setting, 'disarmed'), [oneOf(primed(setting), 'low', 'medium', 'high', 'maximum')])
+  const opDisarm = op('Disarm autobrake', sys, isNot(setting, 'disarmed'), [eq(primed(setting), val('disarmed'))])
+  const opOff = op('Power off BSCU', sys, is(bscu, 'on'), [eq(primed(bscu), val('off'))])
+  const opOn = op('Power on BSCU', sys, is(bscu, 'off'), [eq(primed(bscu), val('on'))])
+  const opBrake = op('Apply brakes', [{ name: 'force', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: 100, unit: '%', rangeType: 'Brake force' }) }], null, [every('w', wheel, eq(primed(force, 'w'), param('force')))])
+  op('Touch down', [], is(phase, 'approach'), [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], 'environment')
+  op('Reach V1', [], is(v1, 'false'), [eq(primed(v1), val('true'))], 'environment')
+  op('Reach safe taxi speed', [], is(taxiSpeed, 'false'), [eq(primed(taxiSpeed), val('true'))], 'environment')
 
   // ---- conditions ---------------------------------------------------------------------------------------------------
   const decel = ['landing roll', 'rejected takeoff', 'taxi']
@@ -131,6 +145,8 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   const table = id === 'hb-crew' ? crew : bs
   const affects: Record<string, Id<'variable'>[]> = { 'Manual braking via brake pedals': [force], 'Arm autobrake': [setting], 'Disarm autobrake': [setting], 'Power off BSCU': [bscu], 'Power on BSCU': [bscu], 'Brake command': [force] }
   for (const ca of itemsOfKind(q, 'ca')) if (affects[ca.title]) set(ca.id, { affects: affects[ca.title] })
+  const realizes: Record<string, Id<'operation'>> = { 'Manual braking via brake pedals': opBrake, 'Brake command': opBrake, 'Arm autobrake': opArm, 'Disarm autobrake': opDisarm, 'Power off BSCU': opOff, 'Power on BSCU': opOn }
+  for (const ca of itemsOfKind(q, 'ca')) if (realizes[ca.title]) set(ca.id, { operation: realizes[ca.title] })
   for (const u of itemsOfKind(q, 'uca')) {
     const row = table.find(([key]) => u.override.includes(key))
     if (!row) continue

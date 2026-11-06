@@ -1,9 +1,9 @@
 import { addBelief, addSignal } from '../formal'
-import { relEnds } from '../create'
+import { relEnds, typeSpec } from '../create'
 import { itemsOfKind } from '../tree'
-import { createItem, updateItem } from '../ops'
+import { createItem, defineRangeType, updateItem } from '../ops'
 import { varsOf } from '../atoms'
-import { and, cmp as cmpE, gt, is, isNot, num, some, variable, type CmpOp, type Expr } from '../lang'
+import { and, cmp as cmpE, eq as eqE, gt, is, isNot, num, param, primed, some, val, variable, type CmpOp, type Expr } from '../lang'
 import type { Id, Kind, Patch, Project } from '../types'
 
 /**
@@ -61,7 +61,8 @@ function kit(p: Project) {
   const eq = (v: Id<'variable'>, s: string) => is(v, s)
   const ne = (v: Id<'variable'>, s: string) => isNot(v, s)
   const cmp = (v: Id<'variable'>, op: CmpOp, other: Id<'variable'>): Expr => cmpE(op, variable(v), variable(other))
-  return { get p() { return q }, add, set, find, enumVar, bool, range, internalEnum, internalRange, rel, uca, believe, belief, describeBelief, signal, eq, ne, cmp }
+  const define = (name: string, t: { min: number | null; max: number | null; unit: string }) => { q = defineRangeType(q, name, t) }
+  return { get p() { return q }, define, add, set, find, enumVar, bool, range, internalEnum, internalRange, rel, uca, believe, belief, describeBelief, signal, eq, ne, cmp }
 }
 
 function autohold(p: Project): Project {
@@ -71,7 +72,6 @@ function autohold(p: Project): Project {
   // --- domain model -----------------------------------------------------------------------------------------
   const vehicle = add('entity', { title: 'Vehicle', description: 'The ego vehicle with Auto-Hold.' })
   const brakes = add('entity', { title: 'Braking system', parent: vehicle })
-  for (const title of ['Hold', 'Release', 'Add pressure']) add('operation', { title, params: [{ name: 'brakes', entity: brakes }] })
   const drive = add('entity', { title: 'Propulsion system', parent: vehicle })
   const driver = add('entity', { title: 'Driver' })
   const object = add('entity', { title: 'Nearby object', many: true, description: 'Other vehicles, pedestrians, obstacles around the vehicle.' })
@@ -134,6 +134,21 @@ function autohold(p: Project): Project {
   uca('AH provides ADDITIONAL PRESSURE when brake system specs are exceeded', [cmp(pressure, '>', maxPressure)])
   uca('AH provides ADDITIONAL PRESSURE too late after vehicle is slipping', [eq(slipping, 'true'), eq(ahState, 'active'), cmp(slipTime, '>', maxSlipDelay)])
 
+  // --- operations (what the commands do; preconditions say when possible, not when safe) ----------------------
+  k.define('Pressure', { min: 0, max: null, unit: 'bar' })
+  const op = (title: string, pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller', params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[] = []) =>
+    add('operation', { title, pre, post, source, params } as never)
+  const opHold = op('Hold', is(brakeHold, 'released'), [eqE(primed(brakeHold), val('holding'))])
+  const opRelease = op('Release', is(brakeHold, 'holding'), [eqE(primed(brakeHold), val('released')), eqE(primed(pressure), num(0))])
+  const opPressure = op('Add pressure', is(brakeHold, 'holding'), [eqE(primed(pressure), param('to'))], 'controller',
+    [{ name: 'to', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }])
+  op('Vehicle comes to rest', gt(variable(wheelSpeed), num(0)), [eqE(primed(wheelSpeed), num(0)), eqE(primed(timeAtRest), num(0))], 'environment')
+  op('Vehicle starts to slip', is(slipping, 'false'), [eqE(primed(slipping), val('true')), eqE(primed(slipTime), num(0))], 'environment')
+  op('Driver applies accelerator', is(accel, 'released'), [eqE(primed(accel), val('applied'))], 'environment')
+  op('Driver releases accelerator', is(accel, 'applied'), [eqE(primed(accel), val('released'))], 'environment')
+  op('Driver applies brake pedal', is(brakePedal, 'released'), [eqE(primed(brakePedal), val('applied'))], 'environment')
+  op('Driver releases brake pedal', is(brakePedal, 'applied'), [eqE(primed(brakePedal), val('released'))], 'environment')
+
   // --- signals, beliefs, effects of control actions ---------------------------------------------------------
   const fb = (title: string) => find('feedback', title)
   k.signal(fb('Wheel speed'), wheelSpeed)
@@ -143,9 +158,9 @@ function autohold(p: Project): Project {
   k.believe()
   for (const w of [timeAtRest, slipping, slipTime, brakePedal, holdTorque, wheelTorque, torqueNeeded, pressure, maxPressure])
     k.describeBelief(node.ah, w, 'The Handbook figure shows no feedback for this; AH must obtain or derive it (e.g. internal timer, brake pressure sensor, pedal switch).')
-  set(find('ca', 'HOLD command'), { affects: [brakeHold] })
-  set(find('ca', 'RELEASE command'), { affects: [brakeHold] })
-  set(find('ca', 'ADDITIONAL PRESSURE command'), { affects: [pressure] })
+  set(find('ca', 'HOLD command'), { affects: [brakeHold], operation: opHold })
+  set(find('ca', 'RELEASE command'), { affects: [brakeHold], operation: opRelease })
+  set(find('ca', 'ADDITIONAL PRESSURE command'), { affects: [pressure], operation: opPressure })
   set(find('ca', 'Enable/Disable AH, Brake pedal on/off'), { affects: [ahState, k.belief(node.ah, brakePedal)] })
   return k.p
 }
@@ -199,6 +214,16 @@ function htv(p: Project): Project {
   uca('ISS crew performs Capture too early before HTV deactivated', [ne(mode, 'free drift')], 'before the HTV is deactivated')
   uca('ISS crew continues performing Capture too long after emergency condition exists', [eq(emergency, 'true')], 'the capture continues')
 
+  // --- operations --------------------------------------------------------------------------------------------
+  const op = (title: string, pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => add('operation', { title, pre, post, source } as never)
+  const opAbort = op('Abort', isNot(mode, 'abort'), [eqE(primed(mode), val('abort'))])
+  const opCapture = op('Capture', is(mode, 'free drift'), [eqE(primed(captured.pred), val('true'))])
+  const opDrift = op('Free drift', is(mode, 'hold'), [eqE(primed(mode), val('free drift')), eqE(primed(timeDrift), num(0))])
+  op('Release capture', is(captured.pred, 'true'), [eqE(primed(captured.pred), val('false'))])
+  op('HTV stops', is(mode, 'approach'), [eqE(primed(mode), val('hold')), eqE(primed(timeHold), num(0))], 'environment')
+  op('HTV retreats', is(mode, 'abort'), [eqE(primed(mode), val('retreat'))], 'environment')
+  op('Emergency arises', is(emergency, 'false'), [eqE(primed(emergency), val('true'))], 'environment')
+
   // --- signals and beliefs ----------------------------------------------------------------------------------
   const fb = find('feedback', 'HTV Mode, HTV Fault Status, Position (visual), Speed (visual)')
   k.signal(fb, mode)
@@ -208,7 +233,8 @@ function htv(p: Project): Project {
   k.believe()
   for (const w of [timeHold, timeDrift, captured.pred, inPath.pred])
     k.describeBelief(nIss, w, 'Not reported by the HTV feedback in the figure; the crew derives it (clock, own operation of the arm, view of the trajectory).')
-  set(find('ca', 'Free Drift'), { affects: [mode] })
-  set(find('ca', 'Abort'), { affects: [mode] })
+  set(find('ca', 'Free Drift'), { affects: [mode], operation: opDrift })
+  set(find('ca', 'Abort'), { affects: [mode], operation: opAbort })
+  set(find('ca', 'Capture'), { operation: opCapture })
   return k.p
 }
