@@ -89,6 +89,8 @@ Read `PLAN.md` for goals, decisions and milestone status.
 
 - Domain laws and initial condition: an `assumption` has `role` (`note` default | `invariant` | `initial`) and `when: Expr|null`. Invariants are asserted at every state by the solver (`lawsOf`, `opts.laws`), the initial condition starts `hazard-initial`/`hazard-path`; findings `law-inconsistent`, `law-preserved`. UI/MCP/guide say: only laws of the domain, never goals or safety conditions (same for operation preconditions), since a too-strong law hides findings.
 
+- Review rule for formal facts: a computed value, an operation precondition, a law or an initial condition is a *fact* to the solver, so none may state what the design should achieve ("the pump delivers what it is commanded" hides actuator faults). `AUDIT=1 npx vitest run src/model/audit.test.ts` lists them for all examples in `audit-goals.txt`.
+
 ## AI review (Ollama decision model)
 Settings in localStorage `hazardfox.decision` (endpoint, model; default `d1`, Liquid AI d1-3B). `llm/ollama.ts` calls
 `POST {endpoint}/v1/systemone` with `state` + `noul` questions; one forward pass per item, answer = P(true).
