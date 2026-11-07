@@ -1,6 +1,7 @@
 import { exampleProject } from './example'
 import { medicationExampleProject } from './domainExample'
 import { crossingExampleProject } from './crossingExample'
+import { eshopExampleProject } from './eshopExample'
 import { handbookExampleProject } from './handbookExamples'
 import { publishedExampleProject } from './publishedExamples'
 import { formalizeHazardExample, FORMALIZED_HAZARD_EXAMPLES } from './formalize/hazards'
@@ -28,6 +29,7 @@ export function loadExample(id: string): Project {
     return p
   }
   if (id === 'crossing') return crossingExampleProject()
+  if (id === 'eshop') return eshopExampleProject()
   if (id.startsWith('pub-')) {
     const p = publishedExampleProject(id)
     if (id === 'pub-aeb' || id === 'pub-thomas-msiv') return formalizeAebMsiv(id, p)

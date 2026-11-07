@@ -181,11 +181,20 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     }
   }
 
+  const framesAll = opts.frames ?? (opts.frame ? [{ op: opts.frame, step: 0 }] : [])
+  const paramInst = (op: ItemOf<'operation'>): Record<string, string> => {
+    const used = new Map<Id, number>(), out: Record<string, string> = {}
+    for (const x of op.params) if (x.entity && !x.data && x.name) { const k = used.get(x.entity as Id) ?? 0; used.set(x.entity as Id, k + 1); out[x.name] = universe(x.entity as Id, universes)[k % N] }
+    return out
+  }
   const asserts: string[] = []
   for (const part of parts) {
     // bound outside: instance names stand for themselves
     const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.scope ?? {}).map((n) => [n, n])), ...part.bind }
     cur = part.step ?? (part.after ? 1 : 0)
+    // an operation's instance parameters are members of the universe (so hazards quantifying over the entity can speak about them)
+    const fr = framesAll.find((f) => f.step === (part.step ?? 0))
+    if (fr && !part.after) for (const [n, i] of Object.entries(paramInst(fr.op))) if (n in (part.ctx.scope ?? {}) && !part.bind?.[n]) bind[n] = i
     asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
   }
   cur = 0
@@ -195,7 +204,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   const assignedBy = frames.map(({ op }) => {
     const assigned = new Set<string>()
     if (op.post.length) {
-      const identity = Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name]))
+      const identity = { ...Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name])), ...paramInst(op) }
       for (const row of op.post) {
         const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
         if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }

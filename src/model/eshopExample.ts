@@ -1,0 +1,244 @@
+import { projectBuilder } from './build'
+import { addSignal } from './formal'
+import { mention } from './refs'
+import type { Id, Project } from './types'
+import { typeSpec } from './create'
+import { and, eq, ge, gt, is, isNot, ite, lt, num, oneOf, or, param, primed, some, val, variable, inWords, add, type Expr } from './lang'
+
+/**
+ * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
+ * structure and UCAs follow the slides; the domain model, conditions, operations, signals and beliefs are ours (the slides have none), and so are
+ * the refund / return / order-history additions the slides ask for (they note that the control structure has no refund or return actions and no
+ * control action that can disclose customer details). Loss L5 / hazard H7 (financial reporting) is left out: the slides call it out of scope.
+ */
+export function eshopExampleProject(): Project {
+  const b = projectBuilder({
+    name: 'E-shop (STPA-Sec lecture example)',
+    description: 'Web shop that sells products over the internet by accepting orders, handling payment, shipping goods and accepting returns. Follows the slides "STPA-Sec worked example: e-shop" (RSbD 2026-2027); the domain model, conditions and operations are added here. Differences from the slides: the control structure also has refund, return and order-history actions (the slides note they are missing); L5/H7 (financial reporting) is out of scope; UCA 2.3 is linked to H3.1 (the slide says H2.2) and UCA 2.5 to H2.3 and H3.1.',
+  })
+  const { add: A } = b
+
+  /* ---- losses, hazards, constraints */
+  const L1 = A('loss', { title: 'Loss of reputation / customer satisfaction', description: 'Customers are not satisfied with the shop or lose their trust in it.' })
+  const L2 = A('loss', { title: 'Loss of assets (goods, money)', description: 'Giving products or money away.' })
+  const L3 = A('loss', { title: "Loss of customer's personal information", description: 'GDPR violation.' })
+  const L4 = A('loss', { title: 'Loss of function', description: 'Not able to sell products.' })
+
+  const H1 = A('hazard', { title: 'The system does not ship a (paid) item to the customer', lossLinks: [L1] })
+  const H11 = A('hazard', { title: 'Nothing is shipped', parent: H1 })
+  const H12 = A('hazard', { title: 'Wrong item is shipped', parent: H1 })
+  const H13 = A('hazard', { title: 'Item is shipped to someone else', parent: H1 })
+  const H2 = A('hazard', { title: 'The system ships an item that was not paid for', lossLinks: [L2] })
+  const H21 = A('hazard', { title: 'Item was not ordered by anybody', parent: H2 })
+  const H22 = A('hazard', { title: 'Item from a single (paid) order is shipped multiple times', parent: H2 })
+  const H23 = A('hazard', { title: 'Item is ordered but not paid (or not paid entire amount due)', parent: H2 })
+  const H3 = A('hazard', { title: 'The system charges too much money to a customer', lossLinks: [L1] })
+  const H31 = A('hazard', { title: 'Customer paid too much for an order (including paid multiple times)', parent: H3 })
+  const H32 = A('hazard', { title: "Customer paid someone else's order", parent: H3 })
+  const H4 = A('hazard', { title: 'The system makes it impossible for a customer to place an order', lossLinks: [L1, L4] })
+  const H5 = A('hazard', { title: 'The system discloses customer details to an unauthorized party', lossLinks: [L3] })
+  const H51 = A('hazard', { title: 'Customer details disclosed to another customer', parent: H5 })
+  const H52 = A('hazard', { title: 'Customer details disclosed to an outsider', parent: H5 })
+  const H6 = A('hazard', { title: 'The system incorrectly handles a refund', lossLinks: [L1, L2] })
+  const H61 = A('hazard', { title: 'No refund is issued for a returned item', parent: H6, lossLinks: [L1] })
+  const H62 = A('hazard', { title: 'A refund is issued for a non-existing or unpaid order (including refunding the same order multiple times)', parent: H6, lossLinks: [L2] })
+  const H63 = A('hazard', { title: 'A refund is issued when no / a wrong / damaged item is returned', parent: H6, lossLinks: [L2] })
+  const hz = (h: Id<'hazard'>, title: string) => A('constraint', { title, hazards: [h] })
+  hz(H11, 'A paid order must be shipped')
+  hz(H12, 'Shipments must contain exactly the items ordered')
+  hz(H13, "Shipments must go to the address the customer gave")
+  hz(H21, 'Only orders that the customer completed may be shipped')
+  hz(H22, 'An order must be shipped at most once')
+  hz(H23, 'Only orders paid in full may be shipped')
+  hz(H31, 'A customer must never be charged more than the amount due')
+  hz(H32, 'A payment must be charged to the customer who placed the order')
+  hz(H4, 'Customers must always be able to place an order')
+  hz(H51, "A customer must only be shown their own details")
+  hz(H52, 'Only the personal data needed for payment and shipping may leave the shop')
+  hz(H61, 'A returned item must be refunded')
+  hz(H62, 'An order may be refunded only up to the amount paid')
+  hz(H63, 'Only an intact returned item may be refunded')
+
+  /* ---- domain model */
+  const customer = A('entity', { title: 'Customer', many: true })
+  const order = A('entity', { title: 'Order', many: true, description: 'The order as a business process, irrespective of what the database says.' })
+  const product = A('entity', { title: 'Product', many: true })
+  const shop = A('entity', { title: 'Shop' })
+  const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000 }
+  const bool = { type: 'boolean' as const }
+  const oStatus = A('variable', { title: 'Order status', parent: order, states: ['being composed', 'placed', 'shipped', 'closed'], definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: the order is complete or cancelled.' })
+  const oDue = A('variable', { title: 'Amount due', parent: order, ...eur, definition: 'The correct total for the items and delivery that the customer ordered.' })
+  const oPaid = A('variable', { title: 'Amount paid', parent: order, ...eur, definition: 'Money received for this order.' })
+  const oRef = A('variable', { title: 'Amount refunded', parent: order, ...eur })
+  const oShip = A('variable', { title: 'Shipments sent', parent: order, type: 'range', min: 0, max: 3, unit: '', definition: 'How many times the warehouse shipped this order.' })
+  const oItems = A('variable', { title: 'Shipment has the ordered items', parent: order, ...bool })
+  const oAddr = A('variable', { title: "Shipment goes to the customer's address", parent: order, ...bool })
+  const oStock = A('variable', { title: 'All items in stock', parent: order, ...bool })
+  const oPayer = A('variable', { title: 'Charged to the customer who ordered', parent: order, ...bool, definition: 'Whether the money was taken from the customer that placed the order.' })
+  const oRet = A('variable', { title: 'Return', parent: order, states: ['nothing returned', 'returned intact', 'returned wrong, damaged or missing'] })
+  const cDisc = A('variable', { title: 'Details disclosed to', parent: customer, states: ['nobody outside', 'another customer', 'an outsider'], definition: "Who, beyond the customer and the parties that need them for payment and shipping, has this customer's details." })
+  const pStock = A('variable', { title: 'Stock', parent: product, states: ['in stock', 'out of stock'] })
+  const pListed = A('variable', { title: 'Listed in catalog', parent: product, ...bool })
+  const pPromo = A('variable', { title: 'Promotion active', parent: product, ...bool })
+  const pAllowed = A('variable', { title: 'Promotion allowed', parent: product, ...bool, definition: 'Whether this item may be discounted.' })
+  const sOpen = A('variable', { title: 'Ordering possible', parent: shop, ...bool, definition: 'A customer can place an order right now.' })
+
+  /* ---- control structure */
+  const marketing = A('node', { title: 'Marketing', role: 'controller', entities: [shop], description: 'Marketing controls the customer, or at least tries to: the intent matters, not whether it succeeds.' })
+  const cust = A('node', { title: 'Customer', role: 'controller', entities: [customer] })
+  const oc = A('node', { title: 'Order controller', role: 'controller', description: 'Works with a process model of the order, based on what it reads from the order database (modelled as a sensor). Could be refined into payment / shipping / refund controllers.' })
+  const info = A('node', { title: 'Customer information controller', role: 'controller', description: 'Added: shows order history and account details (slides: "we could add a new controller with explicit actions, e.g. display order history").' })
+  const pOrder = A('node', { title: 'Order', role: 'process', entities: [order], description: 'The state of the actual (abstract) order as a business process, irrespective of what the database says.' })
+  const pPay = A('node', { title: 'Payment', role: 'process', entities: [order] })
+  const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product] })
+  const pAcct = A('node', { title: 'Customer account pages', role: 'process', entities: [customer] })
+
+  const caBrowse = A('ca', { title: 'Browse catalog', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'too-early-late', reason: 'Not time-critical: the catalog is browsed whenever the customer wants.' }, { guide: 'stopped-too-soon', reason: 'No hazard from a catalog shown for a shorter or longer time.' }] })
+  const caPromo = A('ca', { title: 'Offer promotion', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'not-provided', reason: 'Not offering a promotion hurts no one.' }, { guide: 'too-early-late', reason: 'The timing of a promotion is not safety-relevant.' }] })
+  const caPlace = A('ca', { title: 'Place order', from: cust, to: oc, actuator: 'Website', duration: 'continuous', description: 'Abstraction: a single action with a duration (adding items to the basket, providing payment details and confirming the order).' })
+  const caRefundReq = A('ca', { title: 'Apply for refund', from: cust, to: oc, actuator: 'Website', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'A customer who does not ask for a refund loses nothing.' }] })
+  A('ca', { title: 'Add order', from: oc, to: pOrder, actuator: 'OrderDB', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'Slides: not important for the current hazards.' }, { guide: 'provided', reason: 'Slides: not important for the current hazards.' }, { guide: 'too-early-late', reason: 'Slides: not important for the current hazards.' }] })
+  const caStatus = A('ca', { title: 'Update order status', from: oc, to: pOrder, actuator: 'OrderDB', duration: 'instantaneous', description: 'The slides call it unimportant and omit its UCAs; the solver (see Validation) disagrees: it can close an order that was paid but never shipped.' })
+  const caPay = A('ca', { title: 'Initiate payment', from: oc, to: pPay, actuator: 'Customer browser', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'Slides: not initiating a payment is not hazardous for the current hazards.' }] })
+  const caShip = A('ca', { title: 'Ship', from: oc, to: pWare, actuator: 'Intranet', duration: 'instantaneous' })
+  const caRefund = A('ca', { title: 'Issue refund', from: oc, to: pPay, actuator: 'Payment provider', duration: 'instantaneous', description: 'Added: the slides only cover payments, not refunds.' })
+  const caHistory = A('ca', { title: 'Display order history', from: info, to: pAcct, actuator: 'Website', duration: 'instantaneous', description: 'Added: the only action in the structure that can reveal customer details to customers.' })
+  const fbConfirm = A('feedback', { title: 'Order confirmation', from: oc, to: cust, sensor: 'E-mail' })
+  const fbRetInstr = A('feedback', { title: 'Return instructions', from: oc, to: cust, sensor: 'E-mail' })
+  const fbLatest = A('feedback', { title: 'Latest order status', from: oc, to: cust, sensor: 'Website' })
+  const fbInterests = A('feedback', { title: 'Interests', from: cust, to: marketing, sensor: 'Clicks' })
+  const fbStock = A('feedback', { title: 'Stock', from: pWare, to: marketing })
+  const fbTrack = A('feedback', { title: 'Track & trace', from: pWare, to: cust, sensor: 'E-mail', description: 'Sent directly to the customer, without passing through the order controller: the missing feedback to the order controller may explain problems found later (e.g. shipping twice).' })
+  const fbWeekly = A('feedback', { title: 'Weekly report', from: pWare, to: oc })
+  const fbReturn = A('feedback', { title: 'Return received', from: pWare, to: oc, description: 'Added: the order controller needs to know what came back before it refunds.' })
+  const fbStatus = A('feedback', { title: 'Order status', from: pOrder, to: oc, sensor: 'OrderDB' })
+  const fbPay = A('feedback', { title: 'Payment confirmation or cancellation', from: pPay, to: oc, sensor: 'Customer browser' })
+  const fbSession = A('feedback', { title: 'Logged-in customer', from: cust, to: info, sensor: 'Session' })
+  void [fbInterests, fbConfirm, fbRetInstr]
+
+  // signals (and, through them, beliefs of the receiving controller)
+  const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
+  sig(fbStatus, oStatus, oDue, oPaid, oRef, oShip)
+  sig(fbPay, oPaid, oRef, oPayer)
+  sig(fbWeekly, oShip, oItems, oAddr)
+  sig(fbReturn, oRet)
+  sig(fbLatest, oStatus, oPaid, oDue, oRef, oShip)
+  sig(fbTrack, oShip)
+  sig(fbConfirm, oStock)
+  sig(fbStock, pStock)
+  sig(fbSession, cDisc)
+  b.update((p) => addSignal(p, fbStock, pListed).project)
+  b.update((p) => addSignal(p, fbStock, pPromo).project)
+  b.update((p) => addSignal(p, fbStock, pAllowed).project)
+  b.update((p) => addSignal(p, fbStock, sOpen).project)
+
+  /* ---- operations (what the control actions and the environment do to the domain) */
+  const op = <K extends 'controller' | 'environment'>(title: string, params: { name: string; entity: Id<'entity'> | '' ; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], source: K = 'controller' as K) =>
+    A('operation', { title, params: params as never, pre, post, source })
+  const ordP = { name: 'order', entity: order }, custP = { name: 'customer', entity: customer }, prodP = { name: 'product', entity: product }
+  const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
+  const O = 'order', C = 'customer', P = 'product'
+  const opPlace = op('Place order', [ordP], is(oStatus, 'being composed', O), [eq(primed(oStatus, O), val('placed'))])
+  const opPay = op('Initiate payment', [ordP, valP('amount', eur), valP('orderer', bool), valP('needed', bool), custP], ge(param('amount'), num(0)), [
+    eq(primed(oPaid, O), add(variable(oPaid, O), param('amount'))),
+    eq(primed(oPayer, O), param('orderer')),
+    eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
+  ])
+  const opShip = op('Ship order', [ordP, valP('items', bool), valP('address', bool), valP('needed', bool), custP], null, [
+    eq(primed(oShip, O), add(variable(oShip, O), num(1))),
+    eq(primed(oItems, O), param('items')),
+    eq(primed(oAddr, O), param('address')),
+    eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
+  ])
+  const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'shipped', 'closed'] })], null, [eq(primed(oStatus, O), param('status'))])
+  const opRefund = op('Issue refund', [ordP, valP('amount', eur)], ge(param('amount'), num(0)), [eq(primed(oRef, O), add(variable(oRef, O), param('amount')))])
+  const opHistory = op('Display order history', [custP, valP('own', bool)], null, [eq(primed(cDisc, C), ite(param('own'), val('nobody outside'), val('another customer')))])
+  const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
+  const opPromo = op('Offer promotion', [prodP], null, [eq(primed(pPromo, P), val('true'))])
+  op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
+  op('Customer returns an item', [ordP], is(oStatus, 'shipped', O), [oneOf(primed(oRet, O), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
+  for (const [ca, o] of [[caPlace, opPlace], [caPay, opPay], [caShip, opShip], [caStatus, opStatus], [caRefund, opRefund], [caHistory, opHistory], [caBrowse, opList], [caPromo, opPromo]] as const) b.set(ca, { operation: o })
+
+  /* ---- hazard conditions (leaf hazards) */
+  const q = (name: string, ...body: Expr[]) => some(name, order, and(...body))
+  const paidInFull = (o: string) => and(ge(variable(oPaid, o), variable(oDue, o)), gt(variable(oDue, o), num(0)))
+  const unpaid = (o: string) => lt(variable(oPaid, o), variable(oDue, o))
+  const shippedOnce = (o: string) => ge(variable(oShip, o), num(1))
+  b.set(H11, { when: q('o', paidInFull('o'), eq(variable(oShip, 'o'), num(0)), or(is(oStatus, 'closed', 'o'), is(oStock, 'false', 'o'))) })
+  b.set(H12, { when: q('o', shippedOnce('o'), is(oItems, 'false', 'o')) })
+  b.set(H13, { when: q('o', shippedOnce('o'), is(oAddr, 'false', 'o')) })
+  b.set(H21, { when: q('o', shippedOnce('o'), is(oStatus, 'being composed', 'o')) })
+  b.set(H22, { when: q('o', ge(variable(oShip, 'o'), num(2))) })
+  b.set(H23, { when: q('o', shippedOnce('o'), unpaid('o')) })
+  b.set(H31, { when: q('o', gt(variable(oPaid, 'o'), variable(oDue, 'o'))) })
+  b.set(H32, { when: q('o', gt(variable(oPaid, 'o'), num(0)), is(oPayer, 'false', 'o')) })
+  b.set(H4, { when: is(sOpen, 'false') })
+  b.set(H51, { when: some('c', customer, is(cDisc, 'another customer', 'c')) })
+  b.set(H52, { when: some('c', customer, is(cDisc, 'an outsider', 'c')) })
+  b.set(H61, { when: q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), is(oStatus, 'closed', 'o')) })
+  b.set(H62, { when: q('o', gt(variable(oRef, 'o'), variable(oPaid, 'o'))) })
+  b.set(H63, { when: q('o', gt(variable(oRef, 'o'), num(0)), isNot(oRet, 'returned intact', 'o')) })
+
+  /* ---- UCAs. Contexts say when the action is unsafe; what is wrong with a parameter (amount, address, …) stays in words. */
+  const words = (t: string) => inWords(t)
+  const U = (ca: Id<'ca'>, guide: 'not-provided' | 'provided' | 'too-early-late' | 'stopped-too-soon', hazards: Id<'hazard'>[], when: Expr | null, constraint: string, extra: { context?: string; override?: string } = {}) =>
+    A('uca', { ca, guide, hazards, when, constraint, ...extra })
+  const composing = q('o', is(oStatus, 'being composed', 'o'))
+  // Order controller: Initiate payment
+  const u21 = U(caPay, 'provided', [H32], words('the payment charges a different customer than the one that placed the order'), 'The order controller must charge only the customer who placed the order')
+  const u22 = U(caPay, 'provided', [H23, H31], words('the amount does not match the order'), 'The order controller must initiate payment only for the amount due')
+  const u23 = U(caPay, 'provided', [H31], q('o', paidInFull('o')), 'The order controller must not initiate a payment for an order that is already paid in full', { context: 'multiple payments for the same order' })
+  const u24 = U(caPay, 'provided', [H52], words('too much personal information is given to the payment handler'), 'The order controller must give the payment handler only the data needed to charge the customer')
+  const u25 = U(caPay, 'too-early-late', [H23, H31], composing, 'The order controller must initiate payment only after the customer completed the order', { context: 'the customer changed the order afterwards' })
+  // Ship
+  const u31 = U(caShip, 'not-provided', [H11], q('o', is(oStatus, 'placed', 'o'), paidInFull('o'), eq(variable(oShip, 'o'), num(0))), 'The order controller must ship every completed order that is paid in full')
+  const u32 = U(caShip, 'provided', [H12, H13], words('the ship command has an incorrect item list or customer address'), 'The ship command must contain exactly the ordered items and the customer address')
+  const u33 = U(caShip, 'provided', [H22], q('o', shippedOnce('o')), 'The order controller must give at most one ship command per order', { context: 'multiple ship commands for a single order' })
+  const u34 = U(caShip, 'provided', [H52], words('the ship command contains too much personal information'), 'The ship command must contain only the data the warehouse needs')
+  const u35 = U(caShip, 'too-early-late', [H12, H13], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer changed the order or delivery address afterwards' })
+  const u36 = U(caShip, 'too-early-late', [H21], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer never finishes the order' })
+  const u37 = U(caShip, 'too-early-late', [H23], q('o', is(oStatus, 'placed', 'o'), unpaid('o')), 'The order controller must not ship an order that is not (fully) paid')
+  // Customer
+  const u41 = U(cust === cust ? caPlace : caPlace, 'not-provided', [H4], words('the customer wanted to order an item'), 'The customer must be able to provide the place-order action whenever they want to order')
+  const u42 = U(caPlace, 'provided', [H12, H13], words('the order has an incorrect item list or delivery address'), 'The order must contain what the customer wants and where they want it delivered')
+  const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), is(oStock, 'false', 'o')), 'The customer must not place an order for an item that is no longer in stock')
+  const u44 = U(caPlace, 'stopped-too-soon', [H4], words('the order was complete and the customer did not finish placing it'), 'The customer must be able to finish placing a complete order')
+  const u51 = U(caRefundReq, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'A customer must not be able to apply for a refund of an order that does not exist or was already refunded', { context: 'or an order that does not exist' })
+  const u52 = U(caRefundReq, 'too-early-late', [H62], q('o', or(is(oStatus, 'being composed', 'o'), unpaid('o'))), 'A customer must not be able to apply for a refund before the order was finished or paid')
+  // Marketing
+  const u61 = U(caBrowse, 'not-provided', [H4], words('the customer wanted to order'), 'Marketing must show the catalog whenever a customer wants to order')
+  const u62 = U(caBrowse, 'provided', [H11], some('p', product, and(is(pStock, 'out of stock', 'p'), is(pListed, 'true', 'p'))), 'Marketing must not show items that are not in stock and cannot be delivered')
+  const u71 = U(caPromo, 'provided', [H23], some('p', product, and(is(pPromo, 'true', 'p'), is(pAllowed, 'false', 'p'))), 'Marketing must not offer a promotion for an item that must not be discounted')
+  const u72 = U(caPromo, 'stopped-too-soon', [H11], some('p', product, and(is(pPromo, 'true', 'p'), is(pStock, 'out of stock', 'p'))), 'Marketing must stop a promotion when the item is out of stock and cannot be delivered', { override: 'Marketing keeps offering a promotion for an item when that item is no longer in stock and cannot be delivered' })
+  // Added: refund, order history
+  const u81 = U(caRefund, 'not-provided', [H61], q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0))), 'The order controller must refund an order whose item came back intact')
+  const u82 = U(caRefund, 'provided', [H63], q('o', isNot(oRet, 'returned intact', 'o')), 'The order controller must not refund an order when no intact item was returned')
+  const u83 = U(caRefund, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
+  const u91 = U(caHistory, 'provided', [H51], words("the order history shows another customer's orders or details"), 'The order history must show only the logged-in customer\'s own orders')
+
+  /* ---- loss scenarios (from the slides: type A = why the UCA occurs, type B = why the action is not executed properly) */
+  const S = (uca: Id<'uca'>, cause: Parameters<typeof A<'scenario'>>[1] extends infer I ? (I extends { cause?: infer C } ? NonNullable<C> : never) : never, title: string, element?: Id<'node' | 'feedback' | 'ca'>, adversarial = false) => A('scenario', { uca, cause, title, adversarial, ...(element ? { element } : {}) })
+  const s21a = S(u21, 'control-algorithm', 'Race condition: two customers place an order simultaneously and the order controller mixes up their payment requests so that one customer pays for the order of the other (e.g. because both payment requests get the same ID)', oc)
+  S(u21, 'process-model', 'The order controller believes the order was placed by a different customer and charges that customer: the order carries wrong customer information (e.g. the ID of another customer), or none, and the last customer who placed an order is charged again (most likely when payment is automatic, e.g. a saved credit card)', oc)
+  const s22a = S(u22, 'feedback', 'The order controller does not receive the correct prices and must trust the total in the order; an adversary lowered the total price in the order request', oc, true)
+  S(u22, 'control-algorithm', "Race condition: a customer places two orders at the same time and their payment requests get mixed up (same ID), so one payment request serves the other order. Exploit: pay little for an expensive order by simultaneously placing a cheap one and paying only the cheap one", oc, true)
+  const s22c = A('scenario', { scenarioType: 'ca', ca: caPay, hazards: [H23, H31], cause: 'delivery', element: caPay, adversarial: true, title: 'An adversary tampers with the initiate-payment action (it passes through the customer\'s browser) and replaces the amount to be paid by a lower one' })
+  const s37 = S(u37, 'process-model', 'An order was placed but not paid, yet the order controller believes it was paid and ships it. An adversary can cause this belief by injecting a false payment confirmation after payment was initiated (but not completed)', oc, true)
+  const s51a = S(u51, 'feedback', "The customer already received a refund but requests it again, believing it was not refunded: the 'latest order status' feedback does not show the refund yet because the status was not updated between the two requests", cust)
+  S(u51, 'control-algorithm', 'The (adversarial) customer intentionally requests the refund twice; the order controller is not aware that a previous refund is already under way and issues a second one', oc, true)
+  const s51c = A('scenario', { scenarioType: 'ca', ca: caRefundReq, hazards: [H62], cause: 'delivery', element: caRefundReq, adversarial: true, title: "An adversary replays an earlier refund request of a customer but replaces the account information to refund to with one the adversary owns" })
+
+  /* ---- requirements / mitigations (ours, derived from the scenarios) */
+  const R = (title: string, src: Id<'scenario' | 'uca'>, type: 'requirement' | 'mitigation' = 'requirement') => A('requirement', { title, sources: [src], type })
+  R('Give every order and every payment request a unique, unguessable ID that binds the customer, the order and the amount; never take the customer from the last request', s21a)
+  R('The order controller shall look up the amount due on the server side (price list) and ignore any amount in the customer\'s request', s22a)
+  R('Protect the integrity of the payment request (server-side signature or direct server-to-provider call) so the customer\'s browser cannot change it', s22c)
+  R('Treat a payment as confirmed only after a signed confirmation from the payment provider for that payment ID; ignore other confirmations', s37)
+  R('Record a refund request atomically: a second request for the same order must see the first (idempotent refund by order ID)', s51a)
+  R('Refund only to the payment instrument that paid, never to account data in the refund request', s51c)
+  R('Show an order as "refund in progress" as soon as a refund request is accepted', u51, 'mitigation')
+  A('assumption', { title: 'Payment is handled by an external payment provider that the order controller reaches through the customer\'s browser', about: [pPay] })
+  A('assumption', { title: 'Financial reporting (loss of financial information, hazard "cannot produce a correct financial report") is outside the considered system', notes: 'The slides list it as L5 / H7 and question whether it belongs here.' })
+  void [u23, u24, u25, u31, u32, u33, u34, u35, u36, u41, u42, u43, u44, u52, u61, u62, u71, u72, u81, u82, u83, u91, mention, isNot]
+  return b.project
+}

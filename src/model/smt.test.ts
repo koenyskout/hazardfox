@@ -177,3 +177,20 @@ it('op-hazard suggests a guard that the solver confirms', async () => {
   const fixed = updateItem(b.project, op, { pre: f[0].guard! })
   expect((await smtIssues(fixed)).filter((i) => i.rule === 'op-hazard')).toHaveLength(0)
 })
+
+it('op-hazard: an operation on a named instance can break a hazard quantified over its entity', async () => {
+  const { primed } = await import('./lang')
+  const b = projectBuilder()
+  const e = b.add('entity', { title: 'Order', many: true })
+  const paid = b.add('variable', { layer: 'domain', parent: e, title: 'paid', type: 'boolean' })
+  b.add('hazard', { title: 'Paid order', when: some('o', e, is(paid, 'true', 'o')) })
+  b.add('operation', { title: 'Pay', params: [{ name: 'order', entity: e }], post: [eq(primed(paid, 'order'), val('true'))] })
+  expect((await smtIssues(b.project)).filter((i) => i.rule === 'op-hazard')).toHaveLength(1)
+})
+
+it('e-shop example: the solver finds gaps and dilemmas', async () => {
+  const f = await smtIssues(loadExample('eshop'))
+  expect(f.some((i) => i.rule === 'uca-gap')).toBe(true)
+  expect(f.some((i) => i.rule === 'uca-dilemma')).toBe(true)
+  expect(f.filter((i) => i.severity === 'warning')).toEqual([])
+}, 120000)
