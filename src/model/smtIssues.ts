@@ -269,10 +269,11 @@ export type Feasibility =
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'> }[] }
   | { status: 'unknown'; reason: string }
 /** Can the condition hold in some state, given the domain laws? The smallest universe (1–3 instances per many-entity) that has a state is used, and the state is listed (only the variables the condition mentions). `never` is a proof within 3 instances, with the smallest conflict found. */
-export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }): Promise<Feasibility> {
+export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }, stopped: () => boolean = () => false): Promise<Feasibility> {
   const part = { expr: e, ctx }
   for (let n = 1; n <= 3; n++) {
     const r = await satisfiable(p, [part], { instances: n })
+    if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
       const used = new Set<string>(varsOf(e, p))
@@ -280,6 +281,7 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
       return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used) }
     }
   }
+  if (stopped()) return { status: 'unknown', reason: 'stopped' }
   const L = computeLabels(p), core = await conflict(p, [part], { instances: 3 })
   const why = because(p, L, core)
   return { status: 'never', why: why || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law })) }

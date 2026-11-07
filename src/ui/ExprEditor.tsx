@@ -14,6 +14,7 @@ import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
 import { checkCondition, type Feasibility } from '../model/smtIssues'
+import { interruptSolver } from '../model/smtSolve'
 import { simplify, elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
@@ -688,29 +689,41 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const key = JSON.stringify(e)
   const [res, setRes] = useState<{ key: string; r: Feasibility | 'busy' } | null>(null)
   const [open, setOpen] = useState(false)
+  const [auto, setAuto] = useState(() => { try { return localStorage.getItem('hazardfox.autocheck') !== '0' } catch { return true } })
+  const [busy, setBusy] = useState(false)
+  const stop = useRef(false)
+  const run = async () => {
+    stop.current = false
+    setBusy(true)
+    const r = await checkCondition(ctx.p, e, ctx, () => stop.current).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message }))
+    setBusy(false)
+    if (!stop.current) setRes({ key, r })
+  }
+  const interrupt = () => { stop.current = true; interruptSolver(); setBusy(false) }
+  const toggle = () => setAuto((v) => { try { localStorage.setItem('hazardfox.autocheck', v ? '0' : '1') } catch { /* ignore */ } if (v) interrupt(); return !v })
   useEffect(() => {
-    let live = true
-    const t = setTimeout(async () => {
-      const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message }))
-      if (live) setRes({ key, r })
-    }, 350)
-    return () => { live = false; clearTimeout(t) }
-  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!auto) return
+    const t = setTimeout(run, 350)
+    return () => { clearTimeout(t); if (busy) interrupt() }
+  }, [key, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   const done = res?.r && res.r !== 'busy' ? res.r : null
   const r = res?.key === key ? done : null
   const stale = !r && !!done
   const sat = done?.status === 'sat' ? done : null, never = done?.status === 'never' ? done : null
-  const state = !done ? 'busy' : done.status
+  const state = busy ? 'busy' : !auto && !r ? 'off' : !done ? 'busy' : done.status
   return (
     <>
     <div className={'feasible ' + state + (stale ? ' stale' : '')}>
       <span className="feasible-icon"><Icon name={state === 'sat' ? 'check' : state === 'never' ? 'x' : 'search'} size={14} /></span>
       <div className="feasible-text">
-        <b>{!done ? 'Checking whether this can happen…' : sat ? 'This situation can occur' : never ? 'This situation can never occur' : 'Not decided'}</b>
-        <span>{!done ? 'Asking the solver, given the domain laws.' : sat ? `The domain laws allow it; an example needs ${sat.instances} instance${sat.instances > 1 ? 's' : ''} of each repeated entity.` : never ? 'Together with the domain laws, no state satisfies it.' : done.status === 'unknown' ? done.reason : ''}</span>
+        <b>{busy ? 'Checking whether this can happen…' : state === 'off' ? 'Automatic check is off' : !done ? 'Checking whether this can happen…' : sat ? 'This situation can occur' : never ? 'This situation can never occur' : 'Not decided'}</b>
+        <span>{busy ? 'Asking the solver, given the domain laws (gives up after a few seconds).' : state === 'off' ? 'Check whether this situation can occur, given the domain laws.' : !done ? 'Asking the solver, given the domain laws.' : sat ? `The domain laws allow it; an example needs ${sat.instances} instance${sat.instances > 1 ? 's' : ''} of each repeated entity.` : never ? 'Together with the domain laws, no state satisfies it.' : done.status === 'unknown' ? done.reason : ''}</span>
       </div>
-      {sat && <button type="button" onClick={() => setOpen(true)}>Show an example</button>}
-      {never && <button type="button" onClick={() => setOpen(true)}>Why not?</button>}
+      {busy && <button type="button" onClick={interrupt}>Stop</button>}
+      {!busy && !auto && !r && <button type="button" onClick={run}>Check now</button>}
+      {!busy && sat && r && <button type="button" onClick={() => setOpen(true)}>Show an example</button>}
+      {!busy && never && r && <button type="button" onClick={() => setOpen(true)}>Why not?</button>}
+      <label className="feasible-auto" title="Check automatically while editing"><input type="checkbox" checked={auto} onChange={toggle} />Auto</label>
     </div>
       {open && sat && (
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>

@@ -751,3 +751,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .why-core li.cond{border-left:3px solid #d97706}
 .why-core li.law{border-left:3px solid #2563eb}
 .why-tag{flex:none;min-width:90px;font-weight:600;font-size:12px}
+.feasible-auto{flex:none;display:flex;align-items:center;gap:4px;color:#475569;font-size:12px;cursor:pointer}

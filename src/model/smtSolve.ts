@@ -27,6 +27,9 @@ async function make() {
 }
 let z3p: ReturnType<typeof make> | null = null
 const z3 = () => (z3p ??= make().catch((e) => { z3p = null; throw e }))
+/** Aborts the check in progress (it then reports `unknown`). */
+export const interruptSolver = () => { void z3p?.then((c) => c.interrupt()).catch(() => {}) }
+
 /** Whether the solver can start here (Node, or an isolated page). */
 export const solverAvailable = () => typeof window === 'undefined' || window.crossOriginIsolated
 
