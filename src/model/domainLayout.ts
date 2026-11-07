@@ -1,4 +1,4 @@
-import ELK, { type ElkExtendedEdge, type ElkNode } from 'elkjs/lib/elk.bundled.js'
+import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { clusterStructs, predicateOf, structPath, variablesIn } from './formal'
 import { variableName } from './labels'
 import type { Pt } from './structure'
@@ -12,7 +12,9 @@ export interface DomainEdge { id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: 
 export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: number; height: number }
 
 export const DOM = { charW: 7, row: 18, head: 28, pad: 10 }
-const elk = new ELK()
+/** ELK is ~1.6 MB: loaded on the first layout. */
+let elkP: Promise<InstanceType<typeof import('elkjs/lib/elk.bundled.js').default>> | null = null
+const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
 
 /** Class-diagram style layout of the domain model: entities with attributes (world variables) and operations, relationships and part / specialisation links. */
 export async function layoutDomain(p: Project, labels: Labels): Promise<DomainLayout> {
@@ -67,7 +69,7 @@ export async function layoutDomain(p: Project, labels: Labels): Promise<DomainLa
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX', 'elk.layered.nodePlacement.favorStraightEdges': 'true', 'elk.layered.compaction.postCompaction.strategy': 'EDGE_LENGTH', 'elk.separateConnectedComponents': 'true', 'elk.padding': '[top=20,left=20,bottom=20,right=40]',
     },
   }
-  const res = await elk.layout(graph)
+  const res = await (await elk()).layout(graph)
   for (const c of res.children ?? []) Object.assign(boxes[c.id], { x: c.x ?? 0, y: c.y ?? 0 })
   const out: DomainEdge[] = []
   for (const e of res.edges ?? []) {

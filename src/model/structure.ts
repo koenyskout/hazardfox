@@ -1,4 +1,4 @@
-import ELK, { type ElkNode, type ElkExtendedEdge } from 'elkjs/lib/elk.bundled.js'
+import type { ElkNode, ElkExtendedEdge } from 'elkjs/lib/elk.bundled.js'
 import { routeAround, type Used } from './route'
 import { children, itemsOfKind } from './tree'
 import type { CsNode, Id, NodeRole, Offset, Project } from './types'
@@ -193,7 +193,9 @@ const bendRoute = (pts: Pt[], bend: Offset | null, a: NodeBox, b: NodeBox): Pt[]
   return out
 }
 
-const elk = new ELK()
+/** ELK is ~1.6 MB: loaded on the first layout. */
+let elkP: Promise<InstanceType<typeof import('elkjs/lib/elk.bundled.js').default>> | null = null
+const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
 
 /** Auto-layout of the control structure hierarchy with ELK (layered, top = controllers). */
 export async function layoutStructure(p: Project): Promise<Layout> {
@@ -282,7 +284,7 @@ export async function layoutStructure(p: Project): Promise<Layout> {
       'elk.layered.crossingMinimization.forceNodeModelOrder': 'true',
     },
   }
-  const res = await elk.layout(graph)
+  const res = await (await elk()).layout(graph)
 
   const out: Layout = { nodes: {}, edges: [], width: res.width ?? 0, height: res.height ?? 0 }
   const abs: Record<Id, Pt> = { root: { x: 0, y: 0 } }
