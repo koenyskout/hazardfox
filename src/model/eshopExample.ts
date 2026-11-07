@@ -77,7 +77,7 @@ export function eshopExampleProject(): Project {
   b.update((p) => defineSymbolicType(p, 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
   b.update((p) => defineRangeType(p, 'Euro', { min: 0, max: 1000, unit: '€' }))
   b.update((p) => defineEnumType(p, 'Order status', ['being composed', 'placed', 'shipped', 'closed', 'cancelled']))
-  b.update((p) => defineEnumType(p, 'Shared data', ['payment or shipping data only', 'all personal details']))
+  b.update((p) => defineEnumType(p, 'Shared data', ['only what is needed', 'all personal details']))
   const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000, rangeType: 'Euro' }
   const bool = { type: 'boolean' as const }
   const address = { type: 'symbolic' as const, symbolicType: 'Address' }
@@ -106,7 +106,7 @@ export function eshopExampleProject(): Project {
   const rAmt = A('variable', { title: 'Refund amount', parent: refund, ...eur })
   const rCond = A('variable', { title: 'Condition of returned item', parent: ret, states: ['returned intact', 'returned wrong, damaged or missing'] })
   const sDest = A('variable', { title: 'Destination', parent: shipment, ...address, definition: 'The address on the label of the parcel.' })
-  const cShared = A('variable', { title: 'Data given to third parties', parent: customer, states: ['only what is needed', 'all personal details'], definition: 'What the payment provider and the carrier receive about this customer.' })
+  const cShared = A('variable', { title: 'Data given to third parties', parent: customer, states: ['only what is needed', 'all personal details'], enumType: 'Shared data', definition: 'What the payment provider and the carrier receive about this customer.' })
   const pStock = A('variable', { title: 'Stock', parent: product, states: ['in stock', 'out of stock'] })
   const pListed = A('variable', { title: 'Listed in catalog', parent: product, ...bool })
   const pPromo = A('variable', { title: 'Promotion active', parent: product, ...bool })
@@ -173,7 +173,7 @@ export function eshopExampleProject(): Project {
   const ordP = { name: 'order', entity: order }, custP = { name: 'customer', entity: customer }, prodP = { name: 'product', entity: product }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const O = 'order', C = 'customer', P = 'product'
-  const dataP = valP('data', { type: 'enum', states: ['payment or shipping data only', 'all personal details'], enumType: 'Shared data' })
+  const dataP = valP('data', { type: 'enum', states: ['only what is needed', 'all personal details'], enumType: 'Shared data' })
   const leaks = ite(eq(param('data'), val('all personal details')), val('all personal details'), val('only what is needed'))
   const payP = { name: 'payment', entity: payment }, refP = { name: 'refund', entity: refund }, retP = { name: 'ret', entity: ret }, shpP = { name: 'shipment', entity: shipment }
   const fresh = (name: string, ent: Id<'entity'>, r: Id<'variable'>) => none('x', ent, is(r, 'true', name, 'x'))
@@ -258,39 +258,39 @@ export function eshopExampleProject(): Project {
   // Order controller: Initiate payment
   const u21 = U(caPay, 'provided', [H32], words('the payment charges a different customer than the one that placed the order'), 'The order controller must charge only the customer who placed the order')
   const u22 = U(caPay, 'provided', [H23, H31], words('the amount does not match the order'), 'The order controller must initiate payment only for the amount due')
-  const u23 = U(caPay, 'provided', [H31], q('o', paidInFull('o')), 'The order controller must not initiate a payment for an order that is already paid in full', { context: 'multiple payments for the same order' })
+  const u23 = U(caPay, 'provided', [H31], q('o', paidInFull('o')), 'The order controller must not initiate a payment for an order that is already paid in full', { override: 'Order controller initiates a payment for an order that is already paid in full' })
   const u24 = U(caPay, 'provided', [H52], words('too much personal information is given to the payment handler'), 'The order controller must give the payment handler only the data needed to charge the customer')
-  const u25 = U(caPay, 'too-early-late', [H23, H31], composing, 'The order controller must initiate payment only after the customer completed the order', { context: 'the customer changed the order afterwards' })
+  const u25 = U(caPay, 'too-early-late', [H23, H31], composing, 'The order controller must initiate payment only after the customer completed the order', { override: 'Order controller initiates a payment while the customer is still composing the order' })
   // Ship
-  const u31 = U(caShip, 'not-provided', [H11], q('o', is(oStatus, 'placed', 'o'), paidInFull('o'), unshipped('o')), 'The order controller must ship every completed order that is paid in full')
+  const u31 = U(caShip, 'not-provided', [H11], q('o', is(oStatus, 'placed', 'o'), paidInFull('o'), unshipped('o')), 'The order controller must ship every completed order that is paid in full', { override: 'Order controller does not ship an order that is placed and paid in full and has not been shipped yet' })
   const u32 = U(caShip, 'provided', [H12, H13], words('the ship command has an incorrect item list or customer address'), 'The ship command must contain exactly the ordered items and the customer address')
-  const u33 = U(caShip, 'provided', [H22], q('o', shipped('o')), 'The order controller must give at most one ship command per order', { context: 'multiple ship commands for a single order' })
+  const u33 = U(caShip, 'provided', [H22], q('o', shipped('o')), 'The order controller must give at most one ship command per order', { override: 'Order controller ships an order that already has a shipment' })
   const u34 = U(caShip, 'provided', [H52], words('the ship command contains too much personal information'), 'The ship command must contain only the data the warehouse needs')
-  const u35 = U(caShip, 'too-early-late', [H12, H13], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer changed the order or delivery address afterwards' })
-  const u36 = U(caShip, 'too-early-late', [H21], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer never finishes the order' })
-  const u37 = U(caShip, 'too-early-late', [H23], q('o', is(oStatus, 'placed', 'o'), unpaid('o')), 'The order controller must not ship an order that is not (fully) paid')
+  const u35 = U(caShip, 'too-early-late', [H12, H13], composing, 'The order controller must not ship before the customer finished placing the order', { override: 'Order controller ships an order while the customer is still composing it' })
+  const u36 = U(caShip, 'too-early-late', [H21], composing, 'The order controller must not ship before the customer finished placing the order', { override: 'Order controller ships an order that the customer never finished' })
+  const u37 = U(caShip, 'too-early-late', [H23], q('o', is(oStatus, 'placed', 'o'), unpaid('o')), 'The order controller must not ship an order that is not (fully) paid', { override: 'Order controller ships an order that is placed but not paid in full' })
   // Customer
   const u41 = U(caPlace, 'not-provided', [H4], words('the customer wanted to order an item'), 'The customer must be able to provide the place-order action whenever they want to order')
   const u42 = U(caPlace, 'provided', [H12, H13], words('the order has an incorrect item list or delivery address'), 'The order must contain what the customer wants and where they want it delivered')
-  const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), outOfStock('o')), 'The customer must not place an order for an item that is no longer in stock')
+  const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), outOfStock('o')), 'The customer must not place an order for an item that is no longer in stock', { override: 'Customer places an order for an item that is out of stock' })
   const u44 = U(caPlace, 'stopped-too-soon', [H4], words('the order was complete and the customer did not finish placing it'), 'The customer must be able to finish placing a complete order')
-  const u51 = U(caRefundReq, 'provided', [H62], q('o', refunded('o')), 'A customer must not be able to apply for a refund of an order that does not exist or was already refunded', { context: 'or an order that does not exist' })
-  const u52 = U(caRefundReq, 'too-early-late', [H62], q('o', or(is(oStatus, 'being composed', 'o'), unpaid('o'))), 'A customer must not be able to apply for a refund before the order was finished or paid')
+  const u51 = U(caRefundReq, 'provided', [H62], q('o', refunded('o')), 'A customer must not be able to apply for a refund of an order that was already refunded', { override: 'Customer applies for a refund of an order that was already refunded' })
+  const u52 = U(caRefundReq, 'too-early-late', [H62], q('o', or(is(oStatus, 'being composed', 'o'), unpaid('o'))), 'A customer must not be able to apply for a refund before the order was finished or paid', { override: 'Customer applies for a refund of an order that is not finished or not paid in full' })
   // Marketing
-  const u61 = U(caBrowse, 'not-provided', [H4], some('p', product, and(is(pStock, 'in stock', 'p'), is(pListed, 'false', 'p'))), 'Marketing must show every item that is in stock, so the customer can order it')
-  const u62 = U(caBrowse, 'provided', [H11], some('p', product, and(is(pStock, 'out of stock', 'p'), is(pListed, 'true', 'p'))), 'Marketing must not show items that are not in stock and cannot be delivered')
-  const u71 = U(caPromo, 'provided', [H23], some('p', product, and(is(pPromo, 'true', 'p'), is(pAllowed, 'false', 'p'))), 'Marketing must not offer a promotion for an item that must not be discounted')
+  const u61 = U(caBrowse, 'not-provided', [H4], some('p', product, and(is(pStock, 'in stock', 'p'), is(pListed, 'false', 'p'))), 'Marketing must show every item that is in stock, so the customer can order it', { override: 'Marketing does not show an item that is in stock' })
+  const u62 = U(caBrowse, 'provided', [H11], some('p', product, and(is(pStock, 'out of stock', 'p'), is(pListed, 'true', 'p'))), 'Marketing must not show items that are not in stock and cannot be delivered', { override: 'Marketing shows an item that is out of stock' })
+  const u71 = U(caPromo, 'provided', [H23], some('p', product, and(is(pPromo, 'true', 'p'), is(pAllowed, 'false', 'p'))), 'Marketing must not offer a promotion for an item that must not be discounted', { override: 'Marketing offers a promotion on an item that must not be discounted' })
   const u72 = U(caPromo, 'stopped-too-soon', [H11], some('p', product, and(is(pPromo, 'true', 'p'), is(pStock, 'out of stock', 'p'))), 'Marketing must stop a promotion when the item is out of stock and cannot be delivered', { override: 'Marketing keeps offering a promotion for an item when that item is no longer in stock and cannot be delivered' })
   // Added: refund, order history
-  const u81 = U(caRefund, 'not-provided', [H61], q('o', intactReturn('o'), paidAny('o'), not(refunded('o'))), 'The order controller must refund a paid order whose item came back intact')
-  const u82 = U(caRefund, 'provided', [H63], q('o', not(intactReturn('o'))), 'The order controller must not refund an order when no intact item was returned')
-  const u83 = U(caRefund, 'provided', [H62], q('o', refunded('o')), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
+  const u81 = U(caRefund, 'not-provided', [H61], q('o', intactReturn('o'), paidAny('o'), not(refunded('o'))), 'The order controller must refund a paid order whose item came back intact', { override: 'Order controller does not refund a paid order whose item came back intact' })
+  const u82 = U(caRefund, 'provided', [H63], q('o', paidAny('o'), not(intactReturn('o'))), 'The order controller must not refund an order when no intact item was returned', { override: 'Order controller refunds a paid order for which no intact item came back' })
+  const u83 = U(caRefund, 'provided', [H62], q('o', refunded('o')), 'The order controller must not refund an order that was already refunded', { override: 'Order controller refunds an order that was already refunded' })
   const ses = (...body: Expr[]) => some('s', session, some('c', customer, and(...body)))
-  const u91 = U(caView, 'provided', [H51, H52], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'false', 's', 'c'))))), 'The order may be shown only in a session authenticated as the customer who placed it', { context: 'no access control: the session is not authenticated as the order\'s customer (a different customer, or no one)' })
-  const u92 = U(caView, 'provided', [H51], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c'))))), 'The order may be shown only to the customer who placed it, not to someone merely authenticated as them', { context: 'the session is authenticated as the order\'s customer, but someone else is using it' })
-  const u93 = U(caViewCust, 'provided', [H51, H52], ses(is(vAuth, 'false', 's', 'c')), 'Customer details may be shown only in a session authenticated as that customer', { context: 'no access control: the session is not authenticated as this customer' })
-  const u94 = U(caViewCust, 'provided', [H51], ses(is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c')), 'Customer details may be shown only to the customer themself, not to someone merely authenticated as them', { context: 'someone else is using a session that is authenticated as this customer' })
-  const u95 = U(caAuth, 'provided', [H53], ses(is(vOperated, 'false', 's', 'c'), is(vAuth, 'false', 's', 'c')), 'A session may be authenticated as a customer only when that customer is using it', { context: 'the evidence (credentials, token) does not come from that customer' })
+  const u91 = U(caView, 'provided', [H51, H52], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'false', 's', 'c'))))), 'The order may be shown only in a session authenticated as the customer who placed it', { override: 'Customer information controller shows an order in a session that is not logged in as the customer who placed it' })
+  const u92 = U(caView, 'provided', [H51], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c'))))), 'The order may be shown only to the customer who placed it, not to someone merely authenticated as them', { override: 'Customer information controller shows an order in a session that is logged in as the customer who placed it but is used by someone else' })
+  const u93 = U(caViewCust, 'provided', [H51, H52], ses(is(vAuth, 'false', 's', 'c')), 'Customer details may be shown only in a session authenticated as that customer', { override: 'Customer information controller shows customer details in a session that is not logged in as that customer' })
+  const u94 = U(caViewCust, 'provided', [H51], ses(is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c')), 'Customer details may be shown only to the customer themself, not to someone merely authenticated as them', { override: 'Customer information controller shows customer details in a session that is logged in as that customer but is used by someone else' })
+  const u95 = U(caAuth, 'provided', [H53], ses(is(vOperated, 'false', 's', 'c'), is(vAuth, 'false', 's', 'c')), 'A session may be authenticated as a customer only when that customer is using it', { override: 'Customer information controller logs a session in as a customer who is not the one using it' })
 
   /* ---- loss scenarios (from the slides: type A = why the UCA occurs, type B = why the action is not executed properly) */
   const S = (uca: Id<'uca'>, cause: Parameters<typeof A<'scenario'>>[1] extends infer I ? (I extends { cause?: infer C } ? NonNullable<C> : never) : never, title: string, element?: Id<'node' | 'feedback' | 'ca'>, adversarial = false) => A('scenario', { uca, cause, title, adversarial, ...(element ? { element } : {}) })
