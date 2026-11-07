@@ -11,7 +11,27 @@ const KEYWORDS = ['and', 'or', 'iff', 'not', 'some', 'all', 'no', 'count', 'in',
 const KW_CLS: Record<string, string> = { and: 'tx-and', or: 'tx-or', not: 'tx-not' }
 const KIND_CLS: Record<string, string> = { variable: 'tx-var', entity: 'tx-ent', ca: 'tx-ev', feedback: 'tx-ev', operation: 'tx-ev' }
 
-const instanceNames = (src: string) => new Set([...src.matchAll(/\b(?:(?:some|all|no)\s+|count\s*\(\s*)([\p{L}_][\p{L}\p{N}_]*)\s+in\b/gu)].map((m) => m[1]))
+const instanceNames = (src: string) => {
+  const out = new Set([...src.matchAll(/\bcount\s*\(\s*([\p{L}_][\p{L}\p{N}_]*)\s+in\b/gu)].map((m) => m[1]))
+  // binders after some / all / no: `a in X`, `a, b in X`, `a in X, b in Y`
+  for (const m of src.matchAll(/\b(?:some|all|no)\s+/g)) {
+    let pos = m.index! + m[0].length
+    for (;;) {
+      const id = /^[\p{L}_][\p{L}\p{N}_]*/u.exec(src.slice(pos))
+      if (!id) break
+      out.add(id[0]); pos += id[0].length
+      pos += /^\s*/.exec(src.slice(pos))![0].length
+      if (src[pos] === ',') { pos += 1 + /^\s*/.exec(src.slice(pos + 1))![0].length; continue }
+      if (/^in\b/.test(src.slice(pos))) {
+        pos += 2
+        while (pos < src.length && !',:\n'.includes(src[pos])) pos++
+        if (src[pos] === ',') { pos += 1 + /^\s*/.exec(src.slice(pos + 1))![0].length; continue }
+      }
+      break
+    }
+  }
+  return out
+}
 
 function scan(p: Project, src: string, names: NameEntry[]): Tok[] {
   const out: Tok[] = []

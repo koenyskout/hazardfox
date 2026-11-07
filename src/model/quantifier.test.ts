@@ -221,3 +221,21 @@ describe('closed-world instances of a trace', () => {
     expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }, undefined, { [s.train]: ['a', 'b'] }))).toBe(true)
   })
 })
+
+describe('nested quantifiers read as one', () => {
+  it('prints and parses a, b in X and a in X, b in Y', async () => {
+    const { formatExpr, parseExpr, printExpr } = await import('./lang')
+    const s = setup()
+    const same = some('a', s.train, some('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
+    const mixed = some('a', s.train, some('s', s.station, is(predOf(s, s.rel), 'true', '', 'a', 's')))
+    const mixedAll = some('a', s.train, every('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
+    for (const e of [same, mixed, mixedAll, none('a', s.train, none('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))]) {
+      expect(parseExpr(s.p, formatExpr(e))).toEqual(e)
+      expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+    }
+    expect(printExpr(same, (id) => s.p.items[id].title)).toMatch(/^some a, b in Train: /)
+    expect(formatExpr(mixed, (id) => s.p.items[id].title)).toMatch(/^some a in Train, s in Station:/)
+    expect(txt(s.p, same)).toMatch(/^some Train a, b: /)
+    expect(formatExpr(mixedAll, (id) => s.p.items[id].title)).toMatch(/^some a in Train: all b in Train:|^some a in Train:\n/)
+  })
+})

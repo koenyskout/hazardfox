@@ -27,7 +27,13 @@ export function WhenView({ e, verdict }: { e: Expr | null; verdict?: Verdict }) 
       case 'and': return block(x, qs, 'all', 'all of', x.of.filter((m) => m.k !== 'hole'))
       case 'or': return block(x, qs, 'any', 'any of', x.of.filter((m) => m.k !== 'hole'))
       case 'not': return x.e.k === 'and' || x.e.k === 'or' || x.e.k === 'quant' ? block(x, qs, 'not', 'not', [x.e]) : <span className="wv-b">{verdict && mark(ver(x, qs))}<span className="wv-tag wv-not">not</span> {renderText(labels, say(p, x.e))}</span>
-      case 'quant': return block(x, qs, 'all', `for ${QUANT_LABELS[x.q]} ${(p.items[x.entity]?.title ?? '').trim() || 'instance'} ${x.name}`, [x.body], [...qs, x])
+      case 'quant': {
+        const nodes: Q[] = [x]
+        while (x.q !== 'none' && nodes.at(-1)!.body.k === 'quant' && (nodes.at(-1)!.body as Q).q === x.q) nodes.push(nodes.at(-1)!.body as Q)
+        const ent = (q: Q) => (p.items[q.entity]?.title ?? '').trim() || 'instance'
+        const bs = nodes.map((q, i) => (nodes[i - 1]?.entity === q.entity ? q.name : `${ent(q)} ${q.name}`)).join(', ')
+        return block(x, qs, 'all', `for ${QUANT_LABELS[x.q]} ${bs}`, [nodes.at(-1)!.body], [...qs, ...nodes])
+      }
       case 'hole': return null
       case 'call': return <span className="wv-b">{verdict && mark(ver(x, qs))}{`${p.items[x.def]?.title || labels[x.def]}(${x.args.join(', ')})`}</span>
       default: return leaf(x, qs)

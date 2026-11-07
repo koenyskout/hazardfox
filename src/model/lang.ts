@@ -724,22 +724,32 @@ class Parser {
       return { k: 'cmp', op: '=', l: { ...x, next: true }, r: x }
     }
     const t = this.peek()
-    if (t?.t === 'word' && (t.v === 'some' || t.v === 'all' || t.v === 'no') && this.ts[this.i + 1]?.t === 'word' && this.ts[this.i + 2]?.v === 'in') return this.quant()
+    if (t?.t === 'word' && (t.v === 'some' || t.v === 'all' || t.v === 'no') && this.ts[this.i + 1]?.t === 'word' && (this.ts[this.i + 2]?.v === 'in' || this.ts[this.i + 2]?.v === ',')) return this.quant()
     return this.cmp()
   }
   quant(): Expr {
     const w = this.ts[this.i++].v
-    const name = this.ts[this.i++].v
-    this.i++ // in
-    const t = this.ts[this.i++]
-    const ent = t?.t === 'ref' ? this.p.items[t.v] : undefined
-    if (ent?.kind !== 'entity') throw new Error('a quantifier needs an entity')
+    // binders: `a in X`, `a, b in X` (same type), `a in X, b in Y`
+    const bs: { name: string; entity: Id<'entity'> }[] = []
+    for (;;) {
+      const names = [this.ts[this.i++].v]
+      while (this.peek()?.v === ',') { this.i++; names.push(this.ts[this.i++].v) }
+      if (this.ts[this.i++]?.v !== 'in') throw new Error("expected 'in'")
+      const t = this.ts[this.i++]
+      const ent = t?.t === 'ref' ? this.p.items[t.v] : undefined
+      if (ent?.kind !== 'entity') throw new Error('a quantifier needs an entity')
+      for (const name of names) bs.push({ name, entity: ent.id })
+      if (this.peek()?.v === ',' && this.ts[this.i + 1]?.t === 'word') this.i++
+      else break
+    }
+    if (w === 'no' && bs.length > 1) throw new Error('"no" takes a single instance')
     this.eat(':')
-    const had = this.scope.has(name)
-    this.scope.add(name)
+    const had = bs.map((b) => this.scope.has(b.name))
+    bs.forEach((b) => this.scope.add(b.name))
     const body = this.or()
-    if (!had) this.scope.delete(name)
-    return { k: 'quant', q: w === 'some' ? 'some' : w === 'all' ? 'all' : 'none', name, entity: ent.id, body }
+    bs.forEach((b, k) => { if (!had[k]) this.scope.delete(b.name) })
+    const q = w === 'some' ? 'some' : w === 'all' ? 'all' : 'none'
+    return bs.reduceRight<Expr>((e, b) => ({ k: 'quant', q, name: b.name, entity: b.entity, body: e }), body)
   }
   cmp(): Expr {
     const l = this.sum()
@@ -900,6 +910,24 @@ export const inferAt = (p: Project, e: Expr, scope: Ctx['scope'] = {}): Expr => 
 /** The inverse for printing: leaves out the instance names that `inferAt` would restore. */
 export const elideAt = (p: Project, e: Expr, scope: Ctx['scope'] = {}): Expr => remapAt(p, e, scope, (at, only) => (at && at === only ? '' : at))
 
+/** Directly nested quantifiers of one kind (some / all) read as one: the binders and the innermost body. */
+export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name: string; entity: Id<'entity'> }[]; body: Expr } {
+  const binders = [{ name: x.name, entity: x.entity }]
+  let body = x.body
+  while (x.q !== 'none' && body.k === 'quant' && body.q === x.q) { binders.push({ name: body.name, entity: body.entity }); body = body.body }
+  return { binders, body }
+}
+/** `a, b in X, c in Y`: consecutive binders of one entity share their `in`. */
+export function binderText(binders: { name: string; entity: Id<'entity'> }[], name: (id: Id) => string): string {
+  const out: string[] = []
+  for (let k = 0; k < binders.length; k++) {
+    const names = [binders[k].name]
+    while (binders[k + 1]?.entity === binders[k].entity) names.push(binders[++k].name)
+    out.push(`${names.join(', ')} in ${name(binders[k].entity)}`)
+  }
+  return out.join(', ')
+}
+
 /** Text as a TLA+ style block: and / or as aligned /\\ and \\/ lists, a quantifier's body indented under it. Parses back with `parseExpr`. */
 /** Reads a relationship predicate over instance names as a sentence (`s fulfils o`); null for anything else. */
 export type Reader = (id: Id, at: string[], next: boolean) => string | null
@@ -912,7 +940,8 @@ export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: R
       return flat(x.of).flatMap((m) => { const l = fmt(m); return [b + ' ' + l[0], ...l.slice(1).map((r) => '  ' + r)] })
     }
     if (x.k === 'quant') {
-      const head = `${x.q} ${x.name} in ${name(x.entity)}:`, body = fmt(x.body)
+      const c = quantChain(x)
+      const head = `${x.q === 'none' ? 'no' : x.q} ${binderText(c.binders, name)}:`, body = fmt(c.body)
       return body.length === 1 ? [head + ' ' + body[0]] : [head, ...body.map((r) => '  ' + r)]
     }
     if (x.k === 'not' && (x.e.k === 'quant' || ((x.e.k === 'and' || x.e.k === 'or') && x.e.of.length >= 2))) {
@@ -965,7 +994,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ' or ') : 'false'; break
     case 'call': s = `${name(e.def)}(${e.args.join(', ')})`; break
     case 'count': s = `count(${e.name} in ${name(e.entity)}: ${sub(e.body, 0)})`; break
-    case 'quant': s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${e.name} in ${name(e.entity)}: ${sub(e.body, 0)}`; break
+    case 'quant': { const c = quantChain(e); s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
   }
   const pr = precOf(e)
   return pr < parent || ((e.k === 'ite' || e.k === 'imp') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s

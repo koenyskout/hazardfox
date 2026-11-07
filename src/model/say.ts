@@ -1,5 +1,5 @@
 import { endName, readRel, shortName } from './labels'
-import type { Expr } from './lang'
+import { quantChain, type Expr } from './lang'
 import { mention } from './refs'
 import { OP_LABELS, timeText } from './variables'
 import { QUANT_LABELS } from './types'
@@ -44,7 +44,12 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'iff': { const x = say(p, e.a, false), y = say(p, e.b, false); return x && y ? `${x} exactly when ${y}` : '' }
     case 'imp': { const x = say(p, e.a, false), y = say(p, e.b, false); return x && y ? `if ${x}, then ${y}` : '' }
     case 'not': { const t = say(p, e.e, false); return t ? `not (${t})` : '' }
-    case 'quant': { const t = say(p, e.body, true); const ent = (p.items[e.entity]?.title ?? '').trim() || 'instance'; return `${QUANT_LABELS[e.q]} ${ent} ${e.name}${t ? ': ' + t : ''}` }
+    case 'quant': {
+      const c = quantChain(e)
+      const t = say(p, c.body, true)
+      const bs = c.binders.map((b, i) => (c.binders[i - 1]?.entity === b.entity ? b.name : `${(p.items[b.entity]?.title ?? '').trim() || 'instance'} ${b.name}`)).join(', ')
+      return `${QUANT_LABELS[e.q]} ${bs}${t ? ': ' + t : ''}`
+    }
     case 'text': return e.text.trim()
     case 'call': return `${mention(e.def)}(${e.args.join(', ')})`
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
