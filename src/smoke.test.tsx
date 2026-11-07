@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import App from './App'
 import { buildDocx } from './export/docx'
 import { defaultOptions } from './export/tables'
+import { buildHtml } from './export/html'
 import { buildXlsx } from './export/xlsx'
 import { exampleProject } from './model/example'
 import { loadExample } from './model/examples'
@@ -71,5 +72,8 @@ describe('smoke', () => {
     o.sections = o.sections.filter((s) => s !== 'structure')
     const d = await buildDocx(p, o)
     expect(d.size).toBeGreaterThan(3000)
+    const h = await buildHtml(p, o)
+    expect(h).toContain('class="ref"')
+    expect(h).not.toContain('@@USED')
   })
 })

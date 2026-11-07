@@ -36,6 +36,7 @@ export function ExportView() {
         <div className="actions left">
           <button className="primary" disabled={!!busy} onClick={() => run('docx', async () => download(`${base}.docx`, await (await import('../export/docx')).buildDocx(p, o)))}>{busy === 'docx' ? 'Building…' : 'Word (.docx)'}</button>
           <button className="primary" disabled={!!busy} onClick={() => run('xlsx', async () => download(`${base}.xlsx`, await (await import('../export/xlsx')).buildXlsx(p, o)))}>{busy === 'xlsx' ? 'Building…' : 'Excel (.xlsx)'}</button>
+          <button className="primary" disabled={!!busy} onClick={() => run('html', async () => download(`${base}.html`, await (await import('../export/html')).buildHtml(p, o), 'text/html'))}>{busy === 'html' ? 'Building…' : 'Web page (.html)'}</button>
           <button disabled={!!busy} onClick={() => run('svg', async () => { const s = await (await import('../export/structureImage')).structureSvg(p); if (s) download(`${base}-control-structure.svg`, s.svg, 'image/svg+xml') })}>Diagram (.svg)</button>
           <button disabled={!!busy} onClick={() => run('json', () => saveProject(true))}>Project file (.json)</button>
         </div>
