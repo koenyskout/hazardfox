@@ -3,8 +3,9 @@ import { addBelief, addSignal, predicateOf } from './formal'
 import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from './ops'
 import { mention } from './refs'
 import type { Id, Project } from './types'
+import { itemsOfKind } from './tree'
 import { relEnds, typeSpec } from './create'
-import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, iff, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
+import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, iff, implies, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -217,7 +218,7 @@ export function eshopExampleProject(): Project {
   const opAuth = op('Authenticate customer', [sesP, custP], fresh('session', customer, vAuth), [eq(primed(vAuth, 'session', C), val('true'))])
   op('Person starts a session', [sesP, custP], fresh('session', customer, vOperated), [eq(primed(vOperated, 'session', C), val('true'))], 'environment')
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
-  const opPromo = op('Offer promotion', [prodP], null, [eq(primed(pPromo, P), val('true'))])
+  const opPromo = op('Offer promotion', [prodP], is(pListed, 'true', P), [eq(primed(pPromo, P), val('true'))])
   op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
   op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
   op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], 'environment')
@@ -362,6 +363,14 @@ export function eshopExampleProject(): Project {
   R('Allow price-list changes only to authorized, logged accounts, with review of large changes; alert on prices far from history', sPrice)
   R('Reserve stock atomically when the order is placed, and tell the customer when an item cannot be delivered', sOver)
   R('Let the carrier confirm delivery to the order controller (not only to the customer), and reship or refund when no delivery is confirmed in time', sLost)
+  // nothing has happened yet: no relationship (placed by, includes, paid for, fulfils, refunds, ...) holds between any instances
+  const noRelations = () => itemsOfKind(b.project, 'relationship').map((r) => {
+    const pv = predicateOf(b.project, r.id)!.id as Id<'variable'>
+    const names = r.ends.map((_, i) => `r${i + 1}`)
+    return r.ends.reduceRight((body: Expr, e, i) => every(names[i], e.entity, body), is(pv, 'false', ...names))
+  })
+  A('assumption', { title: 'Law: a product that is not listed in the catalog has no promotion', role: 'invariant', about: [product], when: every('x', product, implies(is(pPromo, 'true', 'x'), is(pListed, 'true', 'x'))) })
+  A('assumption', { title: 'Start of operation: the shop is open, products are listed and in stock without promotions, and no order has been placed', role: 'initial', about: [shop, product, order], when: and(is(sOpen, 'true'), every('x', product, and(is(pListed, 'true', 'x'), is(pStock, 'in stock', 'x'), is(pPromo, 'false', 'x'))), every('x', order, is(oStatus, 'being composed', 'x')), every('x', customer, is(cShared, 'only what is needed', 'x')), ...noRelations()) })
   A('assumption', { title: 'Payment is handled by an external payment provider that the order controller reaches through the customer\'s browser', about: [pPay] })
   A('assumption', { title: 'Financial reporting (loss of financial information, hazard "cannot produce a correct financial report") is outside the considered system', notes: 'The slides list it as L5 / H7 and question whether it belongs here.' })
   void [u12, u13, u14, u26, u45, u53, u84, u23, u24, u25, u31, u32, u33, u34, u36, u41, u42, u43, u44, u52, u61, u62, u71, u72, u81, u82, u83, u91, u92, u93, u94, u95, mention, isNot]

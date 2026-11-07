@@ -2,7 +2,7 @@ import { projectBuilder } from './build'
 import { relEnds, typeSpec } from './create'
 import { addBelief, addSignal } from './formal'
 import { defineEnumType, defineRangeType, defineSymbolicType } from './ops'
-import { and, eq, gt, ite, is, isNot, lt, num, or, param, primed, refsOf, val, variable } from './lang'
+import { and, eq, gt, ite, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from './lang'
 import { mention } from './refs'
 import { refineUca } from './refinement'
 import { laneOf, laneParts } from './variables'
@@ -298,6 +298,9 @@ export function exampleProject(): Project {
   add('assumption', { title: 'Nurse verifies the prescription and the displayed rate before starting', about: [nurse], status: 'review' })
   add('assumption', { title: 'The pump network is segmented from guest and office networks', about: [his, ctrl], description: 'If this does not hold, adversarial scenarios become far more likely.' })
   add('assumption', { title: 'Biomedical engineering updates firmware only while the pump is not connected to a patient', about: [biomed] })
+  add('assumption', { title: 'Law: the pump cannot deliver more than it is commanded to', role: 'invariant', about: [pump], when: le(variable(vFlow), variable(vCmd)) })
+  add('assumption', { title: 'Law: an occluded line or air in the line is never a usable line', role: 'invariant', about: [line], when: or(and(is(vOcc, 'clear'), is(vAir, 'false')), isNot(vLine, 'usable')) })
+  add('assumption', { title: 'Start of a therapy: the pump is stopped, silent, with genuine firmware and a current library, and the line is clear', role: 'initial', about: [pump, line], when: and(is(vRun, 'stopped'), is(vAlarm, 'none'), is(vSw, 'genuine'), is(vLib, 'current'), is(vOcc, 'clear'), is(vAir, 'false'), is(vSrc, 'authorised'), is(vData, 'protected')) })
   add('assumption', { title: 'The attacker has access to the ward wireless network, but not to the pump\'s physical ports', about: [ctrl] })
   void [sBack, h1]
   return b.project
