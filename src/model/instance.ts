@@ -73,3 +73,24 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
   return { boxes, edges, width: (res.width ?? 200) + 20, height: res.height ?? 80 }
 }
+
+/** What changed between two states drawn by `instanceLayout`: attribute values and links that differ, as short sentences. */
+export function diffLayouts(before: DomainLayout, after: DomainLayout): string[] {
+  const out: string[] = []
+  const old = new Map(before.boxes.map((b) => [b.id as string, b]))
+  for (const b of after.boxes) {
+    const was = old.get(b.id as string)
+    for (const a of b.attrs) {
+      const t = a.text.split(' = ')[0], v = a.text.slice(t.length + 3)
+      const o = was?.attrs.find((x) => x.text.startsWith(t + ' = '))
+      const ov = o ? o.text.slice(t.length + 3) : null
+      if (ov !== v) out.push(`${t} of ${b.head.split(' : ')[0]}: ${ov ?? '–'} → ${v}`)
+    }
+  }
+  const name = (l: DomainLayout, id: string) => l.boxes.find((b) => b.id === id)?.head.split(' : ')[0] ?? ''
+  const key = (l: DomainLayout, e: DomainEdge) => `${name(l, e.a)} ${e.label || '–'} ${name(l, e.b)}`
+  const was = new Set(before.edges.map((e) => key(before, e))), now = new Set(after.edges.map((e) => key(after, e)))
+  for (const k of now) if (!was.has(k)) out.push(`now: ${k}`)
+  for (const k of was) if (!now.has(k)) out.push(`no longer: ${k}`)
+  return out
+}

@@ -752,3 +752,8 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .why-core li.law{border-left:3px solid #2563eb}
 .why-tag{flex:none;min-width:90px;font-weight:600;font-size:12px}
 .feasible-auto{flex:none;display:flex;align-items:center;gap:4px;color:#475569;font-size:12px;cursor:pointer}
+
+.op-states{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.op-states h4{margin:0 0 4px;font-size:12.5px;color:#475569}
+.op-states .feasible-dia{margin-top:0}
+.op-changes{margin:10px 0 0;padding-left:18px;font-size:12.5px}

@@ -1,7 +1,7 @@
-import { instanceLayout } from './instance'
+import { diffLayouts, instanceLayout } from './instance'
 import type { DomainLayout } from './domainLayout'
 import { computeLabels } from './labels'
-import { operationOfCa, opCtx } from './operations'
+import { operationOfCa, opCtx, preCtx } from './operations'
 import type { ItemOf } from './types'
 import { satisfiable, type SmtResult } from './smtSolve'
 import { lawsOf, type SmtPart } from './smt'
@@ -66,18 +66,18 @@ function wp(o: ItemOf<'operation'>, h: Expr): Expr | null {
 
 const conjuncts = (e: Expr): Expr[] => (e.k === 'and' ? e.of.flatMap(conjuncts) : [e])
 
-type Core = { expr: Expr; law?: Id<'assumption'> }
+type Core = { expr: Expr; law?: Id<'assumption'>; from?: string }
 /** A smallest set of conjuncts (of the unsatisfiable `parts`, together with the domain laws) that still cannot hold together: delete one at a time while it stays unsat (at most 12 conjuncts examined). */
-async function conflict(p: Project, parts: SmtPart[], opts: { instances?: number; laws?: boolean }): Promise<Core[]> {
-  let cs: (SmtPart & { law?: Id<'assumption'> })[] = parts.flatMap((x) => conjuncts(x.expr).map((expr) => ({ ...x, expr })))
-  if (opts.laws !== false) cs = [...cs, ...lawsOf(p).map((l) => ({ expr: l.expr, ctx: { p }, law: l.id }))]
+async function conflict(p: Project, parts: (SmtPart & { from?: string })[], opts: { instances?: number; laws?: boolean; frame?: ItemOf<'operation'> }): Promise<Core[]> {
+  let cs: (SmtPart & { law?: Id<'assumption'>; from?: string })[] = parts.flatMap((x) => conjuncts(x.expr).map((expr) => ({ ...x, expr })))
+  if (opts.laws !== false) cs = [...cs, ...lawsOf(p).flatMap((l) => [{ expr: l.expr, ctx: { p }, law: l.id }, ...(opts.frame ? [{ expr: l.expr, ctx: { p }, law: l.id, after: true }] : [])])]
   if (cs.length > 12) return []
   const o = { ...opts, laws: false }
   for (let i = 0; i < cs.length;) {
     const rest = cs.filter((_, j) => j !== i)
     if (rest.length && (await satisfiable(p, rest, o)).status === 'unsat') cs = rest; else i++
   }
-  return cs.map((c) => ({ expr: c.expr, law: c.law }))
+  return cs.filter((c, i) => !c.law || cs.findIndex((d) => d.law === c.law) === i).map((c) => ({ expr: c.expr, law: c.law, from: c.from }))
 }
 /** Why: "A and B cannot hold together" / "A contradicts the domain rules". Empty when nothing smaller than the whole condition was found. */
 const because = (p: Project, L: Record<string, string>, core: Core[]): string => {
@@ -285,4 +285,33 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
   const L = computeLabels(p), core = await conflict(p, [part], { instances: 3 })
   const why = because(p, L, core)
   return { status: 'never', why: why || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law })) }
+}
+
+export type OpFeasibility =
+  | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[] }
+  | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
+  | { status: 'unknown'; reason: string }
+/** Can the operation be carried out: some state satisfies its precondition and the laws, the postcondition holds after it (other variables of its instances unchanged), and the laws hold again? The state before and after are drawn (what the operation mentions); `never` names the smallest conflict. */
+export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false): Promise<OpFeasibility> {
+  const parts: (SmtPart & { from?: string })[] = [...(o.pre ? [{ expr: o.pre, ctx: preCtx(p, o), from: 'pre' }] : []), ...o.post.map((expr) => ({ expr, ctx: opCtx(p, o), from: 'post' }))]
+  for (let n = 1; n <= 3; n++) {
+    const r = await satisfiable(p, parts, { instances: n, frame: o })
+    if (stopped()) return { status: 'unknown', reason: 'stopped' }
+    if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
+    if (r.status === 'sat') {
+      const used = new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))])
+      const key = (w: { id?: string; names?: string[] }) => `${w.id}|${(w.names ?? []).join(',')}`
+      const newer = new Set(r.witness.filter((w) => w.label.includes('′')).map(key))
+      const set = new Set<string>(o.post.flatMap((row) => { const a = assignment(row); return a ? [a.l.id] : varsOf(row, p) }))
+      const old = new Set(r.witness.filter((w) => !w.label.includes('′')).map(key))
+      // the solver omits unconstrained lanes; a variable the operation does not set is the same before as after
+      const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
+      const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
+      const [b, a] = await Promise.all([instanceLayout(p, before, used), instanceLayout(p, after, used)])
+      return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a) }
+    }
+  }
+  if (stopped()) return { status: 'unknown', reason: 'stopped' }
+  const L = computeLabels(p), core = await conflict(p, parts, { instances: 3, frame: o })
+  return { status: 'never', why: because(p, L, core) || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law, from: c.from })) }
 }

@@ -1,7 +1,7 @@
 import { ControllerEditorButton } from './VariableMap'
 import { Select } from './Select'
 import { WhenView } from './WhenView'
-import { ComputedEditor, ConditionEditor, PostEditor } from './ExprEditor'
+import { ComputedEditor, ConditionEditor, OperationCheck, PostEditor } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
 import { HOLE, elideAt, printExpr, renameName, usesNames, type Ctx, type Expr } from '../model/lang'
@@ -968,7 +968,7 @@ function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
   return (
     <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…">
       <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>
-      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} />
+      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} bar={<OperationCheck op={it} />} />
     </EditPopup>
   )
 }
