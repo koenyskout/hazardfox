@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs'
 import type { Project } from '../model/types'
+import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { buildTables, type ExportOptions } from './tables'
 
 const sheetName = (n: string, used: Set<string>) => {
@@ -21,6 +22,17 @@ export async function buildXlsx(p: Project, o: ExportOptions): Promise<Blob> {
   info.addRows([['Name', p.meta.name], ['Author', p.meta.author], ['Description', p.meta.description], ['Exported', new Date().toISOString().slice(0, 10)]])
   info.getColumn(1).font = { bold: true }
   info.getColumn(2).alignment = { wrapText: true, vertical: 'top' }
+
+  for (const [name, key, make] of [['Control structure', 'structure', structureSvg], ['Domain model', 'domain', domainSvg]] as const) {
+    if (!o.sections.includes(key)) continue
+    const img = await make(p).catch(() => null)
+    const png = img && (await svgToPng(img, 2).catch(() => null))
+    if (!img || !png) continue
+    const ws = wb.addWorksheet(sheetName(name, used), { views: [{ showGridLines: false }] })
+    const id = wb.addImage({ buffer: png as unknown as ExcelJS.Buffer, extension: 'png' })
+    const k = Math.min(1, 1600 / img.width)
+    ws.addImage(id, { tl: { col: 0.2, row: 0.5 }, ext: { width: Math.round(img.width * k), height: Math.round(img.height * k) } })
+  }
 
   for (const t of buildTables(p, o)) {
     const ws = wb.addWorksheet(sheetName(t.name, used), { views: [{ state: 'frozen', ySplit: 1 }] })
