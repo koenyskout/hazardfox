@@ -1,4 +1,5 @@
 import type { Project } from '../model/types'
+import { ICON_RE, iconSvg, stripIcons } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
@@ -24,22 +25,25 @@ function collect(tables: Tbl[]) {
     const hc = Math.max(1, t.columns.indexOf(HEADING_COL[t.name] ?? ''))
     for (const r of t.rows) {
       if (!r[0] || recs.has(r[0])) continue
-      recs.set(r[0], { kind: t.name, title: r[hc], status: st >= 0 ? r[st] : '', fields: t.columns.map((c, i) => [c, r[i] ?? ''] as [string, string]).filter(([c, v], i) => v && i !== 0 && i !== hc && c !== 'Status' && c !== 'Tags') })
-      if (r[1]) titles.set(r[1], [...(titles.get(r[1]) ?? []), r[0]])
+      recs.set(r[0], { kind: t.name, title: stripIcons(r[hc]), status: st >= 0 ? r[st] : '', fields: t.columns.map((c, i) => [c, stripIcons(r[i] ?? '')] as [string, string]).filter(([c, v], i) => v && i !== 0 && i !== hc && c !== 'Status' && c !== 'Tags') })
+      if (r[1]) titles.set(stripIcons(r[1]), [...(titles.get(stripIcons(r[1])) ?? []), r[0]])
     }
   }
   const byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
-  return { recs, byTitle }
+  const alias: Record<string, { to: string; title: string }> = Object.assign({}, ...tables.map((t) => t.alias ?? {}))
+  return { recs, byTitle, alias }
 }
 
 export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
-  const tables = buildTables(p, o)
-  const { recs, byTitle } = collect(tables)
+  const tables = buildTables(p, o, true)
+  const { recs, byTitle, alias } = collect(tables)
+  const ico = (t: string) => t.replace(ICON_RE, (_, n: string) => `<span class="vi">${iconSvg(n, 14)}</span>`)
   const date = new Date().toISOString().slice(0, 10)
   const used = new Map<string, Set<string>>() // target -> records that mention it
   let current = ''
 
-  const ref = (label: string, text: string) => {
+  const ref = (label0: string, text: string) => {
+    const label = alias[label0]?.to ?? label0
     if (label !== current) (used.get(label) ?? used.set(label, new Set()).get(label)!).add(current)
     return `<a class="ref" href="#${anchor(label)}" data-id="${esc(label)}">${esc(text)}</a>`
   }
@@ -49,11 +53,11 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     if (exact) return ref(exact, line)
     let out = '', last = 0
     for (const m of line.matchAll(LABEL)) {
-      if (!recs.has(m[0])) continue
+      if (!recs.has(m[0]) && !alias[m[0]]) continue
       out += esc(line.slice(last, m.index)) + ref(m[0], m[0])
       last = m.index! + m[0].length
     }
-    return out + esc(line.slice(last))
+    return ico(out + esc(line.slice(last)))
   }).join('<br>')
 
   const value = (col: string, v: string) => {
@@ -75,8 +79,8 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     const fields = t.columns.map((c, i) => ({ c, v: r[i] ?? '', i })).filter(({ i, v }) => v && i !== ti && !(hasId && i === 0) && i !== st)
     const body = fields.map(({ c, v }) => `<div><dt>${esc(c)}</dt><dd>${value(c, v)}</dd></div>`).join('')
     const aid = id && !seen.has(id) ? (seen.add(id), ` id="${anchor(id)}"`) : ''
-    const search = esc([id, ...r].join(' ').toLowerCase())
-    return `<article class="card${status ? ' s-' + status : ''}"${aid} data-status="${status}" data-q="${search}"><header>${id ? `<span class="id">${esc(id)}</span>` : ''}<h3>${esc(r[ti])}</h3>${status ? `<span class="status">${status}</span>` : ''}</header><dl>${body}</dl>${id ? `<footer class="used">@@USED:${esc(id)}@@</footer>` : ''}</article>`
+    const search = esc(stripIcons([id, ...r].join(' ')).toLowerCase())
+    return `<article class="card${status ? ' s-' + status : ''}"${aid} data-status="${status}" data-q="${search}"><header>${ico(/^\uE000[a-z-]+\uE001/.exec(r[ti])?.[0] ?? '')}${id ? `<span class="id">${esc(id)}</span>` : ''}<h3>${esc(stripIcons(r[ti]))}</h3>${status ? `<span class="status">${status}</span>` : ''}</header><dl>${body}</dl>${id ? `<footer class="used">@@USED:${esc(id)}@@</footer>` : ''}</article>`
   }
 
   const traces = (t: Tbl) => {
@@ -168,7 +172,7 @@ main{flex:1;min-width:0;max-width:1000px;padding:0 36px 80px;margin:0 auto}
 .card header{display:flex;gap:10px;align-items:baseline}.card h3{margin:0;font-size:16px;color:var(--navy);flex:1}.id{color:var(--orange);font-weight:700;white-space:nowrap}
 .status{font-size:12px;font-weight:700}.s-draft .status{color:var(--draft)}.s-review .status{color:var(--review)}.s-approved .status{color:var(--approved)}.status::before{content:"● "}
 dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:2px 0}dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}dd{margin:0}
-.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}
+.vi{display:inline-flex;vertical-align:-2px;margin-right:4px}.card header .vi{align-self:center;margin:0}.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}
 .used{margin-top:6px;font-size:12px;color:var(--muted)}.used:empty{display:none}.lbl{text-transform:uppercase;letter-spacing:.06em;font-size:11px;font-weight:700;margin-right:6px}
 a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link)}a.ref:hover{background:var(--chip)}
 .trace ol{list-style:none;margin:6px 0 0;padding:0}.trace li{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.trace .t{color:var(--orange);font-weight:700}.trace p{margin:0 0 2px}.trace .ev{color:var(--review);font-size:13px}.trace .chg{color:var(--muted);font-size:13px}

@@ -5,6 +5,7 @@ import {
 import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
+import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
@@ -91,7 +92,7 @@ const STYLES = {
   ],
 }
 
-type Child = TextRun | InternalHyperlink
+type Child = TextRun | InternalHyperlink | ImageRun
 const ch = (text: string, style?: string, o: { break?: number } = {}) => new TextRun({ text, style, break: o.break })
 const dot = (st: string) => ch('● ' + st, 'Status' + cap(st))
 
@@ -99,7 +100,23 @@ const dot = (st: string) => ch('● ' + st, 'Status' + cap(st))
 const LABEL = /[A-Z]+(?:-[A-Z]+)*-\d+(?:\.\d+)*/g
 let known = new Set<string>()
 let byTitle = new Map<string, string>()
-const mark = (label: string) => 'rec_' + label.replace(/[^A-Za-z0-9]/g, '_')
+let alias: Record<string, { to: string; title: string }> = {}
+let iconPng = new Map<string, Uint8Array>()
+const mark = (label: string) => 'rec_' + (alias[label]?.to ?? label).replace(/[^A-Za-z0-9]/g, '_')
+/** A layer icon as a small inline picture. */
+const iconRun = (name: string) => iconPng.has(name) ? [new ImageRun({ type: 'png', data: iconPng.get(name)!, transformation: { width: 13, height: 13 }, altText: { title: name, description: name, name } })] : []
+/** Text holding icon markers as runs: pictures for the markers, the rest through `rest`. */
+function withIcons(text: string, rest: (t: string, first: boolean) => Child[]): Child[] {
+  const out: Child[] = []
+  let last = 0
+  for (const m of text.matchAll(ICON_RE)) {
+    if (m.index! > last) out.push(...rest(text.slice(last, m.index), !out.length))
+    out.push(...iconRun(m[1]), ch(' '))
+    last = m.index! + m[0].length
+  }
+  if (last < text.length || !out.length) out.push(...rest(text.slice(last), !out.length))
+  return out
+}
 const link = (label: string, text: string, brk = 0): InternalHyperlink => new InternalHyperlink({ anchor: mark(label), children: [ch(text, 'Hyperlink', { break: brk })] })
 
 /** Text with references to known records turned into internal hyperlinks. */
@@ -130,7 +147,7 @@ function valueRuns(col: string, text: string): Child[] {
     if (col === 'Security' || col === 'Adversarial') return [ch(line === 'yes' ? '● yes' : line, 'Flag', { break: br })]
     if (col === 'Risk') return [ch(line, Number(line) >= 15 ? 'RiskHigh' : Number(line) >= 8 ? 'RiskMedium' : 'RiskLow', { break: br })]
     if (FORMAL.has(col)) return [ch(line, 'Formal', { break: br })]
-    return linked(line, br)
+    return [...(br ? [ch('', undefined, { break: br })] : []), ...withIcons(line, (t) => linked(t, 0))]
   })
 }
 
@@ -141,9 +158,9 @@ const gap = () => new Paragraph({ style: 'Spacer', children: [] })
 
 const made = new Set<string>()
 /** Heading of a record: a Heading 3 (navigation pane) with id (the link target), title and status at the right. */
-const heading = (id: string, title: string, status: string, style = 'Heading3' + sfxOf(status), target = true) => new Paragraph({
+const heading = (id: string, title: string, status: string, style = 'Heading3' + sfxOf(status), target = true, icon = '') => new Paragraph({
   style,
-  children: [...(id ? [target && known.has(id) && !made.has(id) && made.add(id) ? new Bookmark({ id: mark(id), children: [ch(id + '  ', 'RecordId')] }) : ch(id + '  ', 'RecordId')] : []), ch(title), ...(status ? [ch(title.length > 62 ? '   ' : '\t'), dot(status)] : [])],
+  children: [...(icon ? [...iconRun(icon), ch(' ')] : []), ...(id ? [target && known.has(id) && !made.has(id) && made.add(id) ? new Bookmark({ id: mark(id), children: [ch(id + '  ', 'RecordId')] }) : ch(id + '  ', 'RecordId')] : []), ch(title), ...(status ? [ch(title.length > 62 ? '   ' : '\t'), dot(status)] : [])],
 })
 
 /** Scenario traces: the row group of one scenario as a small timeline. */
@@ -205,7 +222,8 @@ function cards(t: Tbl): Paragraph[][] {
     const titleIdx = hc >= 0 ? hc : hasId ? 1 : 0
     const idTxt = hasId ? r[0] : ''
     const fields = t.columns.map((c, i) => ({ c, i, v: r[i] ?? '' })).filter(({ i, v }) => v !== '' && i !== titleIdx && !(hasId && i === 0) && i !== st)
-    return [heading(idTxt, r[titleIdx], status), ...fields.map(({ c, v }, k) => field(c, valueRuns(c, v), status, k < fields.length - 1 && fields.length < 14))]
+    const lay = /^\uE000([a-z-]+)\uE001/.exec(r[titleIdx] ?? '')?.[1] ?? ''
+    return [heading(idTxt, stripIcons(r[titleIdx]), status, 'Heading3' + sfxOf(status), true, lay), ...fields.map(({ c, v }, k) => field(c, valueRuns(c, v), status, k < fields.length - 1 && fields.length < 14))]
   })
 }
 
@@ -229,11 +247,19 @@ function stats(p: Project): Paragraph[] {
 
 /** Word report following the STPA steps; only selected sections, filtered by status/tag. */
 export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
-  const tables = buildTables(p, o)
+  const tables = buildTables(p, o, true)
   made.clear()
-  known = new Set(tables.filter((t) => t.columns[0] === 'ID' && t.name !== 'Scenario traces').flatMap((t) => t.rows.map((r) => r[0]).filter(Boolean)))
+  alias = Object.assign({}, ...tables.map((t) => t.alias ?? {}))
+  iconPng = new Map()
+  if (typeof document !== 'undefined') {
+    const png = (n: string) => svgToPng({ svg: iconSvg(n, 14), width: 14, height: 14 }, 4).catch(() => new Uint8Array())
+    // an environment that cannot rasterise (tests) never answers: give up quickly, icons are decoration
+    const all = await Promise.race([Promise.all(ICON_NAMES.map(png)), new Promise<null>((r) => setTimeout(() => r(null), 1500))])
+    if (all) ICON_NAMES.forEach((n, i) => all[i].length && iconPng.set(n, all[i]))
+  }
+  known = new Set([...tables.filter((t) => t.columns[0] === 'ID' && t.name !== 'Scenario traces').flatMap((t) => t.rows.map((r) => r[0]).filter(Boolean)), ...Object.keys(alias)])
   const titles = new Map<string, string[]>()
-  for (const t of tables) if (t.columns[0] === 'ID' && t.name !== 'Scenario traces') for (const r of t.rows) if (r[0] && r[1]) titles.set(r[1], [...(titles.get(r[1]) ?? []), r[0]])
+  for (const t of tables) if (t.columns[0] === 'ID' && t.name !== 'Scenario traces') for (const r of t.rows) if (r[0] && r[1]) titles.set(stripIcons(r[1]), [...(titles.get(stripIcons(r[1])) ?? []), r[0]])
   byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
   const date = new Date().toISOString().slice(0, 10)
   const kids: (Paragraph | Table)[] = []

@@ -7,6 +7,7 @@ import { generateUcaText } from '../model/uca'
 import { paramSummary } from '../model/params'
 import { describeStates } from '../model/variables'
 import { attributesOf, beliefsOf, controlledBy, isPredicate, signalsOf, variablesIn } from '../model/formal'
+import { iconMark } from './icons'
 import { elideAt, formatExpr, type Expr, type Reader } from '../model/lang'
 import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/types'
 
@@ -39,12 +40,14 @@ export interface Table {
   name: string
   columns: string[]
   rows: string[][]
+  /** Labels shown inside another record (a signal or belief inside its world variable) → the record that holds them, with their own title */
+  alias?: Record<string, { to: string; title: string }>
   /** Relative column weights for Word */
   widths?: number[]
 }
 
 /** Build all report tables with resolved, current labels – shared by the Word and Excel exports. */
-export function buildTables(p: Project, o: ExportOptions): Table[] {
+export function buildTables(p: Project, o: ExportOptions, icons = false): Table[] {
   const L = computeLabels(p)
   const T = (t: string) => renderText(L, t)
   const lab = (ids: Id[]) => ids.map((i) => L[i] ?? DELETED).join(', ')
@@ -69,16 +72,18 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
 
   push('domain', 'Entities', ['ID', 'Entity', 'Relation to parent', 'Variables', 'Operations', 'Description', 'Status', 'Tags'],
     tree('entity').map(({ item: e }) => [...common(e), e.parent ? e.relation : '', attributesOf(p, e.id).map((a) => `${vname(a.v)} : ${vtype(a.v)}` + (a.inherited ? ` (from ${name(a.from)})` : '')).join('\n'), [...operationsOf(p, e.id).map((o) => o.title), ...inheritedOperations(p, e.id).map(({ o, from }) => `${o.title} (from ${name(from)})`)].join('\n'), T(e.description), e.status, e.tags.join(', ')]), [0.8, 2, 1.2, 3, 3, 4, 1.2, 1.5])
-  push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Definition', 'Computed from', 'Description', 'Status'],
-    itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`=\n${F(computedOf(v)).split('\n').map((l) => '  ' + l).join('\n')}`] : []).concat(rulesOf(v).map((r) => `${r.state} when\n${F(r.when).split('\n').map((l) => '  ' + l).join('\n')}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 1])
+  // world variables carry their signals and beliefs (and who controls them); internal variables and signals / beliefs about nothing shown get their own record
+  const allVars = itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep)
+  const folded = (v: Variable) => (v.layer === 'signal' || v.layer === 'belief') && !!aboutOf(v) && allVars.some((w) => w.id === aboutOf(v))
+  const alias: Record<string, { to: string; title: string }> = {}
+  const ico = (v: Variable) => (icons ? iconMark(isComputed(v) ? 'layer-computed' : `layer-${v.layer}`) : '')
+  const isComputed = (v: Variable) => v.layer === 'domain' && !!computedOf(v)
+  const sub = (w: Variable, layer: string) => allVars.filter((x) => aboutOf(x) === w.id && x.layer === layer).map((x) => { alias[L[x.id]] = { to: L[w.id], title: x.title }; return `${ico(x)}${L[x.id]} ${p.items[x.parent ?? '']?.title ?? ''}${x.title ? ' · ' + x.title : ''}` }).join('\n')
+  push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Definition', 'Computed from', 'Signals', 'Beliefs', 'Controlled by', 'Description', 'Status'],
+    allVars.filter((v) => !folded(v)).map((v) => [L[v.id], ico(v) + v.title, v.layer === 'domain' ? '' : LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`=\n${F(computedOf(v)).split('\n').map((l) => '  ' + l).join('\n')}`] : []).concat(rulesOf(v).map((r) => `${r.state} when\n${F(r.when).split('\n').map((l) => '  ' + l).join('\n')}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), v.layer === 'domain' ? sub(v, 'signal') : '', v.layer === 'domain' ? sub(v, 'belief') : '', v.layer === 'domain' ? lab(controlledBy(p, v.id).map((c) => c.id)) : '', T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 3, 2, 3, 1])
+  out[out.length - 1].alias = alias
   push('domain', 'Operations', ['ID', 'Operation', 'Source', 'Parameters', 'Precondition', 'Postcondition', 'Realized by', 'Duration', 'Status'],
     flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre, opCtx(p, o).scope), o.post.map((r) => F(r, opCtx(p, o).scope)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 1, 2, 3, 4, 2, 1, 1])
-  push('domain', 'Variable map', ['World variable', 'Observed by (signals)', 'Believed by (process models)', 'Controlled by'],
-    itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').sort(byLabel(L)).filter(keep).map((v) => {
-      const about = itemsOfKind(p, 'variable').filter((x) => aboutOf(x) === v.id)
-      const of = (layer: string) => about.filter((x) => x.layer === layer).map((x) => `${L[x.id]} ${p.items[x.parent ?? '']?.title ?? ''}.${x.title}`).join('\n')
-      return [name(v.id), of('signal'), of('belief'), lab(controlledBy(p, v.id).map((c) => c.id))]
-    }))
   push('domain', 'Relationships', ['ID', 'Name', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
   const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${vname(v)} : ${vtype(v as Variable)}`).join('\n')
