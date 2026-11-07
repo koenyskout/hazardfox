@@ -15,6 +15,7 @@ import { HoverCard } from './HoverCard'
 import { CAUSE_LABELS, GUIDE_WORD_LABELS, KIND_NAMES, KIND_PLURALS, type Id, type Item, type Kind, type Labels, type Project, aboutOf } from '../model/types'
 import { paramSummary } from '../model/params'
 import { operationsOf } from '../model/operations'
+import { WhenView } from './WhenView'
 import { describeStates } from '../model/variables'
 import { VARIABLE_TYPE_LABELS, type VariableLayer } from '../model/types'
 
@@ -129,6 +130,10 @@ function facts(it: Item, c: Ctx): { badges: ReactNode[]; rows: ReactNode[] } {
       row('Risk', it.severity && it.likelihood ? `severity ${it.severity} × likelihood ${it.likelihood} = ${it.severity * it.likelihood}` : null)
       break
     }
+    case 'definition':
+      row('Parameters', it.params.length ? it.params.map((x) => `${x.name || '?'}: ${p.items[x.entity]?.title ?? '?'}`).join(', ') : null)
+      row('Holds when', it.body ? <WhenView e={it.body} /> : null)
+      break
     case 'entity':
       row('Operations', list(operationsOf(p, it.id).map((o) => o.title)))
       break

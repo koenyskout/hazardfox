@@ -47,6 +47,9 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     if (label !== current) (used.get(label) ?? used.set(label, new Set()).get(label)!).add(current)
     return `<a class="ref" href="#${anchor(label)}" data-id="${esc(label)}">${esc(text)}</a>`
   }
+  // a use of a named condition reads `title(args)`: the title links to its definition
+  const defTitles = [...recs].filter(([, r]) => r.kind === 'Definitions' && r.title).sort((x, y) => y[1].title.length - x[1].title.length)
+  const defs = (html: string) => defTitles.reduce((h, [id, r]) => h.split(/(<a [^>]*>.*?<\/a>)/).map((part, i) => (i % 2 ? part : part.split(esc(r.title) + '(').join(ref(id, r.title) + '('))).join(''), html)
   /** Text with labels and exact record titles turned into links. */
   const linked = (text: string) => text.split('\n').map((line) => {
     const exact = byTitle.get(line)
@@ -57,7 +60,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
       out += esc(line.slice(last, m.index)) + ref(m[0], m[0])
       last = m.index! + m[0].length
     }
-    return ico(out + esc(line.slice(last)))
+    return ico(defs(out + esc(line.slice(last))))
   }).join('<br>')
 
   const value = (col: string, v: string) => {
@@ -122,7 +125,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const desc = p.meta.description ? p.meta.description.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') : ''
   const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}${o.sections.includes('summary') ? `<div class="stats">${stat('Losses', ['Losses'])}${stat('Hazards', ['Hazards'])}${stat('Constraints', ['System constraints'])}${stat('UCAs', ['Unsafe control actions'])}${stat('Scenarios', ['Loss scenarios'])}${stat('Requirements', ['Requirements & mitigations'])}</div>` : ''}</header>`
 
-  const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 4).map(([c, v]) => [c, v.length > 220 ? v.slice(0, 220) + '…' : v]) }]))
+  const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 5).map(([c, v]) => [c, v.length > (c === 'Holds when' ? 900 : 220) ? v.slice(0, c === 'Holds when' ? 900 : 220) + '…' : v]) }]))
   const body = [hero, ...main].join('\n').replace(/@@USED:([^@]+)@@/g, (_, id: string) => {
     const u = [...(used.get(id) ?? [])].filter((x) => x && recs.has(x))
     return u.length ? `<span class="lbl">Referenced by</span> ${u.map((x) => `<a class="ref" href="#${anchor(x)}" data-id="${esc(x)}">${esc(x)}</a>`).join(' ')}` : ''

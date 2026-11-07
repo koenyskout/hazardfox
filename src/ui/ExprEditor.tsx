@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { Select } from './Select'
 import { Cascade, type CGroup, type COpt } from './Cascade'
 import { ChipLabel, Icon } from './Icon'
-import { RichText, TextInput } from './Fields'
+import { ItemHover, RichText, TextInput } from './Fields'
 import { useLabels, useProject } from './hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../model/labels'
 import { isA, isPredicate } from '../model/formal'
@@ -359,7 +359,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
     return (
       <div className="cond xr">
-        <span className="chip k-definition">{d?.kind === 'definition' ? <ChipLabel it={d} label={labels[x.def]} /> : '?'}</span>
+        <ItemHover id={x.def}><span className="chip k-definition">{d?.kind === 'definition' ? <><ChipLabel it={d} label={labels[x.def]} /></> : '?'}</span></ItemHover>
         {d?.kind === 'definition' && d.params.map((q, i) => (
           <Select key={i} value={x.args[i] ?? ''} onChange={(ev) => edit(path, { ...x, args: d.params.map((_, j) => (j === i ? ev.target.value : x.args[j] ?? '')) })}>
             <option value="" disabled hidden>{q.name}…</option>
