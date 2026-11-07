@@ -115,7 +115,8 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   }
 
   const stat = (label: string, kinds: string[]) => `<div><b>${kinds.reduce((a, k) => a + (tables.find((t) => t.name === k)?.rows.length ?? 0), 0)}</b><span>${label}</span></div>`
-  const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? `<div class="stats">${stat('Losses', ['Losses'])}${stat('Hazards', ['Hazards'])}${stat('Constraints', ['System constraints'])}${stat('UCAs', ['Unsafe control actions'])}${stat('Scenarios', ['Loss scenarios'])}${stat('Requirements', ['Requirements & mitigations'])}</div>${p.meta.description ? p.meta.description.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') : ''}` : ''}</header>`
+  const desc = p.meta.description ? p.meta.description.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') : ''
+  const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}${o.sections.includes('summary') ? `<div class="stats">${stat('Losses', ['Losses'])}${stat('Hazards', ['Hazards'])}${stat('Constraints', ['System constraints'])}${stat('UCAs', ['Unsafe control actions'])}${stat('Scenarios', ['Loss scenarios'])}${stat('Requirements', ['Requirements & mitigations'])}</div>` : ''}</header>`
 
   const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 4).map(([c, v]) => [c, v.length > 220 ? v.slice(0, 220) + '…' : v]) }]))
   const body = [hero, ...main].join('\n').replace(/@@USED:([^@]+)@@/g, (_, id: string) => {

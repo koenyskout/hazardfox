@@ -252,11 +252,11 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   kids.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [ch(p.meta.name)] }))
   kids.push(new Paragraph({ style: 'Subtitle', children: [ch([p.meta.author, date].filter(Boolean).join('  ·  '))] }))
   if (o.sections.includes('summary')) {
-    kids.push(...stats(p), gap())
     if (p.meta.description) {
       kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('System description')] }))
       for (const para of p.meta.description.split('\n')) kids.push(new Paragraph({ style: 'BodyText', children: [ch(para)] }))
     }
+    kids.push(gap(), ...stats(p), gap())
   }
   if (present.length) {
     kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('Contents')] }))
