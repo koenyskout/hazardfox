@@ -73,7 +73,7 @@ describe('SMT on the examples', () => {
     const tally = Object.fromEntries(['sat', 'unsat', 'unknown'].map((k) => [k, st.filter((x) => x.status === k).length]))
     console.log(id, conds.length, tally, st.flatMap((x) => (x.status === 'unknown' ? [x.reason] : [])).slice(0, 3))
     expect(tally.unsat).toBe(0)
-    expect((await smtIssues(p)).filter((i) => i.rule !== 'op-hazard')).toEqual([])
+    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap'].includes(i.rule!))).toEqual([])
   }, 60000)
   it('flags a UCA context made contradictory', async () => {
     const p = loadExample('pub-train-door')
@@ -88,8 +88,8 @@ it('the smt-flawed example yields cond-unsat findings', async () => {
   expect(f.filter((i) => i.rule === 'cond-unsat').length).toBeGreaterThanOrEqual(1)
 }, 60000)
 
-it('operation-hazard: the level crossing has operations that can lead to a hazard, with a counterexample', async () => {
-  const f = (await smtIssues(loadExample('crossing'))).filter((i) => i.rule === 'op-hazard')
+it('uca-gap: a provided action that can lead to a hazard in an uncovered context gets a draft UCA', async () => {
+  const f = (await smtIssues(loadExample('crossing'))).filter((i) => i.rule === 'uca-gap')
   expect(f.length).toBeGreaterThan(0)
-  expect(f[0].message).toContain(' = ')
+  expect(f[0].draft?.ca).toBeTruthy()
 }, 120000)

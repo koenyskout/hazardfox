@@ -1,6 +1,8 @@
 import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
-import { satisfiable } from './smtSolve'
+import { satisfiable, type SmtResult } from './smtSolve'
+import type { SmtPart } from './smt'
+import { and, is } from './lang'
 import { itemsOfKind } from './tree'
 import { varsOf } from './atoms'
 import type { Issue } from './validate'
@@ -23,21 +25,43 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     if (o?.pre && (await satisfiable(p, [{ expr: u.when, ctx }, { expr: o.pre, ctx: opCtx(p, o) }], opts)).status === 'unsat')
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there`, related: [o.id] })
   }
-  // an operation that can take the system from a state that is not hazardous into one that is (not necessarily a reachable state: a hint)
+  // an operation that can take the system from a state that is not hazardous into one that is (not necessarily a reachable state: a hint).
+  // If a control action realizes it, the state should be covered by a provided UCA of that action: otherwise it is a gap, with a draft UCA.
   for (const o of itemsOfKind(p, 'operation')) {
     if (!o.post.length) continue
-    const oc = opCtx(p, o)
+    const oc = opCtx(p, o), cas = itemsOfKind(p, 'ca').filter((c) => c.operation === o.id)
     for (const h of itemsOfKind(p, 'hazard')) {
       if (!h.when) continue
-      const r = await satisfiable(p, [{ expr: { k: 'not', e: h.when }, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when, ctx, after: true }], { ...opts, frame: o })
-      if (r.status !== 'sat') continue
-      // what changed, and what else the hazard reads
-      const val = new Map(r.witness.map((x) => [x.label, x.value])), used = new Set<string>(varsOf(h.when))
-      const changed = r.witness.filter((x) => x.label.includes('′') && val.get(x.label.replace('′', '')) !== undefined && val.get(x.label.replace('′', '')) !== x.value)
-      const moved = new Set(changed.map((x) => x.label.replace('′', '')))
-      const kept = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !moved.has(x.label))
-      const w = [...changed.map((x) => `${x.label.replace('′', '')}: ${val.get(x.label.replace('′', ''))} → ${x.value}`), ...kept.map((x) => `${x.label} = ${x.value}`)].join(', ')
-      out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id] })
+      const parts = (extra: SmtPart[]): SmtPart[] => [{ expr: { k: 'not', e: h.when! }, ctx }, ...extra, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when!, ctx, after: true }]
+      const describe = (r: Extract<SmtResult, { status: 'sat' }>) => {
+        // what changed, and what else the hazard reads
+        const val = new Map(r.witness.map((x) => [x.label, x.value])), used = new Set<string>(varsOf(h.when))
+        const back = (l: string) => l.replace('′', '')
+        const changed = r.witness.filter((x) => x.label.includes('′') && val.get(back(x.label)) !== undefined && val.get(back(x.label)) !== x.value)
+        const moved = new Set(changed.map((x) => back(x.label)))
+        const kept = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !moved.has(x.label))
+        return [...changed.map((x) => `${back(x.label)}: ${val.get(back(x.label))} → ${x.value}`), ...kept.map((x) => `${x.label} = ${x.value}`)].join(', ')
+      }
+      if (!cas.length) {
+        const r = await satisfiable(p, parts([]), { ...opts, frame: o })
+        if (r.status !== 'sat') continue
+        const w = describe(r)
+        out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id] })
+        continue
+      }
+      for (const c of cas) {
+        const ucas = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.guide === 'provided')
+        // a text-only UCA that names the hazard counts as covering it: no way to tell where
+        if (ucas.some((u) => !u.when && u.hazards.includes(h.id as never))) continue
+        const covered = ucas.flatMap((u) => (u.when ? [u.when] : []))
+        const r = await satisfiable(p, parts(covered.length ? [{ expr: { k: 'not', e: covered.length === 1 ? covered[0] : { k: 'or', of: covered } }, ctx }] : []), { ...opts, frame: o })
+        if (r.status !== 'sat') continue
+        const w = describe(r)
+        // draft: the plain world variables of the counterexample's start state that the hazard or the precondition read
+        const used = new Set<string>([...varsOf(h.when), ...varsOf(o.pre)])
+        const lits = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !x.names?.length && x.value !== '').map((x) => is(x.id as never, x.value.replace(/^#/, '')))
+        out.push({ severity: 'info', item: c.id, rule: 'uca-gap', message: `${L[c.id]}: no UCA covers providing it when it can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id, o.id], draft: { ca: c.id, hazards: [h.id as never], when: lits.length ? (lits.length === 1 ? lits[0] : and(...lits)) : null } })
+      }
     }
   }
   return out

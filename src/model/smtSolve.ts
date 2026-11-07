@@ -3,7 +3,7 @@ import type { ItemOf, Project } from './types'
 
 /** Runs SMT-LIB from `smt.ts` on z3 (WASM, loaded on first use: ~40 MB, never needed by text-only projects). */
 export type SmtResult =
-  | { status: 'sat'; witness: { label: string; value: string; id?: string }[] }
+  | { status: 'sat'; witness: { label: string; value: string; id?: string; names?: string[] }[] }
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 
@@ -58,7 +58,7 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   const witness = m.decls().flatMap((d) => {
     const lane = byName.get(`|${d.name().toString().replace(/^\|/, '').replace(/\|$/, '')}|`)
     if (!lane || lane.id === null) return []
-    return [{ label: lane.label, id: lane.id, value: lane.decode(modelValue(String(m.get(d)))) }]
+    return [{ label: lane.label, id: lane.id, names: lane.names, value: lane.decode(modelValue(String(m.get(d)))) }]
   })
   return { status: 'sat', witness }
 }
