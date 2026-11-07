@@ -89,6 +89,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
   }
   return (
     <div className="rule">
+      {e && <FeasibilityCheck e={e} ctx={ctx} />}
       <div className="tx-tabs">
         <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the condition as text">Text</button>
@@ -96,7 +97,6 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
       {mode === 'text'
         ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} /></>
         : <Group env={env} x={root} path={[]} head={head} top />}
-      {e && <FeasibilityCheck e={e} ctx={ctx} />}
     </div>
   )
 }
@@ -688,27 +688,44 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const key = JSON.stringify(e)
   const [res, setRes] = useState<{ key: string; r: Feasibility | 'busy' } | null>(null)
   const [open, setOpen] = useState(false)
-  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }); setOpen(r.status !== 'unknown') }
-  const r = res?.key === key ? res.r : null
+  useEffect(() => {
+    let live = true
+    const t = setTimeout(async () => {
+      const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message }))
+      if (live) setRes({ key, r })
+    }, 350)
+    return () => { live = false; clearTimeout(t) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const done = res?.r && res.r !== 'busy' ? res.r : null
+  const r = res?.key === key ? done : null
+  const stale = !r && !!done
+  const sat = done?.status === 'sat' ? done : null, never = done?.status === 'never' ? done : null
+  const state = !done ? 'busy' : done.status
   return (
-    <div className="feasible">
-      <button type="button" onClick={run} disabled={r === 'busy'} title="Ask the solver whether this condition can hold at all, given the domain laws">{r === 'busy' ? 'Checking…' : 'Is this possible?'}</button>
-      {r && r !== 'busy' && r.status === 'sat' && <span className="muted"> Possible: <a href="#" onClick={(x) => { x.preventDefault(); setOpen(true) }}>show example</a></span>}
-      {open && r && r !== 'busy' && r.status === 'sat' && (
+    <>
+    <div className={'feasible ' + state + (stale ? ' stale' : '')}>
+      <span className="feasible-icon"><Icon name={state === 'sat' ? 'check' : state === 'never' ? 'x' : 'search'} size={14} /></span>
+      <div className="feasible-text">
+        <b>{!done ? 'Checking whether this can happen…' : sat ? 'This situation can occur' : never ? 'This situation can never occur' : 'Not decided'}</b>
+        <span>{!done ? 'Asking the solver, given the domain laws.' : sat ? `The domain laws allow it; an example needs ${sat.instances} instance${sat.instances > 1 ? 's' : ''} of each repeated entity.` : never ? 'Together with the domain laws, no state satisfies it.' : done.status === 'unknown' ? done.reason : ''}</span>
+      </div>
+      {sat && <button type="button" onClick={() => setOpen(true)}>Show an example</button>}
+      {never && <button type="button" onClick={() => setOpen(true)}>Why not?</button>}
+    </div>
+      {open && sat && (
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One example with {r.instances} instance{r.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions.</p>
-          <div className="feasible-dia">{r.diagram.boxes.length ? <DomainSvg layout={r.diagram} /> : <ul>{r.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
+          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions.</p>
+          <div className="feasible-dia">{sat.diagram.boxes.length ? <DomainSvg layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
-      {r && r !== 'busy' && r.status === 'never' && <span className="feasible-no"> Not possible: <a href="#" onClick={(x) => { x.preventDefault(); setOpen(true) }}>show why</a></span>}
-      {open && r && r !== 'busy' && r.status === 'never' && (
+      {open && never && (
         <Modal title="Why this can never hold" wide stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p>No state satisfies this condition together with the domain laws{r.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
-          {r.core.length ? (
+          <p>No state satisfies this condition together with the domain laws{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
+          {never.core.length ? (
             <ul className="why-core">
-              {r.core.map((c, i) => (
+              {never.core.map((c, i) => (
                 <li key={i} className={c.law ? 'law' : 'cond'}>
                   <span className="why-tag">{c.law ? <Ref id={c.law} /> : 'This condition'}</span>
                   <span>{renderText(labels, c.text)}</span>
@@ -716,12 +733,11 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
               ))}
             </ul>
           ) : <p className="muted">It contradicts itself or the domain rules (the smallest conflicting set was too large to isolate).</p>}
-          {r.core.length > 0 && !r.core.some((c) => c.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
-          {r.core.some((c) => c.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
+          {never.core.length > 0 && !never.core.some((c) => c.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
+          {never.core.some((c) => c.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
         </Modal>
       )}
-      {r && r !== 'busy' && r.status === 'unknown' && <div className="muted">Not decided: {r.reason}</div>}
-    </div>
+    </>
   )
 }
 

@@ -733,10 +733,18 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .conds > .ite-box > .ite-line { flex-wrap: nowrap; }
 .conds > .ite-box > .ite-line:first-child > .x { position: absolute; right: -30px; top: 6px; }
 
-.feasible { margin-top: 8px; font-size: 12.5px; }
-.feasible ul { margin: 4px 0 0 18px; padding: 0; }
-.feasible-ok { margin-top: 4px; }
-.feasible-no { margin-top: 4px; color: var(--danger, #b3261e); }
+.feasible { position: sticky; top: 0; z-index: 5; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border, #d0d5dd); border-left-width: 4px; border-radius: 6px; font-size: 12.5px; background: #f8fafc; transition: opacity .15s; }
+.feasible.stale { opacity: .55; }
+.feasible.sat { border-color: #16a34a; background: #f0fdf4; }
+.feasible.never { border-color: #dc2626; background: #fef2f2; }
+.feasible.unknown { border-color: #d97706; background: #fffbeb; }
+.feasible-icon { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; background: #94a3b8; }
+.feasible.sat .feasible-icon { background: #16a34a; }
+.feasible.never .feasible-icon { background: #dc2626; }
+.feasible.unknown .feasible-icon { background: #d97706; }
+.feasible-text { flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.feasible-text span { color: #475569; }
+.feasible button { flex: none; }
 .feasible-dia{overflow:auto;max-height:70vh;margin-top:6px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
 .why-core{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
 .why-core li{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
