@@ -88,6 +88,8 @@ export type Expr =
   | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
   /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
   | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
+  /** A call of a named condition (`Definition`): the instance names (in scope) it is applied to, one per parameter. Inlined (`unfold`) wherever the condition is evaluated or solved. */
+  | { k: 'call'; def: Id<'definition'>; args: string[] }
   | { k: 'text'; text: string }
   | { k: 'event'; id: EventId }
   | { k: 'hole' }
@@ -129,7 +131,7 @@ export const replaceAt = (e: Expr, path: number[], to: Expr): Expr => (path.leng
 /** Items an expression refers to: variables, events, quantified entities, and `@[id]` mentions in words. */
 export function refsOf(e: Expr): Id[] {
   const out = new Set<Id>()
-  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant' || x.k === 'count') out.add(x.entity); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
+  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant' || x.k === 'count') out.add(x.entity); else if (x.k === 'call') out.add(x.def); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
   return [...out]
 }
 /** Rewrite the ids an expression refers to (`f` returns the new id, or null to leave it). */
@@ -137,6 +139,7 @@ export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   const m = mapChildren(e, (c) => mapRefs(c, f))
   if (m.k === 'var' || m.k === 'event') return { ...m, id: (f(m.id) ?? m.id) as never }
   if (m.k === 'quant' || m.k === 'count') return { ...m, entity: (f(m.entity) ?? m.entity) as Id<'entity'> }
+  if (m.k === 'call') return { ...m, def: (f(m.def) ?? m.def) as Id<'definition'> }
   if (m.k === 'text') return { ...m, text: mentions(m.text).reduce((t, id) => { const to = f(id); return to && to !== id ? t.split(mention(id)).join(mention(to)) : t }, m.text) }
   return m
 }
@@ -205,7 +208,7 @@ export const HOLE: Expr = { k: 'hole' }
 /** Whether an expression names an instance or parameter among `names` (as `at` of a variable, a name or a parameter). */
 export function usesNames(e: Expr, names: string[]): boolean {
   let hit = false
-  walk(e, (x) => { if ((x.k === 'var' && (x.at ?? []).some((n) => names.includes(n))) || ((x.k === 'name' || x.k === 'param') && names.includes(x.name))) hit = true })
+  walk(e, (x) => { if ((x.k === 'var' && (x.at ?? []).some((n) => names.includes(n))) || ((x.k === 'name' || x.k === 'param') && names.includes(x.name)) || (x.k === 'call' && x.args.some((n) => names.includes(n)))) hit = true })
   return hit
 }
 /** The expression with instance or parameter name `from` renamed to `to`. */
@@ -213,7 +216,33 @@ export function renameName(e: Expr, from: string, to: string): Expr {
   const m = mapChildren(e, (c) => renameName(c, from, to))
   if (m.k === 'var' && m.at) return { ...m, at: m.at.map((n) => (n === from ? to : n)) }
   if ((m.k === 'name' || m.k === 'param') && m.name === from) return { ...m, name: to }
+  if (m.k === 'call') return { ...m, args: m.args.map((n) => (n === from ? to : n)) }
   return m
+}
+/** Calls of named conditions replaced by their bodies (parameters by the instance names given; bound names renamed apart from every name in the expression, the arguments and `used`). A call that cannot be inlined (missing or empty definition, wrong arity, recursion) stays. */
+export function unfold(p: Project, e: Expr, used: string[] = []): Expr {
+  const taken = new Set(used)
+  walk(e, (x) => { if (x.k === 'quant' || x.k === 'count') taken.add(x.name); else if (x.k === 'call') x.args.forEach((a) => taken.add(a)) })
+  const rename = (x: Expr, m: Record<string, string>): Expr => {
+    if (x.k === 'quant' || x.k === 'count') {
+      let n = x.name
+      for (let i = 2; taken.has(n); i++) n = x.name + i
+      taken.add(n)
+      return { ...x, name: n, body: rename(x.body, { ...m, [x.name]: n }) }
+    }
+    const r = mapChildren(x, (c) => rename(c, m))
+    if (r.k === 'name' && m[r.name]) return { ...r, name: m[r.name] }
+    if (r.k === 'var' && r.at) return { ...r, at: r.at.map((n) => m[n] ?? n) }
+    if (r.k === 'call') return { ...r, args: r.args.map((n) => m[n] ?? n) }
+    return r
+  }
+  const go = (x: Expr, depth: number): Expr => {
+    if (x.k !== 'call') return mapChildren(x, (c) => go(c, depth))
+    const d = p.items[x.def]
+    if (d?.kind !== 'definition' || !d.body || depth > 12 || d.params.length !== x.args.length) return x
+    return go(rename(d.body, Object.fromEntries(d.params.map((q, i) => [q.name, x.args[i]]))), depth + 1)
+  }
+  return go(e, 0)
 }
 
 // ---- typing
@@ -225,6 +254,8 @@ export interface Ctx {
   primes?: boolean
   /** names that stand for an instance of a relationship (an operation's relationship parameter) and may be the single instance name of its predicate */
   rels?: Record<string, Id>
+  /** the definition being edited (it may not call itself) */
+  self?: Id
 }
 export interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 
@@ -359,6 +390,17 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
       infer({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, [...path, 0], d, BOOL)
         .t !== 'bool' && d.push({ path: [...path, 0], msg: 'the body must be true / false', level: 'error' })
       return e.k === 'count' ? { t: 'num', unit: null } : BOOL
+    }
+    case 'call': {
+      const d0 = p.items[e.def]
+      if (d0?.kind !== 'definition') { err('a definition no longer exists'); return BOOL }
+      if (e.args.length !== d0.params.length) err(`${d0.title || 'the definition'} takes ${d0.params.length} argument${d0.params.length === 1 ? '' : 's'}`)
+      else d0.params.forEach((q, i) => {
+        const ent = ctx.scope?.[e.args[i]]
+        if (!ent) err(`${e.args[i] || '?'} is not introduced by a quantifier`)
+        else if (!isA(p, ent, q.entity)) err(`${e.args[i]} is not a ${p.items[q.entity]?.title || 'matching entity'}`)
+      })
+      return BOOL
     }
     case 'text': if (!e.text.trim()) err('empty text'); return BOOL
     case 'event': { const k = p.items[e.id]?.kind; if (k !== 'ca' && k !== 'feedback' && k !== 'operation') err('not a control action, feedback or operation'); return { t: 'event' } }
@@ -555,6 +597,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
       const u = tyUnit(ctx, e.e)
       return some_(alts(ctx, e.e, env, bind, u).flatMap((x) => e.set.map((s) => { const y = ev(s, u); return x === null || y === null ? null : compare(ctx, '=', x, y, e.e, s) })))
     }
+    case 'call': { const u = unfold(p, e, Object.keys(ctx.scope ?? {})); return u.k === 'call' ? null : ev(u, wantUnit) }
     case 'ite': { const c = evb(e.c); return c === null ? null : ev(c ? e.a : e.b, wantUnit) }
     case 'not': { const b = evb(e.e); return b === null ? null : !b }
     case 'imp': return kleeneOr([evb(e.a) === null ? null : !evb(e.a), evb(e.b)])
@@ -609,7 +652,7 @@ type NameEntry = [string, Id]
 export function namesOf(p: Project): NameEntry[] {
   const out: NameEntry[] = []
   for (const v of itemsOfKind(p, 'variable')) out.push([variableName(p, v).trim(), v.id])
-  for (const k of ['entity', 'ca', 'feedback', 'operation'] as const) for (const x of itemsOfKind(p, k)) out.push([x.title.trim(), x.id])
+  for (const k of ['entity', 'ca', 'feedback', 'operation', 'definition'] as const) for (const x of itemsOfKind(p, k)) out.push([x.title.trim(), x.id])
   return out.filter(([n]) => n).sort((a, b) => b[0].length - a[0].length)
 }
 type Tok = { t: 'num' | 'str' | 'word' | 'ref' | 'op'; v: string; /** column in its line and whether it starts the line (for /\\ and \\/ lists) */ col: number; bol: boolean }
@@ -754,6 +797,18 @@ class Parser {
         return nx({ k: 'var', id: it.id, at })
       }
       if (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'operation') return { k: 'event', id: it.id }
+      if (it?.kind === 'definition') {
+        this.eat('(')
+        const args: string[] = []
+        while (!this.isOp(')')) {
+          const a = this.ts[this.i++]
+          if (a?.t !== 'word' && a?.t !== 'ref') throw new Error(`${it.title} needs instance names`)
+          args.push(a.t === 'word' ? a.v : (this.p.items[a.v]?.title ?? a.v))
+          if (this.isOp(',')) this.i++
+        }
+        this.eat(')')
+        return { k: 'call', def: it.id, args }
+      }
       throw new Error(`${it?.title || t.v} cannot be used here`)
     }
     if (t.t === 'word') {
@@ -811,6 +866,7 @@ export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(
   const ts = tokens(src, names)
   if (!ts.length) throw new Error('empty')
   const ps = new Parser(p, ts)
+  ps.scope = new Set(Object.keys(scope ?? {}))
   const e = ps.or()
   if (ps.peek()) throw new Error(`unexpected "${ps.peek().v}"`)
   return inferAt(p, e, scope)
@@ -907,6 +963,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'not': s = `not ${sub(e.e, 4)}`; break
     case 'and': s = e.of.length ? e.of.map((x, i) => sub(x, 3, i === e.of.length - 1)).join(uni ? ' ∧ ' : ' and ') : 'true'; break
     case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ' or ') : 'false'; break
+    case 'call': s = `${name(e.def)}(${e.args.join(', ')})`; break
     case 'count': s = `count(${e.name} in ${name(e.entity)}: ${sub(e.body, 0)})`; break
     case 'quant': s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${e.name} in ${name(e.entity)}: ${sub(e.body, 0)}`; break
   }

@@ -52,7 +52,7 @@ export const isPredicate = (p: Project, v: Variable) => p.items[v.parent ?? '']?
 
 /** Variables a refined world variable is defined from (refinement ρ: its rules, and @-mentions in its definition). */
 export const refines = (p: Project, v: Variable): Id<'variable'>[] =>
-  [...new Set([...rulesOf(v).flatMap((r) => varsOf(r.when)), ...(computedOf(v) ? varsOf(computedOf(v)!) : []), ...mentions(v.definition)])].filter((id) => id !== v.id && p.items[id]?.kind === 'variable')
+  [...new Set([...rulesOf(v).flatMap((r) => varsOf(r.when, p)), ...(computedOf(v) ? varsOf(computedOf(v)!, p) : []), ...mentions(v.definition)])].filter((id) => id !== v.id && p.items[id]?.kind === 'variable')
 
 /** All lower-level variables v is refined into, transitively (includes v itself only on a cycle). */
 export function partsOf(p: Project, v: Id<'variable'>): Id<'variable'>[] {

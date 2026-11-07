@@ -183,6 +183,6 @@ export function ucaImpossible(p: Project, u: ItemOf<'uca'>): ItemOf<'operation'>
   if (u.guide !== 'provided' || !u.when) return null
   const o = operationOfCa(p, u.ca)
   if (!o?.pre) return null
-  const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
+  const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e, {}, p)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
   return atoms.length && !consistent(p, atoms) ? o : null
 }

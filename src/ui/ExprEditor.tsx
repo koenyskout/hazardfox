@@ -303,6 +303,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
     if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })
     const x = p.items[v]
+    if (x?.kind === 'definition') { const sc = scopeAt(env.ctx, env.root, path).scope ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
     if (x?.kind !== 'variable') return
     ensureNames(env, path, mkVar(x.id), (e) => edit(path, x.type === 'boolean' ? e : eq(e, HOLE)))
   }
@@ -311,6 +312,8 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
     { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0iff', text: 'iff equivalent exactly when', node: <>… iff …</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
+  const defs = itemsOfKind(p, 'definition').filter((d) => d.id !== env.ctx.self)
+  if (defs.length) groups.splice(1, 0, { key: 'def', label: 'Named condition', options: defs.map((d) => ({ value: d.id, text: `${labels[d.id]} ${d.title}`, node: <>{labels[d.id]} {d.title || 'untitled'}</> })) })
   return <Cascade className="cond-var" groups={groups} onPick={pick} display={<span className="muted">variable or condition…</span>} />
 }
 
@@ -335,6 +338,7 @@ function ensureNames(env: Env, path: number[], v: V, done: (e: Expr) => void): v
 /** A comparison, range or set test, or a duration over a condition. */
 function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; remove: ReactNode }) {
   const { edit } = env
+  const labels = useLabels()
   if (x.k === 'cmp' && x.l.k === 'app' && x.l.fn === 'heldFor') return (
     <div className="cond xr">
       <div className="cond-in"><Row env={env} x={x.l.args[0]} path={[...path, 0, 0]} onRemove={() => edit(path, HOLE)} /></div>
@@ -350,6 +354,23 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
       {remove}
     </div>
   )
+  if (x.k === 'call') {
+    const d = env.p.items[x.def]
+    const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
+    return (
+      <div className="cond xr">
+        <span className="chip k-definition">{d?.kind === 'definition' ? <ChipLabel it={d} label={labels[x.def]} /> : '?'}</span>
+        {d?.kind === 'definition' && d.params.map((q, i) => (
+          <Select key={i} value={x.args[i] ?? ''} onChange={(ev) => edit(path, { ...x, args: d.params.map((_, j) => (j === i ? ev.target.value : x.args[j] ?? '')) })}>
+            <option value="" disabled hidden>{q.name}…</option>
+            {Object.keys(sc).filter((n) => isA(env.p, sc[n], q.entity)).map((n) => <option key={n} value={n}>{n}</option>)}
+          </Select>
+        ))}
+        <span className="cond-word">holds</span>
+        {remove}
+      </div>
+    )
+  }
   const l = x.k === 'cmp' || x.k === 'between' || x.k === 'in' ? (x.k === 'cmp' ? x.l : x.e) : x
   const lpath = [...path, 0]
   const sc = scopeAt(env.ctx, env.root, path)

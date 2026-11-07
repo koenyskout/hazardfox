@@ -81,6 +81,7 @@ export function refsOf(it: Item): Id[] {
   if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
   if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.params.flatMap((x) => (x.via ? [x.via.rel] : [])))
   if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
+  if (it.kind === 'definition') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...(it.body ? exprRefs(it.body) : []))
   if (it.kind === 'operation') for (const r of [...it.post, ...it.interrupt]) out.push(...exprRefs(r))
   if (it.kind === 'variable') for (const r of rulesOf(it)) out.push(...exprRefs(r.when))
   if (it.kind === 'variable' && computedOf(it)) out.push(...exprRefs(computedOf(it)!))
@@ -125,6 +126,11 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
     if (it.pre) { const w = reref(it.pre, from, to); it.pre = w && !usesNames(w, gone) ? w : null }
     it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
     it.interrupt = it.interrupt.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
+  }
+  if (it.kind === 'definition') {
+    const gone = it.params.filter((x) => x.entity === from && !to).map((x) => x.name)
+    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to as Id<'entity'> }] : []))
+    if (it.body) { const w = reref(it.body, from, to); it.body = w && !usesNames(w, gone) ? w : null }
   }
   if (it.kind === 'variable' && it.layer === 'domain') it.rules = rulesOf(it).flatMap((r) => { const w = reref(r.when, from, to); return w ? [{ ...r, when: w }] : [] })
   if (it.kind === 'variable' && it.layer === 'domain' && it.computed) it.computed = reref(it.computed, from, to)

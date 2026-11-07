@@ -10,6 +10,7 @@ export const PREFIX: Record<Kind, string> = {
   assumption: 'A',
   entity: 'E',
   operation: 'OP',
+  definition: 'DEF',
   relationship: 'REL',
   variable: 'V',
   node: 'CS',
@@ -51,12 +52,13 @@ export function computeLabels(p: Project): Labels {
   }
   for (const x of itemsOfKind(p, 'variable')) if (!out[x.id]) out[x.id] = `V-${++v}`
 
-  const flat = (kind: 'relationship' | 'operation' | 'ca' | 'feedback' | 'information' | 'assumption') =>
+  const flat = (kind: 'relationship' | 'operation' | 'definition' | 'ca' | 'feedback' | 'information' | 'assumption') =>
     itemsOfKind(p, kind)
       .sort((a, b) => a.rank - b.rank)
       .forEach((x, i) => (out[x.id] = `${PREFIX[kind]}-${i + 1}`))
   flat('relationship')
   flat('operation')
+  flat('definition')
   flat('ca')
   flat('feedback')
   flat('information')

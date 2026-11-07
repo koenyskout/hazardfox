@@ -61,6 +61,8 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'notApplicable') info.type = '{guide: not-provided | provided | too-early-late | stopped-too-soon, reason?: string}[]'
     if (f === 'params' && kind === 'ca') info.type = '{name: string (unique), type: enum | boolean | range | symbolic, states?: string[] (enum, in increasing order if ordered), min?: number, max?: number, unit?: string (range), ordered? (enum: the order of states ranks the values; symbolic), unique?, monotonic?, sequential?: boolean (symbolic, default none), enumType?: string, rangeType?: string, symbolicType?: string (names of project types)}[] (typed parameters the control action carries, e.g. a dose)'
     if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity), via?: {from: parameter name, rel: relationship} (the instance is not named in events but found by following the relationship from the instance of that parameter; needs a single instance at this end)}[]'
+    if (f === 'params' && kind === 'definition') info.type = '{name: string (unique), entity: ref (entity)}[]: instance parameters of a named condition'
+    if (f === 'body') info.type = `${WHEN}, or null: what a named condition says, over its parameters (instance names) and the world variables; call it from any condition as "@[DEF-1](o)" with instance names in scope`
     if (f === 'reading') info.type = 'string: how the relationship reads, with the ends as {1}, {2}, … (default "{1} <title> {2}"), e.g. "{1} is approaching {2}"'
     if (f === 'ends') info.type = '{entity: ref (entity), role?: string (name of this end, default the entity title), card?: string (1, 0..1, *, 1..*)}[] (at least two ends; a relationship is a predicate over its ends, e.g. [{entity: Train, card: "*"}, {entity: Crossing, card: "1"}] with title "approaches"; required)'
     if (f === 'pre') info.type = `${WHEN}, or null: precondition of an operation, when it is possible at all (not when it is safe); old values only, any all-of / any-of / not / some / if shape`
@@ -148,7 +150,7 @@ function paramData(x: Rec) {
  * Validate agent-supplied fields for `kind` and convert them to the internal representation
  * (labels → ids). Throws a RefError / Error describing every problem found.
  */
-export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create' | 'update'): Rec {
+export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create' | 'update', current?: Item): Rec {
   const info = describeKind(kind)
   const errors: string[] = []
   const out: Rec = {}
@@ -218,6 +220,19 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           if (via && (!isStr(via.from) || !via.rel)) throw new Error('via needs {from: parameter name, rel: relationship}')
           return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}), ...(via ? { via: { from: via.from as string, rel: r.resolve(via.rel) as Id<'relationship'> } } : {}) }
         })
+      } else if (f === 'params' && kind === 'definition') {
+        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !x.entity)) throw new Error('expected [{name, entity}]')
+        if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')
+        out[f] = v.map((x: Rec) => { const entity = r.resolve(x.entity); if (r.p.items[entity]?.kind !== 'entity') throw new Error(`${r.labels[entity]} is not an entity`); return { name: (x.name as string).trim(), entity } })
+      } else if (f === 'body') {
+        if (v === null || v === '') out[f] = null
+        else {
+          const ps = Array.isArray(fields.params) ? (fields.params as Rec[]).map((x) => [String(x.name ?? '').trim(), r.resolve(x.entity)] as const) : current?.kind === 'definition' ? current.params.map((x) => [x.name, x.entity] as const) : []
+          const e = parseExpr(r.p, r.internalText(String(v)), undefined, Object.fromEntries(ps))
+          const bad = checkError({ p: r.p, scope: Object.fromEntries(ps) }, e)
+          if (bad) throw new Error(bad)
+          out[f] = e
+        }
       } else if (f === 'ends') {
         if (!Array.isArray(v) || v.length < 2) throw new Error('expected at least two ends [{entity, role?, card?}]')
         out[f] = v.map((x: Rec) => {
@@ -304,6 +319,8 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     else if (refs.has(f)) out[f] = Array.isArray(v) ? v.map((x) => r.label(x as Id)) : r.label(v as Id)
     else if (f === 'when') out[f] = whenView(v as Expr)
     else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '', ...(x.via ? { via: { ...x.via, rel: r.label(x.via.rel) } } : {}) }))
+    else if (f === 'params' && it.kind === 'definition') out[f] = it.params.map((x) => ({ name: x.name, entity: r.label(x.entity) }))
+    else if (f === 'body' && it.kind === 'definition') out[f] = it.body ? r.externalText(printExpr(it.body)) : null
     else if (f === 'ends' && it.kind === 'relationship') out[f] = it.ends.map((x) => ({ entity: r.label(x.entity), ...(x.role ? { role: x.role } : {}), card: x.card }))
     else if (f === 'pre' && it.kind === 'operation') out[f] = it.pre ? r.externalText(printExpr(it.pre)) : null
     else if (f === 'computed' && it.kind === 'variable') out[f] = v ? r.externalText(printExpr(v as Expr)) : null

@@ -155,6 +155,15 @@ export interface Operation extends Base<'operation'> {
   /** Rows (like `post`) applied instead of `post` when the operation is interrupted; empty = the trace says what the state is. */
   interrupt: Expr[]
 }
+/** A named condition: a boolean expression over instance parameters (`paid in full(o)`), written once and called by name from any condition (`call` in `Expr`). It is inlined wherever the condition is evaluated or solved, so it never changes what a condition means, only how it reads. */
+export interface Definition extends Base<'definition'> {
+  kind: 'definition'
+  /** Instance parameters: a name and the entity each stands for. */
+  params: DefParam[]
+  /** What it says (boolean) over the parameters (as `name` expressions) and the world variables; null = not yet written. */
+  body: Expr | null
+}
+export interface DefParam { name: string; entity: Id<'entity'> }
 /** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via`: the instance is not named in a trace event but found by following relationship `rel` from the instance of parameter `from` (the related one, as the relationship's predicate holds in the state before). */
 export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
 /** One end of a relationship: the entity, the role it plays (empty: the entity's title) and its cardinality. */
@@ -381,6 +390,7 @@ export type Item =
   | Assumption
   | Entity
   | Operation
+  | Definition
   | Relationship
   | Variable
   | CsNode
@@ -403,6 +413,7 @@ export const KIND_NAMES: Record<Kind, string> = {
   assumption: 'Assumption',
   entity: 'Entity',
   operation: 'Operation',
+  definition: 'Definition',
   relationship: 'Relationship',
   variable: 'Variable',
   node: 'Control structure element',

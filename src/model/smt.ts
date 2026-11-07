@@ -2,7 +2,7 @@ import { isA } from './formal'
 import { variableName } from './labels'
 import { compareSymbols, laneParts } from './variables'
 import { assignment, choice, quantAssign } from './operations'
-import { laneFor, secs, tyOfSpec, typeOf, type Ctx, type Expr, type Ty } from './lang'
+import { laneFor, secs, tyOfSpec, typeOf, unfold, type Ctx, type Expr, type Ty } from './lang'
 import { itemsOfKind } from './tree'
 import { computedOf, otherwiseOf, rulesOf } from './types'
 import type { Id, ItemOf, Project, Variable } from './types'
@@ -180,6 +180,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
         const any = bs.length === 0 ? 'false' : `(or ${bs.join(' ')})`
         return e.q === 'some' ? any : `(not ${any})`
       }
+      case 'call': { const u = unfold(p, e, Object.keys(ctx.scope ?? {})); if (u.k === 'call') throw new Unsupported('a named condition that cannot be unfolded'); return lo(u, want) }
       case 'name': throw new Unsupported('instance name outside a comparison')
       case 'event': throw new Unsupported('events are not supported')
       case 'hole': throw new Unsupported('incomplete condition')

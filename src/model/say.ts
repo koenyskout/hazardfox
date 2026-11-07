@@ -46,6 +46,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'not': { const t = say(p, e.e, false); return t ? `not (${t})` : '' }
     case 'quant': { const t = say(p, e.body, true); const ent = (p.items[e.entity]?.title ?? '').trim() || 'instance'; return `${QUANT_LABELS[e.q]} ${ent} ${e.name}${t ? ': ' + t : ''}` }
     case 'text': return e.text.trim()
+    case 'call': return `${mention(e.def)}(${e.args.join(', ')})`
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
     case 'var': return varText(p, e)
     case 'ite': case 'count': return operand(p, e)

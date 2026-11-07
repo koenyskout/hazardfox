@@ -221,7 +221,7 @@ export const TOOLS = [
         try {
           const id = r.resolve(u.ref)
           const it = p.items[id]
-          const patch = internalize(r, it.kind, u.fields as Rec, 'update')
+          const patch = internalize(r, it.kind, u.fields as Rec, 'update', it)
           if ('parent' in patch) {
             const next = moveItem(p, id, patch.parent as Id | null, Number.MAX_SAFE_INTEGER)
             if (next === p && it.parent !== patch.parent) throw new Error('parent change not allowed (wrong kind or would create a cycle)')

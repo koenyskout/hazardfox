@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { primed, elideAt, inferAt, iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
+import { primed, elideAt, inferAt, iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies, unfold, nameRef } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -251,5 +251,40 @@ describe('ordered enumerations', () => {
     expect(parseExpr(p, printExpr(ge(v, val('m'))))).toEqual(ge(v, val('m')))
     p = updateItem(p, size.id, { ordered: false } as never)
     expect(checkError({ p }, ge(v, val('m')))).toMatch(/no order/)
+  })
+})
+
+describe('named conditions (definitions)', () => {
+  const mkDef = () => {
+    const s = setup()
+    // "open train t": door of t is open and its speed is 0
+    const r = createItem(s.p, 'definition', { title: 'stopped open', params: [{ name: 't', entity: s.train }], body: and(is(s.door, 'open', 't'), eq(variable(s.speed, 't'), num(0))) } as never)
+    return { ...s, p: r.project, d: r.id as Id<'definition'> }
+  }
+  const call = (d: Id<'definition'>, ...args: string[]): Expr => ({ k: 'call', def: d, args })
+  it('type checks arguments and evaluates like its body', () => {
+    const s = mkDef(), c: Ctx = { p: s.p, scope: { x: s.train } }
+    expect(checkError(c, call(s.d, 'x'))).toBeNull()
+    expect(checkError(c, call(s.d, 'y'))).toMatch(/not introduced/)
+    expect(checkError(c, call(s.d))).toMatch(/takes 1/)
+    const inst: Env = { ...steps([{ v: { [`${s.door}@t1`]: 'open', [`${s.speed}@t1`]: '0', [`${s.door}@t2`]: 'open', [`${s.speed}@t2`]: '5' } }], 0), instances: () => ['t1', 't2'] }
+    expect(holds({ p: s.p }, some('x', s.train, call(s.d, 'x')), inst)).toBe(true)
+    expect(holds({ p: s.p }, every('x', s.train, call(s.d, 'x')), inst)).toBe(false)
+  })
+  it('renames bound names apart when unfolding', () => {
+    const s = mkDef()
+    const r = createItem(s.p, 'definition', { title: 'some other', params: [{ name: 't', entity: s.train }], body: some('x', s.train, and(call(s.d, 'x'), not(eq(nameRef('x'), nameRef('t'))))) } as never)
+    const e = every('x', s.train, call(r.id as Id<'definition'>, 'x'))
+    const u = unfold(r.project, e)
+    expect(JSON.stringify(u)).not.toContain('"call"')
+    const inst: Env = { ...steps([{ v: { [`${s.door}@t1`]: 'open', [`${s.speed}@t1`]: '0', [`${s.door}@t2`]: 'open', [`${s.speed}@t2`]: '0' } }], 0), instances: () => ['t1', 't2'] }
+    expect(holds({ p: r.project }, e, inst)).toBe(true)
+  })
+  it('prints and parses', () => {
+    const s = mkDef()
+    const e = some('x', s.train, call(s.d, 'x'))
+    expect(printExpr(e)).toContain('(x)')
+    expect(parseExpr(s.p, formatExpr(e, (id) => s.p.items[id].title))).toEqual(e)
+    expect(refsOf(e)).toContain(s.d)
   })
 })

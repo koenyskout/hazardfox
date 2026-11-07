@@ -38,7 +38,7 @@ export function VariableMap({ only }: { only?: string } = {}) {
   const ucas = itemsOfKind(p, 'uca')
   const owners = [...new Set(world.map((w) => w.parent ?? ''))]
   /** Is w part of the context of a UCA of a control action from controller c? */
-  const needed = (c: string, w: string) => ucas.some((u) => p.items[u.ca]?.kind === 'ca' && (p.items[u.ca] as { from: string }).from === c && varsOf(u.when).includes(w as Id<'variable'>))
+  const needed = (c: string, w: string) => ucas.some((u) => p.items[u.ca]?.kind === 'ca' && (p.items[u.ca] as { from: string }).from === c && varsOf(u.when, p).includes(w as Id<'variable'>))
   if (!world.length) return <p className="empty">Add world variables (layer “World”) to your entities first. Then you can map what each controller observes and believes.</p>
   return (
     <div className="varmap-wrap">

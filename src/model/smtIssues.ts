@@ -220,7 +220,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       const parts = (extra: SmtPart[]): SmtPart[] => [{ expr: { k: 'not', e: h.when! }, ctx }, ...extra, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when!, ctx, after: true }]
       const describe = (r: Extract<SmtResult, { status: 'sat' }>) => {
         // what changed, and what else the hazard reads
-        const val = new Map(r.witness.map((x) => [x.label, x.value])), used = new Set<string>(varsOf(h.when))
+        const val = new Map(r.witness.map((x) => [x.label, x.value])), used = new Set<string>(varsOf(h.when, p))
         const back = (l: string) => l.replace('′', '')
         const changed = r.witness.filter((x) => x.label.includes('′') && val.get(back(x.label)) !== undefined && val.get(back(x.label)) !== x.value)
         const moved = new Set(changed.map((x) => back(x.label)))
@@ -252,7 +252,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
         if (r.status !== 'sat') continue
         const w = describe(r)
         // draft: the plain world variables of the counterexample's start state that the hazard or the precondition read
-        const used = new Set<string>([...varsOf(h.when), ...varsOf(o.pre)])
+        const used = new Set<string>([...varsOf(h.when, p), ...varsOf(o.pre, p)])
         const inst = instanceLiterals(p, r.witness, used)
         const lits = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !x.names?.length && x.value !== '').map((x) => is(x.id as never, x.value.replace(/^#/, ''))).concat(inst)
         out.push({ severity: 'info', item: c.id, rule: 'uca-gap', message: `${L[c.id]}: no UCA covers providing it when it can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id, o.id], draft: { ca: c.id, hazards: [h.id as never], when: lits.length ? (lits.length === 1 ? lits[0] : and(...lits)) : null } })

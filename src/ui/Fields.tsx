@@ -17,6 +17,7 @@ export const VIEW_OF: Record<Kind, View> = {
   assumption: 'overview',
   entity: 'domain',
   operation: 'domain',
+  definition: 'domain',
   relationship: 'domain',
   variable: 'domain',
   node: 'structure',

@@ -91,7 +91,7 @@ function universe(p: Project, get: Getter, entity: Id): string[] {
 type Tri = boolean | null | undefined
 /** Texts of all conditions in words in the project (candidate trace lanes). */
 export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>
-  (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'variable' ? [...rulesOf(it).flatMap((r) => textLanes(r.when)), ...textLanes(computedOf(it))] : []).map(textLane)))]
+  (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'definition' ? textLanes(it.body) : it.kind === 'variable' ? [...rulesOf(it).flatMap((r) => textLanes(r.when)), ...textLanes(computedOf(it))] : []).map(textLane)))]
 
 /** Whether a condition holds (three-valued: null while it depends on an unknown value; undefined for no condition). Quantified names range over the trace's instances. */
 export function whenHolds(p: Project, e: Expr | null, get: Getter): Tri {
@@ -339,7 +339,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
   const st = traceState(p, s.trace, step)
   const fbs = feedbackInto(p, ca.from)
   let anyBelief = false
-  for (const a of requiredAtoms(u.when)) {
+  for (const a of requiredAtoms(u.when, {}, p)) {
     const c = a.lit
     if (c?.kind !== 'value' && c?.kind !== 'var') continue
     const w = p.items[c.id]
@@ -378,7 +378,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
     const [init, ctx, act] = [step('t0', 'Initially the context does not hold.'), step('t1', ''), step('t2', '')]
     const lost = new Set<Id>(), sent = new Set<Id>()
     // Only the first condition is false initially; it becoming true makes the context hold.
-    for (const [k, a] of requiredAtoms(u.when).entries()) {
+    for (const [k, a] of requiredAtoms(u.when, {}, p).entries()) {
       const c = a.lit
       if (!c || c.kind === 'event') continue
       if (c.kind === 'text') {
@@ -420,7 +420,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       }
     }
     // timing conditions: numeric times, the action sent late enough; an event condition's event occurs as the context starts
-    const timed = requiredAtoms(u.when).filter((a) => a.time)
+    const timed = requiredAtoms(u.when, {}, p).filter((a) => a.time)
     if (timed.length) {
       const gap = Math.max(1, ...timed.filter((a) => a.time!.op === '≥').map((a) => Math.ceil(boundSeconds(a.time!))))
       init.t = '0'; ctx.t = '1'; act.t = String(1 + gap)

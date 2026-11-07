@@ -160,7 +160,7 @@ export function refineUca(p: Project, uca: Id, path: number[]): { project: Proje
     let a = alt
     for (const n of new Set(names(alt))) if (used.has(n)) { let k = 2; while (used.has(n + k)) k++; a = rename(a, n, n + k) }
     const when = flat(replaceAt(u.when, path, a))
-    if (!consistent(p, requiredAtoms(when))) continue
+    if (!consistent(p, requiredAtoms(when, {}, p))) continue
     const old = have.find((x) => x.when && key(x.when) === key(when))
     if (old) { ids.push(old.id); continue }
     const r = createItem(p, 'uca', { ca: u.ca, guide: u.guide, when, context: u.context, hazards: [...u.hazards], refines: uca })

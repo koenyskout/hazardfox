@@ -10,7 +10,7 @@ import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project,
 import { guideApplies } from './uca'
 import { endName, readingValid } from './labels'
 import { varsOf } from './atoms'
-import { check, eq, variable, type Expr } from './lang'
+import { check, eq, refsOf as refsOf2, variable, type Expr } from './lang'
 import { laneParts, parseTime, valuesOf } from './variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
@@ -78,6 +78,9 @@ export const RULES = {
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the computed variable under conditions on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
   'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules or the defined value.', fix: 'Clear the value (it is computed) or change the parts.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter that is not named in a trace event is found by following a relationship from another parameter. That works when the relationship connects the two entities and the found instance is the only one related to the given one.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
+  'def-body': { title: 'Definition does not type-check', why: 'A definition is a true / false condition over its parameters and the world variables; wherever it is called, it is inlined.', fix: 'Fix the condition, or remove it.' },
+  'def-params': { title: 'Definition parameters are unclear', why: 'Each parameter needs its own name and the entity it stands for, so calls can say which instances they apply to.', fix: 'Name each parameter once and give it an entity.' },
+  'def-cycle': { title: 'Definition calls itself', why: 'A definition that (indirectly) calls itself has no meaning: calls are inlined.', fix: 'Remove the call that closes the cycle.' },
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
   'uca-impossible': { title: 'UCA context contradicts the operation\'s precondition', why: 'The UCA says the action is provided in a context, but the operation the control action carries out is not possible there (its precondition says so). Either the UCA cannot happen as written, or the precondition is stricter than the real system (a precondition says when the operation is possible, not when it is safe).', fix: 'Check the context and the precondition: weaken the precondition if the action can in fact be provided there, or reconsider the UCA.' },
@@ -139,6 +142,16 @@ export function validate(p: Project): Issue[] {
     nonLeafTargets(c, c.hazards)
   }
 
+  for (const d of itemsOfKind(p, 'definition')) {
+    const names = d.params.map((x) => x.name.trim())
+    if (d.params.some((x, i) => !x.name.trim() || names.indexOf(x.name.trim()) !== i || p.items[x.entity]?.kind !== 'entity')) add('warning', d, 'def-params', `${nm(d)}: each parameter needs a distinct name and an entity`)
+    const reach = (id: Id, seen: Id[]): boolean => { const b = (p.items[id] as { body?: Expr | null }).body; return !!b && refsOf2(b).some((c) => c === d.id || (!seen.includes(c) && p.items[c]?.kind === 'definition' && reach(c, [...seen, c]))) }
+    if (reach(d.id, [d.id])) add('error', d, 'def-cycle', `${nm(d)}: calls itself`)
+    else if (d.body) {
+      const scope = Object.fromEntries(d.params.filter((x) => x.name.trim() && p.items[x.entity]?.kind === 'entity').map((x) => [x.name.trim(), x.entity]))
+      for (const m of check({ p, scope }, d.body)) add(m.level, d, 'def-body', `${nm(d)}: ${m.msg}`)
+    }
+  }
   for (const o of itemsOfKind(p, 'operation')) for (const d of preDiags(p, o)) add(d.level, o, 'op-pre', `${nm(o)}: precondition: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) for (const d of postDiags(p, o)) add(d.level, o, 'op-post', `${nm(o)}: row ${d.row + 1}: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) {
@@ -179,7 +192,7 @@ export function validate(p: Project): Issue[] {
     if (otherwiseOf(v) && vals && !vals.includes(otherwiseOf(v))) add('warning', v, 'refinement-invalid', `${nm(v)}: "${otherwiseOf(v)}" is not a value`)
     for (const r of rulesOf(v)) {
       const bad = !r.state ? 'a rule has no value' : vals && !vals.includes(r.state) ? `"${r.state}" is not a value` : !vals && v.type !== 'symbolic' && !Number.isFinite(Number(r.state)) ? `"${r.state}" is not a number`
-        : varsOf(r.when).map((id) => p.items[id]).flatMap((w) => (w?.kind === 'variable' && w.layer !== 'domain' ? [`condition on ${w.layer} ${w.title}`] : [])).find(Boolean)
+        : varsOf(r.when, p).map((id) => p.items[id]).flatMap((w) => (w?.kind === 'variable' && w.layer !== 'domain' ? [`condition on ${w.layer} ${w.title}`] : [])).find(Boolean)
       if (bad) add('warning', v, 'refinement-invalid', `${nm(v)}: ${bad}`)
     }
     if (v.layer === 'signal' && v.about && (owner?.kind === 'feedback' || owner?.kind === 'information')) {
@@ -193,7 +206,7 @@ export function validate(p: Project): Issue[] {
     const c = computedOf(v)
     if (!c) continue
     for (const d of check({ p }, eq(variable(v.id), c))) add(d.level, v, 'expr-type', `${nm(v)}: defined value: ${d.msg}`)
-    for (const id of varsOf(c)) { const w = p.items[id]; if (w?.kind === 'variable' && w.layer !== 'domain') add('warning', v, 'refinement-invalid', `${nm(v)}: defined from ${w.layer} variable ${w.title}`) }
+    for (const id of varsOf(c, p)) { const w = p.items[id]; if (w?.kind === 'variable' && w.layer !== 'domain') add('warning', v, 'refinement-invalid', `${nm(v)}: defined from ${w.layer} variable ${w.title}`) }
   }
   // typed check of every condition: hazard states, UCA contexts, refinement rules
   for (const it of [...itemsOfKind(p, 'hazard'), ...ucas, ...itemsOfKind(p, 'assumption'), ...itemsOfKind(p, 'variable')])
@@ -216,7 +229,7 @@ export function validate(p: Project): Issue[] {
   for (const u of ucas) {
     const ca = p.items[u.ca]
     for (const a of u.args) { const e = ca?.kind === 'ca' ? argError(p, ca, a) : null; if (e) add('warning', u, 'arg-invalid', `${L[u.id]}: ${e}`) }
-    for (const id of varsOf(u.when)) {
+    for (const id of varsOf(u.when, p)) {
       const v = p.items[id]
       if (v?.kind !== 'variable') continue
       if (v.layer === 'belief' || v.layer === 'signal') add('warning', u, 'context-not-world', `${L[u.id]}: context uses ${v.layer} ${v.title}`, [v.id])

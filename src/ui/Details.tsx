@@ -4,7 +4,7 @@ import { WhenView } from './WhenView'
 import { ComputedEditor, ConditionEditor, PostEditor } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
-import { HOLE, elideAt, printExpr, renameName, usesNames, type Expr } from '../model/lang'
+import { HOLE, elideAt, printExpr, renameName, usesNames, type Ctx, type Expr } from '../model/lang'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../model/labels'
 import { affectable, attributesOf, generalisations, isA, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
@@ -13,7 +13,7 @@ import { inheritedOperations,  opSignature, operationsOf, opCtx, paramText, preC
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
-import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf, ASSUMPTION_ROLES, type AssumptionRole } from '../model/types'
+import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type DefParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf, ASSUMPTION_ROLES, type AssumptionRole } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
 import { updateItem, setScenarioType } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
@@ -240,6 +240,17 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
             </Field>
           )}
           <Field label="Realized by"><div className="reflist">{of('ca').filter((c) => c.operation === it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!of('ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
+        </>
+      )
+    case 'definition':
+      return (
+        <>
+          <Field single label="Parameters" hint="What the condition is about, e.g. o: Order. Inside the body they are instance names; a use passes names in scope for them.">
+            <DefParamsSummary it={it} set={set} />
+          </Field>
+          <Field single label="Holds when" hint="A true / false condition over the parameters, using the same building blocks as any condition. Wherever it is used, it reads as ‘name(arguments)’ and means exactly this.">
+            <DefBodySummary it={it} set={set} />
+          </Field>
         </>
       )
     case 'variable': {
@@ -788,7 +799,7 @@ const atomPath = (e: Expr | null, i: number) => atomPaths(e)[i] ?? []
 function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
   const p = useProject()
   const kids = itemsOfKind(p, 'uca').filter((u) => u.refines === it.id)
-  const refinable = requiredAtoms(it.when).flatMap((a, i) => (a.lit?.kind === 'value' ? [[a.lit, i] as const] : [])).filter(([l]) => { const v = p.items[l.id]; return v?.kind === 'variable' && rulesOf(v).length > 0 })
+  const refinable = requiredAtoms(it.when, {}, p).flatMap((a, i) => (a.lit?.kind === 'value' ? [[a.lit, i] as const] : [])).filter(([l]) => { const v = p.items[l.id]; return v?.kind === 'variable' && rulesOf(v).length > 0 })
   return (
     <>
       {it.refines && (
@@ -912,6 +923,38 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
         })}
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
       </div>
+    </EditPopup>
+  )
+}
+
+function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
+  const p = useProject()
+  const types = itemsOfKind(p, 'entity')
+  const upd = (i: number, patch: Partial<DefParam>) => set({ params: it.params.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+  return (
+    <EditPopup title={`Parameters of ${it.title || 'definition'}`} lines={it.params.map((x) => `${x.name || '?'}: ${p.items[x.entity]?.title ?? '?'}`)} empty="No parameters" button="Edit parameters…">
+      <div className="params">
+        {it.params.map((x, i) => (
+          <ParamRow key={i}
+            onRemove={() => set({ params: it.params.filter((_, j) => j !== i), body: x.name && it.body && usesNames(it.body, [x.name]) ? null : it.body })}
+            cells={[
+              <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value.replace(/\s/g, ''); set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), body: x.name && name && it.body ? renameName(it.body, x.name, name) : it.body }) }} />,
+              <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: (v ?? '') as Id<'entity'> })} />,
+            ]} />
+        ))}
+        <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' as Id<'entity'> }] })}><Icon name="plus" size={12} /> parameter</button></div>
+      </div>
+    </EditPopup>
+  )
+}
+
+function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
+  const p = useProject()
+  const ctx = useMemo<Ctx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
+  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  return (
+    <EditPopup title={`Condition of ${it.title || 'definition'}`} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.body} />}>
+      <ConditionEditor e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
     </EditPopup>
   )
 }

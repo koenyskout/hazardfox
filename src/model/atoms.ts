@@ -1,5 +1,5 @@
-import { children, mapChildren, type EventId, type Expr, type Quant } from './lang'
-import type { Comparison, ConditionOp, Id, Lane, TimeBound } from './types'
+import { children, mapChildren, unfold, type EventId, type Expr, type Quant } from './lang'
+import type { Comparison, ConditionOp, Id, Lane, Project, TimeBound } from './types'
 import { laneAt } from './variables'
 
 /** The shapes of simple conditions (what traces, drafts, diagnosis and refinement understand); anything else is opaque. */
@@ -77,12 +77,13 @@ export function litExpr(l: Lit): Expr {
 }
 
 /** The conditions an expression requires (its conjuncts; quantifiers are looked through, of an `or` only the first alternative counts; a negated conjunction requires nothing). */
-export function requiredAtoms(e: Expr | null, binders: Record<string, Binder> = {}): Atom[] {
+export function requiredAtoms(e: Expr | null, binders: Record<string, Binder> = {}, p?: Project): Atom[] {
   if (!e) return []
   switch (e.k) {
-    case 'and': return e.of.flatMap((x) => requiredAtoms(x, binders))
-    case 'or': return e.of.length ? requiredAtoms(e.of[0], binders) : []
-    case 'quant': return requiredAtoms(e.body, { ...binders, [e.name]: { q: e.q, entity: e.entity } })
+    case 'call': { const u = p ? unfold(p, e, Object.keys(binders)) : e; return u.k === 'call' ? [{ e, lit: null, binders }] : requiredAtoms(u, binders, p) }
+    case 'and': return e.of.flatMap((x) => requiredAtoms(x, binders, p))
+    case 'or': return e.of.length ? requiredAtoms(e.of[0], binders, p) : []
+    case 'quant': return requiredAtoms(e.body, { ...binders, [e.name]: { q: e.q, entity: e.entity } }, p)
     case 'hole': return []
     case 'not': { const x = e.e; return x.k === 'and' || x.k === 'or' || x.k === 'not' || x.k === 'quant' ? [] : [{ e, ...litOf(e), binders }] }
     default: return [{ e, ...litOf(e), binders }]
@@ -101,10 +102,10 @@ export const textLanes = (e: Expr | null): string[] => leafExprs(e).flatMap((x) 
 export const underNone = (a: Atom): boolean => a.lit?.kind === 'value' || a.lit?.kind === 'var' ? a.lit.at.some((n) => a.binders[n]?.q === 'none') : false
 
 /** Every `var` node's lane (for dependency listings). */
-export function varsOf(e: Expr | null): Id<'variable'>[] {
+export function varsOf(e: Expr | null, p?: Project): Id<'variable'>[] {
   const out: Id<'variable'>[] = []
   const go = (x: Expr) => { if (x.k === 'var') out.push(x.id); children(x).forEach(go) }
-  if (e) go(e)
+  if (e) go(p ? unfold(p, e) : e)
   return [...new Set(out)]
 }
 export { mapChildren }

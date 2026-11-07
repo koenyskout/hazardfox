@@ -70,7 +70,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   // lanes for the instances the UCA's conditions name, and a custom one for any variable with several instances
   // lanes for the instances the UCA's conditions name, with the signals and beliefs about them
   const ctrl = uca ? p.items[uca.ca] : null
-  const instPick = uca && ctrl?.kind === 'ca' ? requiredAtoms(uca.when).flatMap((a) => {
+  const instPick = uca && ctrl?.kind === 'ca' ? requiredAtoms(uca.when, {}, p).flatMap((a) => {
     const l = a.lit
     if (l?.kind !== 'value' && l?.kind !== 'var') return []
     const v = p.items[l.id]

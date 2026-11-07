@@ -84,6 +84,8 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
   out[out.length - 1].alias = alias
   push('domain', 'Operations', ['ID', 'Operation', 'Source', 'Parameters', 'Precondition', 'Postcondition', 'Realized by', 'Duration', 'Status'],
     flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre, opCtx(p, o).scope), o.post.map((r) => F(r, opCtx(p, o).scope)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 1, 2, 3, 4, 2, 1, 1])
+  push('domain', 'Definitions', ['ID', 'Definition', 'Parameters', 'Holds when', 'Status'],
+    flat('definition').map((d) => [...common(d), d.params.map((x) => `${x.name}: ${name(x.entity)}`).join('\n'), F(d.body, Object.fromEntries(d.params.map((x) => [x.name, x.entity]))), d.status]), [0.8, 2, 2, 6, 1])
   push('domain', 'Relationships', ['ID', 'Name', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
   const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${vname(v)} : ${vtype(v as Variable)}`).join('\n')

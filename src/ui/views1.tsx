@@ -87,7 +87,7 @@ export function Domain() {
   const p = useProject()
   const labels = useLabels()
   const structMode = useStructView()
-  const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'types'>('diagram')
+  const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'definition' | 'types'>('diagram')
   const vars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')
   return (
     <div className="page full">
@@ -97,6 +97,7 @@ export function Domain() {
         <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}>Relationships <i>{itemsOfKind(p, 'relationship').length}</i></button>
         <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}>World variables <i>{vars.length}</i></button>
         <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
+        <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: a condition you give a name so you can reuse it in other conditions">Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
         <button className={tab === 'types' ? 'on' : ''} onClick={() => setTab('types')}>Types <i>{Object.keys(p.rangeTypes ?? {}).length + Object.keys(p.enumTypes ?? {}).length + Object.keys(p.structTypes ?? {}).length}</i></button>
       </div>
       {tab === 'diagram' && <DomainDiagram />}
@@ -120,6 +121,11 @@ export function Domain() {
         </>
       )}
       {tab === 'types' && <TypesPage />}
+      {tab === 'definition' && (
+        <FlatTable kind="definition" titleEditable
+          columns={[{ head: 'Parameters', cell: (o) => o.kind === 'definition' && o.params.length > 0 ? <span className="muted">({o.params.map((x) => x.name || '?').join(', ')})</span> : null }]}
+          items={itemsOfKind(p, 'definition')} />
+      )}
       {tab === 'operation' && (
         <FlatTable kind="operation" titleEditable
           columns={[{ head: 'Source', cell: (o) => o.kind === 'operation' ? <span className="muted">{o.source === 'environment' ? 'environment' : 'controller'}</span> : null }, { head: 'Parameters', cell: (o) => o.kind === 'operation' && o.params.length > 0 ? <span className="muted">({o.params.map((x) => (x.data ? '$' : '') + (x.name || '?')).join(', ')})</span> : null }]}
