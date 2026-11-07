@@ -1,10 +1,10 @@
 import { projectBuilder } from './build'
 import { addSignal, predicateOf } from './formal'
-import { defineSymbolicType, updateItem } from './ops'
+import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from './ops'
 import { mention } from './refs'
 import type { Id, Project } from './types'
 import { relEnds, typeSpec } from './create'
-import { and, count, eq, ne, not, ge, gt, is, isNot, ite, lt, num, oneOf, or, param, primed, none, some, val, variable, inWords, add, type Expr } from './lang'
+import { and, count, eq, ne, not, ge, gt, is, isNot, ite, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -60,31 +60,41 @@ export function eshopExampleProject(): Project {
   hz(H62, 'An order may be refunded only up to the amount paid')
   hz(H63, 'Only an intact returned item may be refunded')
 
-  /* ---- domain model. Who ordered what, what was shipped where and who was charged are relationships between entities (time-varying predicates),
-     not flags on the order; addresses are values of a symbolic type that can only be compared. */
+  /* ---- domain model. Who ordered what, what was shipped where, who paid, what was refunded or returned are entities and relationships between
+     them (time-varying predicates), not flags on the order; addresses are values of a symbolic type that can only be compared; amounts and
+     statuses belong to the thing that has them (a payment has an amount and a status, an order is paid when a confirmed payment covers it). */
   const customer = A('entity', { title: 'Customer', many: true })
   const order = A('entity', { title: 'Order', many: true, description: 'The order as a business process, irrespective of what the database says.' })
   const product = A('entity', { title: 'Product', many: true })
   const shipment = A('entity', { title: 'Shipment', many: true, description: 'One parcel that leaves the warehouse. An order may (wrongly) lead to none, one or several.' })
+  const payment = A('entity', { title: 'Payment', many: true, description: 'Money taken from a customer for an order, through the payment provider.' })
+  const refund = A('entity', { title: 'Refund', many: true, description: 'Money paid back for a payment.' })
+  const ret = A('entity', { title: 'Return', many: true, description: 'An item the customer sends back.' })
   const shop = A('entity', { title: 'Shop' })
   b.update((p) => defineSymbolicType(p, 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
-  const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000 }
+  b.update((p) => defineRangeType(p, 'Euro', { min: 0, max: 1000, unit: '€' }))
+  b.update((p) => defineEnumType(p, 'Order status', ['being composed', 'placed', 'shipped', 'closed', 'cancelled']))
+  b.update((p) => defineEnumType(p, 'Shared data', ['payment or shipping data only', 'all personal details']))
+  const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000, rangeType: 'Euro' }
   const bool = { type: 'boolean' as const }
   const address = { type: 'symbolic' as const, symbolicType: 'Address' }
-  const placedBy = A('relationship', { title: 'placed by', ends: relEnds(order, customer, '*', '1') })
-  const includes = A('relationship', { title: 'includes', ends: relEnds(order, product, '*', '*') })
-  const fulfils = A('relationship', { title: 'fulfils', ends: relEnds(shipment, order, '*', '1') })
-  const contains = A('relationship', { title: 'contains', ends: relEnds(shipment, product, '*', '*') })
-  const chargedTo = A('relationship', { title: 'charged to', ends: relEnds(order, customer, '*', '*'), description: 'The customer whose money was taken for the order.' })
+  const rel = (title: string, from: Id<'entity'>, to: Id<'entity'>, fromCard: string, toCard: string, description = '') => A('relationship', { title, description, ends: relEnds(from, to, fromCard, toCard) })
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
-  const vPlacedBy = rP(placedBy), vIncludes = rP(includes), vFul = rP(fulfils), vContains = rP(contains), vCharged = rP(chargedTo)
-  const oStatus = A('variable', { title: 'Order status', parent: order, states: ['being composed', 'placed', 'shipped', 'closed'], definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: the order is complete or cancelled.' })
+  const vPlacedBy = rP(rel('placed by', order, customer, '*', '1'))
+  const vIncludes = rP(rel('includes', order, product, '*', '*', 'The items the customer ordered.'))
+  const vFul = rP(rel('fulfils', shipment, order, '*', '1'))
+  const vContains = rP(rel('contains', shipment, product, '*', '*'))
+  const vPays = rP(rel('pays for', payment, order, '*', '1'))
+  const vCharged = rP(rel('charged to', payment, customer, '*', '1', 'The customer whose money is taken.'))
+  const vRefunds = rP(rel('refunds', refund, payment, '*', '1'))
+  const vReturns = rP(rel('returns an item of', ret, order, '*', '1'))
+  const oStatus = A('variable', { title: 'Order status', parent: order, states: ['being composed', 'placed', 'shipped', 'closed', 'cancelled'], enumType: 'Order status', definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: completed. Cancelled: abandoned or called off.' })
   const oDue = A('variable', { title: 'Amount due', parent: order, ...eur, definition: 'The correct total for the items and delivery that the customer ordered.' })
-  const oPaid = A('variable', { title: 'Amount paid', parent: order, ...eur, definition: 'Money received for this order.' })
-  const oRef = A('variable', { title: 'Amount refunded', parent: order, ...eur })
   const oAddr = A('variable', { title: 'Delivery address', parent: order, ...address, definition: 'The address the customer gave for this order.' })
-  const oStock = A('variable', { title: 'All items in stock', parent: order, ...bool })
-  const oRet = A('variable', { title: 'Return', parent: order, states: ['nothing returned', 'returned intact', 'returned wrong, damaged or missing'] })
+  const pStatus = A('variable', { title: 'Payment status', parent: payment, states: ['initiated', 'confirmed', 'cancelled'], definition: 'Initiated: asked of the payment provider. Confirmed: the provider reported the money received. Cancelled: the payment failed or was called off.' })
+  const pAmt = A('variable', { title: 'Payment amount', parent: payment, ...eur })
+  const rAmt = A('variable', { title: 'Refund amount', parent: refund, ...eur })
+  const rCond = A('variable', { title: 'Condition of returned item', parent: ret, states: ['returned intact', 'returned wrong, damaged or missing'] })
   const sDest = A('variable', { title: 'Destination', parent: shipment, ...address, definition: 'The address on the label of the parcel.' })
   const cDisc = A('variable', { title: 'Details disclosed to', parent: customer, states: ['nobody outside', 'another customer', 'an outsider'], definition: "Who, beyond the customer and the parties that need them for payment and shipping, has this customer's details." })
   const pStock = A('variable', { title: 'Stock', parent: product, states: ['in stock', 'out of stock'] })
@@ -100,8 +110,8 @@ export function eshopExampleProject(): Project {
   const oc = A('node', { title: 'Order controller', role: 'controller', description: 'Works with a process model of the order, based on what it reads from the order database (modelled as a sensor). Could be refined into payment / shipping / refund controllers.' })
   const info = A('node', { title: 'Customer information controller', role: 'controller', description: 'Added: shows order history and account details (slides: "we could add a new controller with explicit actions, e.g. display order history").' })
   const pOrder = A('node', { title: 'Order', role: 'process', entities: [order], description: 'The state of the actual (abstract) order as a business process, irrespective of what the database says.' })
-  const pPay = A('node', { title: 'Payment', role: 'process', entities: [order] })
-  const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product, shipment] })
+  const pPay = A('node', { title: 'Payment', role: 'process', entities: [order, payment, refund] })
+  const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product, shipment, ret] })
   const pAcct = A('node', { title: 'Customer account pages', role: 'process', entities: [customer] })
 
   const caBrowse = A('ca', { title: 'Browse catalog', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'too-early-late', reason: 'Not time-critical: the catalog is browsed whenever the customer wants.' }, { guide: 'stopped-too-soon', reason: 'No hazard from a catalog shown for a shorter or longer time.' }] })
@@ -129,13 +139,13 @@ export function eshopExampleProject(): Project {
 
   // signals (and, through them, beliefs of the receiving controller)
   const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
-  sig(fbStatus, oStatus, oDue, oPaid, oRef, oAddr)
-  sig(fbPay, oPaid, oRef, vCharged)
+  sig(fbStatus, oStatus, oDue, oAddr)
+  sig(fbPay, pStatus, pAmt, vPays, vCharged, rAmt, vRefunds)
   sig(fbWeekly, vFul, vContains, sDest)
-  sig(fbReturn, oRet)
-  sig(fbLatest, oStatus, oPaid, oDue, oRef, vFul)
+  sig(fbReturn, vReturns, rCond)
+  sig(fbLatest, oStatus, oDue, vPays, pStatus, pAmt, vFul, vRefunds)
   sig(fbTrack, vFul)
-  sig(fbConfirm, oStock)
+  sig(fbConfirm, vIncludes, pStock)
   sig(fbStock, pStock)
   sig(fbSession, cDisc, vPlacedBy)
   b.update((p) => addSignal(p, fbStock, pListed).project)
@@ -149,57 +159,75 @@ export function eshopExampleProject(): Project {
   const ordP = { name: 'order', entity: order }, custP = { name: 'customer', entity: customer }, prodP = { name: 'product', entity: product }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const O = 'order', C = 'customer', P = 'product'
+  const dataP = valP('data', { type: 'enum', states: ['payment or shipping data only', 'all personal details'], enumType: 'Shared data' })
+  const leaks = ite(eq(param('data'), val('all personal details')), val('an outsider'), val('nobody outside'))
+  const payP = { name: 'payment', entity: payment }, refP = { name: 'refund', entity: refund }, retP = { name: 'ret', entity: ret }, shpP = { name: 'shipment', entity: shipment }
+  const fresh = (name: string, ent: Id<'entity'>, r: Id<'variable'>) => none('x', ent, is(r, 'true', name, 'x'))
+  const shippedPre = some('x', shipment, is(vFul, 'true', 'x', O))
   const opPlace = op('Place order', [ordP, custP, prodP, valP('address', address)], is(oStatus, 'being composed', O), [
     eq(primed(oStatus, O), val('placed')),
     eq(primed(vPlacedBy, O, C), val('true')),
     eq(primed(vIncludes, O, P), val('true')),
     eq(primed(oAddr, O), param('address')),
   ])
-  const opPay = op('Initiate payment', [ordP, custP, valP('amount', eur), valP('needed', bool)], ge(param('amount'), num(0)), [
-    eq(primed(oPaid, O), add(variable(oPaid, O), param('amount'))),
-    eq(primed(vCharged, O, C), val('true')),
-    eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
+  const opPay = op('Initiate payment', [ordP, payP, custP, valP('amount', eur), dataP], and(ge(param('amount'), num(0)), fresh('payment', order, vPays)), [
+    eq(primed(vPays, 'payment', O), val('true')),
+    eq(primed(vCharged, 'payment', C), val('true')),
+    eq(primed(pAmt, 'payment'), param('amount')),
+    eq(primed(pStatus, 'payment'), val('initiated')),
+    eq(primed(cDisc, C), leaks),
   ])
-  const shpP = { name: 'shipment', entity: shipment }
-  const opShip = op('Ship order', [ordP, shpP, prodP, custP, valP('address', address), valP('needed', bool)], none('x', order, is(vFul, 'true', 'shipment', 'x')), [
+  const opShip = op('Ship order', [ordP, shpP, prodP, custP, valP('address', address), dataP], fresh('shipment', order, vFul), [
     eq(primed(vFul, 'shipment', O), val('true')),
     eq(primed(vContains, 'shipment', P), val('true')),
     eq(primed(sDest, 'shipment'), param('address')),
-    eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
+    eq(primed(cDisc, C), leaks),
   ])
-  const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'shipped', 'closed'] })], null, [eq(primed(oStatus, O), param('status'))])
-  const opRefund = op('Issue refund', [ordP, valP('amount', eur)], ge(param('amount'), num(0)), [eq(primed(oRef, O), add(variable(oRef, O), param('amount')))])
+  const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'shipped', 'closed', 'cancelled'], enumType: 'Order status' })], null, [eq(primed(oStatus, O), param('status'))])
+  const opRefund = op('Issue refund', [refP, payP, valP('amount', eur)], and(ge(param('amount'), num(0)), fresh('refund', payment, vRefunds)), [
+    eq(primed(vRefunds, 'refund', 'payment'), val('true')),
+    eq(primed(rAmt, 'refund'), param('amount')),
+  ])
   const opHistory = op('Display order history', [custP, ordP], null, [eq(primed(cDisc, C), ite(is(vPlacedBy, 'true', O, C), val('nobody outside'), val('another customer')))])
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
   const opPromo = op('Offer promotion', [prodP], null, [eq(primed(pPromo, P), val('true'))])
   op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
-  op('Customer returns an item', [ordP], is(oStatus, 'shipped', O), [oneOf(primed(oRet, O), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
+  op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
+  op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], 'environment')
+  op('Payment fails or is cancelled', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('cancelled'))], 'environment')
   for (const [ca, o] of [[caPlace, opPlace], [caPay, opPay], [caShip, opShip], [caStatus, opStatus], [caRefund, opRefund], [caHistory, opHistory], [caBrowse, opList], [caPromo, opPromo]] as const) b.set(ca, { operation: o })
 
   /* ---- hazard conditions (leaf hazards) */
   const q = (name: string, ...body: Expr[]) => some(name, order, and(...body))
-  const paidInFull = (o: string) => and(ge(variable(oPaid, o), variable(oDue, o)), gt(variable(oDue, o), num(0)))
-  const unpaid = (o: string) => lt(variable(oPaid, o), variable(oDue, o))
+  const pays = (p: string, o: string) => is(vPays, 'true', p, o)
+  const confirmed = (p: string) => is(pStatus, 'confirmed', p)
+  const paidInFull = (o: string) => and(gt(variable(oDue, o), num(0)), some('p', payment, and(pays('p', o), confirmed('p'), ge(variable(pAmt, 'p'), variable(oDue, o)))))
+  const paidAny = (o: string) => some('p', payment, and(pays('p', o), confirmed('p')))
+  const unpaid = (o: string) => and(gt(variable(oDue, o), num(0)), none('p', payment, and(pays('p', o), confirmed('p'), ge(variable(pAmt, 'p'), variable(oDue, o)))))
+  const refundedP = (p: string) => some('r', refund, is(vRefunds, 'true', 'r', p))
+  const refunded = (o: string) => some('p', payment, and(pays('p', o), refundedP('p')))
+  const intactReturn = (o: string) => some('t', ret, and(is(vReturns, 'true', 't', o), is(rCond, 'returned intact', 't')))
   const ful = (s: string, o: string) => is(vFul, 'true', s, o)
   const shipped = (o: string) => some('s', shipment, ful('s', o))
   const unshipped = (o: string) => none('s', shipment, ful('s', o))
   const inShipment = (s: string, p: string) => is(vContains, 'true', s, p)
   const ordered = (o: string, p: string) => is(vIncludes, 'true', o, p)
+  const outOfStock = (o: string) => some('p', product, and(ordered(o, 'p'), is(pStock, 'out of stock', 'p')))
   const forShipment = (...body: Expr[]) => q('o', some('s', shipment, and(ful('s', 'o'), ...body)))
-  b.set(H11, { when: q('o', paidInFull('o'), unshipped('o'), or(is(oStatus, 'closed', 'o'), is(oStock, 'false', 'o'))) })
+  b.set(H11, { when: q('o', paidInFull('o'), unshipped('o'), or(is(oStatus, 'closed', 'o'), is(oStatus, 'cancelled', 'o'), outOfStock('o'))) })
   b.set(H12, { when: forShipment(some('p', product, or(and(inShipment('s', 'p'), not(ordered('o', 'p'))), and(ordered('o', 'p'), not(inShipment('s', 'p')))))) })
   b.set(H13, { when: forShipment(ne(variable(sDest, 's'), variable(oAddr, 'o'))) })
   b.set(H21, { when: forShipment(is(oStatus, 'being composed', 'o')) })
   b.set(H22, { when: q('o', some('p', product, and(ordered('o', 'p'), ge(count('s', shipment, and(ful('s', 'o'), inShipment('s', 'p'))), num(2))))) })
   b.set(H23, { when: forShipment(unpaid('o')) })
-  b.set(H31, { when: q('o', gt(variable(oPaid, 'o'), variable(oDue, 'o'))) })
-  b.set(H32, { when: q('o', some('c', customer, and(is(vCharged, 'true', 'o', 'c'), is(vPlacedBy, 'false', 'o', 'c')))) })
+  b.set(H31, { when: q('o', or(some('p', payment, and(pays('p', 'o'), confirmed('p'), gt(variable(pAmt, 'p'), variable(oDue, 'o')))), ge(count('p', payment, and(pays('p', 'o'), confirmed('p'))), num(2)))) })
+  b.set(H32, { when: q('o', some('p', payment, some('c', customer, and(pays('p', 'o'), is(vCharged, 'true', 'p', 'c'), is(vPlacedBy, 'false', 'o', 'c'))))) })
   b.set(H4, { when: is(sOpen, 'false') })
   b.set(H51, { when: some('c', customer, is(cDisc, 'another customer', 'c')) })
   b.set(H52, { when: some('c', customer, is(cDisc, 'an outsider', 'c')) })
-  b.set(H61, { when: q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), gt(variable(oPaid, 'o'), num(0)), is(oStatus, 'closed', 'o')) })
-  b.set(H62, { when: q('o', gt(variable(oRef, 'o'), variable(oPaid, 'o'))) })
-  b.set(H63, { when: q('o', gt(variable(oRef, 'o'), num(0)), isNot(oRet, 'returned intact', 'o')) })
+  b.set(H61, { when: q('o', intactReturn('o'), paidAny('o'), not(refunded('o')), is(oStatus, 'closed', 'o')) })
+  b.set(H62, { when: q('o', some('p', payment, and(pays('p', 'o'), or(isNot(pStatus, 'confirmed', 'p'), some('r', refund, and(is(vRefunds, 'true', 'r', 'p'), gt(variable(rAmt, 'r'), variable(pAmt, 'p')))), ge(count('r', refund, is(vRefunds, 'true', 'r', 'p')), num(2)))))) })
+  b.set(H63, { when: q('o', refunded('o'), not(intactReturn('o'))) })
 
   /* ---- UCAs. Contexts say when the action is unsafe; what is wrong with a parameter (amount, address, …) stays in words. */
   const words = (t: string) => inWords(t)
@@ -223,9 +251,9 @@ export function eshopExampleProject(): Project {
   // Customer
   const u41 = U(caPlace, 'not-provided', [H4], words('the customer wanted to order an item'), 'The customer must be able to provide the place-order action whenever they want to order')
   const u42 = U(caPlace, 'provided', [H12, H13], words('the order has an incorrect item list or delivery address'), 'The order must contain what the customer wants and where they want it delivered')
-  const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), is(oStock, 'false', 'o')), 'The customer must not place an order for an item that is no longer in stock')
+  const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), outOfStock('o')), 'The customer must not place an order for an item that is no longer in stock')
   const u44 = U(caPlace, 'stopped-too-soon', [H4], words('the order was complete and the customer did not finish placing it'), 'The customer must be able to finish placing a complete order')
-  const u51 = U(caRefundReq, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'A customer must not be able to apply for a refund of an order that does not exist or was already refunded', { context: 'or an order that does not exist' })
+  const u51 = U(caRefundReq, 'provided', [H62], q('o', refunded('o')), 'A customer must not be able to apply for a refund of an order that does not exist or was already refunded', { context: 'or an order that does not exist' })
   const u52 = U(caRefundReq, 'too-early-late', [H62], q('o', or(is(oStatus, 'being composed', 'o'), unpaid('o'))), 'A customer must not be able to apply for a refund before the order was finished or paid')
   // Marketing
   const u61 = U(caBrowse, 'not-provided', [H4], some('p', product, and(is(pStock, 'in stock', 'p'), is(pListed, 'false', 'p'))), 'Marketing must show every item that is in stock, so the customer can order it')
@@ -233,9 +261,9 @@ export function eshopExampleProject(): Project {
   const u71 = U(caPromo, 'provided', [H23], some('p', product, and(is(pPromo, 'true', 'p'), is(pAllowed, 'false', 'p'))), 'Marketing must not offer a promotion for an item that must not be discounted')
   const u72 = U(caPromo, 'stopped-too-soon', [H11], some('p', product, and(is(pPromo, 'true', 'p'), is(pStock, 'out of stock', 'p'))), 'Marketing must stop a promotion when the item is out of stock and cannot be delivered', { override: 'Marketing keeps offering a promotion for an item when that item is no longer in stock and cannot be delivered' })
   // Added: refund, order history
-  const u81 = U(caRefund, 'not-provided', [H61], q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), gt(variable(oPaid, 'o'), num(0))), 'The order controller must refund a paid order whose item came back intact')
-  const u82 = U(caRefund, 'provided', [H63], q('o', isNot(oRet, 'returned intact', 'o')), 'The order controller must not refund an order when no intact item was returned')
-  const u83 = U(caRefund, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
+  const u81 = U(caRefund, 'not-provided', [H61], q('o', intactReturn('o'), paidAny('o'), not(refunded('o'))), 'The order controller must refund a paid order whose item came back intact')
+  const u82 = U(caRefund, 'provided', [H63], q('o', not(intactReturn('o'))), 'The order controller must not refund an order when no intact item was returned')
+  const u83 = U(caRefund, 'provided', [H62], q('o', refunded('o')), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
   const u91 = U(caHistory, 'provided', [H51], words("the order history shows another customer's orders or details"), 'The order history must show only the logged-in customer\'s own orders')
 
   /* ---- loss scenarios (from the slides: type A = why the UCA occurs, type B = why the action is not executed properly) */
