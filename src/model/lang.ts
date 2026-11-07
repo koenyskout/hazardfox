@@ -913,8 +913,9 @@ export const elideAt = (p: Project, e: Expr, scope: Ctx['scope'] = {}): Expr => 
 /** Directly nested quantifiers of one kind (some / all) read as one: the binders and the innermost body. */
 export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name: string; entity: Id<'entity'> }[]; body: Expr } {
   const binders = [{ name: x.name, entity: x.entity }]
-  let body = x.body
-  while (x.q !== 'none' && body.k === 'quant' && body.q === x.q) { binders.push({ name: body.name, entity: body.entity }); body = body.body }
+  const one = (e: Expr): Expr => ((e.k === 'and' || e.k === 'or') && e.of.length === 1 ? one(e.of[0]) : e)
+  let body = one(x.body)
+  while (x.q !== 'none' && body.k === 'quant' && body.q === x.q) { binders.push({ name: body.name, entity: body.entity }); body = one(body.body) }
   return { binders, body }
 }
 /** `a, b in X, c in Y`: consecutive binders of one entity share their `in`. */
