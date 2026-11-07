@@ -188,9 +188,8 @@ it('op-hazard: an operation on a named instance can break a hazard quantified ov
   expect((await smtIssues(b.project)).filter((i) => i.rule === 'op-hazard')).toHaveLength(1)
 })
 
-it('e-shop example: the solver finds gaps and dilemmas', async () => {
+it('e-shop example: the solver finds gaps, and no UCA contexts overlap', async () => {
   const f = await smtIssues(loadExample('eshop'))
   expect(f.some((i) => i.rule === 'uca-gap')).toBe(true)
-  expect(f.some((i) => i.rule === 'uca-dilemma')).toBe(true)
   expect(f.filter((i) => i.severity === 'warning')).toEqual([])
 }, 120000)

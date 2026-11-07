@@ -116,9 +116,15 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     const o = operationOfCa(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
     for (const a of us) for (const b of us) {
       if (a.id >= b.id) continue
+      const hasText = (e: Expr): boolean => e.k === 'text' || children(e).some(hasText)
+      if (a.guide !== b.guide && (hasText(a.when!) || hasText(b.when!))) continue // a condition in words says nothing the solver can compare
       if ((a.guide === 'provided' && b.guide === 'not-provided') || (a.guide === 'not-provided' && b.guide === 'provided')) {
-        const r = await satisfiable(p, [part(a), part(b), ...(o?.pre ? [{ expr: o.pre, ctx: opCtx(p, o) }] : [])], opts)
-        if (r.status === 'sat') out.push({ severity: 'info', item: a.id, rule: 'uca-dilemma', message: `${L[a.id]}: overlaps ${L[b.id]}, so in some context providing and not providing ${L[c.id]} are both unsafe`, related: [b.id] })
+        // one instance per entity: the contexts must overlap on the same order / product / …, not on two different ones
+        const r = await satisfiable(p, [part(a), part(b), ...(o?.pre ? [{ expr: o.pre, ctx: opCtx(p, o) }] : [])], { ...opts, instances: 1 })
+        if (r.status === 'sat') {
+          const w = r.witness.filter((x) => !x.label.includes('′') && x.id && x.value !== '').map((x) => `${x.label} = ${x.value}`).join(', ')
+          out.push({ severity: 'warning', item: a.id, rule: 'uca-dilemma', message: `${L[a.id]}: its context is incomplete: it overlaps ${L[b.id]}${w ? ` (e.g. ${w})` : ''}, but providing and not providing ${L[c.id]} cannot both be unsafe in one situation. At least one context is missing a condition (a variable, or a state of the order, the controller's belief…) that tells the two situations apart`, related: [b.id] })
+        }
       } else if (a.guide === b.guide) {
         // the narrower one (its context implies the other's, hazards included) is redundant
         const within = async (x: typeof a, y: typeof a) => x.hazards.every((h) => y.hazards.includes(h)) && (await satisfiable(p, [part(x), { expr: { k: 'not', e: y.when! }, ctx }], opts)).status === 'unsat'

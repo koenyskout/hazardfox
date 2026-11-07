@@ -175,7 +175,7 @@ export function eshopExampleProject(): Project {
   b.set(H4, { when: is(sOpen, 'false') })
   b.set(H51, { when: some('c', customer, is(cDisc, 'another customer', 'c')) })
   b.set(H52, { when: some('c', customer, is(cDisc, 'an outsider', 'c')) })
-  b.set(H61, { when: q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), is(oStatus, 'closed', 'o')) })
+  b.set(H61, { when: q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), gt(variable(oPaid, 'o'), num(0)), is(oStatus, 'closed', 'o')) })
   b.set(H62, { when: q('o', gt(variable(oRef, 'o'), variable(oPaid, 'o'))) })
   b.set(H63, { when: q('o', gt(variable(oRef, 'o'), num(0)), isNot(oRet, 'returned intact', 'o')) })
 
@@ -206,12 +206,12 @@ export function eshopExampleProject(): Project {
   const u51 = U(caRefundReq, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'A customer must not be able to apply for a refund of an order that does not exist or was already refunded', { context: 'or an order that does not exist' })
   const u52 = U(caRefundReq, 'too-early-late', [H62], q('o', or(is(oStatus, 'being composed', 'o'), unpaid('o'))), 'A customer must not be able to apply for a refund before the order was finished or paid')
   // Marketing
-  const u61 = U(caBrowse, 'not-provided', [H4], words('the customer wanted to order'), 'Marketing must show the catalog whenever a customer wants to order')
+  const u61 = U(caBrowse, 'not-provided', [H4], some('p', product, and(is(pStock, 'in stock', 'p'), is(pListed, 'false', 'p'))), 'Marketing must show every item that is in stock, so the customer can order it')
   const u62 = U(caBrowse, 'provided', [H11], some('p', product, and(is(pStock, 'out of stock', 'p'), is(pListed, 'true', 'p'))), 'Marketing must not show items that are not in stock and cannot be delivered')
   const u71 = U(caPromo, 'provided', [H23], some('p', product, and(is(pPromo, 'true', 'p'), is(pAllowed, 'false', 'p'))), 'Marketing must not offer a promotion for an item that must not be discounted')
   const u72 = U(caPromo, 'stopped-too-soon', [H11], some('p', product, and(is(pPromo, 'true', 'p'), is(pStock, 'out of stock', 'p'))), 'Marketing must stop a promotion when the item is out of stock and cannot be delivered', { override: 'Marketing keeps offering a promotion for an item when that item is no longer in stock and cannot be delivered' })
   // Added: refund, order history
-  const u81 = U(caRefund, 'not-provided', [H61], q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0))), 'The order controller must refund an order whose item came back intact')
+  const u81 = U(caRefund, 'not-provided', [H61], q('o', is(oRet, 'returned intact', 'o'), eq(variable(oRef, 'o'), num(0)), gt(variable(oPaid, 'o'), num(0))), 'The order controller must refund a paid order whose item came back intact')
   const u82 = U(caRefund, 'provided', [H63], q('o', isNot(oRet, 'returned intact', 'o')), 'The order controller must not refund an order when no intact item was returned')
   const u83 = U(caRefund, 'provided', [H62], q('o', ge(variable(oRef, 'o'), variable(oPaid, 'o'))), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
   const u91 = U(caHistory, 'provided', [H51], words("the order history shows another customer's orders or details"), 'The order history must show only the logged-in customer\'s own orders')
