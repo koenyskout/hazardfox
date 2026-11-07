@@ -73,7 +73,7 @@ describe('SMT on the examples', () => {
     const tally = Object.fromEntries(['sat', 'unsat', 'unknown'].map((k) => [k, st.filter((x) => x.status === k).length]))
     console.log(id, conds.length, tally, st.flatMap((x) => (x.status === 'unknown' ? [x.reason] : [])).slice(0, 3))
     expect(tally.unsat).toBe(0)
-    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant'].includes(i.rule!))).toEqual([])
+    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule!))).toEqual([])
   }, 60000)
   it('flags a UCA context made contradictory', async () => {
     const p = loadExample('pub-train-door')
@@ -131,4 +131,16 @@ describe('UCA pair checks', () => {
     expect(f.map((i) => i.item)).toEqual([narrow])
     expect(f[0].related).toEqual([wide])
   })
+})
+
+it('hazard-refine: a sub-hazard whose condition escapes its parent is flagged', async () => {
+  const b = projectBuilder()
+  const e = b.add('entity', { title: 'Pump' })
+  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const par = b.add('hazard', { title: 'Too much', when: gt(variable(flow), num(5)) })
+  const ok = b.add('hazard', { title: 'Way too much', parent: par, when: gt(variable(flow), num(8)) })
+  const bad = b.add('hazard', { title: 'Some', parent: par, when: gt(variable(flow), num(3)) })
+  const f = (await smtIssues(b.project)).filter((i) => i.rule === 'hazard-refine')
+  expect(f.map((i) => i.item)).toEqual([bad])
+  expect(f.some((i) => i.item === ok)).toBe(false)
 })

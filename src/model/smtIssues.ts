@@ -80,6 +80,13 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there${why ? `: ${why}` : ''}`, related: [o.id] })
     }
   }
+  // a sub-hazard is a case of its parent: its condition must imply the parent's
+  for (const h of itemsOfKind(p, 'hazard')) {
+    const par = h.parent ? p.items[h.parent] : null
+    if (!h.when || par?.kind !== 'hazard' || !par.when) continue
+    const r = await satisfiable(p, [{ expr: h.when, ctx }, { expr: { k: 'not', e: par.when }, ctx }], opts)
+    if (r.status === 'sat') out.push({ severity: 'info', item: h.id, rule: 'hazard-refine', message: `${L[h.id]}: its condition can hold without ${L[par.id]}'s, so it is not a case of its parent hazard`, related: [par.id] })
+  }
   // pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant)
   for (const c of itemsOfKind(p, 'ca')) {
     const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
