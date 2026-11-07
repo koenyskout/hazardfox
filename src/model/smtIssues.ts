@@ -1,3 +1,5 @@
+import { instanceLayout } from './instance'
+import type { DomainLayout } from './domainLayout'
 import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
 import type { ItemOf } from './types'
@@ -260,4 +262,24 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
     }
   }
   return out
+}
+
+export type Feasibility =
+  | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout }
+  | { status: 'never'; why: string }
+  | { status: 'unknown'; reason: string }
+/** Can the condition hold in some state, given the domain laws? The smallest universe (1–3 instances per many-entity) that has a state is used, and the state is listed (only the variables the condition mentions). `never` is a proof within 3 instances, with the smallest conflict found. */
+export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }): Promise<Feasibility> {
+  const part = { expr: e, ctx }
+  for (let n = 1; n <= 3; n++) {
+    const r = await satisfiable(p, [part], { instances: n })
+    if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
+    if (r.status === 'sat') {
+      const used = new Set<string>(varsOf(e, p))
+      const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('′') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
+      return { status: 'sat', instances: n, example, diagram: instanceLayout(p, r.witness, used) }
+    }
+  }
+  const why = because(p, computeLabels(p), await conflict(p, [part], { instances: 3 }))
+  return { status: 'never', why: why || 'it contradicts itself or the domain rules' }
 }

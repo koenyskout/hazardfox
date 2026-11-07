@@ -1,3 +1,4 @@
+import { DomainSvg } from './DomainSvg'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Select } from './Select'
 import { Cascade, type CGroup, type COpt } from './Cascade'
@@ -11,6 +12,7 @@ import { manyEndsOf, manyEntity } from '../model/variables'
 import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
+import { checkCondition, type Feasibility } from '../model/smtIssues'
 import { simplify, elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
@@ -93,6 +95,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
       {mode === 'text'
         ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} /></>
         : <Group env={env} x={root} path={[]} head={head} top />}
+      {e && <FeasibilityCheck e={e} ctx={ctx} />}
     </div>
   )
 }
@@ -674,6 +677,26 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
         {e && <button type="button" className="x" title="Remove" onClick={() => onChange(null)}><Icon name="x" size={12} /></button>}
       </div>
       {diags.map((d, k) => <div key={k} className="cond-err">{d.msg}</div>)}
+    </div>
+  )
+}
+
+/** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
+function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
+  const labels = useLabels()
+  const key = JSON.stringify(e)
+  const [res, setRes] = useState<{ key: string; r: Feasibility | 'busy' } | null>(null)
+  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }) }
+  const r = res?.key === key ? res.r : null
+  return (
+    <div className="feasible">
+      <button type="button" onClick={run} disabled={r === 'busy'} title="Ask the solver whether this condition can hold at all, given the domain laws">{r === 'busy' ? 'Checking…' : 'Is this possible?'}</button>
+      {r && r !== 'busy' && r.status === 'sat' && (
+        <div className="feasible-ok"><b>Possible.</b> Example with {r.instances} instance{r.instances > 1 ? 's' : ''} of each repeated entity:
+          <div className="feasible-dia">{r.diagram.boxes.length ? <DomainSvg layout={r.diagram} /> : <ul>{r.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div></div>
+      )}
+      {r && r !== 'busy' && r.status === 'never' && <div className="feasible-no"><b>Can never hold:</b> {renderText(labels, r.why)}</div>}
+      {r && r !== 'busy' && r.status === 'unknown' && <div className="muted">Not decided: {r.reason}</div>}
     </div>
   )
 }
