@@ -2,7 +2,7 @@ import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
 import type { ItemOf } from './types'
 import { satisfiable, type SmtResult } from './smtSolve'
-import type { SmtPart } from './smt'
+import { lawsOf, type SmtPart } from './smt'
 import { and, eq, is, laneFor, mapChildren, ownerEnds, quant, val, variable, type Expr } from './lang'
 import { assignment } from './operations'
 import { children } from './lang'
@@ -64,26 +64,45 @@ function wp(o: ItemOf<'operation'>, h: Expr): Expr | null {
 
 const conjuncts = (e: Expr): Expr[] => (e.k === 'and' ? e.of.flatMap(conjuncts) : [e])
 
-/** A smallest set of conjuncts (of the unsatisfiable `parts`) that still cannot hold together: delete one at a time while it stays unsat (at most 12 conjuncts examined). */
-async function conflict(p: Project, parts: SmtPart[], opts: { instances?: number }): Promise<Expr[]> {
-  let cs = parts.flatMap((x) => conjuncts(x.expr).map((expr) => ({ ...x, expr })))
+type Core = { expr: Expr; law?: Id<'assumption'> }
+/** A smallest set of conjuncts (of the unsatisfiable `parts`, together with the domain laws) that still cannot hold together: delete one at a time while it stays unsat (at most 12 conjuncts examined). */
+async function conflict(p: Project, parts: SmtPart[], opts: { instances?: number; laws?: boolean }): Promise<Core[]> {
+  let cs: (SmtPart & { law?: Id<'assumption'> })[] = parts.flatMap((x) => conjuncts(x.expr).map((expr) => ({ ...x, expr })))
+  if (opts.laws !== false) cs = [...cs, ...lawsOf(p).map((l) => ({ expr: l.expr, ctx: { p }, law: l.id }))]
   if (cs.length > 12) return []
+  const o = { ...opts, laws: false }
   for (let i = 0; i < cs.length;) {
     const rest = cs.filter((_, j) => j !== i)
-    if (rest.length && (await satisfiable(p, rest, opts)).status === 'unsat') cs = rest; else i++
+    if (rest.length && (await satisfiable(p, rest, o)).status === 'unsat') cs = rest; else i++
   }
-  return cs.map((c) => c.expr)
+  return cs.map((c) => ({ expr: c.expr, law: c.law }))
 }
 /** Why: "A and B cannot hold together" / "A contradicts the domain rules". Empty when nothing smaller than the whole condition was found. */
-const because = (p: Project, L: Record<string, string>, core: Expr[]): string => {
+const because = (p: Project, L: Record<string, string>, core: Core[]): string => {
   const t = (e: Expr) => replaceMentions(say(p, e), (id) => L[id] ?? DELETED)
+  const d = (c: Core) => (c.law ? `${L[c.law]} (${t(c.expr)})` : `“${t(c.expr)}”`)
   if (core.length === 0) return ''
-  return core.length === 1 ? `“${t(core[0])}” can never hold (it contradicts itself or the domain rules)` : `“${core.map(t).join('” and “')}” cannot hold together`
+  return core.length === 1 ? `${d(core[0])} can never hold (it contradicts itself or the domain rules)` : `${core.map(d).join(' and ')} cannot hold together`
 }
 
-export async function smtIssues(p: Project, opts: { instances?: number } = {}): Promise<Issue[]> {
+export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
   const L = computeLabels(p), out: Issue[] = []
   const ctx = { p }
+  // the domain laws must be consistent (with each other, the domain rules and the initial condition); if not, the other findings ignore them
+  const laws = lawsOf(p), inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
+  if (opts.laws !== false && laws.length) {
+    const lp: SmtPart[] = laws.map((l) => ({ expr: l.expr, ctx }))
+    if ((await satisfiable(p, lp, { ...opts, laws: false })).status === 'unsat') {
+      const why = because(p, L, await conflict(p, [], { ...opts, laws: true }))
+      out.push({ severity: 'warning', item: laws[0].id, rule: 'law-inconsistent', message: `${L[laws[0].id]}: the domain laws contradict each other or the domain rules${why ? `: ${why}` : ''}`, related: laws.slice(1).map((l) => l.id) })
+      opts = { ...opts, laws: false }
+    }
+  }
+  const initParts: SmtPart[] = inits.map((a) => ({ expr: a.when!, ctx }))
+  if (inits.length && (await satisfiable(p, initParts, opts)).status === 'unsat') {
+    const why = because(p, L, await conflict(p, initParts, opts))
+    out.push({ severity: 'warning', item: inits[0].id, rule: 'law-inconsistent', message: `${L[inits[0].id]}: the initial condition cannot hold${why ? `: ${why}` : ' (it contradicts itself or the domain laws)'}` })
+  }
   const never = async (when: NonNullable<ReturnType<typeof itemsOfKind<'uca'>>[number]['when']>) => (await satisfiable(p, [{ expr: when, ctx }], opts)).status === 'unsat'
   for (const h of itemsOfKind(p, 'hazard'))
     if (h.when && await never(h.when)) {
@@ -101,6 +120,49 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     if (o?.pre && (await satisfiable(p, both, opts)).status === 'unsat') {
       const why = because(p, L, await conflict(p, both, opts))
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there${why ? `: ${why}` : ''}`, related: [o.id] })
+    }
+  }
+  // every operation must preserve the domain laws (from a state where all laws hold)
+  if (opts.laws !== false && laws.length)
+    for (const o of itemsOfKind(p, 'operation')) {
+      if (!o.post.length) continue
+      const oc = opCtx(p, o)
+      for (const l of laws) {
+        const r = await satisfiable(p, [...laws.map((x) => ({ expr: x.expr, ctx })), ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e: l.expr }, ctx, after: true }], { ...opts, laws: false, frame: o })
+        if (r.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'law-preserved', message: `${L[o.id]}: ${o.title || 'the operation'} can break the domain law ${L[l.id]} (it can be done in a state where the laws hold and leaves one where ${L[l.id]} fails)`, related: [l.id] })
+      }
+    }
+  // from the initial state: hazardous at the start, or reachable by a short sequence of operations (bounded search, pruned at infeasible prefixes)
+  if (inits.length) {
+    const pending = itemsOfKind(p, 'hazard').filter((h) => h.when)
+    for (const h of [...pending]) {
+      const r = await satisfiable(p, [...initParts, { expr: h.when!, ctx }], opts)
+      if (r.status === 'sat') { out.push({ severity: 'warning', item: h.id, rule: 'hazard-initial', message: `${L[h.id]}: the system can start in this hazard state (the initial condition does not exclude it)` }); pending.splice(pending.indexOf(h), 1) }
+    }
+    const ops = itemsOfKind(p, 'operation').filter((o) => o.post.length)
+    const K = 3, budget = { n: 150 }
+    const seqParts = (seq: typeof ops): { parts: SmtPart[]; frames: { op: (typeof ops)[number]; step: number }[] } => ({
+      parts: [...initParts, ...seq.flatMap((o, i) => { const oc = opCtx(p, o); return [...(o.pre ? [{ expr: o.pre, ctx: oc, step: i }] : []), ...o.post.map((expr) => ({ expr, ctx: oc, step: i }))] })],
+      frames: seq.map((op, step) => ({ op, step })),
+    })
+    let level: (typeof ops)[] = [[]]
+    for (let k = 1; k <= K && pending.length && level.length && ops.length; k++) {
+      const next: (typeof ops)[] = []
+      for (const prefix of level) for (const o of ops) {
+        const seq = [...prefix, o]
+        if (budget.n-- <= 0) break
+        const { parts, frames } = seqParts(seq)
+        if ((await satisfiable(p, parts, { ...opts, frames, timeoutMs: 2000 })).status !== 'sat') continue
+        next.push(seq)
+        for (const h of [...pending]) {
+          if (budget.n-- <= 0) break
+          const r = await satisfiable(p, [...parts, { expr: h.when!, ctx, step: k }], { ...opts, frames, timeoutMs: 2000 })
+          if (r.status !== 'sat') continue
+          pending.splice(pending.indexOf(h), 1)
+          out.push({ severity: 'info', item: h.id, rule: 'hazard-path', message: `${L[h.id]}: reachable from the initial state by ${seq.map((x) => L[x.id] + ' ' + (x.title || 'operation')).join(' → ')}`, related: seq.map((x) => x.id) })
+        }
+      }
+      level = next
     }
   }
   // a sub-hazard is a case of its parent: its condition must imply the parent's

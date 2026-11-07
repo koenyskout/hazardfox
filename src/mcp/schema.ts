@@ -4,7 +4,7 @@ import { listRefs, mention, optionalRefs, replaceMentions, requiredRefs, singleR
 import { parentKinds } from '../model/tree'
 import { checkError, parseExpr, printExpr, type Expr } from '../model/lang'
 import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/variables'
-import { type Lane, CAUSES, CONDITION_OPS, DURATIONS, OP_SOURCES, ENTITY_RELATIONS, GUIDE_WORDS, KINDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/types'
+import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, OP_SOURCES, ENTITY_RELATIONS, GUIDE_WORDS, KINDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/types'
 
 type Rec = Record<string, unknown>
 
@@ -28,6 +28,7 @@ const TARGETS: Partial<Record<Kind, Record<string, Kind[] | null>>> = {
 
 const ENUMS: Partial<Record<Kind, Record<string, readonly string[]>>> = {
   requirement: { type: REQUIREMENT_TYPES },
+  assumption: { role: ASSUMPTION_ROLES },
   entity: { relation: ENTITY_RELATIONS },
   node: { role: NODE_ROLES },
   ca: { duration: DURATIONS },

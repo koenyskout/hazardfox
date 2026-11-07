@@ -3,6 +3,7 @@ import { variableName } from './labels'
 import { compareSymbols, laneParts } from './variables'
 import { assignment, choice, quantAssign } from './operations'
 import { laneFor, secs, tyOfSpec, typeOf, type Ctx, type Expr, type Ty } from './lang'
+import { itemsOfKind } from './tree'
 import { computedOf, otherwiseOf, rulesOf } from './types'
 import type { Id, ItemOf, Project, Variable } from './types'
 
@@ -19,6 +20,8 @@ export class Unsupported extends Error {}
 
 type Bind = Record<string, string>
 export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
+/** The formal domain laws: assumptions of role `invariant` with a condition. They hold in every state. */
+export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
 export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
@@ -32,7 +35,7 @@ const real = (n: number): string => {
 const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
 
 /** Lower the conjunction of `parts` (all must hold) with the domain axioms of what they use. */
-export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[] } = {}): Lowered {
+export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[]; /** add the domain laws (default true) */ laws?: boolean } = {}): Lowered {
   const N = Math.max(1, opts.instances ?? 2)
   const decls = new Map<string, string>(), lanes = new Map<string, SmtLane>()
   let cur = 0
@@ -199,6 +202,16 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
   }
   cur = 0
+
+  // domain laws hold in every state used; a law that cannot be lowered is skipped
+  if (opts.laws !== false) {
+    const last = Math.max(lanesOfVar.length - 1, 0, ...(opts.frames ?? (opts.frame ? [{ step: 0 }] : [])).map((f) => f.step + 1))
+    for (const law of lawsOf(p)) for (let st = 0; st <= last; st++) {
+      cur = st
+      try { asserts.push(low({ p }, {}, law.expr, { t: 'bool' })) } catch (e) { if (!(e instanceof Unsupported)) throw e }
+    }
+    cur = 0
+  }
 
   // frame of an operation: variables its rows do not assign stay unchanged
   const frames = opts.frames ?? (opts.frame ? [{ op: opts.frame, step: 0 }] : [])

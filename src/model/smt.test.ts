@@ -73,7 +73,7 @@ describe('SMT on the examples', () => {
     const tally = Object.fromEntries(['sat', 'unsat', 'unknown'].map((k) => [k, st.filter((x) => x.status === k).length]))
     console.log(id, conds.length, tally, st.flatMap((x) => (x.status === 'unknown' ? [x.reason] : [])).slice(0, 3))
     expect(tally.unsat).toBe(0)
-    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule!))).toEqual([])
+    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine', 'hazard-path', 'hazard-initial', 'law-preserved', 'law-inconsistent'].includes(i.rule!))).toEqual([])
   }, 60000)
   it('flags a UCA context made contradictory', async () => {
     const p = loadExample('pub-train-door')
@@ -204,3 +204,52 @@ it('e-shop example: the solver finds gaps, and no UCA contexts overlap', async (
   expect(f.some((i) => i.rule === 'uca-gap')).toBe(true)
   expect(f.filter((i) => i.severity === 'warning')).toEqual([])
 }, 120000)
+
+describe('domain laws and initial condition', () => {
+  async function pump() {
+    const { primed } = await import('./lang')
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump' })
+    const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
+    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+    const law = b.add('assumption', { title: 'No flow without power', role: 'invariant', when: or(le(variable(flow), num(0)), is(on, 'true')) })
+    return { b, on, flow, law, primed }
+  }
+  it('a condition that contradicts a law can never hold, and the message cites the law', async () => {
+    const { b, on, flow } = await pump()
+    b.add('hazard', { title: 'Flow while off', when: and(gt(variable(flow), num(5)), is(on, 'false')) })
+    const f = (await smtIssues(b.project)).filter((i) => i.rule === 'cond-unsat')
+    expect(f).toHaveLength(1)
+    expect(f[0].message).toMatch(/A-1/)
+    expect((await smtIssues(b.project, { laws: false })).filter((i) => i.rule === 'cond-unsat')).toHaveLength(0)
+  })
+  it('flags laws that contradict each other', async () => {
+    const { b, on } = await pump()
+    b.add('assumption', { title: 'Always off', role: 'invariant', when: is(on, 'false') })
+    b.add('assumption', { title: 'Always on', role: 'invariant', when: is(on, 'true') })
+    expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-inconsistent').length).toBeGreaterThan(0)
+  })
+  it('flags an operation that breaks a law', async () => {
+    const { b, on, primed } = await pump()
+    b.add('operation', { title: 'Stop', post: [eq(primed(on), val('false'))] })
+    expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-preserved')).toHaveLength(1)
+  })
+  it('finds a hazard path from the initial condition, shortest first', async () => {
+    const { b, on, flow, primed } = await pump()
+    b.add('assumption', { title: 'Starts idle', role: 'initial', when: and(is(on, 'false'), eq(variable(flow), num(0))) })
+    b.add('hazard', { title: 'Too much flow', when: gt(variable(flow), num(5)) })
+    const start = b.add('operation', { title: 'Start', post: [eq(primed(on), val('true'))] })
+    const fill = b.add('operation', { title: 'Fill', pre: is(on, 'true'), post: [eq(primed(flow), num(8))] })
+    const f = await smtIssues(b.project)
+    expect(f.filter((i) => i.rule === 'hazard-initial')).toHaveLength(0)
+    const path = f.filter((i) => i.rule === 'hazard-path')
+    expect(path).toHaveLength(1)
+    expect(path[0].related).toEqual([start, fill])
+  }, 60000)
+  it('flags a hazard that holds initially', async () => {
+    const { b, flow } = await pump()
+    b.add('assumption', { title: 'Starts full', role: 'initial', when: eq(variable(flow), num(9)) })
+    b.add('hazard', { title: 'Too much flow', when: gt(variable(flow), num(5)) })
+    expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-initial')).toHaveLength(1)
+  })
+})

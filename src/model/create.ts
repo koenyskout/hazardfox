@@ -33,7 +33,7 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
   hazard: () => ({ lossLinks: [], lossExclude: [], variables: [], when: null, security: false }),
   constraint: () => ({ hazards: [] }),
   requirement: () => ({ sources: [], type: 'requirement' }),
-  assumption: () => ({ about: [] }),
+  assumption: () => ({ about: [], role: 'note', when: null }),
   entity: () => ({ nudge: null, relation: 'specialisation', many: false }),
   operation: () => ({ source: 'controller', params: [], pre: null, post: [], duration: '', interrupt: [] }),
   relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', nudge: null }),

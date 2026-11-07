@@ -43,7 +43,7 @@ function modelValue(raw: string): string {
 }
 
 /** Whether the conjunction of `parts` can hold in some state (with `instances` instances per many-entity). `unsat` is a proof: no state satisfies it. */
-export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number; frame?: ItemOf<'operation'> } = {}): Promise<SmtResult> {
+export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number; frame?: ItemOf<'operation'>; frames?: { op: ItemOf<'operation'>; step: number }[]; laws?: boolean } = {}): Promise<SmtResult> {
   let low: Lowered
   try { low = lower(p, parts, opts) } catch (e) { if (e instanceof Unsupported) return { status: 'unknown', reason: e.message }; throw e }
   let ctx: Awaited<ReturnType<typeof z3>>

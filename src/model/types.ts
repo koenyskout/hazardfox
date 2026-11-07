@@ -111,9 +111,15 @@ export interface Requirement extends Base<'requirement', Id<'requirement'>> {
   sources: Id<'constraint' | 'scenario' | 'uca' | 'hazard' | 'assumption'>[]
   type: RequirementType
 }
+/** What an assumption is: a plain `note`, a formal domain `invariant` (a law that holds in every state) or the `initial` condition (holds at the start). */
+export const ASSUMPTION_ROLES = ['note', 'invariant', 'initial'] as const
+export type AssumptionRole = (typeof ASSUMPTION_ROLES)[number]
 export interface Assumption extends Base<'assumption'> {
   kind: 'assumption'
   about: Id[]
+  role: AssumptionRole
+  /** Formal condition for an `invariant` / `initial` assumption: only domain laws (what is physically or contractually true), never goals the design should achieve. */
+  when: Expr | null
 }
 
 /** Predefined multiplicities of a relationship end (`*` = zero or more); other text from older files is kept as is. */
