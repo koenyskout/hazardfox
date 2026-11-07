@@ -5,6 +5,9 @@ import { endName } from './labels'
 import type { Id, Project, Variable } from './types'
 import { ownerEnds } from './lang'
 
+/** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. */
+const symPrefix = (title: string) => (title.trim().split(/\s+/).pop() ?? '').slice(0, 2).toLowerCase() || 'v'
+
 export type Witness = { label: string; value: string; id?: string; names?: string[] }[]
 
 /**
@@ -24,7 +27,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const v = p.items[w.id ?? ''] as Variable | undefined
     if (!v || v.kind !== 'variable' || (only && !only.has(v.id)) || w.label.includes('′') || w.value === '') continue
     const ends = ownerEnds(p, v), names = w.names ?? []
-    const value = w.value.replace(/^#/, '') + (v.type === 'range' && v.unit ? ` ${v.unit}` : '')
+    const raw = w.value.replace(/^#/, '')
+    const value = v.type === 'symbolic' && /^\d+$/.test(raw) ? `${symPrefix(v.title)}${+raw + 1}` : raw + (v.type === 'range' && v.unit ? ` ${v.unit}` : '')
     const owner = p.items[v.parent ?? '']
     if (owner?.kind === 'relationship') {
       const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
