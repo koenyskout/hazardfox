@@ -80,6 +80,26 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there${why ? `: ${why}` : ''}`, related: [o.id] })
     }
   }
+  // pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant)
+  for (const c of itemsOfKind(p, 'ca')) {
+    const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
+    const o = operationOfCa(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
+    for (const a of us) for (const b of us) {
+      if (a.id >= b.id) continue
+      if ((a.guide === 'provided' && b.guide === 'not-provided') || (a.guide === 'not-provided' && b.guide === 'provided')) {
+        const r = await satisfiable(p, [part(a), part(b), ...(o?.pre ? [{ expr: o.pre, ctx: opCtx(p, o) }] : [])], opts)
+        if (r.status === 'sat') out.push({ severity: 'info', item: a.id, rule: 'uca-dilemma', message: `${L[a.id]}: overlaps ${L[b.id]}, so in some context providing and not providing ${L[c.id]} are both unsafe`, related: [b.id] })
+      } else if (a.guide === b.guide) {
+        // the narrower one (its context implies the other's, hazards included) is redundant
+        const within = async (x: typeof a, y: typeof a) => x.hazards.every((h) => y.hazards.includes(h)) && (await satisfiable(p, [part(x), { expr: { k: 'not', e: y.when! }, ctx }], opts)).status === 'unsat'
+        const ab = await within(a, b), ba = await within(b, a)
+        if (ab || ba) {
+          const [x, y] = ab && ba ? [b, a] : ab ? [a, b] : [b, a]
+          out.push({ severity: 'info', item: x.id, rule: 'uca-redundant', message: `${L[x.id]}: its context is included in that of ${L[y.id]}${ab && ba ? ' (equivalent)' : ''}, which already names its hazards`, related: [y.id] })
+        }
+      }
+    }
+  }
   // an operation that can take the system from a state that is not hazardous into one that is (not necessarily a reachable state: a hint).
   // If a control action realizes it, the state should be covered by a provided UCA of that action: otherwise it is a gap, with a draft UCA.
   for (const o of itemsOfKind(p, 'operation')) {

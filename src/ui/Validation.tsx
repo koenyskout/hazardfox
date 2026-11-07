@@ -102,7 +102,7 @@ export function Validation({ details }: { details?: boolean }) {
     for (const i of rules) {
       if (!i.item || !p.items[i.item] || !i.rule) continue
       const r = RULES[i.rule]
-      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
+      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
     }
     for (const a of ai)
       for (const c of a.review.checks) {

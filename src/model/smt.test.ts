@@ -73,7 +73,7 @@ describe('SMT on the examples', () => {
     const tally = Object.fromEntries(['sat', 'unsat', 'unknown'].map((k) => [k, st.filter((x) => x.status === k).length]))
     console.log(id, conds.length, tally, st.flatMap((x) => (x.status === 'unknown' ? [x.reason] : [])).slice(0, 3))
     expect(tally.unsat).toBe(0)
-    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap'].includes(i.rule!))).toEqual([])
+    expect((await smtIssues(p)).filter((i) => !['op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant'].includes(i.rule!))).toEqual([])
   }, 60000)
   it('flags a UCA context made contradictory', async () => {
     const p = loadExample('pub-train-door')
@@ -99,4 +99,36 @@ it('names the conflicting conjuncts of a condition that can never hold', async (
   const f = await smtIssues(loadExample('smt-flawed'))
   const m = f.filter((i) => i.rule === 'cond-unsat').map((i) => i.message)
   expect(m.some((x) => /cannot hold together|can never hold \(|“/.test(x))).toBe(true)
+})
+
+describe('UCA pair checks', () => {
+  function pairs() {
+    const b = projectBuilder()
+    const e = b.add('entity', { title: 'Pump' })
+    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+    const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
+    const n = b.add('node', { title: 'Nurse', role: 'controller' }), pr = b.add('node', { title: 'Patient', role: 'process' })
+    const ca = b.add('ca', { from: n, to: pr, title: 'Stop' })
+    return { b, ca, flow, on }
+  }
+  it('flags a dilemma when provided and not-provided contexts overlap', async () => {
+    const { b, ca, flow, on } = pairs()
+    b.add('uca', { ca, guide: 'provided', when: gt(variable(flow), num(5)) })
+    b.add('uca', { ca, guide: 'not-provided', when: is(on, 'true') })
+    expect((await smtIssues(b.project)).filter((i) => i.rule === 'uca-dilemma')).toHaveLength(1)
+  })
+  it('no dilemma when the contexts are disjoint', async () => {
+    const { b, ca, flow } = pairs()
+    b.add('uca', { ca, guide: 'provided', when: gt(variable(flow), num(5)) })
+    b.add('uca', { ca, guide: 'not-provided', when: lt(variable(flow), num(3)) })
+    expect((await smtIssues(b.project)).filter((i) => i.rule === 'uca-dilemma')).toHaveLength(0)
+  })
+  it('flags a context included in another of the same guide word', async () => {
+    const { b, ca, flow } = pairs()
+    const wide = b.add('uca', { ca, guide: 'provided', when: gt(variable(flow), num(2)) })
+    const narrow = b.add('uca', { ca, guide: 'provided', when: gt(variable(flow), num(5)) })
+    const f = (await smtIssues(b.project)).filter((i) => i.rule === 'uca-redundant')
+    expect(f.map((i) => i.item)).toEqual([narrow])
+    expect(f[0].related).toEqual([wide])
+  })
 })
