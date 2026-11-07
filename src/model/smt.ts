@@ -18,7 +18,7 @@ import type { Id, ItemOf, Project, Variable } from './types'
 export class Unsupported extends Error {}
 
 type Bind = Record<string, string>
-export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation */ after?: boolean; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
+export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
 export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
@@ -32,11 +32,12 @@ const real = (n: number): string => {
 const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
 
 /** Lower the conjunction of `parts` (all must hold) with the domain axioms of what they use. */
-export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'> } = {}): Lowered {
+export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[] } = {}): Lowered {
   const N = Math.max(1, opts.instances ?? 2)
   const decls = new Map<string, string>(), lanes = new Map<string, SmtLane>()
-  let base = false
-  const lanesOfVar = [new Map<Id, string[]>(), new Map<Id, string[]>()]
+  let cur = 0
+  const lanesOfVar: Map<Id, string[]>[] = []
+  const stepLanes = (n: number) => (lanesOfVar[n] ??= new Map<Id, string[]>())
   const syms = new Map<string, Map<string, { ordered: boolean }>>()
 
   const declare = (smt: string, sort: string, lane: SmtLane) => {
@@ -44,11 +45,11 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     return smt
   }
   const bounds: string[] = []
-  const varLane = (v: Variable, key: string, after = base): string => {
-    const smt = q((after ? 'w:' : 'v:') + key)
+  const varLane = (v: Variable, key: string, step = cur): string => {
+    const smt = q((step === 0 ? 'v:' : step === 1 ? 'w:' : `s${step}:`) + key)
     if (decls.has(smt)) return smt
     const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
-    const label = `${variableName(p, v) || 'variable'}${after ? '′' : ''}${names.length ? '@' + names.join('|') : ''}`
+    const label = `${variableName(p, v) || 'variable'}${step === 0 ? '' : step === 1 ? '′' : '′' + step}${names.length ? '@' + names.join('|') : ''}`
     const base = { id: v.id as Id, names, label }
     if (v.type === 'boolean') declare(smt, 'Bool', { ...base, smt, decode: (r) => r })
     else if (v.type === 'range') {
@@ -60,7 +61,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       declare(smt, 'Int', { ...base, smt, decode: (r) => v.states[Number(r)] ?? r })
       bounds.push(`(and (>= ${smt} 0) (< ${smt} ${Math.max(1, v.states.length)}))`)
     }
-    const lv = lanesOfVar[after ? 1 : 0]
+    const lv = stepLanes(step)
     lv.set(v.id, [...(lv.get(v.id) ?? []), key])
     return smt
   }
@@ -99,7 +100,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
         const v = p.items[e.id]
         if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
         const key = laneFor(e.id, e.at, bind)
-        return scaled(v, varLane(v, key, e.next ? true : base))
+        return scaled(v, varLane(v, key, e.next ? cur + 1 : cur))
       }
       case 'param': {
         const t = ctx.params?.[e.name]
@@ -184,33 +185,38 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   for (const part of parts) {
     // bound outside: instance names stand for themselves
     const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.scope ?? {}).map((n) => [n, n])), ...part.bind }
-    base = !!part.after
+    cur = part.step ?? (part.after ? 1 : 0)
     asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
   }
-  base = false
+  cur = 0
 
   // frame of an operation: variables its rows do not assign stay unchanged
-  const op = opts.frame, framed = new Set<string>()
-  const assigned = new Set<string>()
-  if (op?.post.length) {
-    const identity = Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name]))
-    const walkRow = (row: Expr) => {
-      const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
-      if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }
-      else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity))
+  const frames = opts.frames ?? (opts.frame ? [{ op: opts.frame, step: 0 }] : [])
+  const assignedBy = frames.map(({ op }) => {
+    const assigned = new Set<string>()
+    if (op.post.length) {
+      const identity = Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name]))
+      for (const row of op.post) {
+        const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
+        if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }
+        else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity))
+      }
     }
-    op.post.forEach(walkRow)
-  }
+    return assigned
+  })
+  const framed = new Set<string>()
   const frame = () => {
-    if (!op?.post.length) return
-    for (const lv of lanesOfVar) for (const keys of lv.values()) for (const key of keys) {
-      if (framed.has(key)) continue
-      framed.add(key)
-      const { id } = laneParts(key as never), v = p.items[id]
-      if (v?.kind !== 'variable') continue
-      const b = varLane(v, key, false), a = varLane(v, key, true)
-      if (!assigned.has(key) && !assigned.has(id)) asserts.push(`(= ${b} ${a})`)
-    }
+    frames.forEach(({ op, step }, i) => {
+      if (!op.post.length) return
+      for (const st of [step, step + 1]) for (const keys of [...stepLanes(st).values()]) for (const key of [...keys]) {
+        if (framed.has(step + ':' + key)) continue
+        framed.add(step + ':' + key)
+        const { id } = laneParts(key as never), v = p.items[id]
+        if (v?.kind !== 'variable') continue
+        const b = varLane(v, key, step), a = varLane(v, key, step + 1)
+        if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) asserts.push(`(= ${b} ${a})`)
+      }
+    })
   }
 
   // domain axioms for the variables used (plain lanes only, in each state), until nothing new is pulled in
@@ -218,14 +224,14 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   for (let again = true; again;) {
     again = false
     frame()
-    for (const after of [false, true]) for (const [id, keys] of [...lanesOfVar[after ? 1 : 0]]) {
+    for (let st = 0; st < lanesOfVar.length; st++) for (const [id, keys] of [...stepLanes(st)]) {
       const v = p.items[id]
-      if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id + after)) continue
-      done.add(id + after); again = true
-      base = after
+      if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id + st)) continue
+      done.add(id + st); again = true
+      cur = st
       const rules = rulesOf(v), comp = computedOf(v)
       if (!rules.length && !comp) continue
-      const own = scaled(v, varLane(v, id)), ctx: Ctx = { p }
+      const own = scaled(v, varLane(v, id, st)), ctx: Ctx = { p }
       if (comp) asserts.push(`(= ${own} ${low(ctx, {}, comp, tyOfSpec(v))})`)
       else {
         const whens = rules.map((r) => low(ctx, {}, r.when, { t: 'bool' }))
@@ -238,7 +244,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
         if (ow) asserts.push(`(=> ${all(none(rules.length))} (= ${own} ${val(ow)}))`)
       }
     }
-    base = false
+    cur = 0
   }
 
   for (const [type, m] of syms) {
