@@ -1,7 +1,7 @@
-import { DOM, type DomainBox, type DomainEdge, type DomainLayout } from './domainLayout'
+import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
+import { DOM, elk, type DomainBox, type DomainEdge, type DomainLayout } from './domainLayout'
 import { isPredicate } from './formal'
 import { endName } from './labels'
-import type { Pt } from './structure'
 import type { Id, Project, Variable } from './types'
 import { ownerEnds } from './lang'
 
@@ -12,7 +12,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
  * Only the variables in `only` are shown (when given).
  */
-export function instanceLayout(p: Project, witness: Witness, only?: Set<string>): DomainLayout {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>): Promise<DomainLayout> {
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string }[] = []
   const obj = (entity: Id, name: string) => {
@@ -32,42 +32,23 @@ export function instanceLayout(p: Project, witness: Witness, only?: Set<string>)
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
   }
-  // grid layout, links clipped to the box borders
   const list = [...objs.entries()]
-  const cols = Math.max(1, Math.ceil(Math.sqrt(list.length)))
   const boxes: DomainBox[] = list.map(([key, o]) => {
     const head = `${o.name} : ${p.items[o.entity]?.title ?? ''}`.trim()
     const attrs = o.attrs.map((a, i) => ({ id: `${key}#${i}` as Id, text: `${a.title} = ${a.value}`, detail: '', indent: 0 }))
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((a) => a.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
     return { id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
   })
-  const colW = Array.from({ length: cols }, (_, c) => Math.max(0, ...boxes.filter((_, i) => i % cols === c).map((b) => b.w)))
-  const rows = Math.ceil(boxes.length / cols), rowH = Array.from({ length: rows }, (_, r) => Math.max(0, ...boxes.filter((_, i) => Math.floor(i / cols) === r).map((b) => b.h)))
-  const gap = 90, margin = 20
-  const xs = colW.map((_, c) => margin + colW.slice(0, c).reduce((s, w) => s + w + gap, 0)), ys = rowH.map((_, r) => margin + rowH.slice(0, r).reduce((s, h) => s + h + gap * 0.7, 0))
-  boxes.forEach((b, i) => { const c = i % cols, r = Math.floor(i / cols); b.x = xs[c] + (colW[c] - b.w) / 2; b.y = ys[r] + (rowH[r] - b.h) / 2 })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
-  const edge = (a: DomainBox, b: DomainBox, shift: number): Pt[] => {
-    const ca = { x: a.x + a.w / 2, y: a.y + a.h / 2 }, cb = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
-    if (a === b) return [{ x: a.x + a.w, y: a.y + 14 }, { x: a.x + a.w + 30, y: a.y + 14 }, { x: a.x + a.w + 30, y: a.y + 40 }, { x: a.x + a.w, y: a.y + 40 }]
-    const clip = (box: DomainBox, from: Pt, to: Pt): Pt => {
-      const dx = to.x - from.x, dy = to.y - from.y
-      const t = Math.min(dx ? (box.w / 2) / Math.abs(dx) : Infinity, dy ? (box.h / 2) / Math.abs(dy) : Infinity)
-      return { x: from.x + dx * t, y: from.y + dy * t }
-    }
-    const nx = -(cb.y - ca.y), ny = cb.x - ca.x, n = Math.hypot(nx, ny) || 1
-    const off = { x: (nx / n) * shift, y: (ny / n) * shift }
-    const sa = { x: ca.x + off.x, y: ca.y + off.y }, sb = { x: cb.x + off.x, y: cb.y + off.y }
-    return [clip(a, sa, sb), clip(b, sb, sa)]
-  }
-  const seen = new Map<string, number>()
-  const edges: DomainEdge[] = links.flatMap((l, i) => {
-    const a = by.get(l.a), b = by.get(l.b)
-    if (!a || !b) return []
-    const pair = [l.a, l.b].sort().join('|'), k = seen.get(pair) ?? 0
-    seen.set(pair, k + 1)
-    return [{ id: `${l.rel}#${i}` as Id, a: a.id, b: b.id, kind: 'rel', pts: edge(a, b, k * 16), label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: a === b } satisfies DomainEdge]
+  const kept = links.flatMap((l, i) => (by.has(l.a) && by.has(l.b) ? [{ ...l, id: `${l.rel}#${i}` }] : []))
+  const res = await (await elk()).layout(<ElkNode>{
+    id: 'root',
+    children: boxes.map((b) => ({ id: b.id, width: b.w, height: b.h })),
+    edges: kept.map((l) => ({ id: l.id, sources: [l.a], targets: [l.b] })),
+    layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'RIGHT', 'elk.edgeRouting': 'ORTHOGONAL', 'elk.spacing.nodeNode': '30', 'elk.layered.spacing.nodeNodeBetweenLayers': '80', 'elk.spacing.edgeNode': '16', 'elk.separateConnectedComponents': 'true', 'elk.padding': '[top=20,left=20,bottom=20,right=20]' },
   })
-  const width = Math.max(200, ...boxes.map((b) => b.x + b.w + margin + (edges.some((e) => e.self) ? 40 : 0))), height = Math.max(80, ...boxes.map((b) => b.y + b.h + margin))
-  return { boxes, edges, width, height }
+  for (const c of res.children ?? []) Object.assign(by.get(c.id)!, { x: c.x ?? 0, y: c.y ?? 0 })
+  const routes = new Map((res.edges ?? []).map((e) => { const s = (e as ElkExtendedEdge).sections?.[0]; return [e.id, s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : []] }))
+  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
+  return { boxes, edges, width: (res.width ?? 200) + 20, height: res.height ?? 80 }
 }

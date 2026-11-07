@@ -277,7 +277,7 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
     if (r.status === 'sat') {
       const used = new Set<string>(varsOf(e, p))
       const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('′') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
-      return { status: 'sat', instances: n, example, diagram: instanceLayout(p, r.witness, used) }
+      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used) }
     }
   }
   const why = because(p, computeLabels(p), await conflict(p, [part], { instances: 3 }))

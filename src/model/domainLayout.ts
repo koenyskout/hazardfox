@@ -14,7 +14,7 @@ export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: 
 export const DOM = { charW: 7, row: 18, head: 28, pad: 10 }
 /** ELK is ~1.6 MB: loaded on the first layout. */
 let elkP: Promise<InstanceType<typeof import('elkjs/lib/elk.bundled.js').default>> | null = null
-const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
+export const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
 
 /** Class-diagram style layout of the domain model: entities with attributes (world variables) and operations, relationships and part / specialisation links. */
 export async function layoutDomain(p: Project, labels: Labels): Promise<DomainLayout> {
