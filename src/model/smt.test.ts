@@ -144,3 +144,20 @@ it('hazard-refine: a sub-hazard whose condition escapes its parent is flagged', 
   expect(f.map((i) => i.item)).toEqual([bad])
   expect(f.some((i) => i.item === ok)).toBe(false)
 })
+
+it('contextStep: a trace step in which the UCA context holds', async () => {
+  const { contextStep } = await import('./smtTrace')
+  const { contextHolds, traceState } = await import('./traces')
+  const { laneAt } = await import('./variables')
+  const p0 = loadExample('crossing')
+  const s = itemsOfKind(p0, 'scenario').find((x) => x.scenarioType === 'uca' && itemsOfKind(p0, 'uca').find((u) => u.id === x.uca)?.when)
+  const u = itemsOfKind(p0, 'uca').find((x) => x.when)!
+  const sc = s ?? ({ scenarioType: 'uca', uca: u.id, cause: 'control-algorithm', trace: { lanes: [], steps: [] } } as never)
+  const r = await contextStep(p0, sc, { lanes: [], steps: [] })
+  expect(r.status).toBe('found')
+  if (r.status !== 'found') return
+  const ucaItem = p0.items[(sc as { uca: string }).uca] as typeof u
+  const lanes = Object.keys(r.step.values) as ReturnType<typeof laneAt>[]
+  const t = { lanes, steps: [r.step] }
+  expect(contextHolds(p0, ucaItem, traceState(p0, t, 0))).toBe(true)
+}, 60000)

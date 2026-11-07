@@ -6,6 +6,7 @@ import { isRef, parseRich } from '../model/richtext'
 import { applyOverrides, layoutStructure, pointAt, type Drawn, type Pt } from '../model/structure'
 import { operationOf } from '../model/operations'
 import { pathTrace, reach } from '../model/reach'
+import { contextStep } from '../model/smtTrace'
 import { clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../model/traces'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn } from '../model/formal'
 import { itemsOfKind } from '../model/tree'
@@ -94,6 +95,13 @@ export function TraceEditor({ s }: { s: Scenario }) {
   }
   const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
+  const solveContext = async () => {
+    setFound('Asking the solver…')
+    const r = await contextStep(p, s, t)
+    if (r.status !== 'found') { setFound(r.reason); return }
+    setFound('Added a step in which the context holds.')
+    save(s, { lanes: [...new Set([...t.lanes, ...(Object.keys(r.step.values) as Lane[])])], steps: [...t.steps, r.step] })
+  }
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
   const findPath = (id: Id) => {
     const h = p.items[id]
@@ -139,6 +147,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   return (
     <div className="trace">
       <div className="toolbar">
+        {s.scenarioType === 'uca' && (() => { const u = ucaOf(s) ? p.items[ucaOf(s)!] : null; return u?.kind === 'uca' && u.when })() && <button onClick={solveContext} title="Let the solver find values of the world variables for which the UCA context holds, and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
         <button onClick={addStep}><Icon name="plus" size={12} /> step</button>
         <Picker options={lanePick} onPick={(id) => id && save(s, { ...t, lanes: [...t.lanes, laneOf(id)] })}><span className="muted">+ variable lane…</span></Picker>
