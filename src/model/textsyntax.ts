@@ -7,7 +7,7 @@ type NameEntry = [string, Id]
 interface Tok { start: number; end: number; t: 'ws' | 'num' | 'str' | 'word' | 'ref' | 'op' | 'bad'; v: string; id?: Id; cls: string }
 
 const WORD = /^[\p{L}_][\p{L}\p{N}_.]*/u
-const KEYWORDS = ['and', 'or', 'not', 'some', 'all', 'no', 'count', 'in', 'between', 'true', 'false']
+const KEYWORDS = ['and', 'or', 'iff', 'not', 'some', 'all', 'no', 'count', 'in', 'between', 'true', 'false']
 const KW_CLS: Record<string, string> = { and: 'tx-and', or: 'tx-or', not: 'tx-not' }
 const KIND_CLS: Record<string, string> = { variable: 'tx-var', entity: 'tx-ent', ca: 'tx-ev', feedback: 'tx-ev', operation: 'tx-ev' }
 

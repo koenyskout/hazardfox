@@ -41,6 +41,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
   switch (e.k) {
     case 'and': { const t = e.of.map((x) => say(p, x, false)).filter(Boolean); return !top && t.length > 1 ? `(${t.join(' and ')})` : t.join(' and ') }
     case 'or': { const t = e.of.map((x) => say(p, x, false)).filter(Boolean); return !top && t.length > 1 ? `(${t.join(' or ')})` : t.join(' or ') }
+    case 'iff': { const x = say(p, e.a, false), y = say(p, e.b, false); return x && y ? `${x} exactly when ${y}` : '' }
     case 'imp': { const x = say(p, e.a, false), y = say(p, e.b, false); return x && y ? `if ${x}, then ${y}` : '' }
     case 'not': { const t = say(p, e.e, false); return t ? `not (${t})` : '' }
     case 'quant': { const t = say(p, e.body, true); const ent = (p.items[e.entity]?.title ?? '').trim() || 'instance'; return `${QUANT_LABELS[e.q]} ${ent} ${e.name}${t ? ': ' + t : ''}` }

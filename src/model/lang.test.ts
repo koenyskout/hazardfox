@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
+import { iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -80,6 +80,21 @@ describe('typed expression language', () => {
     expect(checkError(c, e)).toBeNull()
     expect(checkError(c, implies(variable(s.speed), unk))).not.toBeNull()
     expect(printExpr(e).startsWith('if ')).toBe(true)
+    expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+    expect(parseExpr(s.p, formatExpr(and(e, unk)))).toEqual(and(e, unk))
+  })
+
+  it('equivalence: three-valued, printed and parsed as "A iff B"', () => {
+    const s = setup()
+    const c: Ctx = { p: s.p }
+    const h = (e: Expr) => holds(c, e, steps([{ t: 0, v: { [s.door]: 'open' } }], 0))
+    const unk = lt(variable(s.speed), num(20))
+    expect(h(iff(is(s.door, 'open'), is(s.door, 'open')))).toBe(true)
+    expect(h(iff(is(s.door, 'open'), is(s.door, 'closed')))).toBe(false)
+    expect(h(iff(is(s.door, 'open'), unk))).toBeNull()
+    const e = iff(is(s.door, 'open'), or(is(s.door, 'closed'), unk))
+    expect(checkError(c, e)).toBeNull()
+    expect(printExpr(e)).toContain(' iff ')
     expect(parseExpr(s.p, printExpr(e))).toEqual(e)
     expect(parseExpr(s.p, formatExpr(and(e, unk)))).toEqual(and(e, unk))
   })

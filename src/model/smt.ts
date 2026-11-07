@@ -166,6 +166,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       case 'ite': return `(ite ${lo(e.c, { t: 'bool' })} ${lo(e.a, want)} ${lo(e.b, want)})`
       case 'not': return `(not ${lo(e.e)})`
       case 'imp': return `(=> ${lo(e.a)} ${lo(e.b)})`
+      case 'iff': return `(= ${lo(e.a)} ${lo(e.b)})`
       case 'and': return e.of.length === 0 ? 'true' : `(and ${e.of.map((x) => lo(x)).join(' ')})`
       case 'or': return e.of.length === 0 ? 'false' : `(or ${e.of.map((x) => lo(x)).join(' ')})`
       case 'quant': case 'count': {
