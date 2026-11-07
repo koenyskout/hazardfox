@@ -1,6 +1,7 @@
 import { useLabels, useProject } from './hooks'
 import { renderText } from '../model/labels'
 import type { Expr } from '../model/lang'
+import { mention } from '../model/refs'
 import { say } from '../model/say'
 import { QUANT_LABELS } from '../model/types'
 
@@ -29,6 +30,7 @@ export function WhenView({ e, verdict }: { e: Expr | null; verdict?: Verdict }) 
       case 'not': return x.e.k === 'and' || x.e.k === 'or' || x.e.k === 'quant' ? block(x, qs, 'not', 'not', [x.e]) : <span className="wv-b">{verdict && mark(ver(x, qs))}<span className="wv-tag wv-not">not</span> {renderText(labels, say(p, x.e))}</span>
       case 'quant': return block(x, qs, 'all', `for ${QUANT_LABELS[x.q]} ${(p.items[x.entity]?.title ?? '').trim() || 'instance'} ${x.name}`, [x.body], [...qs, x])
       case 'hole': return null
+      case 'call': return <span className="wv-b">{verdict && mark(ver(x, qs))}{renderText(labels, `${mention(x.def)} ${p.items[x.def]?.title ?? ''}(${x.args.join(', ')})`)}</span>
       default: return leaf(x, qs)
     }
   }
