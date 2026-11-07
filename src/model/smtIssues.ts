@@ -2,6 +2,7 @@ import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
 import { satisfiable } from './smtSolve'
 import { itemsOfKind } from './tree'
+import { varsOf } from './atoms'
 import type { Issue } from './validate'
 import type { Project } from './types'
 
@@ -30,7 +31,12 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
       if (!h.when) continue
       const r = await satisfiable(p, [{ expr: { k: 'not', e: h.when }, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when, ctx, after: true }], { ...opts, frame: o })
       if (r.status !== 'sat') continue
-      const w = r.witness.map((x) => `${x.label} = ${x.value}`).join(', ')
+      // what changed, and what else the hazard reads
+      const val = new Map(r.witness.map((x) => [x.label, x.value])), used = new Set<string>(varsOf(h.when))
+      const changed = r.witness.filter((x) => x.label.includes('′') && val.get(x.label.replace('′', '')) !== undefined && val.get(x.label.replace('′', '')) !== x.value)
+      const moved = new Set(changed.map((x) => x.label.replace('′', '')))
+      const kept = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !moved.has(x.label))
+      const w = [...changed.map((x) => `${x.label.replace('′', '')}: ${val.get(x.label.replace('′', ''))} → ${x.value}`), ...kept.map((x) => `${x.label} = ${x.value}`)].join(', ')
       out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id] })
     }
   }

@@ -1,4 +1,5 @@
 import { isA } from './formal'
+import { variableName } from './labels'
 import { compareSymbols, laneParts } from './variables'
 import { assignment, choice, quantAssign } from './operations'
 import { laneFor, secs, tyOfSpec, typeOf, type Ctx, type Expr, type Ty } from './lang'
@@ -47,7 +48,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     const smt = q((after ? 'w:' : 'v:') + key)
     if (decls.has(smt)) return smt
     const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
-    const label = `${v.title || 'variable'}${after ? '′' : ''}${names.length ? '@' + names.join('|') : ''}`
+    const label = `${variableName(p, v) || 'variable'}${after ? '′' : ''}${names.length ? '@' + names.join('|') : ''}`
     const base = { id: v.id as Id, names, label }
     if (v.type === 'boolean') declare(smt, 'Bool', { ...base, smt, decode: (r) => r })
     else if (v.type === 'range') {
