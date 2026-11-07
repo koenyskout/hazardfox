@@ -1,13 +1,13 @@
 import { effectiveLosses, hazardTrace, scenarioHazards } from '../model/derived'
-import { byLabel, computeLabels, DELETED, endName, renderText, variableName } from '../model/labels'
+import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, variableName } from '../model/labels'
 import { inheritedOperations, operationsOf } from '../model/operations'
 import { scenarioTarget } from '../model/refs'
 import { flatten, itemsOfKind } from '../model/tree'
 import { generateUcaText } from '../model/uca'
 import { paramSummary } from '../model/params'
 import { describeStates } from '../model/variables'
-import { attributesOf, beliefsOf, controlledBy, signalsOf, variablesIn } from '../model/formal'
-import { formatExpr, type Expr } from '../model/lang'
+import { attributesOf, beliefsOf, controlledBy, isPredicate, signalsOf, variablesIn } from '../model/formal'
+import { formatExpr, type Expr, type Reader } from '../model/lang'
 import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/types'
 
 export const SECTIONS = [
@@ -48,7 +48,8 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const keep = (it: Item) => o.statuses.includes(it.status) && (!o.tag || it.tags.includes(o.tag))
   const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
   /** A formal condition as the rule editor shows it: TLA+-style block, items by title. */
-  const F = (e: Expr | null | undefined) => (e ? formatExpr(e, (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }) : '')
+  const read: Reader = (id, at, next) => { const v = p.items[id]; const r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null; return r?.kind === 'relationship' && v && isPredicate(p, v as Variable) ? readRel(r, r.ends.map((_, i) => at[i] || '?')) + (next ? "'" : '') : null }
+  const F = (e: Expr | null | undefined) => (e ? formatExpr(e, (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read) : '')
   const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
   const common = (it: Item) => [L[it.id], it.title]
   const tail = (it: Item) => [T(it.description), it.status, it.tags.join(', '), T(it.notes)]
@@ -74,7 +75,7 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
       const of = (layer: string) => about.filter((x) => x.layer === layer).map((x) => `${L[x.id]} ${p.items[x.parent ?? '']?.title ?? ''}.${x.title}`).join('\n')
       return [name(v.id), of('signal'), of('belief'), lab(controlledBy(p, v.id).map((c) => c.id))]
     }))
-  push('domain', 'Relationships', ['ID', 'Name', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
+  push('domain', 'Relationships', ['ID', 'Name', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
   const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${vname(v)} : ${vtype(v as Variable)}`).join('\n')
   push('structure', 'Control structure elements', ['ID', 'Element', 'Role', 'Parent', 'Domain entities', 'Process model', 'Internal state', 'Description', 'Status'],

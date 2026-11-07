@@ -801,11 +801,15 @@ export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(
 }
 
 /** Text as a TLA+ style block: and / or as aligned /\\ and \\/ lists, a quantifier's body indented under it. Parses back with `parseExpr`. */
-export function formatExpr(e: Expr, name: (id: Id) => string = mention): string {
+/** Reads a relationship predicate over instance names as a sentence (`s fulfils o`); null for anything else. */
+export type Reader = (id: Id, at: string[], next: boolean) => string | null
+export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: Reader): string {
   const fmt = (x: Expr): string[] => {
+    if ((x.k === 'and' || x.k === 'or') && x.of.length === 1) return fmt(x.of[0])
     if ((x.k === 'and' || x.k === 'or') && x.of.length >= 2) {
       const b = x.k === 'and' ? '∧' : '∨'
-      return x.of.flatMap((m) => { const l = fmt(m); return [b + ' ' + l[0], ...l.slice(1).map((r) => '  ' + r)] })
+      const flat = (xs: Expr[]): Expr[] => xs.flatMap((m) => (m.k === x.k ? flat(m.of) : [m]))
+      return flat(x.of).flatMap((m) => { const l = fmt(m); return [b + ' ' + l[0], ...l.slice(1).map((r) => '  ' + r)] })
     }
     if (x.k === 'quant') {
       const head = `${x.q} ${x.name} in ${name(x.entity)}:`, body = fmt(x.body)
@@ -815,7 +819,7 @@ export function formatExpr(e: Expr, name: (id: Id) => string = mention): string 
       const l = fmt(x.e)
       return x.e.k === 'quant' ? ['not ' + l[0], ...l.slice(1)] : ['not', ...l.map((r) => '  ' + r)]
     }
-    return [printExpr(x, name, 0, true, true)]
+    return [printExpr(x, name, 0, true, true, read)]
   }
   return fmt(e).join('\n')
 }
@@ -826,8 +830,8 @@ const PREC: Record<string, number> = { quant: 0, ite: 0, or: 1, and: 2, not: 3, 
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
 const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : `"${e.v}"`)
 /** Text of an expression; `name` writes the item an id refers to (as a reference `@[id]` by default, as a label in the UI). */
-export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 0, last = true, uni = false): string {
-  const sub = (x: Expr, prec: number, l = true) => printExpr(x, name, prec, l, uni)
+export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 0, last = true, uni = false, read?: Reader): string {
+  const sub = (x: Expr, prec: number, l = true) => printExpr(x, name, prec, l, uni, read)
   let s: string
   switch (e.k) {
     case 'const': return constText(e)
@@ -846,6 +850,10 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       return `${e.fn}(${e.args.map((x) => sub(x, 0)).join(', ')})`
     case 'cmp':
       if (isUnchanged(e)) return `UNCHANGED ${sub(e.r, 5)}`
+      if (read && e.l.k === 'var' && e.r.k === 'const' && (e.op === '=' || e.op === '≠') && (e.r.v === 'true' || e.r.v === 'false')) {
+        const t = read(e.l.id, e.l.at ?? [], !!e.l.next)
+        if (t) return (e.r.v === 'true') === (e.op === '=') ? t : `not ${t}`
+      }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
     case 'ite': s = `if ${sub(e.c, 1)} then ${sub(e.a, 1)} else ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} between ${sub(e.lo, 5)} and ${sub(e.hi, 5)}`; break
