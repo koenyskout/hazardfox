@@ -66,14 +66,15 @@ describe('smoke', () => {
 
   it('builds xlsx and docx', async () => {
     const p = exampleProject()
-    const x = await buildXlsx(p, defaultOptions())
-    expect(x.size).toBeGreaterThan(3000)
     const o = defaultOptions()
-    o.sections = o.sections.filter((s) => s !== 'structure')
+    o.sections = o.sections.filter((s) => s !== 'structure' && s !== 'domain') // pictures need a real browser canvas
+    const x = await buildXlsx(p, o)
+    expect(x.size).toBeGreaterThan(3000)
     const d = await buildDocx(p, o)
     expect(d.size).toBeGreaterThan(3000)
-    const h = await buildHtml(p, o)
+    const h = await buildHtml(p, defaultOptions())
     expect(h).toContain('class="ref"')
+    expect(h).toContain('dom-tri')
     expect(h).not.toContain('@@USED')
   })
 })

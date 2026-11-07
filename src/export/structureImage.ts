@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
+import { layoutDomain, nudgeDomain } from '../model/domainLayout'
+import { computeLabels, displayLabels } from '../model/labels'
 import { applyOverrides, layoutStructure } from '../model/structure'
 import type { Project } from '../model/types'
+import { DomainSvg } from '../ui/DomainSvg'
 import { StructureSvg } from '../ui/StructureSvg'
 
 export interface StructureImage { svg: string; width: number; height: number }
@@ -28,4 +31,12 @@ export async function svgToPng(img: StructureImage, scale = 2): Promise<Uint8Arr
   URL.revokeObjectURL(url)
   const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'))
   return new Uint8Array(await blob.arrayBuffer())
+}
+
+/** The domain-model class diagram (entities, attributes, operations, relationships) as SVG. */
+export async function domainSvg(p: Project): Promise<StructureImage | null> {
+  if (!Object.values(p.items).some((i) => i.kind === 'entity')) return null
+  const layout = nudgeDomain(await layoutDomain(p, displayLabels(p, computeLabels(p))), p)
+  if (!layout.boxes.length) return null
+  return { svg: renderToStaticMarkup(createElement(DomainSvg, { layout })), width: layout.width, height: layout.height }
 }

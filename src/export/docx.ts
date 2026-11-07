@@ -4,7 +4,7 @@ import {
 } from 'docx'
 import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
-import { structureSvg, svgToPng } from './structureImage'
+import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
@@ -203,7 +203,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   const imgs = new Map<string, Awaited<ReturnType<typeof structureSvg>>>()
   const present = [] as (readonly [string, string])[]
   for (const [key, title] of sections) {
-    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : null
+    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : key === 'domain' ? await domainSvg(p).catch(() => null) : null
     if (img) imgs.set(key, img)
     if (tables.some((t) => t.section === key) || img) present.push([key, title])
   }
@@ -232,7 +232,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     if (img) {
       const png = await svgToPng(img, 2)
       const k = Math.min(1, 640 / img.width, 880 / img.height)
-      kids.push(new Paragraph({ style: 'Figure', children: [new ImageRun({ type: 'png', data: png, transformation: { width: Math.round(img.width * k), height: Math.round(img.height * k) }, altText: { title: 'Control structure', description: 'Hierarchical control structure diagram', name: 'control-structure' } })] }))
+      kids.push(new Paragraph({ style: 'Figure', children: [new ImageRun({ type: 'png', data: png, transformation: { width: Math.round(img.width * k), height: Math.round(img.height * k) }, altText: key === 'domain' ? { title: 'Domain model', description: 'Class diagram of entities, attributes, operations and relationships', name: 'domain-model' } : { title: 'Control structure', description: 'Hierarchical control structure diagram', name: 'control-structure' } })] }))
     }
     for (const t of ts) {
       if (ts.length > 1 || key === 'step1') kids.push(H2(t.name))

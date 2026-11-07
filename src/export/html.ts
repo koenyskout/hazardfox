@@ -1,5 +1,5 @@
 import type { Project } from '../model/types'
-import { structureSvg } from './structureImage'
+import { domainSvg, structureSvg } from './structureImage'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine
@@ -97,7 +97,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   let n = 0
   for (const [key, title] of sections) {
     const ts = tables.filter((t) => t.section === key)
-    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : null
+    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : key === 'domain' ? await domainSvg(p).catch(() => null) : null
     if (!ts.length && !img) continue
     n++
     const sub: string[] = []
