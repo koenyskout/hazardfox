@@ -2,11 +2,12 @@ import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
 import { satisfiable, type SmtResult } from './smtSolve'
 import type { SmtPart } from './smt'
-import { and, is, type Expr } from './lang'
+import { and, eq, is, ownerEnds, quant, val, variable, type Expr } from './lang'
 import { say } from './say'
 import { replaceMentions } from './refs'
 import { DELETED } from './labels'
 import { itemsOfKind } from './tree'
+import type { Id } from './types'
 import { varsOf } from './atoms'
 import type { Issue } from './validate'
 import type { Project } from './types'
@@ -15,6 +16,29 @@ import type { Project } from './types'
  * Findings from the SMT solver (async, separate from the sync `validate`): conditions that can never hold. Only fires where formal conditions exist; a text-only project yields nothing. `unsat` is a proof, `unknown` is never reported.
  * A variable with no instance named is its own lane, so "never" holds for any number of instances within the bounded universe `instances`.
  */
+/** Conditions on the instance lanes of a counterexample as quantified literals: `some t in Train: V@t = true` (booleans: the instances where it holds; other types: the first instance found). */
+function instanceLiterals(p: Project, witness: Extract<SmtResult, { status: 'sat' }>['witness'], used: Set<string>): Expr[] {
+  const out: Expr[] = [], seen = new Set<string>(), taken = new Set<string>()
+  for (const x of witness) {
+    if (!x.id || x.label.includes('′') || !x.names?.some(Boolean) || !used.has(x.id) || x.value === '') continue
+    const v = p.items[x.id]
+    if (v?.kind !== 'variable' || seen.has(x.id) || (v.type === 'boolean' && x.value !== 'true')) continue
+    seen.add(x.id)
+    const ends = ownerEnds(p, v), binders: { name: string; entity: Id<'entity'> }[] = []
+    const at = x.names.map((n, i) => {
+      if (!n || !ends[i]) return ''
+      const e = ends[i].entity as Id<'entity'>, base = ((p.items[e]?.title || 'x').trim()[0] ?? 'x').toLowerCase()
+      let k = 1; while (taken.has(base + k)) k++
+      taken.add(base + k); binders.push({ name: base + k, entity: e })
+      return base + k
+    })
+    let body = eq(variable(x.id as Id<'variable'>, ...at), val(x.value.replace(/^#/, '')))
+    for (const b of binders.reverse()) body = quant('some', b.name, b.entity, body)
+    out.push(body)
+  }
+  return out
+}
+
 const conjuncts = (e: Expr): Expr[] => (e.k === 'and' ? e.of.flatMap(conjuncts) : [e])
 
 /** A smallest set of conjuncts (of the unsatisfiable `parts`) that still cannot hold together: delete one at a time while it stays unsat (at most 12 conjuncts examined). */
@@ -90,7 +114,8 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
         const w = describe(r)
         // draft: the plain world variables of the counterexample's start state that the hazard or the precondition read
         const used = new Set<string>([...varsOf(h.when), ...varsOf(o.pre)])
-        const lits = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !x.names?.length && x.value !== '').map((x) => is(x.id as never, x.value.replace(/^#/, '')))
+        const inst = instanceLiterals(p, r.witness, used)
+        const lits = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !x.names?.length && x.value !== '').map((x) => is(x.id as never, x.value.replace(/^#/, ''))).concat(inst)
         out.push({ severity: 'info', item: c.id, rule: 'uca-gap', message: `${L[c.id]}: no UCA covers providing it when it can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id, o.id], draft: { ca: c.id, hazards: [h.id as never], when: lits.length ? (lits.length === 1 ? lits[0] : and(...lits)) : null } })
       }
     }

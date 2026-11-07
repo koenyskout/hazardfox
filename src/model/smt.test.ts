@@ -92,6 +92,7 @@ it('uca-gap: a provided action that can lead to a hazard in an uncovered context
   const f = (await smtIssues(loadExample('crossing'))).filter((i) => i.rule === 'uca-gap')
   expect(f.length).toBeGreaterThan(0)
   expect(f[0].draft?.ca).toBeTruthy()
+  expect(f.some((i) => JSON.stringify(i.draft?.when).includes('"k":"quant"'))).toBe(true)
 }, 120000)
 
 it('names the conflicting conjuncts of a condition that can never hold', async () => {

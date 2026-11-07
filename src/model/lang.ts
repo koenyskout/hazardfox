@@ -222,7 +222,7 @@ export interface Ctx {
 export interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 
 /** The ends of what a variable is about: its owner's, or for a signal / belief those of the world variable it designates. */
-function ownerEnds(p: Project, v: Variable) {
+export function ownerEnds(p: Project, v: Variable) {
   const w = v.layer === 'domain' ? v : aboutOf(v) ? p.items[aboutOf(v)!] : undefined
   return w?.kind === 'variable' ? endsOf(p, w) : []
 }
