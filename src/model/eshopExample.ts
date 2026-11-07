@@ -81,7 +81,11 @@ export function eshopExampleProject(): Project {
   const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000, rangeType: 'Euro' }
   const bool = { type: 'boolean' as const }
   const address = { type: 'symbolic' as const, symbolicType: 'Address' }
-  const rel = (title: string, from: Id<'entity'>, to: Id<'entity'>, fromCard: string, toCard: string, description = '') => A('relationship', { title, description, ends: relEnds(from, to, fromCard, toCard) })
+  const READS: Record<string, string> = {
+    'placed by': '{1} was placed by {2}', 'charged to': '{1} is charged to {2}', 'operated by': '{1} is used by {2}',
+    'authenticated as': '{1} is logged in as {2}', 'has seen details of': '{1} has shown the details of {2}',
+  }
+  const rel = (title: string, from: Id<'entity'>, to: Id<'entity'>, fromCard: string, toCard: string, description = '') => A('relationship', { title, description, reading: READS[title] ?? '', ends: relEnds(from, to, fromCard, toCard) })
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
   const vPlacedBy = rP(rel('placed by', order, customer, '*', '1'))
   const vIncludes = rP(rel('includes', order, product, '*', '*', 'The items the customer ordered.'))
