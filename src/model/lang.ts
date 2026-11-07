@@ -108,6 +108,16 @@ export const children = (e: Expr): Expr[] => {
     default: return []
   }
 }
+/** The same condition without redundant structure: a one-member and/or is its member, nested and-in-and / or-in-or are one list, `not not x` is x. Same meaning; unfilled slots stay. */
+export function simplify(e: Expr): Expr {
+  const x = mapChildren(e, (c) => simplify(c))
+  if (x.k === 'and' || x.k === 'or') {
+    const of = x.of.flatMap((m) => (m.k === x.k ? m.of : [m]))
+    return of.length === 1 && of[0].k !== 'hole' ? of[0] : of.length === x.of.length && of.every((m, i) => m === x.of[i]) ? x : { ...x, of }
+  }
+  if (x.k === 'not' && x.e.k === 'not') return x.e.e
+  return x
+}
 /** The same node with its children replaced by `f(child, index)`. */
 export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
   switch (e.k) {

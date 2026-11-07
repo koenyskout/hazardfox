@@ -11,7 +11,7 @@ import { manyEndsOf, manyEntity } from '../model/variables'
 import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
-import { elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
+import { simplify, elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
@@ -59,6 +59,11 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
   const all = vars ?? itemsOfKind(p, 'variable')
   const ctx: Ctx = given ?? { p }
   const set = (x: Expr) => onChange(x.k === 'hole' ? null : x)
+  // tidy up (single-member and/or, ...) once editing is over, i.e. when the dialog or panel closes
+  const last = useRef({ e, onChange })
+  const first = useRef(e)
+  last.current = { e, onChange }
+  useEffect(() => () => { const { e, onChange } = last.current; if (e && e !== first.current) { const s = simplify(e); if (JSON.stringify(s) !== JSON.stringify(e)) onChange(s) } }, [])
   const env: Env = {
     p, root, ctx, vars: all,
     edit: (path, to) => set(replaceAt(root, path, to)),

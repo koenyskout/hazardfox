@@ -239,3 +239,15 @@ describe('nested quantifiers read as one', () => {
     expect(formatExpr(mixedAll, (id) => s.p.items[id].title)).toMatch(/^some a in Train: all b in Train:|^some a in Train:\n/)
   })
 })
+
+describe('simplify', () => {
+  it('drops one-member and/or, flattens nesting and double negation', async () => {
+    const { simplify } = await import('./lang')
+    const a: Expr = { k: 'text', text: 'a' }, b: Expr = { k: 'text', text: 'b' }, c: Expr = { k: 'text', text: 'c' }
+    expect(simplify({ k: 'and', of: [a] })).toEqual(a)
+    expect(simplify({ k: 'and', of: [{ k: 'and', of: [a, b] }, c] })).toEqual({ k: 'and', of: [a, b, c] })
+    expect(simplify({ k: 'or', of: [{ k: 'and', of: [a, b] }, c] })).toEqual({ k: 'or', of: [{ k: 'and', of: [a, b] }, c] })
+    expect(simplify({ k: 'not', e: { k: 'not', e: { k: 'or', of: [a] } } })).toEqual(a)
+    expect(simplify({ k: 'and', of: [{ k: 'hole' }] })).toEqual({ k: 'and', of: [{ k: 'hole' }] })
+  })
+})
