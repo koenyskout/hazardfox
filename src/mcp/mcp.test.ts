@@ -3,10 +3,13 @@ import { emptyProject } from '../model/create'
 import { exampleProject } from '../model/example'
 import type { Project } from '../model/types'
 import { TOOLS } from './tools'
+import { loadExample } from '../model/examples'
+import { computeLabels } from '../model/labels'
+import { itemsOfKind } from '../model/tree'
 
 const run = (p: Project, name: string, args: Record<string, unknown> = {}) => {
   const t = TOOLS.find((x) => x.name === name)!
-  const out = t.run(p, args as never)
+  const out = t.run(p, args as never) as { project?: Project; result: unknown }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { p: out.project ?? p, r: out.result as any }
 }
@@ -99,5 +102,22 @@ describe('mcp tools', () => {
     const sc = Object.values(p.items).find((i) => i.kind === 'scenario')!
     expect(sc.kind === 'scenario' && sc.trace.steps[0].events[0].args).toEqual({ train: 't1' })
     expect(() => run(p, 'create_items', { items: [{ kind: 'uca', fields: { ca: 'CA-1', guide: 'provided', hazards: ['H-1'], when: 'most x in @[E-1]: @[V-1]@x = 1' } }] })).toThrow()
+  })
+})
+
+describe('mcp solver tools', () => {
+  const arun = async (p: Project, name: string, args: Record<string, unknown> = {}) => {
+    const t = TOOLS.find((x) => x.name === name)!
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (await t.run(p, args as never)).result as any
+  }
+  it('checks a condition and lists solver findings', async () => {
+    const p = loadExample('smt-flawed')
+    const v = itemsOfKind(p, 'variable').find((x) => x.type === 'boolean')!
+    const L = computeLabels(p)[v.id]
+    expect((await arun(p, 'check_condition', { when: `@[${L}]` })).status).toBe('sat')
+    expect((await arun(p, 'check_condition', { when: `@[${L}]`, together_with: [`not @[${L}]`] })).status).toBe('unsat')
+    const f = await arun(p, 'solver_findings')
+    expect(f.some((x: { rule: string }) => x.rule === 'cond-unsat')).toBe(true)
   })
 })

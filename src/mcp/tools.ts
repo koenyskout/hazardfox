@@ -7,6 +7,9 @@ import { incoming } from '../model/refs'
 import { children, flatten, isTreeKind, itemsOfKind, VARIABLE_OWNER } from '../model/tree'
 import { generateUcaText, guideApplies } from '../model/uca'
 import { SEVERITIES, validate } from '../model/validate'
+import { checkError, parseExpr, printExpr, type Expr } from '../model/lang'
+import { satisfiable } from '../model/smtSolve'
+import { smtIssues } from '../model/smtIssues'
 import { GUIDE_WORDS, KINDS, KIND_NAMES, STATUSES, type Id, type Item, type Kind, type Project, type VariableLayer } from '../model/types'
 import { describeKind, internalize, Resolver, view } from './schema'
 
@@ -19,7 +22,7 @@ export interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
   /** Does the tool change the project file? */
   writes: boolean
   destructive?: boolean
-  run: (p: Project, args: z.infer<z.ZodObject<S>>) => Outcome
+  run: (p: Project, args: z.infer<z.ZodObject<S>>) => Outcome | Promise<Outcome>
 }
 const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t
 
@@ -295,6 +298,37 @@ export const TOOLS = [
       const min = SEVERITIES.indexOf(a.severity ?? 'info')
       const r = new Resolver(p)
       return { result: validate(p).filter((i) => SEVERITIES.indexOf(i.severity) <= min).sort((a, b) => compareLabels(r.label(a.item) ?? '', r.label(b.item) ?? '')).map((i) => ({ severity: i.severity, ref: r.label(i.item), message: i.message })) }
+    },
+  }),
+
+  tool({
+    name: 'check_condition',
+    description: 'Ask the SMT solver (z3) whether a condition can hold in some state, together with the domain rules (computed variables, refinement rules, ranges, states). Conditions use the same text as the "when" fields (variables as mentions, e.g. "@[V-1] = open and @[V-2] > 0 km/h"; call describe_kinds for the full syntax). Returns sat with an example state (witness), unsat (it can never hold: it contradicts itself or the domain rules), or unknown. Use it before writing a UCA context or a hazard condition, or to test whether two conditions can hold at once (together_with).',
+    shape: { when: z.string(), together_with: z.array(z.string()).optional().describe('More conditions that must hold in the same state'), instances: z.number().int().min(1).max(6).optional().describe('Instances per many-entity (default 2)') },
+    writes: false,
+    run: async (p, a) => {
+      const r = new Resolver(p)
+      const parse = (w: string): Expr => {
+        const e = parseExpr(p, r.internalText(w)), bad = checkError({ p }, e)
+        if (bad) throw new Error(`${w}: ${bad}`)
+        return e
+      }
+      const exprs = [a.when, ...(a.together_with ?? [])].map(parse)
+      const res = await satisfiable(p, exprs.map((expr) => ({ expr, ctx: { p } })), { instances: a.instances })
+      if (res.status === 'sat') return { result: { status: 'sat', witness: res.witness.map((w) => ({ variable: w.label, value: w.value })) } }
+      return { result: res.status === 'unsat' ? { status: 'unsat' } : { status: 'unknown', reason: res.reason } }
+    },
+  }),
+
+  tool({
+    name: 'solver_findings',
+    description: 'Run the SMT solver checks over the whole analysis: conditions that can never hold, UCAs whose context contradicts the realizing operation\'s precondition, operations that can lead to a hazard (with the changed variables), provided UCAs missing for such contexts (with a draft context), UCAs that apply in the same context as a UCA of another guide word, redundant UCAs, sub-hazards that do not imply their parent, hazards needing two operations. Only formal conditions are examined: a text-only analysis yields nothing. Findings are hints about states that may be unreachable.',
+    shape: { instances: z.number().int().min(1).max(6).optional().describe('Instances per many-entity (default 2)') },
+    writes: false,
+    run: async (p, a) => {
+      const r = new Resolver(p)
+      const issues = await smtIssues(p, { instances: a.instances })
+      return { result: issues.map((i) => ({ severity: i.severity, ref: r.label(i.item), rule: i.rule, message: r.externalText(i.message), ...(i.draft ? { draft: { ca: r.label(i.draft.ca), hazards: i.draft.hazards.map((h) => r.label(h)), when: i.draft.when ? r.externalText(printExpr(i.draft.when)) : null } } : {}) })) }
     },
   }),
 

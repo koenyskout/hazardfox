@@ -68,7 +68,7 @@ export function createServer(): McpServer {
     }, async (args: Record<string, unknown>) => {
       try {
         const p = load()
-        const out = t.run(p, args as never)
+        const out = await t.run(p, args as never)
         if (out.project && out.project !== p) save(out.project)
         return text(out.result)
       } catch (e) { return fail(e) }
