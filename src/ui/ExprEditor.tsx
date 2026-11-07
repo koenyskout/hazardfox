@@ -1,6 +1,7 @@
 import { DomainSvg } from './DomainSvg'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Select } from './Select'
+import { Modal } from './Modal'
 import { Cascade, type CGroup, type COpt } from './Cascade'
 import { ChipLabel, Icon } from './Icon'
 import { ItemHover, RichText, TextInput } from './Fields'
@@ -686,17 +687,32 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const labels = useLabels()
   const key = JSON.stringify(e)
   const [res, setRes] = useState<{ key: string; r: Feasibility | 'busy' } | null>(null)
-  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }) }
+  const [open, setOpen] = useState(false)
+  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }); setOpen(r.status === 'sat') }
   const r = res?.key === key ? res.r : null
   return (
     <div className="feasible">
       <button type="button" onClick={run} disabled={r === 'busy'} title="Ask the solver whether this condition can hold at all, given the domain laws">{r === 'busy' ? 'Checking…' : 'Is this possible?'}</button>
-      {r && r !== 'busy' && r.status === 'sat' && (
-        <div className="feasible-ok"><b>Possible.</b> Example with {r.instances} instance{r.instances > 1 ? 's' : ''} of each repeated entity:
-          <div className="feasible-dia">{r.diagram.boxes.length ? <DomainSvg layout={r.diagram} /> : <ul>{r.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div></div>
+      {r && r !== 'busy' && r.status === 'sat' && <span className="muted"> Possible: <a href="#" onClick={(x) => { x.preventDefault(); setOpen(true) }}>show example</a></span>}
+      {open && r && r !== 'busy' && r.status === 'sat' && (
+        <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p className="muted">One example with {r.instances} instance{r.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions.</p>
+          <div className="feasible-dia">{r.diagram.boxes.length ? <DomainSvg layout={r.diagram} /> : <ul>{r.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
+        </Modal>
       )}
       {r && r !== 'busy' && r.status === 'never' && <div className="feasible-no"><b>Can never hold:</b> {renderText(labels, r.why)}</div>}
       {r && r !== 'busy' && r.status === 'unknown' && <div className="muted">Not decided: {r.reason}</div>}
     </div>
   )
+}
+
+/** Closes only the topmost dialog on Escape (the dialog below listens on the window too). */
+function EscapeFirst({ onEscape }: { onEscape: () => void }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onEscape() } }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [onEscape])
+  return null
 }

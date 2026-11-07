@@ -737,4 +737,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .feasible ul { margin: 4px 0 0 18px; padding: 0; }
 .feasible-ok { margin-top: 4px; }
 .feasible-no { margin-top: 4px; color: var(--danger, #b3261e); }
-.feasible-dia{overflow:auto;max-height:320px;margin-top:6px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
+.feasible-dia{overflow:auto;max-height:70vh;margin-top:6px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
