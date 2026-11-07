@@ -1,14 +1,13 @@
 import { effectiveLosses, hazardTrace, scenarioHazards } from '../model/derived'
-import { byLabel, computeLabels, DELETED, endName, renderText } from '../model/labels'
+import { byLabel, computeLabels, DELETED, endName, renderText, variableName } from '../model/labels'
 import { inheritedOperations, operationsOf } from '../model/operations'
 import { scenarioTarget } from '../model/refs'
 import { flatten, itemsOfKind } from '../model/tree'
 import { generateUcaText } from '../model/uca'
 import { paramSummary } from '../model/params'
 import { describeStates } from '../model/variables'
-import { say } from '../model/say'
 import { attributesOf, beliefsOf, controlledBy, signalsOf, variablesIn } from '../model/formal'
-import { printExpr } from '../model/lang'
+import { formatExpr, type Expr } from '../model/lang'
 import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/types'
 
 export const SECTIONS = [
@@ -48,6 +47,8 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const name = (id: Id) => (id && p.items[id] ? `${L[id]} ${p.items[id].title}`.trim() : '')
   const keep = (it: Item) => o.statuses.includes(it.status) && (!o.tag || it.tags.includes(o.tag))
   const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
+  /** A formal condition as the rule editor shows it: TLA+-style block, items by title. */
+  const F = (e: Expr | null | undefined) => (e ? formatExpr(e, (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }) : '')
   const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
   const common = (it: Item) => [L[it.id], it.title]
   const tail = (it: Item) => [T(it.description), it.status, it.tags.join(', '), T(it.notes)]
@@ -58,13 +59,15 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const push = (section: SectionKey, name: string, columns: string[], rows: string[][], widths?: number[]) => out.push({ section, name, columns, rows, widths })
 
   push('step1', 'Losses', ['ID', 'Loss', ...tailH], tree('loss').map(({ item }) => [...common(item), ...tail(item)]), [1, 3, 5, 1.2, 1.5, 3])
-  push('step1', 'Hazards', ['ID', 'Hazard', 'Losses', 'State variables', 'Condition', 'Security', ...tailH], tree('hazard').map(({ item }) => [...common(item), lab(effectiveLosses(p, item.id)), item.variables.map((v) => name(v)).join('\n'), T(say(p, item.when)), item.security ? 'yes' : '', ...tail(item)]), [1, 3, 1.3, 1.5, 2.5, 1, 4, 1.2, 1.5, 2.5])
+  push('step1', 'Hazards', ['ID', 'Hazard', 'Losses', 'State variables', 'Formal condition', 'Security', ...tailH], tree('hazard').map(({ item }) => [...common(item), lab(effectiveLosses(p, item.id)), item.variables.map((v) => name(v)).join('\n'), F(item.when), item.security ? 'yes' : '', ...tail(item)]), [1, 3, 1.3, 1.5, 2.5, 1, 4, 1.2, 1.5, 2.5])
   push('step1', 'System constraints', ['ID', 'Constraint', 'Hazards', ...tailH], tree('constraint').map(({ item }) => [...common(item), lab(item.hazards), ...tail(item)]), [1, 3, 1.3, 4, 1.2, 1.5, 2.5])
 
   push('domain', 'Entities', ['ID', 'Entity', 'Relation to parent', 'Variables', 'Operations', 'Description', 'Status', 'Tags'],
     tree('entity').map(({ item: e }) => [...common(e), e.parent ? e.relation : '', attributesOf(p, e.id).map((a) => `${vname(a.v)} : ${vtype(a.v)}` + (a.inherited ? ` (from ${name(a.from)})` : '')).join('\n'), [...operationsOf(p, e.id).map((o) => o.title), ...inheritedOperations(p, e.id).map(({ o, from }) => `${o.title} (from ${name(from)})`)].join('\n'), T(e.description), e.status, e.tags.join(', ')]), [0.8, 2, 1.2, 3, 3, 4, 1.2, 1.5])
   push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Definition', 'Computed from', 'Description', 'Status'],
-    itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`= ${T(printExpr(computedOf(v)!, (id) => L[id] ?? id))}`] : []).concat(rulesOf(v).map((r) => `${r.state} when ${T(say(p, r.when))}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 1])
+    itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`=\n${F(computedOf(v)).split('\n').map((l) => '  ' + l).join('\n')}`] : []).concat(rulesOf(v).map((r) => `${r.state} when\n${F(r.when).split('\n').map((l) => '  ' + l).join('\n')}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 1])
+  push('domain', 'Operations', ['ID', 'Operation', 'Source', 'Parameters', 'Precondition', 'Postcondition', 'Realized by', 'Duration', 'Status'],
+    flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre), o.post.map((r) => F(r)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 1, 2, 3, 4, 2, 1, 1])
   push('domain', 'Variable map', ['World variable', 'Observed by (signals)', 'Believed by (process models)', 'Controlled by'],
     itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').sort(byLabel(L)).filter(keep).map((v) => {
       const about = itemsOfKind(p, 'variable').filter((x) => aboutOf(x) === v.id)
@@ -80,8 +83,8 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   push('structure', 'Feedback', ['ID', 'Feedback', 'From', 'To', 'Sensor', 'Signals', 'Description', 'Status'], flat('feedback').map((c) => [...common(c), name(c.from), name(c.to), c.sensor, titles(signalsOf(p, c.id)), T(c.description), c.status]))
   push('structure', 'Other information', ['ID', 'Information', 'From', 'To', 'Description', 'Status'], flat('information').map((c) => [...common(c), name(c.from), name(c.to), T(c.description), c.status]))
 
-  push('ucas', 'Unsafe control actions', ['ID', 'Control action', 'Type', 'Unsafe control action', 'Hazards', 'Controller constraint', 'Status', 'Tags'],
-    flat('uca').sort(byLabel(L)).map((u) => [L[u.id], name(u.ca), GUIDE_WORD_LABELS[u.guide], generateUcaText(p, L, u), lab(u.hazards), T(u.constraint), u.status, u.tags.join(', ')]), [1, 2, 1.6, 4, 1.3, 3, 1, 1.2])
+  push('ucas', 'Unsafe control actions', ['ID', 'Control action', 'Type', 'Unsafe control action', 'Formal context', 'Hazards', 'Controller constraint', 'Status', 'Tags'],
+    flat('uca').sort(byLabel(L)).map((u) => [L[u.id], name(u.ca), GUIDE_WORD_LABELS[u.guide], generateUcaText(p, L, u), F(u.when), lab(u.hazards), T(u.constraint), u.status, u.tags.join(', ')]), [1, 2, 1.6, 4, 3, 1.3, 3, 1, 1.2])
   push('scenarios', 'Loss scenarios', ['ID', 'Type', 'Applies to', 'Cause', 'Scenario', 'Hazards', 'Adversarial', 'STRIDE', 'Threat', 'Severity', 'Likelihood', 'Risk', 'Status'],
     flat('scenario').sort(byLabel(L)).map((s) => [L[s.id], s.scenarioType === 'ca' ? 'Control action not executed properly' : 'Unsafe control action', L[scenarioTarget(s) ?? ''] ?? '', s.cause ? CAUSE_LABELS[s.cause] : '', s.title + (s.description ? '\n' + T(s.description) : ''), lab(scenarioHazards(p, s)), s.adversarial ? 'yes' : '', s.stride.join(', '), T(s.threat), s.severity ? String(s.severity) : '', s.likelihood ? String(s.likelihood) : '', s.severity && s.likelihood ? String(s.severity * s.likelihood) : '', s.status]), [1, 1.4, 1, 2, 4, 1.2, 1.4, 2, 3, 1.3, 1.4, 0.9, 1.1])
   push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'],

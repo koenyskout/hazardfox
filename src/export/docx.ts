@@ -82,6 +82,7 @@ const STYLES = {
     chr('RiskHigh', 'Risk High', { bold: true, color: 'C92A2A' }),
     chr('RiskMedium', 'Risk Medium', { bold: true, color: 'B7791F' }),
     chr('RiskLow', 'Risk Low', { bold: true, color: '2A9D5C' }),
+    chr('Formal', 'Formal', { font: 'Courier New', size: 16 }),
     chr('Warning', 'Warning', { color: 'B7791F' }),
     chr('StepTime', 'Step Time', { bold: true, color: ORANGE }),
     ...Object.entries(STATUS).map(([k, color]) => chr('Status' + cap(k), 'Status ' + cap(k), { size: 16, bold: true, color })),
@@ -116,6 +117,9 @@ function linked(text: string, brk: number): Child[] {
   return out.length ? out : [ch('', undefined, { break: brk })]
 }
 
+/** Columns holding formal conditions: monospace, indentation kept. */
+const FORMAL = new Set(['Formal condition', 'Formal context', 'Precondition', 'Postcondition', 'Computed from'])
+
 /** Value of one field as runs: flags and ratings coloured, tags as chips, references linked, lines joined by breaks. */
 function valueRuns(col: string, text: string): Child[] {
   return text.split('\n').flatMap((line, k): Child[] => {
@@ -123,6 +127,7 @@ function valueRuns(col: string, text: string): Child[] {
     if (col === 'Tags') return line.split(', ').flatMap((t, i) => [...(i ? [ch('  ')] : []), ch(` ${t} `, 'Tag', i ? {} : { break: br })])
     if (col === 'Security' || col === 'Adversarial') return [ch(line === 'yes' ? '● yes' : line, 'Flag', { break: br })]
     if (col === 'Risk') return [ch(line, Number(line) >= 15 ? 'RiskHigh' : Number(line) >= 8 ? 'RiskMedium' : 'RiskLow', { break: br })]
+    if (FORMAL.has(col)) return [ch(line, 'Formal', { break: br })]
     return linked(line, br)
   })
 }
