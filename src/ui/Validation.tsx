@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { smtIssues } from '../model/smtIssues'
-import { solverAvailable } from '../model/smtSolve'
+import { solverAvailable, warmUp } from '../model/smtSolve'
 import { CHECKS } from '../llm/review'
 import { useStore } from '../model/store'
 import { computeLabels, renderText } from '../model/labels'
@@ -88,6 +88,7 @@ export function Validation({ details }: { details?: boolean }) {
     const items = p.items
     smtIssues(p).then((issues) => setSmt({ items, issues }), (e) => setSmt({ error: String(e?.message ?? e) }))
   }
+  useEffect(() => { if (Object.values(p.items).some((i) => (i.kind === 'uca' || i.kind === 'hazard') && i.when)) warmUp() }, [p.items])
   const rules = useMemo(() => [...validate(p), ...smtIssuesNow], [p, smtIssuesNow])
   const ai = useAiFindings()
   const [sev, setSev] = useState<'all' | Severity>('all')
@@ -99,7 +100,7 @@ export function Validation({ details }: { details?: boolean }) {
     for (const i of rules) {
       if (!i.item || !p.items[i.item] || !i.rule) continue
       const r = RULES[i.rule]
-      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), detail: i.rule === 'ca-na-conflict' ? i.message.split(': ').slice(1).join(': ') : undefined })
+      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), detail: i.rule === 'ca-na-conflict' || i.rule === 'op-hazard' ? i.message.split(': ').slice(1).join(': ') : undefined })
     }
     for (const a of ai)
       for (const c of a.review.checks) {

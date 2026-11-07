@@ -1,21 +1,23 @@
 import { isA } from './formal'
-import { compareSymbols } from './variables'
+import { compareSymbols, laneParts } from './variables'
+import { assignment, choice, quantAssign } from './operations'
 import { laneFor, secs, tyOfSpec, typeOf, type Ctx, type Expr, type Ty } from './lang'
 import { computedOf, otherwiseOf, rulesOf } from './types'
-import type { Id, Project, Variable } from './types'
+import type { Id, ItemOf, Project, Variable } from './types'
 
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
  * Sorts: boolean → Bool, range → Real (times in seconds), enumeration / symbolic → Int (state index / distinct constants, ordered ones ranked).
  * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
  * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
- * Not lowered (→ `Unsupported`): prev, since, heldFor, events, primed values, successor / predecessor, holes.
+ * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
+ * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
  */
 
 export class Unsupported extends Error {}
 
 type Bind = Record<string, string>
-export interface SmtPart { expr: Expr; ctx: Ctx; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
+export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation */ after?: boolean; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
 export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
@@ -29,10 +31,11 @@ const real = (n: number): string => {
 const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
 
 /** Lower the conjunction of `parts` (all must hold) with the domain axioms of what they use. */
-export function lower(p: Project, parts: SmtPart[], opts: { instances?: number } = {}): Lowered {
+export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'> } = {}): Lowered {
   const N = Math.max(1, opts.instances ?? 2)
   const decls = new Map<string, string>(), lanes = new Map<string, SmtLane>()
-  const lanesOfVar = new Map<Id, string[]>()
+  let base = false
+  const lanesOfVar = [new Map<Id, string[]>(), new Map<Id, string[]>()]
   const syms = new Map<string, Map<string, { ordered: boolean }>>()
 
   const declare = (smt: string, sort: string, lane: SmtLane) => {
@@ -40,11 +43,11 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number }
     return smt
   }
   const bounds: string[] = []
-  const varLane = (v: Variable, key: string): string => {
-    const smt = q('v:' + key)
+  const varLane = (v: Variable, key: string, after = base): string => {
+    const smt = q((after ? 'w:' : 'v:') + key)
     if (decls.has(smt)) return smt
     const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
-    const label = `${v.title || 'variable'}${names.length ? '@' + names.join('|') : ''}`
+    const label = `${v.title || 'variable'}${after ? '′' : ''}${names.length ? '@' + names.join('|') : ''}`
     const base = { id: v.id as Id, names, label }
     if (v.type === 'boolean') declare(smt, 'Bool', { ...base, smt, decode: (r) => r })
     else if (v.type === 'range') {
@@ -56,7 +59,8 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number }
       declare(smt, 'Int', { ...base, smt, decode: (r) => v.states[Number(r)] ?? r })
       bounds.push(`(and (>= ${smt} 0) (< ${smt} ${Math.max(1, v.states.length)}))`)
     }
-    lanesOfVar.set(v.id, [...(lanesOfVar.get(v.id) ?? []), key])
+    const lv = lanesOfVar[after ? 1 : 0]
+    lv.set(v.id, [...(lv.get(v.id) ?? []), key])
     return smt
   }
   const symConst = (type: string, name: string, ordered: boolean): string => {
@@ -91,11 +95,10 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number }
         }
       }
       case 'var': {
-        if (e.next) throw new Unsupported("value after an operation (x')")
         const v = p.items[e.id]
         if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
         const key = laneFor(e.id, e.at, bind)
-        return scaled(v, varLane(v, key))
+        return scaled(v, varLane(v, key, e.next ? true : base))
       }
       case 'param': {
         const t = ctx.params?.[e.name]
@@ -180,17 +183,45 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number }
   for (const part of parts) {
     // bound outside: instance names stand for themselves
     const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.scope ?? {}).map((n) => [n, n])), ...part.bind }
+    base = !!part.after
     asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
   }
+  base = false
 
-  // domain axioms for the variables used (plain lanes only), until nothing new is pulled in
+  // frame of an operation: variables its rows do not assign stay unchanged
+  const op = opts.frame, framed = new Set<string>()
+  const assigned = new Set<string>()
+  if (op?.post.length) {
+    const identity = Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name]))
+    const walkRow = (row: Expr) => {
+      const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
+      if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }
+      else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity))
+    }
+    op.post.forEach(walkRow)
+  }
+  const frame = () => {
+    if (!op?.post.length) return
+    for (const lv of lanesOfVar) for (const keys of lv.values()) for (const key of keys) {
+      if (framed.has(key)) continue
+      framed.add(key)
+      const { id } = laneParts(key as never), v = p.items[id]
+      if (v?.kind !== 'variable') continue
+      const b = varLane(v, key, false), a = varLane(v, key, true)
+      if (!assigned.has(key) && !assigned.has(id)) asserts.push(`(= ${b} ${a})`)
+    }
+  }
+
+  // domain axioms for the variables used (plain lanes only, in each state), until nothing new is pulled in
   const done = new Set<string>()
   for (let again = true; again;) {
     again = false
-    for (const [id, keys] of [...lanesOfVar]) {
+    frame()
+    for (const after of [false, true]) for (const [id, keys] of [...lanesOfVar[after ? 1 : 0]]) {
       const v = p.items[id]
-      if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id)) continue
-      done.add(id); again = true
+      if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id + after)) continue
+      done.add(id + after); again = true
+      base = after
       const rules = rulesOf(v), comp = computedOf(v)
       if (!rules.length && !comp) continue
       const own = scaled(v, varLane(v, id)), ctx: Ctx = { p }
@@ -206,6 +237,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number }
         if (ow) asserts.push(`(=> ${all(none(rules.length))} (= ${own} ${val(ow)}))`)
       }
     }
+    base = false
   }
 
   for (const [type, m] of syms) {

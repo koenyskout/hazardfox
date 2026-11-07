@@ -1,5 +1,5 @@
 import { lower, Unsupported, type Lowered, type SmtPart } from './smt'
-import type { Project } from './types'
+import type { ItemOf, Project } from './types'
 
 /** Runs SMT-LIB from `smt.ts` on z3 (WASM, loaded on first use: ~40 MB, never needed by text-only projects). */
 export type SmtResult =
@@ -30,6 +30,9 @@ const z3 = () => (z3p ??= make().catch((e) => { z3p = null; throw e }))
 /** Whether the solver can start here (Node, or an isolated page). */
 export const solverAvailable = () => typeof window === 'undefined' || window.crossOriginIsolated
 
+/** Start loading z3 in the background (download, compile) so the first check does not wait for it. Never throws. */
+export const warmUp = () => { if (solverAvailable()) void z3().catch(() => {}) }
+
 /** A z3 model value as plain text: `(/ 1.0 2.0)` → 0.5, `(- 3.0)` → -3, `4.0` → 4. */
 function modelValue(raw: string): string {
   const t = raw.replace(/\s+/g, ' ').trim()
@@ -40,7 +43,7 @@ function modelValue(raw: string): string {
 }
 
 /** Whether the conjunction of `parts` can hold in some state (with `instances` instances per many-entity). `unsat` is a proof: no state satisfies it. */
-export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number } = {}): Promise<SmtResult> {
+export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number; frame?: ItemOf<'operation'> } = {}): Promise<SmtResult> {
   let low: Lowered
   try { low = lower(p, parts, opts) } catch (e) { if (e instanceof Unsupported) return { status: 'unknown', reason: e.message }; throw e }
   let ctx: Awaited<ReturnType<typeof z3>>

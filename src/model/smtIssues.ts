@@ -22,5 +22,17 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     if (o?.pre && (await satisfiable(p, [{ expr: u.when, ctx }, { expr: o.pre, ctx: opCtx(p, o) }], opts)).status === 'unsat')
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there`, related: [o.id] })
   }
+  // an operation that can take the system from a state that is not hazardous into one that is (not necessarily a reachable state: a hint)
+  for (const o of itemsOfKind(p, 'operation')) {
+    if (!o.post.length) continue
+    const oc = opCtx(p, o)
+    for (const h of itemsOfKind(p, 'hazard')) {
+      if (!h.when) continue
+      const r = await satisfiable(p, [{ expr: { k: 'not', e: h.when }, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when, ctx, after: true }], { ...opts, frame: o })
+      if (r.status !== 'sat') continue
+      const w = r.witness.map((x) => `${x.label} = ${x.value}`).join(', ')
+      out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id] })
+    }
+  }
   return out
 }
