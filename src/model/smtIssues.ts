@@ -1,8 +1,11 @@
 import { computeLabels } from './labels'
 import { operationOfCa, opCtx } from './operations'
+import type { ItemOf } from './types'
 import { satisfiable, type SmtResult } from './smtSolve'
 import type { SmtPart } from './smt'
-import { and, eq, is, ownerEnds, quant, val, variable, type Expr } from './lang'
+import { and, eq, is, laneFor, mapChildren, ownerEnds, quant, val, variable, type Expr } from './lang'
+import { assignment } from './operations'
+import { children } from './lang'
 import { say } from './say'
 import { replaceMentions } from './refs'
 import { DELETED } from './labels'
@@ -37,6 +40,26 @@ function instanceLiterals(p: Project, witness: Extract<SmtResult, { status: 'sat
     out.push(body)
   }
   return out
+}
+
+/** The hazard condition before the operation, for the state after it (the weakest precondition of plain `x' = e` rows): each assigned variable is replaced by its row's right-hand side. Null when the rows are not that simple (choices, quantified rows, rows reading new values) or the hazard quantifies over an assigned variable. */
+function wp(o: ItemOf<'operation'>, h: Expr): Expr | null {
+  const identity = Object.fromEntries(o.params.filter((x) => x.name).map((x) => [x.name, x.name]))
+  const rows = new Map<string, Expr>()
+  const next = (e: Expr): boolean => (e.k === 'var' && !!e.next) || children(e).some(next)
+  for (const row of o.post) {
+    const a = assignment(row)
+    if (!a || next(a.r)) return null
+    rows.set(laneFor(a.l.id, a.l.at, identity), a.r)
+  }
+  const ids = new Set([...rows.keys()].map((k) => k.split('@')[0]))
+  let bad = false
+  const go = (e: Expr, bound: boolean): Expr => {
+    if (e.k === 'var') { const r = rows.get(laneFor(e.id, e.at, identity)); if (r && !bound) return r; if (ids.has(e.id)) bad = true; return e }
+    return mapChildren(e, (c) => go(c, bound || e.k === 'quant' || e.k === 'count'))
+  }
+  const out = go(h, false)
+  return bad ? null : out
 }
 
 const conjuncts = (e: Expr): Expr[] => (e.k === 'and' ? e.of.flatMap(conjuncts) : [e])
@@ -124,11 +147,20 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
         const kept = r.witness.filter((x) => !x.label.includes('′') && x.id && used.has(x.id) && !moved.has(x.label))
         return [...changed.map((x) => `${back(x.label)}: ${val.get(back(x.label))} → ${x.value}`), ...kept.map((x) => `${x.label} = ${x.value}`)].join(', ')
       }
+      // the guard (¬ wp) makes the hazard unreachable through this operation; kept only if the solver agrees
+      const guardFor = async (op: ItemOf<'operation'>, hz: Expr): Promise<Expr | null> => {
+        const w = wp(op, hz)
+        if (!w) return null
+        const g: Expr = { k: 'not', e: w }
+        const r = await satisfiable(p, [{ expr: { k: 'not', e: hz }, ctx }, { expr: g, ctx: oc }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: hz, ctx, after: true }], { ...opts, frame: op })
+        return r.status === 'unsat' ? g : null
+      }
       if (!cas.length) {
         const r = await satisfiable(p, parts([]), { ...opts, frame: o })
         if (r.status !== 'sat') continue
         const w = describe(r)
-        out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}`, related: [h.id] })
+        const guard = await guardFor(o, h.when)
+        out.push({ severity: 'info', item: o.id, rule: 'op-hazard', message: `${L[o.id]}: ${o.title || 'the operation'} can lead to ${L[h.id]}${w ? `: ${w}` : ''}${guard ? `. A guard that rules it out: ${replaceMentions(say(p, guard), (id) => L[id] ?? DELETED)}` : ''}`, related: [h.id], ...(guard ? { guard } : {}) })
         continue
       }
       for (const c of cas) {

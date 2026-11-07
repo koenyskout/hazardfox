@@ -161,3 +161,19 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
   const t = { lanes, steps: [r.step] }
   expect(contextHolds(p0, ucaItem, traceState(p0, t, 0))).toBe(true)
 }, 60000)
+
+it('op-hazard suggests a guard that the solver confirms', async () => {
+  const { primed } = await import('./lang')
+  const b = projectBuilder()
+  const e = b.add('entity', { title: 'Pump' })
+  const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
+  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  b.add('hazard', { title: 'Overflow', when: and(is(on, 'true'), gt(variable(flow), num(5))) })
+  const op = b.add('operation', { title: 'Start', post: [eq(primed(on), val('true'))] })
+  const f = (await smtIssues(b.project)).filter((i) => i.rule === 'op-hazard')
+  expect(f).toHaveLength(1)
+  expect(f[0].guard).toBeTruthy()
+  // with the guard added to the precondition, the finding is gone
+  const fixed = updateItem(b.project, op, { pre: f[0].guard! })
+  expect((await smtIssues(fixed)).filter((i) => i.rule === 'op-hazard')).toHaveLength(0)
+})

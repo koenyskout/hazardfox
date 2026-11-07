@@ -12,6 +12,7 @@ import { addItem, commit, useProject } from './hooks'
 import { askConfirm } from './dialogs'
 import { addBelief } from '../model/formal'
 import { updateItem } from '../model/ops'
+import { and } from '../model/lang'
 import { draftTrace } from '../model/traces'
 import { Icon, type IconName } from './Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
@@ -32,6 +33,7 @@ interface Finding {
   related?: Id[]
   detail?: string
   draft?: Issue['draft']
+  guard?: Issue['guard']
   /** AI check probability */
   p?: number
 }
@@ -40,11 +42,12 @@ interface Group { key: string; severity: Severity; title: string; why: string; f
 const pct = (p: number) => Math.round(p * 100)
 
 /** One-click repairs for findings where the missing piece can be created right away. */
-const ACTIONS: Partial<Record<RuleId, { label: string; run: (id: Id, related: Id[], draft?: Issue['draft']) => void }>> = {
+const ACTIONS: Partial<Record<RuleId, { label: string; run: (id: Id, related: Id[], draft?: Issue['draft'], guard?: Issue['guard']) => void }>> = {
   'context-unrepresented': { label: 'Add belief', run: (id, [w]) => commit((p) => { const u = p.items[id], ca = u?.kind === 'uca' ? p.items[u.ca] : null; return ca?.kind === 'ca' && w ? addBelief(p, ca.from, w).project : p }) },
   'signal-unused': { label: 'Add belief', run: (id) => commit((p) => { const v = p.items[id], fb = v?.kind === 'variable' && v.parent ? p.items[v.parent] : null; return fb?.kind === 'feedback' && v?.kind === 'variable' && aboutOf(v) ? addBelief(p, fb.to, aboutOf(v)!).project : p }) },
   'trace-no-witness': { label: 'Redraft trace', run: async (id) => { if (await askConfirm('The trace is replaced by a drafted one.', { title: 'Redraft trace?', confirm: 'Replace' })) commit((p) => { const s = p.items[id]; return s?.kind === 'scenario' ? updateItem(p, id, { trace: draftTrace(p, s) }) : p }) } },
   'uca-gap': { label: 'Add draft UCA', run: (_id, _r, d) => { if (!d) return; const n = addItem('uca', { ca: d.ca, guide: 'provided', hazards: d.hazards, when: d.when }); useStore.getState().goto('ucas', n) } },
+  'op-hazard': { label: 'Add guard', run: (id, _r, _d, g) => { if (g) commit((p) => { const o = p.items[id]; return o?.kind === 'operation' ? updateItem(p, id, { pre: o.pre ? and(o.pre, g) : g }) : p }) } },
   'hazard-no-constraint': { label: 'Add constraint', run: (id) => { const n = addItem('constraint', { hazards: [id] }); useStore.getState().goto('step1', n) } },
   'uca-no-scenario': { label: 'Add scenario', run: (id) => { const n = addItem('scenario', { scenarioType: 'uca', uca: id }); useStore.getState().goto('scenarios', n) } },
   'ca-no-scenarios': { label: 'Add scenario', run: (id) => { const n = addItem('scenario', { scenarioType: 'ca', ca: id }); useStore.getState().goto('scenarios', n) } },
@@ -66,7 +69,7 @@ function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) 
       )}
       {f.p !== undefined && <span className="pct">{pct(f.p)}%</span>}
       <span className="spacer" />
-      {action && <button onClick={() => action.run(f.item, f.related ?? [], f.draft)}><Icon name="plus" size={13} /> {action.label}</button>}
+      {action && <button onClick={() => action.run(f.item, f.related ?? [], f.draft, f.guard)}><Icon name="plus" size={13} /> {action.label}</button>}
       <button onClick={() => goto(VIEW_OF[it.kind], it.id)}>Open</button>
     </li>
   )
@@ -102,7 +105,7 @@ export function Validation({ details }: { details?: boolean }) {
     for (const i of rules) {
       if (!i.item || !p.items[i.item] || !i.rule) continue
       const r = RULES[i.rule]
-      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
+      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, guard: i.guard, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
     }
     for (const a of ai)
       for (const c of a.review.checks) {
@@ -181,7 +184,7 @@ export function Validation({ details }: { details?: boolean }) {
                         {f.related && f.related.length > 0 && <span className="reflist">links to {f.related.map((r) => <Ref key={r} id={r} />)}</span>}
                         {f.detail && <span className="muted">{f.detail}</span>}
                         <span className="spacer" />
-                        {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft)}><Icon name="plus" size={13} /> {ACTIONS[f.rule]!.label}</button>}
+                        {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft, f.guard)}><Icon name="plus" size={13} /> {ACTIONS[f.rule]!.label}</button>}
                       </div>
                       <Explain why={f.why} fix={f.fix} />
                     </li>
