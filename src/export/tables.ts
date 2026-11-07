@@ -113,6 +113,8 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
     if (!rows.length) rows.push(['', ''])
     for (const l of losses.length ? losses : [undefined]) for (const [u, s] of rows) chain.push([l ? L[l] : '', L[h.id], u, s])
   }
+  const lossOrder = new Map(itemsOfKind(p, 'loss').sort(byLabel(L)).map((l, i) => [L[l.id], i] as const))
+  chain.sort((a, b) => (lossOrder.get(a[0]) ?? 1e9) - (lossOrder.get(b[0]) ?? 1e9))
   out.push({ section: 'trace', name: 'Loss → hazard → UCA → scenario', grid: true, columns: ['Loss', 'Hazard', 'UCA', 'Loss scenario'], rows: chain })
   push('trace', 'Traceability per hazard', ['Hazard', 'Losses', 'Constraints', 'UCAs', 'Scenarios', 'Requirements'],
     flatten(p, 'hazard').map(({ item }) => {

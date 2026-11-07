@@ -145,6 +145,17 @@ it('hazard-refine: a sub-hazard whose condition escapes its parent is flagged', 
   expect(f.some((i) => i.item === ok)).toBe(false)
 })
 
+it('hazard-incomplete: sub-hazards that leave a state of the parent uncovered are flagged', async () => {
+  const b = projectBuilder()
+  const e = b.add('entity', { title: 'Pump' })
+  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const par = b.add('hazard', { title: 'Too much', when: gt(variable(flow), num(5)) })
+  b.add('hazard', { title: 'Way too much', parent: par, when: gt(variable(flow), num(8)) })
+  expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-incomplete').map((i) => i.item)).toEqual([par])
+  b.add('hazard', { title: 'Somewhat too much', parent: par, when: and(gt(variable(flow), num(5)), le(variable(flow), num(8))) })
+  expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-incomplete')).toEqual([])
+})
+
 it('contextStep: a trace step in which the UCA context holds', async () => {
   const { contextStep } = await import('./smtTrace')
   const { contextHolds, traceState } = await import('./traces')

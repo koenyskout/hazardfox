@@ -110,6 +110,17 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     const r = await satisfiable(p, [{ expr: h.when, ctx }, { expr: { k: 'not', e: par.when }, ctx }], opts)
     if (r.status === 'sat') out.push({ severity: 'info', item: h.id, rule: 'hazard-refine', message: `${L[h.id]}: its condition can hold without ${L[par.id]}'s, so it is not a case of its parent hazard`, related: [par.id] })
   }
+  // the sub-hazards together cover the parent: a state of the parent that none of them describes means a case is missing
+  for (const par of itemsOfKind(p, 'hazard')) {
+    const kids = itemsOfKind(p, 'hazard').filter((h) => h.parent === par.id)
+    if (!par.when || !kids.length || kids.some((k) => !k.when)) continue
+    const rest: Expr = { k: 'not', e: kids.length === 1 ? kids[0].when! : { k: 'or', of: kids.map((k) => k.when!) } }
+    const r = await satisfiable(p, [{ expr: par.when, ctx }, { expr: rest, ctx }], opts)
+    if (r.status === 'sat') {
+      const w = r.witness.filter((x) => !x.label.includes('′') && x.id && x.value !== '').map((x) => `${x.label} = ${x.value}`).join(', ')
+      out.push({ severity: 'info', item: par.id, rule: 'hazard-incomplete', message: `${L[par.id]}: a state of this hazard is covered by none of its sub-hazards${w ? `: ${w}` : ''}`, related: kids.map((k) => k.id) })
+    }
+  }
   // pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant)
   for (const c of itemsOfKind(p, 'ca')) {
     const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
@@ -142,7 +153,8 @@ export async function smtIssues(p: Project, opts: { instances?: number } = {}): 
     if (!o.post.length) continue
     const oc = opCtx(p, o), cas = itemsOfKind(p, 'ca').filter((c) => c.operation === o.id)
     for (const h of itemsOfKind(p, 'hazard')) {
-      if (!h.when) continue
+      // a hazard split into sub-hazards is covered through them (UCAs link only to leaves)
+      if (!h.when || itemsOfKind(p, 'hazard').some((x) => x.parent === h.id)) continue
       const parts = (extra: SmtPart[]): SmtPart[] => [{ expr: { k: 'not', e: h.when! }, ctx }, ...extra, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: h.when!, ctx, after: true }]
       const describe = (r: Extract<SmtResult, { status: 'sat' }>) => {
         // what changed, and what else the hazard reads

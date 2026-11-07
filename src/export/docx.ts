@@ -1,6 +1,6 @@
 import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
-  ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, WidthType,
+  ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType,
 } from 'docx'
 import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
@@ -180,14 +180,18 @@ function matrixTable(t: Tbl): Table {
 /** Plain grid of IDs (loss, hazard, UCA, scenario chains); each cell links to its item. */
 function gridTable(t: Tbl): Table {
   const w = Math.floor(TOTAL / t.columns.length)
-  const b = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: b, bottom: b, left: b, right: b }
-  const cell = (text: string, head: boolean) => new TableCell({
-    width: { size: w, type: WidthType.DXA }, borders, margins: { top: 30, bottom: 30, left: 80, right: 80 },
+  const bd = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: bd, bottom: bd, left: bd, right: bd }
+  const cell = (text: string, head: boolean, merge?: 'restart' | 'continue') => new TableCell({
+    width: { size: w, type: WidthType.DXA }, borders, margins: { top: 30, bottom: 30, left: 80, right: 80 }, verticalAlign: VerticalAlign.CENTER,
+    verticalMerge: merge === 'restart' ? VerticalMergeType.RESTART : merge === 'continue' ? VerticalMergeType.CONTINUE : undefined,
     shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: CHIP } : undefined,
     children: [new Paragraph({ style: 'MatrixCell', children: head ? [ch(text, 'MatrixHead')] : linked(text, 0) })],
   })
+  // a cell repeating the one above (with the same cells to its left) is merged into it, so each loss, hazard and UCA appears once
+  const same = (r: number, c: number) => r > 0 && t.rows[r].slice(0, c + 1).every((v, i) => v === t.rows[r - 1][i]) && t.rows[r][c] !== ''
   const head = new TableRow({ tableHeader: true, cantSplit: true, children: t.columns.map((c) => cell(c, true)) })
-  return new Table({ width: { size: w * t.columns.length, type: WidthType.DXA }, columnWidths: t.columns.map(() => w), rows: [head, ...t.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((v) => cell(v, false)) }))] })
+  const body = t.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((v, c) => cell(same(ri, c) ? '' : v, false, same(ri, c) ? 'continue' : t.rows[ri + 1] && same(ri + 1, c) ? 'restart' : undefined)) }))
+  return new Table({ width: { size: w * t.columns.length, type: WidthType.DXA }, columnWidths: t.columns.map(() => w), rows: [head, ...body] })
 }
 
 /** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
