@@ -82,3 +82,8 @@ describe('SMT on the examples', () => {
     expect((await smtIssues(bad)).map((i) => i.rule)).toContain('cond-unsat')
   })
 })
+
+it('the smt-flawed example yields cond-unsat findings', async () => {
+  const f = await smtIssues(loadExample('smt-flawed'))
+  expect(f.filter((i) => i.rule === 'cond-unsat').length).toBeGreaterThanOrEqual(1)
+}, 60000)

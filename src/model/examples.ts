@@ -8,12 +8,25 @@ import { formalizeCrewBscu } from './formalize/crew-bscu'
 import { formalizeAutoholdHtv } from './formalize/autohold-htv'
 import { formalizeAebMsiv } from './formalize/aeb-msiv'
 import { formalizeTrainVtt } from './formalize/train-vtt'
+import { updateItem } from './ops'
+import { itemsOfKind } from './tree'
+import { varsOf } from './atoms'
+import { and, not } from './lang'
 import type { Project } from './types'
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */
 export function loadExample(id: string): Project {
   if (id === 'pump') return exampleProject()
   if (id === 'medication') return medicationExampleProject()
+  if (id === 'smt-flawed') {
+    // train door with a UCA context and a hazard condition that contradict themselves: the solver proves they can never hold
+    let p = loadExample('pub-train-door')
+    for (const k of ['uca', 'hazard'] as const) {
+      const i = itemsOfKind(p, k).find((x) => x.when && varsOf(x.when).length)
+      if (i) p = updateItem(p, i.id, { when: and(i.when!, not(i.when!)) })
+    }
+    return p
+  }
   if (id === 'crossing') return crossingExampleProject()
   if (id.startsWith('pub-')) {
     const p = publishedExampleProject(id)

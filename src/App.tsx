@@ -81,6 +81,7 @@ export default function App() {
           <option value="">Example…</option>
           <option value="pump">Infusion pump (example)</option>
           <option value="medication">Hospital medication (large domain model)</option>
+          <option value="smt-flawed">Train door with contradictory conditions (solver finds them)</option>
           <option value="crossing">Level crossing (several trains: some / every / no)</option>
           <optgroup label="STPA Handbook, appendices">
             {HANDBOOK_EXAMPLES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
