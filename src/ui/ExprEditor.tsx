@@ -359,8 +359,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
     return (
       <div className="cond xr">
-        <ItemHover id={x.def}><span className="chip k-definition">{d?.kind === 'definition' ? <><ChipLabel it={d} label={labels[x.def]} /></> : '?'}</span></ItemHover>
-        {d?.kind === 'definition' && d.title && <span className="cond-word">{d.title}</span>}
+        <ItemHover id={x.def}><span className="chip k-definition">{d?.kind === 'definition' ? d.title || labels[x.def] : '?'}</span></ItemHover>
         {d?.kind === 'definition' && d.params.map((q, i) => (
           <Select key={i} value={x.args[i] ?? ''} onChange={(ev) => edit(path, { ...x, args: d.params.map((_, j) => (j === i ? ev.target.value : x.args[j] ?? '')) })}>
             <option value="" disabled hidden>{q.name}…</option>
