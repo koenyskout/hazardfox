@@ -1,0 +1,219 @@
+import { isA } from './formal'
+import { compareSymbols } from './variables'
+import { laneFor, secs, tyOfSpec, typeOf, type Ctx, type Expr, type Ty } from './lang'
+import { computedOf, otherwiseOf, rulesOf } from './types'
+import type { Id, Project, Variable } from './types'
+
+/**
+ * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
+ * Sorts: boolean → Bool, range → Real (times in seconds), enumeration / symbolic → Int (state index / distinct constants, ordered ones ranked).
+ * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
+ * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
+ * Not lowered (→ `Unsupported`): prev, since, heldFor, events, primed values, successor / predecessor, holes.
+ */
+
+export class Unsupported extends Error {}
+
+type Bind = Record<string, string>
+export interface SmtPart { expr: Expr; ctx: Ctx; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
+export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
+export interface Lowered { smt: string; lanes: SmtLane[] }
+
+const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'
+const real = (n: number): string => {
+  if (!Number.isFinite(n)) throw new Unsupported('number out of range')
+  const s = Number.isInteger(n) ? n.toFixed(1) : String(n)
+  if (/e/i.test(s)) throw new Unsupported('number too large or small')
+  return n < 0 ? `(- ${s.slice(1)})` : s
+}
+const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
+
+/** Lower the conjunction of `parts` (all must hold) with the domain axioms of what they use. */
+export function lower(p: Project, parts: SmtPart[], opts: { instances?: number } = {}): Lowered {
+  const N = Math.max(1, opts.instances ?? 2)
+  const decls = new Map<string, string>(), lanes = new Map<string, SmtLane>()
+  const lanesOfVar = new Map<Id, string[]>()
+  const syms = new Map<string, Map<string, { ordered: boolean }>>()
+
+  const declare = (smt: string, sort: string, lane: SmtLane) => {
+    if (!decls.has(smt)) { decls.set(smt, `(declare-const ${smt} ${sort})`); lanes.set(smt, lane) }
+    return smt
+  }
+  const bounds: string[] = []
+  const varLane = (v: Variable, key: string): string => {
+    const smt = q('v:' + key)
+    if (decls.has(smt)) return smt
+    const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
+    const label = `${v.title || 'variable'}${names.length ? '@' + names.join('|') : ''}`
+    const base = { id: v.id as Id, names, label }
+    if (v.type === 'boolean') declare(smt, 'Bool', { ...base, smt, decode: (r) => r })
+    else if (v.type === 'range') {
+      declare(smt, 'Real', { ...base, smt, decode: (r) => r })
+      if (v.min !== null) bounds.push(`(>= ${smt} ${real(v.min)})`)
+      if (v.max !== null) bounds.push(`(<= ${smt} ${real(v.max)})`)
+    } else if (v.type === 'symbolic') declare(smt, 'Int', { ...base, smt, decode: (r) => `#${r}` })
+    else {
+      declare(smt, 'Int', { ...base, smt, decode: (r) => v.states[Number(r)] ?? r })
+      bounds.push(`(and (>= ${smt} 0) (< ${smt} ${Math.max(1, v.states.length)}))`)
+    }
+    lanesOfVar.set(v.id, [...(lanesOfVar.get(v.id) ?? []), key])
+    return smt
+  }
+  const symConst = (type: string, name: string, ordered: boolean): string => {
+    const smt = q(`sym:${type}:${name}`)
+    declare(smt, 'Int', { smt, label: name, id: null, names: [], decode: (r) => r })
+    const m = syms.get(type) ?? new Map<string, { ordered: boolean }>()
+    m.set(name, { ordered }); syms.set(type, m)
+    return smt
+  }
+  const universe = (entity: Id, universeOf: Map<Id, string[]>): string[] => {
+    let u = universeOf.get(entity)
+    if (!u) { const t = (p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'; u = Array.from({ length: N }, (_, i) => `${t}${i + 1}`); universeOf.set(entity, u) }
+    return u
+  }
+  const universes = new Map<Id, string[]>()
+
+  const scaled = (v: Variable, t: string) => (v.type === 'range' && secs(v.unit.trim()) !== 1 ? `(* ${t} ${real(secs(v.unit.trim()))})` : t)
+  const sum = (xs: string[]) => (xs.length === 0 ? '0' : xs.length === 1 ? xs[0] : `(+ ${xs.join(' ')})`)
+
+  function low(ctx: Ctx, bind: Bind, e: Expr, want: Ty = { t: 'any' }): string {
+    const lo = (x: Expr, w?: Ty) => low(ctx, bind, x, w)
+    const numUnit = (t: Ty) => (t.t === 'num' ? t.unit : null)
+    switch (e.k) {
+      case 'const': {
+        if (e.unit) return real(Number(e.v) * secs(e.unit))
+        switch (want.t) {
+          case 'bool': return e.v === 'true' ? 'true' : 'false'
+          case 'num': { const n = Number(e.v); if (e.v.trim() === '' || !Number.isFinite(n)) throw new Unsupported('incomplete number'); return real(n * secs(want.unit)) }
+          case 'enum': { const i = want.states.indexOf(e.v); if (i < 0) throw new Unsupported(`"${e.v}" is not a state`); return String(i) }
+          case 'sym': return symConst(want.name, e.v, want.ordered)
+          default: if (e.v === 'true' || e.v === 'false') return e.v; if (e.v.trim() !== '' && Number.isFinite(Number(e.v))) return real(Number(e.v)); throw new Unsupported('constant of unknown type')
+        }
+      }
+      case 'var': {
+        if (e.next) throw new Unsupported("value after an operation (x')")
+        const v = p.items[e.id]
+        if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
+        const key = laneFor(e.id, e.at, bind)
+        return scaled(v, varLane(v, key))
+      }
+      case 'param': {
+        const t = ctx.params?.[e.name]
+        if (!t) throw new Unsupported(`no parameter ${e.name}`)
+        const smt = q('param:' + e.name)
+        declare(smt, t.t === 'bool' ? 'Bool' : t.t === 'num' ? 'Real' : 'Int', { smt, label: '$' + e.name, id: null, names: [], decode: (r) => (t.t === 'enum' ? t.states[Number(r)] ?? r : r) })
+        if (t.t === 'enum') bounds.push(`(and (>= ${smt} 0) (< ${smt} ${Math.max(1, t.states.length)}))`)
+        return smt
+      }
+      case 'text': {
+        const smt = q('text:' + e.text.trim())
+        declare(smt, 'Bool', { smt, label: `“${e.text.trim()}”`, id: null, names: [], decode: (r) => r })
+        return smt
+      }
+      case 'app': {
+        if (!['+', '−', '×', '÷', 'min', 'max', 'abs'].includes(e.fn)) throw new Unsupported(`${e.fn} is not supported`)
+        const u = e.args.filter((x) => !isConst(x)).map((x) => numUnit(typeOf(ctx, x))).find((x) => x !== null) ?? numUnit(want)
+        const w: Ty = { t: 'num', unit: u }
+        const a = e.args.map((x) => lo(x, w))
+        switch (e.fn) {
+          case '+': return `(+ ${a[0]} ${a[1]})`
+          case '−': return `(- ${a[0]} ${a[1]})`
+          case '×': return `(* ${a[0]} ${a[1]})`
+          case '÷': return `(/ ${a[0]} ${a[1]})`
+          case 'min': return `(ite (< ${a[0]} ${a[1]}) ${a[0]} ${a[1]})`
+          case 'max': return `(ite (> ${a[0]} ${a[1]}) ${a[0]} ${a[1]})`
+          default: return `(ite (< ${a[0]} 0.0) (- ${a[0]}) ${a[0]})`
+        }
+      }
+      case 'cmp': {
+        const tl = typeOf(ctx, e.l), tr = typeOf(ctx, e.r)
+        if (tl.t === 'inst' || tr.t === 'inst') {
+          // different names stand for different instances
+          const x = e.l.k === 'name' ? bind[e.l.name] : undefined, y = e.r.k === 'name' ? bind[e.r.name] : undefined
+          if (x === undefined || y === undefined) throw new Unsupported('instance comparison')
+          return (e.op === '=') === (x === y) ? 'true' : 'false'
+        }
+        const t = isConst(e.l) ? tr : tl
+        const a = lo(e.l, t), b = lo(e.r, t)
+        switch (e.op) {
+          case '=': return `(= ${a} ${b})`
+          case '≠': return `(not (= ${a} ${b}))`
+          case '<': return `(< ${a} ${b})`
+          case '≤': return `(<= ${a} ${b})`
+          case '>': return `(> ${a} ${b})`
+          default: return `(>= ${a} ${b})`
+        }
+      }
+      case 'between': {
+        const t = typeOf(ctx, e.e)
+        const x = lo(e.e), lw = lo(e.lo, t), hg = lo(e.hi, t)
+        return `(and (>= ${x} ${lw}) (<= ${x} ${hg}))`
+      }
+      case 'in': {
+        const t = typeOf(ctx, e.e)
+        const x = lo(e.e)
+        const ms = e.set.map((s) => `(= ${x} ${lo(s, t)})`)
+        return ms.length === 0 ? 'false' : ms.length === 1 ? ms[0] : `(or ${ms.join(' ')})`
+      }
+      case 'ite': return `(ite ${lo(e.c, { t: 'bool' })} ${lo(e.a, want)} ${lo(e.b, want)})`
+      case 'not': return `(not ${lo(e.e)})`
+      case 'and': return e.of.length === 0 ? 'true' : `(and ${e.of.map((x) => lo(x)).join(' ')})`
+      case 'or': return e.of.length === 0 ? 'false' : `(or ${e.of.map((x) => lo(x)).join(' ')})`
+      case 'quant': case 'count': {
+        const inner: Ctx = { ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }
+        // names of the same entity already bound stand for other instances
+        const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && (isA(p, en, e.entity) || isA(p, e.entity, en))).map(([n]) => bind[n])
+        const insts = universe(e.entity, universes).filter((i) => !taken.includes(i))
+        const bs = insts.map((i) => low(inner, { ...bind, [e.name]: i }, e.body))
+        if (e.k === 'count') return `(to_real ${sum(bs.map((b) => `(ite ${b} 1 0)`))})`
+        if (e.q === 'all') return bs.length === 0 ? 'true' : `(and ${bs.join(' ')})`
+        const any = bs.length === 0 ? 'false' : `(or ${bs.join(' ')})`
+        return e.q === 'some' ? any : `(not ${any})`
+      }
+      case 'name': throw new Unsupported('instance name outside a comparison')
+      case 'event': throw new Unsupported('events are not supported')
+      case 'hole': throw new Unsupported('incomplete condition')
+    }
+  }
+
+  const asserts: string[] = []
+  for (const part of parts) {
+    // bound outside: instance names stand for themselves
+    const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.scope ?? {}).map((n) => [n, n])), ...part.bind }
+    asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
+  }
+
+  // domain axioms for the variables used (plain lanes only), until nothing new is pulled in
+  const done = new Set<string>()
+  for (let again = true; again;) {
+    again = false
+    for (const [id, keys] of [...lanesOfVar]) {
+      const v = p.items[id]
+      if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id)) continue
+      done.add(id); again = true
+      const rules = rulesOf(v), comp = computedOf(v)
+      if (!rules.length && !comp) continue
+      const own = scaled(v, varLane(v, id)), ctx: Ctx = { p }
+      if (comp) asserts.push(`(= ${own} ${low(ctx, {}, comp, tyOfSpec(v))})`)
+      else {
+        const whens = rules.map((r) => low(ctx, {}, r.when, { t: 'bool' }))
+        const ty = tyOfSpec(v)
+        const val = (s: string) => low(ctx, {}, { k: 'const', v: s }, ty)
+        const none = (n: number) => whens.slice(0, n).map((w) => `(not ${w})`)
+        const all = (xs: string[]) => (xs.length === 0 ? 'true' : `(and ${xs.join(' ')})`)
+        rules.forEach((r, i) => asserts.push(`(=> ${all([whens[i], ...none(i)])} (= ${own} ${val(r.state)}))`))
+        const ow = otherwiseOf(v)
+        if (ow) asserts.push(`(=> ${all(none(rules.length))} (= ${own} ${val(ow)}))`)
+      }
+    }
+  }
+
+  for (const [type, m] of syms) {
+    const names = [...m.keys()]
+    if (names.length > 1) asserts.push(`(distinct ${names.map((n) => q(`sym:${type}:${n}`)).join(' ')})`)
+    const ord = names.filter((n) => m.get(n)!.ordered).sort(compareSymbols)
+    for (let i = 1; i < ord.length; i++) asserts.push(`(< ${q(`sym:${type}:${ord[i - 1]}`)} ${q(`sym:${type}:${ord[i]}`)})`)
+  }
+
+  return { smt: [...decls.values(), ...bounds.map((b) => `(assert ${b})`), ...asserts.map((a) => `(assert ${a})`)].join('\n'), lanes: [...lanes.values()] }
+}

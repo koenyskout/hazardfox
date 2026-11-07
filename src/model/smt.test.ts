@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { projectBuilder } from './build'
+import { and, eq, every, ge, is, isNot, le, num, or, some, val, variable, inWords, not, between, gt, lt, cmp, add } from './lang'
+import { satisfiable } from './smtSolve'
+import { lower } from './smt'
+
+function setup() {
+  const b = projectBuilder()
+  const door = b.add('entity', { title: 'Door', many: true })
+  const train = b.add('entity', { title: 'Train' })
+  const pos = b.add('variable', { layer: 'domain', parent: door, title: 'position', type: 'enum', states: ['open', 'closed'] })
+  const moving = b.add('variable', { layer: 'domain', parent: train, title: 'moving', type: 'boolean' })
+  const speed = b.add('variable', { layer: 'domain', parent: train, title: 'speed', type: 'range', min: 0, max: 100, unit: 'km/h' })
+  const size = b.add('variable', { layer: 'domain', parent: train, title: 'size', type: 'enum', states: ['s', 'm', 'l'], ordered: true })
+  return { b, door, train, pos, moving, speed, size }
+}
+const sat = (s: Awaited<ReturnType<typeof satisfiable>>) => s.status
+
+describe('SMT lowering and solving', () => {
+  it('finds contradictions and models', async () => {
+    const { b, moving, speed, size, pos, door } = setup()
+    const p = b.project
+    const ctx = { p }
+    const run = (e: Parameters<typeof satisfiable>[1][0]['expr']) => satisfiable(p, [{ expr: e, ctx }])
+    expect(sat(await run(and(is(moving, 'true'), is(moving, 'false'))))).toBe('unsat')
+    expect(sat(await run(and(gt(variable(speed), num(120)))))).toBe('unsat') // outside the range
+    const r = await run(and(is(moving, 'true'), ge(variable(speed), num(50))))
+    expect(r.status).toBe('sat')
+    if (r.status === 'sat') expect(r.witness.find((w) => w.label === 'moving')?.value).toBe('true')
+    expect(sat(await run(and(gt(variable(size), val('m')), lt(variable(size), val('l')))))).toBe('unsat') // ordered enum
+    expect(sat(await run(and(gt(variable(size), val('s')), lt(variable(size), val('l')))))).toBe('sat')
+    expect(sat(await run(between(variable(speed), num(10), num(5))))).toBe('unsat')
+    // instances: one door open, none open
+    const someOpen = some('d', door, is(pos, 'open', 'd')), noneOpen = every('d', door, is(pos, 'closed', 'd'))
+    expect(sat(await run(and(someOpen, noneOpen)))).toBe('unsat')
+    expect(sat(await run(or(someOpen, noneOpen)))).toBe('sat')
+    expect(sat(await run(not(or(someOpen, noneOpen))))).toBe('unsat')
+  })
+  it('keeps the domain rules: computed and refined variables', async () => {
+    const { b, moving, speed } = setup()
+    const train = b.project.items[moving].parent as never
+    const stopped = b.add('variable', { layer: 'domain', parent: train, title: 'stopped', type: 'boolean', computed: eq(variable(speed), num(0)) })
+    const state = b.add('variable', { layer: 'domain', parent: train, title: 'state', type: 'enum', states: ['fast', 'slow', 'still'], rules: [{ state: 'fast', when: ge(variable(speed), num(60)) }, { state: 'still', when: eq(variable(speed), num(0)) }], otherwise: 'slow' })
+    const p = b.project, ctx = { p }
+    const run = (e: Parameters<typeof satisfiable>[1][0]['expr']) => satisfiable(p, [{ expr: e, ctx }])
+    expect(sat(await run(and(is(stopped, 'true'), ge(variable(speed), num(1)))))).toBe('unsat')
+    expect(sat(await run(and(is(state, 'slow'), ge(variable(speed), num(60)))))).toBe('unsat')
+    expect(sat(await run(and(is(state, 'slow'), ge(variable(speed), num(10)), le(variable(speed), num(20)))))).toBe('sat')
+    expect(sat(await run(and(is(state, 'still'), isNot(stopped, 'true'))))).toBe('unsat')
+  })
+  it('reports what it cannot lower, and words are free booleans', async () => {
+    const { b } = setup()
+    const p = b.project
+    const r = await satisfiable(p, [{ expr: { k: 'hole' }, ctx: { p } }])
+    expect(r.status).toBe('unknown')
+    expect(sat(await satisfiable(p, [{ expr: and(inWords('door jammed'), not(inWords('door jammed'))), ctx: { p } }]))).toBe('unsat')
+    expect(sat(await satisfiable(p, [{ expr: inWords('door jammed'), ctx: { p } }]))).toBe('sat')
+    expect(lower(p, [{ expr: cmp('<', add(num(1), num(2)), num(2)), ctx: { p } }]).smt).toContain('assert')
+  })
+})
+
+import { smtIssues } from './smtIssues'
+import { loadExample } from './examples'
+import { itemsOfKind } from './tree'
+import { varsOf } from './atoms'
+import { updateItem } from './ops'
+
+describe('SMT on the examples', () => {
+  it.each(['pub-train-door', 'pub-aeb', 'hb-autohold', 'crossing'])('%s: every formal condition is lowered, none is flagged', async (id) => {
+    const p = loadExample(id)
+    const conds = [...itemsOfKind(p, 'uca'), ...itemsOfKind(p, 'hazard')].flatMap((i) => (i.when ? [i.when] : []))
+    const st = await Promise.all(conds.map((when) => satisfiable(p, [{ expr: when, ctx: { p } }])))
+    const tally = Object.fromEntries(['sat', 'unsat', 'unknown'].map((k) => [k, st.filter((x) => x.status === k).length]))
+    console.log(id, conds.length, tally, st.flatMap((x) => (x.status === 'unknown' ? [x.reason] : [])).slice(0, 3))
+    expect(tally.unsat).toBe(0)
+    expect(await smtIssues(p)).toEqual([])
+  }, 60000)
+  it('flags a UCA context made contradictory', async () => {
+    const p = loadExample('pub-train-door')
+    const u = itemsOfKind(p, 'uca').find((x) => x.when && varsOf(x.when).length)!
+    const bad = updateItem(p, u.id, { when: and(u.when!, not(u.when!)) })
+    expect((await smtIssues(bad)).map((i) => i.rule)).toContain('cond-unsat')
+  })
+})
