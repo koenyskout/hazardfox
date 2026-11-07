@@ -21,6 +21,7 @@ const TARGETS: Partial<Record<Kind, Record<string, Kind[] | null>>> = {
   variable: { about: ['variable'] },
   ca: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] },
   feedback: { from: ['node'], to: ['node'] },
+  information: { from: ['node'], to: ['node'] },
   uca: { ca: ['ca'], hazards: ['hazard'], refines: ['uca'] },
   scenario: { uca: ['uca'], ca: ['ca'], hazards: ['hazard'], element: ['node'] },
 }

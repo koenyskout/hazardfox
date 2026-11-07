@@ -20,13 +20,13 @@ const path = (pts: Pt[]) => pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)}
 /** Pure SVG (presentation attributes only) so it can be serialised for export unchanged. */
 export function StructureSvg({ p, d, h = {} }: { p: Project; d: Drawn; h?: SvgHandlers }) {
   const ordered = [...d.nodes].sort((a, b) => a.depth - b.depth)
-  const edgeColor = (e: EdgeRoute) => (e.kind === 'ca' ? '#111827' : '#15803d')
+  const edgeColor = (e: EdgeRoute) => (e.kind === 'ca' ? '#111827' : e.kind === 'information' ? '#7c3aed' : '#15803d')
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width={d.width} height={d.height} viewBox={`${d.minX} ${d.minY} ${d.width} ${d.height}`} fontFamily="Helvetica, Arial, sans-serif" fontSize={12}>
       <defs>
-        {['ca', 'fb'].map((k) => (
+        {['ca', 'fb', 'inf'].map((k) => (
           <marker key={k} id={'arrow-' + k} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
-            <path d="M0 0L10 5L0 10z" fill={k === 'ca' ? '#111827' : '#15803d'} />
+            <path d="M0 0L10 5L0 10z" fill={k === 'ca' ? '#111827' : k === 'inf' ? '#7c3aed' : '#15803d'} />
           </marker>
         ))}
       </defs>
@@ -70,7 +70,7 @@ export function StructureSvg({ p, d, h = {} }: { p: Project; d: Drawn; h?: SvgHa
           <g key={e.id} onMouseDown={(ev) => h.onEdgeDown?.(ev, e.id)} onMouseEnter={(ev) => h.onHover?.(e.id, ev)} onMouseLeave={(ev) => h.onHover?.(null, ev)} style={{ cursor: h.onEdgeDown ? 'pointer' : undefined }}>
             <path d={path(e.points)} fill="none" stroke="transparent" strokeWidth={12} />
             <path d={path(e.points)} fill="none" stroke={sel ? '#f97316' : edgeColor(e)} strokeWidth={sel ? 2.5 : 1.5}
-              strokeDasharray={e.kind === 'feedback' ? '5 3' : undefined} markerEnd={`url(#arrow-${e.kind === 'ca' ? 'ca' : 'fb'})`} />
+              strokeDasharray={e.kind === 'feedback' ? '5 3' : e.kind === 'information' ? '2 3' : undefined} markerEnd={`url(#arrow-${e.kind === 'ca' ? 'ca' : e.kind === 'information' ? 'inf' : 'fb'})`} />
             {e.device && !h.hideDevices && (
               <g>
                 <rect x={e.device.x} y={e.device.y} width={e.device.w} height={e.device.h} rx={8} fill={DEVICE_STYLE[e.device.kind].fill} stroke={sel ? '#f97316' : DEVICE_STYLE[e.device.kind].stroke} strokeWidth={1.2} />
@@ -83,7 +83,7 @@ export function StructureSvg({ p, d, h = {} }: { p: Project; d: Drawn; h?: SvgHa
             })()}
             {e.text && e.label && <rect x={e.label.x} y={e.label.y} width={e.label.w} height={e.label.h} rx={2} fill="#ffffff" fillOpacity={0.92} style={{ cursor: h.onLabelDown ? 'move' : undefined }} onMouseDown={(ev) => h.onLabelDown?.(ev, e.id)} />}
             {e.text && e.label && (
-              <text x={e.label.x + e.label.w / 2} y={e.label.y + 11} textAnchor="middle" fontSize={11} fill={edgeColor(e)} fontStyle={e.kind === 'feedback' ? 'italic' : undefined}
+              <text x={e.label.x + e.label.w / 2} y={e.label.y + 11} textAnchor="middle" fontSize={11} fill={edgeColor(e)} fontStyle={e.kind !== 'ca' ? 'italic' : undefined}
                 stroke="#ffffff" strokeWidth={3} paintOrder="stroke" style={{ cursor: h.onLabelDown ? 'move' : undefined }} onMouseDown={(ev) => h.onLabelDown?.(ev, e.id)}>
                 {e.label.lines.map((l, i) => <tspan key={i} x={e.label!.x + e.label!.w / 2} dy={i ? 13 : 0}>{l}</tspan>)}
               </text>

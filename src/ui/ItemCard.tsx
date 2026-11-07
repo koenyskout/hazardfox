@@ -169,7 +169,7 @@ function Review({ it, c }: { it: Item; c: Ctx }) {
 export function ItemCard({ it, p, labels, go }: { it: Item } & Ctx) {
   const c: Ctx = { p, labels, go }
   const openEditor = useStore((s) => s.openEditor)
-  const edge = it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'relationship' ? it : null
+  const edge = it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information' || it.kind === 'relationship' ? it : null
   const ends: { id: Id; card?: string; role?: string }[] = it.kind === 'relationship' ? it.ends.map((e) => ({ id: e.entity, card: e.card, role: e.role })) : edge && edge.kind !== 'relationship' ? [{ id: edge.from }, { id: edge.to }] : []
   const refs = [...(it.parent ? [it.parent] : []), ...refsOf(it), ...(it.kind === 'hazard' ? effectiveLosses(p, it.id) : [])]
   const shown = it.kind === 'variable' ? [it.parent, aboutOf(it)] : ends.map((e) => e.id)
@@ -245,7 +245,7 @@ export function summary(p: Project, labels: Labels, it: Item): string {
     case 'requirement': return `${it.type}${it.sources.length ? ' from ' + ls(it.sources) : ''}`
     case 'assumption': return ls(it.about) && 'about ' + ls(it.about)
     case 'node': return it.role
-    case 'ca': case 'feedback': return `${l(it.from)} → ${l(it.to)}`
+    case 'ca': case 'feedback': case 'information': return `${l(it.from)} → ${l(it.to)}`
     case 'relationship': return it.ends.map((e) => l(e.entity)).join(' → ')
     case 'variable': return it.parent ? 'of ' + ownerName(p, it.parent, l) : ''
     case 'uca': return `${GUIDE_WORD_LABELS[it.guide]} · ${l(it.ca)}`

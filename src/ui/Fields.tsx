@@ -22,6 +22,7 @@ export const VIEW_OF: Record<Kind, View> = {
   node: 'structure',
   ca: 'structure',
   feedback: 'structure',
+  information: 'structure',
   uca: 'ucas',
   scenario: 'scenarios',
 }

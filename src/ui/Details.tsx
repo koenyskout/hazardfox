@@ -329,7 +329,8 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
         </>
       )
     case 'ca':
-    case 'feedback': {
+    case 'feedback':
+    case 'information': {
       const nodes = of('node')
       return (
         <>
@@ -337,6 +338,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
             <Field label="From"><SingleRef value={it.from || null} options={nodes} onChange={(v) => set({ from: v ?? '' })} /></Field>
             <Field label="To"><SingleRef value={it.to || null} options={nodes} onChange={(v) => set({ to: v ?? '' })} /></Field>
           </div>
+          {it.kind === 'information' && <div className="muted">Other information passed between controllers outside a control / feedback relationship (STPA Handbook, Fig. 2.13). Drawn as a sideways arrow between the controllers.</div>}
           {it.kind === 'feedback' && (
             <Field label="Sensor" hint="Optional: the sensor that produces this feedback. Shown as a marker on the arrow.">
               <input value={it.sensor} onChange={(e) => set({ sensor: e.target.value }, 'sensor')} />

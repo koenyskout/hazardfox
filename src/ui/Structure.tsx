@@ -17,7 +17,7 @@ import { VariableMap } from './VariableMap'
 import { StructureSvg } from './StructureSvg'
 import { DeleteDialog, TreeTable } from './TreeTable'
 
-type Tab = 'diagram' | 'map' | 'nodes' | 'ca' | 'feedback'
+type Tab = 'diagram' | 'map' | 'nodes' | 'ca' | 'feedback' | 'information'
 
 const end = (p: Project, id: Id | null) => (id && p.items[id] ? <span className="end"><Ref id={id} /> <span className="muted">{p.items[id].title}</span></span> : '?')
 export function Structure() {
@@ -30,6 +30,7 @@ export function Structure() {
     ['map', 'Variable map', itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').length],
     ['ca', 'Control actions', itemsOfKind(p, 'ca').length],
     ['feedback', 'Feedback', itemsOfKind(p, 'feedback').length],
+    ['information', 'Other information', itemsOfKind(p, 'information').length],
   ]
   const sel = nodes[0]?.id
   return (
@@ -48,6 +49,10 @@ export function Structure() {
         <FlatTable kind="feedback" items={itemsOfKind(p, 'feedback')} init={{ from: nodes[1]?.id ?? '', to: sel ?? '' }}
           columns={[{ head: 'From → To', cell: (c) => (c.kind === 'feedback' ? <span className="ends">{end(p, c.from)} → {end(p, c.to)}</span> : null) }, { head: 'Signals', cell: (c) => (c.kind === 'feedback' ? <span className="reflist">{signalsOf(p, c.id).map((v) => <Ref key={v.id} id={v.id} />)}</span> : null) }]} />
       )}
+      {tab === 'information' && (
+        <FlatTable kind="information" items={itemsOfKind(p, 'information')} init={{ from: sel ?? '', to: nodes[1]?.id ?? '' }}
+          columns={[{ head: 'From → To', cell: (c) => (c.kind === 'information' ? <span className="ends">{end(p, c.from)} → {end(p, c.to)}</span> : null) }]} />
+      )}
     </div>
   )
 }
@@ -63,13 +68,14 @@ function Diagram() {
   const goto = useStore((s) => s.goto)
   const hc = useHoverCard()
   const [deleting, setDeleting] = useState<Id | null>(null)
-  const sel = selected && ['node', 'ca', 'feedback'].includes(p.items[selected]?.kind) ? selected : null
+  const sel = selected && ['node', 'ca', 'feedback', 'information'].includes(p.items[selected]?.kind) ? selected : null
 
   // Re-run ELK only when structure (not nudges) changes.
   const sig = useMemo(() => JSON.stringify([
     itemsOfKind(p, 'node').map((n) => [n.id, n.parent, n.rank, n.title, n.role, n.wide, n.tall]),
     itemsOfKind(p, 'ca').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
     itemsOfKind(p, 'feedback').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
+    itemsOfKind(p, 'information').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
   ]), [p])
   useEffect(() => {
     let live = true
@@ -114,8 +120,8 @@ function Diagram() {
     if (kind === 'resizeL' && it?.kind === 'node') { ox = it.wide; oy = it.nudge?.dx ?? 0 }
     if (kind === 'resizeH' && it?.kind === 'node') oy = it.tall
     if (kind !== 'resize' && kind !== 'resizeH' && kind !== 'resizeL' && it?.kind === 'node' && it.nudge) { ox = it.nudge.dx; oy = it.nudge.dy }
-    if (kind === 'label' && (it?.kind === 'ca' || it?.kind === 'feedback') && it.labelShift) { ox = it.labelShift.dx; oy = it.labelShift.dy }
-    if (kind === 'edge' && (it?.kind === 'ca' || it?.kind === 'feedback') && it.bend) { ox = it.bend.dx; oy = it.bend.dy }
+    if (kind === 'label' && (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'information') && it.labelShift) { ox = it.labelShift.dx; oy = it.labelShift.dy }
+    if (kind === 'edge' && (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'information') && it.bend) { ox = it.bend.dx; oy = it.bend.dy }
     drag.current = { kind, id, sx: e.clientX, sy: e.clientY, ox: kind === 'pan' ? view.x : ox, oy: kind === 'pan' ? view.y : oy, moved: false }
     if (id) select(id)
   }
@@ -152,8 +158,8 @@ function Diagram() {
     })
   }
   const addNode = () => addItem('node', { title: '', parent: selected && p.items[selected]?.kind === 'node' ? selected : null })
-  const hasBends = Object.values(p.items).some((i) => (i.kind === 'ca' || i.kind === 'feedback') && (i.bend || i.labelShift))
-  const hasNudges = Object.values(p.items).some((i) => (i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback') && (i.bend || i.labelShift)))
+  const hasBends = Object.values(p.items).some((i) => (i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift))
+  const hasNudges = Object.values(p.items).some((i) => (i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift)))
 
   return (
     <div className="diagram-wrap" tabIndex={-1} onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); setDeleting(sel) } }}>
@@ -162,17 +168,17 @@ function Diagram() {
         <button onClick={fit}>Fit</button>
         <button disabled={!hasNudges} title={hasNudges ? 'Put elements, arrows and labels you moved by hand back to their automatic positions' : 'Nothing has been moved by hand'} onClick={() => commit((q) => {
           let n = q
-          for (const i of Object.values(q.items)) if ((i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback') && (i.bend || i.labelShift))) n = updateItem(n, i.id, i.kind === 'node' ? { nudge: null } : { bend: null, labelShift: null })
+          for (const i of Object.values(q.items)) if ((i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift))) n = updateItem(n, i.id, i.kind === 'node' ? { nudge: null } : { bend: null, labelShift: null })
           return n
         })}>Reset manual positions</button>
         <button disabled={!hasBends} title={hasBends ? 'Reset only the arrows and labels you moved by hand' : 'No arrow or label has been moved by hand'} onClick={() => commit((q) => {
           let n = q
-          for (const i of Object.values(q.items)) if ((i.kind === 'ca' || i.kind === 'feedback') && (i.bend || i.labelShift)) n = updateItem(n, i.id, { bend: null, labelShift: null })
+          for (const i of Object.values(q.items)) if ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift)) n = updateItem(n, i.id, { bend: null, labelShift: null })
           return n
         })}>Auto-arrange arrows</button>
         <button title="Show or hide the sensors and actuators drawn on the arrows" onClick={toggleDevices}>{devices ? 'Hide' : 'Show'} sensors/actuators</button>
         <button onClick={async () => { const s = await structureSvg(p); if (s) download('control-structure.svg', s.svg, 'image/svg+xml') }}>Export SVG</button>
-        <span className="hint">Add control actions and feedback in their tabs · select an element and press Delete to remove it · drag elements, arrows or labels to move them · scroll to zoom · drag the background to pan</span>
+        <span className="hint">Add control actions, feedback and other information in their tabs · select an element and press Delete to remove it · drag elements, arrows or labels to move them · scroll to zoom · drag the background to pan</span>
       </div>
       <div className="canvas" ref={box} onMouseDown={(e) => down(e, 'pan')} onMouseMove={move} onMouseUp={up} onMouseLeave={up} onWheel={wheel}>
         {err && <div className="empty">{err}</div>}

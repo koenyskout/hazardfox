@@ -4,10 +4,12 @@ import { children, itemsOfKind } from './tree'
 import type { CsNode, Id, NodeRole, Offset, Project } from './types'
 
 export interface Pt { x: number; y: number }
+/** Control actions and feedback run vertically (top / bottom of the boxes), information between controllers horizontally (left / right). */
+export type EdgeKind = 'ca' | 'feedback' | 'information'
 export interface NodeBox { id: Id; x: number; y: number; w: number; h: number; compound: boolean; depth: number; lines: string[]; minW: number; defW: number; minH: number }
 export interface EdgeRoute {
   id: Id
-  kind: 'ca' | 'feedback'
+  kind: EdgeKind
   from: Id
   to: Id
   /** Polyline in drawing direction (from → to). */
@@ -61,7 +63,7 @@ const labelWidth = (l: string): number => {
   }
   return measureCtx ? measureCtx.measureText(l).width : l.length * 6.2
 }
-const placeLabels = (items: { id: Id; kind: 'ca' | 'feedback'; points: Pt[]; lines: string[] }[], nodes: NodeBox[], blocks: Rect[] = []): Record<Id, Rect & { lines: string[] }> => {
+const placeLabels = (items: { id: Id; kind: EdgeKind; points: Pt[]; lines: string[] }[], nodes: NodeBox[], blocks: Rect[] = []): Record<Id, Rect & { lines: string[] }> => {
   const out: Record<Id, Rect & { lines: string[] }> = {}
   const byLines = [...items].sort((x, y) => y.lines.length - x.lines.length)
   for (const it of [...byLines, ...byLines]) {
@@ -216,7 +218,7 @@ export async function layoutStructure(p: Project): Promise<Layout> {
     minW[n.id] = Math.max(Math.max(...ls.map((l) => l.length)) * CHAR_W + 28, (deg[n.id] ?? 0) * 30 + 40)
     defW[n.id] = Math.max(n.role === 'process' ? 320 : 120, minW[n.id])
     const w = Math.max(minW[n.id], defW[n.id] + n.wide)
-    return { id: n.id, width: w, height: 30 + ls.length * 16 + Math.max(0, n.tall) }
+    return { id: n.id, width: w, height: Math.max(30 + ls.length * 16, 2 * MARGIN + 10 + (infoDeg[n.id] ?? 0) * SEP) + Math.max(0, n.tall) }
   }
   const baseH = (id: Id, h: number) => { const n = p.items[id] as CsNode; return h - Math.max(0, n.tall) }
   const roots = children(p, null, 'node')
@@ -224,8 +226,12 @@ export async function layoutStructure(p: Project): Promise<Layout> {
   const deg: Record<Id, number> = {}
   for (const e of [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback')]) { deg[e.from] = (deg[e.from] ?? 0) + 1; deg[e.to] = (deg[e.to] ?? 0) + 1 }
 
+  // sideways arrows need room on the box sides to keep their distance
+  const infoDeg: Record<Id, number> = {}
+  for (const e of itemsOfKind(p, 'information')) { infoDeg[e.from] = (infoDeg[e.from] ?? 0) + 1; infoDeg[e.to] = (infoDeg[e.to] ?? 0) + 1 }
+
   const edges: ElkExtendedEdge[] = []
-  const meta = new Map<string, { kind: 'ca' | 'feedback'; from: Id; to: Id; text: string; reversed: boolean; pairOf?: string }>()
+  const meta = new Map<string, { kind: EdgeKind; from: Id; to: Id; text: string; reversed: boolean; pairOf?: string }>()
   const isAnc = (a: Id, b: Id) => { let c = p.items[b]; while (c?.parent) { if (c.parent === a) return true; c = p.items[c.parent] } return false }
   const ok = (a: Id, b: Id) => inTree.has(a) && inTree.has(b) && a !== b && !isAnc(a, b) && !isAnc(b, a)
   const cas = itemsOfKind(p, 'ca').filter((c) => ok(c.from, c.to))
@@ -248,8 +254,13 @@ export async function layoutStructure(p: Project): Promise<Layout> {
     }
   }
 
+  // information flows are not part of the vertical hierarchy: no ELK edge (it would stack the peers into separate layers)
+  const infos = itemsOfKind(p, 'information').filter((f) => ok(f.from, f.to))
+  for (const f of infos) meta.set(f.id, { kind: 'information', from: f.from, to: f.to, text: f.title, reversed: false })
+  for (const f of infos) labelLines[f.id] = f.title ? wrapLabel(f.title, 26) : []
+
   const pairs: Record<string, number> = {}
-  for (const m of meta.values()) { const k = [m.from, m.to].sort().join('|'); pairs[k] = (pairs[k] ?? 0) + 1 }
+  for (const m of meta.values()) { if (m.kind === 'information') continue; const k = [m.from, m.to].sort().join('|'); pairs[k] = (pairs[k] ?? 0) + 1 }
 
   const graph: ElkNode = {
     id: 'root',
@@ -297,7 +308,7 @@ export async function layoutStructure(p: Project): Promise<Layout> {
     let moved = false
     for (const [id, m] of meta) {
       const A = out.nodes[m.from], B = out.nodes[m.to]
-      if (!A || !B || A.compound || B.compound) continue
+      if (!A || !B || A.compound || B.compound || m.kind === 'information') continue
       const [up, lo] = A.y <= B.y ? [A, B] : [B, A]
       const gap = lo.y - (up.y + up.h)
       if (gap < -1) continue
@@ -313,6 +324,38 @@ export async function layoutStructure(p: Project): Promise<Layout> {
       for (const n of Object.values(out.nodes)) {
         if (n.y >= cut - 0.5) n.y += delta
         else if (n.compound && grow.has(n.id) && n.y + n.h > cut + 0.5) { n.h += delta; n.minH += delta }
+      }
+      moved = true
+    }
+    if (!moved) break
+  }
+  // peers joined by information flows: bring them to one level when they are not already side by side, then leave room for the arrow between them
+  const infoPairs = [...meta].filter(([, m]) => m.kind === 'information').map(([id, m]) => ({ id, A: out.nodes[m.from], B: out.nodes[m.to] })).filter((q) => q.A && q.B && !q.A.compound && !q.B.compound)
+  for (const { A, B } of infoPairs) {
+    if (A.y < B.y + B.h && B.y < A.y + A.h) continue
+    const [hi, lo] = A.y <= B.y ? [A, B] : [B, A]
+    const free = (n: NodeBox, y: number) => !Object.values(out.nodes).some((o) => o !== n && !o.compound && hitsRect({ x: n.x - 12, y, w: n.w + 24, h: n.h }, o))
+    const sameParent = p.items[A.id]?.parent === p.items[B.id]?.parent
+    if (sameParent && free(hi, lo.y)) hi.y = lo.y
+    else if (sameParent && free(lo, hi.y)) lo.y = hi.y
+  }
+  for (let it = 0; it < 60; it++) {
+    let moved = false
+    for (const { id, A, B } of infoPairs) {
+      if (!(A.y < B.y + B.h && B.y < A.y + A.h)) continue
+      const [l, r] = A.x <= B.x ? [A, B] : [B, A]
+      const gap = r.x - (l.x + l.w)
+      const need = Math.max(90, 40 + Math.max(0, ...(labelLines[id] ?? []).map(labelWidth)))
+      if (gap >= need) continue
+      const cut = r.x, delta = need - gap
+      const grow = new Set<Id>()
+      for (const n of Object.values(out.nodes)) {
+        if (n.x < cut - 0.5) continue
+        for (let q = p.items[n.id]?.parent; q; q = p.items[q]?.parent ?? null) grow.add(q)
+      }
+      for (const n of Object.values(out.nodes)) {
+        if (n.x >= cut - 0.5) n.x += delta
+        else if (n.compound && grow.has(n.id) && n.x + n.w > cut + 0.5) n.w += delta
       }
       moved = true
     }
@@ -357,9 +400,19 @@ function routeSet(box: Record<Id, NodeBox>, edges: EdgeRoute[], fixed: Map<strin
     const others = [...fixed, ...routed].filter(([k]) => k !== id)
     const us: Used[] = []
     for (const [k, v] of others) { const o = byId.get(k); if (o) us.push({ box: o.from, y: v[0].y, x: v[0].x }, { box: o.to, y: v[v.length - 1].y, x: v[v.length - 1].x }) }
-    const pref = e.kind === 'feedback' ? 'up' : 'down'
-    const pts = routeAround(box[e.from], box[e.to], pref, solid, others.flatMap(([, v]) => segsOf(v)), us, SEP, MARGIN)
-      ?? routeVertical(box[e.from], box[e.to], pref === 'up', 0)
+    const segs = others.flatMap(([, v]) => segsOf(v))
+    let pts: Pt[]
+    if (e.kind === 'information') {
+      // sideways arrows: route in transposed coordinates, where left / right become top / bottom
+      const T = (n: NodeBox): NodeBox => ({ ...n, x: n.y, y: n.x, w: n.h, h: n.w })
+      const tp = (q: Pt): Pt => ({ x: q.y, y: q.x })
+      const left = box[e.to].x + box[e.to].w / 2 < box[e.from].x + box[e.from].w / 2
+      const t = routeAround(T(box[e.from]), T(box[e.to]), left ? 'up' : 'down', solid.map(T), segs.map((s) => ({ a: tp(s.a), b: tp(s.b) })), us.map((u) => ({ box: u.box, x: u.y, y: u.x })), SEP, MARGIN)
+      pts = t ? t.map(tp) : routeVertical(T(box[e.from]), T(box[e.to]), left, 0).map(tp)
+    } else {
+      const pref = e.kind === 'feedback' ? 'up' : 'down'
+      pts = routeAround(box[e.from], box[e.to], pref, solid, segs, us, SEP, MARGIN) ?? routeVertical(box[e.from], box[e.to], pref === 'up', 0)
+    }
     routed.set(id, finish(e, pts))
   }
   for (const id of todo) pass(id)
@@ -427,7 +480,7 @@ export function applyOverrides(p: Project, l: Layout): Drawn {
     return pts
   }
   const solid = nodes.filter((n) => !n.compound)
-  const bendOf = (e: EdgeRoute) => { const it = p.items[e.id]; return it && (it.kind === 'ca' || it.kind === 'feedback') ? it.bend : null }
+  const bendOf = (e: EdgeRoute) => { const it = p.items[e.id]; return it && (it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information') ? it.bend : null }
   const base = new Map<string, Pt[]>()
   const dirty: EdgeRoute[] = []
   for (const e of live) {
@@ -443,7 +496,7 @@ export function applyOverrides(p: Project, l: Layout): Drawn {
   const labs = placeLabels(edges.filter((e) => e.label).map((e) => ({ id: e.id, kind: e.kind, points: e.points, lines: e.label!.lines })), nodes, Object.values(devs))
   edges.forEach((e, i) => {
     const lab = labs[e.id]
-    const it = p.items[e.id], sh = it && (it.kind === 'ca' || it.kind === 'feedback') ? it.labelShift : null
+    const it = p.items[e.id], sh = it && (it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information') ? it.labelShift : null
     edges[i] = { ...e, device: devs[e.id] ?? null, label: lab ? (sh ? { ...lab, x: lab.x + sh.dx, y: lab.y + sh.dy } : lab) : null }
   })
   const xs = [...nodes.flatMap((n) => [n.x, n.x + n.w]), ...edges.flatMap((e) => [...e.points.map((q) => q.x), ...(e.label ? [e.label.x, e.label.x + e.label.w] : [])])]

@@ -48,6 +48,34 @@ describe('control structure layout', () => {
     expect(far.edges.find((x) => x.id === ca)!.points[0].x).toBeLessThanOrEqual(cb.x + cb.w)
   })
 
+  it('information flows between controllers leave and arrive at the sides of the boxes', async () => {
+    const b = projectBuilder()
+    const mk = b.add
+    const a = mk('node', { title: 'Controller A', role: 'controller' })
+    const c = mk('node', { title: 'Controller B', role: 'controller' })
+    const pr = mk('node', { title: 'Process', role: 'process' })
+    mk('ca', { title: 'act A', from: a, to: pr })
+    mk('ca', { title: 'act B', from: c, to: pr })
+    const inf = mk('information', { title: 'Current intent and status', from: a, to: c })
+    const inf2 = mk('information', { title: 'Acknowledge', from: c, to: a })
+    const p = b.project
+    const l = await layoutStructure(p)
+    const sides = (d: ReturnType<typeof applyOverrides>) => {
+      for (const id of [inf, inf2]) {
+        const e = d.edges.find((x) => x.id === id)!
+        expect(e.kind).toBe('information')
+        const A = d.nodes.find((n) => n.id === e.from)!, B = d.nodes.find((n) => n.id === e.to)!
+        const s = e.points[0], t = e.points[e.points.length - 1]
+        expect(Math.min(Math.abs(s.x - A.x), Math.abs(s.x - A.x - A.w))).toBeLessThan(1)
+        expect(Math.min(Math.abs(t.x - B.x), Math.abs(t.x - B.x - B.w))).toBeLessThan(1)
+        e.points.slice(1).forEach((q, i) => expect(q.x === e.points[i].x || q.y === e.points[i].y).toBe(true))
+      }
+    }
+    expect(l.nodes[a].y).toBe(l.nodes[c].y)
+    sides(applyOverrides(p, l))
+    sides(applyOverrides(updateItem(p, c, { nudge: { dx: 60, dy: 90 } }), l))
+  })
+
   it('moving a controller sideways keeps arrows apart (no crossing, overlap, or crowding)', async () => {
     const p0 = publishedExampleProject('pub-aeb')
     const l = await layoutStructure(p0)

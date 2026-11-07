@@ -13,6 +13,7 @@ type Registry<V> = { [K in Kind]?: readonly Fields<K, V>[] }
 export const REQUIRED_REFS: Registry<Id> = {
   ca: ['from', 'to'],
   feedback: ['from', 'to'],
+  information: ['from', 'to'],
   uca: ['ca'],
 }
 /** Optional single references: cleared when the target disappears. */

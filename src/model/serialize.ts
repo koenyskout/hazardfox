@@ -25,7 +25,7 @@ export function deserialize(text: string): Project {
   if (raw.schema !== 2) throw new Error(`Unsupported schema version ${raw.schema}`)
   const p = emptyProject()
   p.meta = { ...p.meta, ...raw.meta }
-  for (const it of raw.items as Item[]) p.items[it.id] = it.kind === 'scenario' || it.kind === 'hazard' || it.kind === 'node' || it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'uca' || it.kind === 'variable' || it.kind === 'operation' ? (makeItem(it.kind, it as Patch<typeof it.kind>) as Item) : it
+  for (const it of raw.items as Item[]) p.items[it.id] = it.kind === 'scenario' || it.kind === 'hazard' || it.kind === 'node' || it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information' || it.kind === 'uca' || it.kind === 'variable' || it.kind === 'operation' ? (makeItem(it.kind, it as Patch<typeof it.kind>) as Item) : it
   if (raw.rangeTypes) p.rangeTypes = raw.rangeTypes
   if (raw.enumTypes) p.enumTypes = raw.enumTypes
   if (raw.symbolicTypes) p.symbolicTypes = raw.symbolicTypes

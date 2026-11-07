@@ -15,6 +15,7 @@ export const PREFIX: Record<Kind, string> = {
   node: 'CS',
   ca: 'CA',
   feedback: 'FB',
+  information: 'INF',
   uca: 'UCA',
   scenario: 'LS',
 }
@@ -50,7 +51,7 @@ export function computeLabels(p: Project): Labels {
   }
   for (const x of itemsOfKind(p, 'variable')) if (!out[x.id]) out[x.id] = `V-${++v}`
 
-  const flat = (kind: 'relationship' | 'operation' | 'ca' | 'feedback' | 'assumption') =>
+  const flat = (kind: 'relationship' | 'operation' | 'ca' | 'feedback' | 'information' | 'assumption') =>
     itemsOfKind(p, kind)
       .sort((a, b) => a.rank - b.rank)
       .forEach((x, i) => (out[x.id] = `${PREFIX[kind]}-${i + 1}`))
@@ -58,6 +59,7 @@ export function computeLabels(p: Project): Labels {
   flat('operation')
   flat('ca')
   flat('feedback')
+  flat('information')
   flat('assumption')
 
   // UCAs numbered globally in control-action order, scenarios under their UCA.
