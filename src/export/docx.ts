@@ -177,6 +177,19 @@ function matrixTable(t: Tbl): Table {
   return new Table({ width: { size: first + w * (t.columns.length - 1), type: WidthType.DXA }, columnWidths: [first, ...t.columns.slice(1).map(() => w)], rows: [head, ...body] })
 }
 
+/** Plain grid of IDs (loss, hazard, UCA, scenario chains); each cell links to its item. */
+function gridTable(t: Tbl): Table {
+  const w = Math.floor(TOTAL / t.columns.length)
+  const b = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: b, bottom: b, left: b, right: b }
+  const cell = (text: string, head: boolean) => new TableCell({
+    width: { size: w, type: WidthType.DXA }, borders, margins: { top: 30, bottom: 30, left: 80, right: 80 },
+    shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: CHIP } : undefined,
+    children: [new Paragraph({ style: 'MatrixCell', children: head ? [ch(text, 'MatrixHead')] : linked(text, 0) })],
+  })
+  const head = new TableRow({ tableHeader: true, cantSplit: true, children: t.columns.map((c) => cell(c, true)) })
+  return new Table({ width: { size: w * t.columns.length, type: WidthType.DXA }, columnWidths: t.columns.map(() => w), rows: [head, ...t.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((v) => cell(v, false)) }))] })
+}
+
 /** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
 function cards(t: Tbl): Paragraph[][] {
   if (t.name === 'Scenario traces') return traceCards(t)
@@ -259,6 +272,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     for (const t of ts) {
       if (ts.length > 1 || key === 'step1') kids.push(H2(t.name))
       if (t.matrix) { kids.push(matrixTable(t), gap()); continue }
+      if (t.grid) { kids.push(gridTable(t), gap()); continue }
       for (const c of cards(t)) kids.push(...c, gap())
     }
   }

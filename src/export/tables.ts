@@ -33,6 +33,8 @@ export const defaultOptions = (): ExportOptions => ({ sections: SECTIONS.map((s)
 export interface Table {
   /** Rendered as a grid (first column = row label, other cells a mark) instead of cards. */
   matrix?: boolean
+  /** Rendered as a plain grid of IDs (cells link to the items) */
+  grid?: boolean
   section: SectionKey
   name: string
   columns: string[]
@@ -99,6 +101,19 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const ucaList = itemsOfKind(p, 'uca').sort(byLabel(L))
   out.push({ section: 'trace', name: 'Hazard × UCA matrix', matrix: true, columns: ['Hazard', ...ucaList.map((u) => L[u.id])],
     rows: flatten(p, 'hazard').map(({ item, depth }) => { const sc = hazardScope(p, item.id); return ['\u00a0'.repeat(depth * 2) + name(item.id), ...ucaList.map((u) => (u.hazards.some((h) => sc.has(h)) ? '●' : ''))] }) })
+  // loss → hazard → UCA → scenario: one row per path, IDs only
+  const chain: string[][] = []
+  const leaves = flatten(p, 'hazard').filter(({ item }) => !flatten(p, 'hazard').some((x) => x.item.parent === item.id))
+  const scen = itemsOfKind(p, 'scenario').sort(byLabel(L))
+  for (const { item: h } of leaves) {
+    const losses = effectiveLosses(p, h.id)
+    const ucas = ucaList.filter((u) => u.hazards.includes(h.id))
+    const rows: [string, string][] = ucas.flatMap((u) => { const ss = scen.filter((s) => scenarioTarget(s) === u.id && s.scenarioType === 'uca'); return ss.length ? ss.map((s): [string, string] => [L[u.id], L[s.id]]) : [[L[u.id], '']] as [string, string][] })
+    scen.filter((s) => s.scenarioType === 'ca' && scenarioHazards(p, s).includes(h.id)).forEach((s) => rows.push(['', L[s.id]]))
+    if (!rows.length) rows.push(['', ''])
+    for (const l of losses.length ? losses : [undefined]) for (const [u, s] of rows) chain.push([l ? L[l] : '', L[h.id], u, s])
+  }
+  out.push({ section: 'trace', name: 'Loss → hazard → UCA → scenario', grid: true, columns: ['Loss', 'Hazard', 'UCA', 'Loss scenario'], rows: chain })
   push('trace', 'Traceability per hazard', ['Hazard', 'Losses', 'Constraints', 'UCAs', 'Scenarios', 'Requirements'],
     flatten(p, 'hazard').map(({ item }) => {
       const t = hazardTrace(p, item.id)
