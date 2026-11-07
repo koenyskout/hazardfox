@@ -738,3 +738,8 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .feasible-ok { margin-top: 4px; }
 .feasible-no { margin-top: 4px; color: var(--danger, #b3261e); }
 .feasible-dia{overflow:auto;max-height:70vh;margin-top:6px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
+.why-core{list-style:none;padding:0;margin:8px 0;display:flex;flex-direction:column;gap:6px}
+.why-core li{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border:1px solid var(--border,#d0d5dd);border-radius:6px;background:#fff}
+.why-core li.cond{border-left:3px solid #d97706}
+.why-core li.law{border-left:3px solid #2563eb}
+.why-tag{flex:none;min-width:90px;font-weight:600;font-size:12px}

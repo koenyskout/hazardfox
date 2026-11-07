@@ -4,7 +4,7 @@ import { Select } from './Select'
 import { Modal } from './Modal'
 import { Cascade, type CGroup, type COpt } from './Cascade'
 import { ChipLabel, Icon } from './Icon'
-import { ItemHover, RichText, TextInput } from './Fields'
+import { ItemHover, Ref, RichText, TextInput } from './Fields'
 import { useLabels, useProject } from './hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../model/labels'
 import { isA, isPredicate } from '../model/formal'
@@ -688,7 +688,7 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const key = JSON.stringify(e)
   const [res, setRes] = useState<{ key: string; r: Feasibility | 'busy' } | null>(null)
   const [open, setOpen] = useState(false)
-  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }); setOpen(r.status === 'sat') }
+  const run = async () => { setRes({ key, r: 'busy' }); const r = await checkCondition(ctx.p, e, ctx).catch((x): Feasibility => ({ status: 'unknown', reason: (x as Error).message })); setRes({ key, r }); setOpen(r.status !== 'unknown') }
   const r = res?.key === key ? res.r : null
   return (
     <div className="feasible">
@@ -701,7 +701,25 @@ function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
           <div className="feasible-dia">{r.diagram.boxes.length ? <DomainSvg layout={r.diagram} /> : <ul>{r.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
-      {r && r !== 'busy' && r.status === 'never' && <div className="feasible-no"><b>Can never hold:</b> {renderText(labels, r.why)}</div>}
+      {r && r !== 'busy' && r.status === 'never' && <span className="feasible-no"> Not possible: <a href="#" onClick={(x) => { x.preventDefault(); setOpen(true) }}>show why</a></span>}
+      {open && r && r !== 'busy' && r.status === 'never' && (
+        <Modal title="Why this can never hold" wide stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p>No state satisfies this condition together with the domain laws{r.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
+          {r.core.length ? (
+            <ul className="why-core">
+              {r.core.map((c, i) => (
+                <li key={i} className={c.law ? 'law' : 'cond'}>
+                  <span className="why-tag">{c.law ? <Ref id={c.law} /> : 'This condition'}</span>
+                  <span>{renderText(labels, c.text)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="muted">It contradicts itself or the domain rules (the smallest conflicting set was too large to isolate).</p>}
+          {r.core.length > 0 && !r.core.some((c) => c.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
+          {r.core.some((c) => c.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
+        </Modal>
+      )}
       {r && r !== 'busy' && r.status === 'unknown' && <div className="muted">Not decided: {r.reason}</div>}
     </div>
   )
