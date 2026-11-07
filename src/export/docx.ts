@@ -1,6 +1,6 @@
 import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
-  ShadingType, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType,
+  ShadingType, TextRun,
 } from 'docx'
 import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
@@ -8,15 +8,16 @@ import { structureSvg, svgToPng } from './structureImage'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
-// All text formatting lives in the named styles below (STYLES); the builders only reference style ids.
-const NAVY = '1F3A5F', ORANGE = 'E8590C', MUTED = '6B7686', LINE = 'E1E5EA', TEXT = '1C2430', CHIP = 'EEF2F7', SOFT = 'FFF1E6'
+// All formatting lives in the named styles below (STYLES); the builders only reference style ids.
+// Records are "cards" made of ordinary paragraphs: a paragraph style gives the coloured bar (left border) and
+// the background (shading); Word draws consecutive paragraphs with identical borders as one box.
+const NAVY = '1F3A5F', ORANGE = 'E8590C', MUTED = '6B7686', LINE = 'E1E5EA', TEXT = '1C2430', CHIP = 'EEF2F7', SOFT = 'FFF1E6', CARD = 'F9FAFB', NEUTRAL = 'C9D1DB'
 const STATUS: Record<string, string> = { draft: '6B7686', review: 'B7791F', approved: '2A9D5C' }
 const FONT = 'Calibri'
 const TOTAL = 9638 // usable width in twips on portrait A4 with 2 cm margins
-const LABEL_W = 1800, STEP_W = 700
+const LABEL_W = 1800, STEP_W = 700, PAD = 240, RIGHT = 160
 
 const none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
-const hair = { style: BorderStyle.SINGLE, size: 4, color: LINE }
 const rule = (color: string, size: number) => ({ bottom: { style: BorderStyle.SINGLE, size, color, space: 4 } })
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
@@ -24,8 +25,22 @@ type P = { id: string; name: string; basedOn?: string; next?: string; run?: Reco
 const para = (id: string, name: string, run: P['run'], paragraph: P['paragraph'], extra: Partial<P> = {}): P => ({ id, name, basedOn: 'Normal', quickFormat: true, run, paragraph, ...extra } as P)
 const chr = (id: string, name: string, run: Record<string, unknown>) => ({ id, name, basedOn: 'DefaultParagraphFont', quickFormat: true, run })
 
+const KIND_STATS: [Kind, string][] = [['loss', 'Losses'], ['hazard', 'Hazards'], ['constraint', 'Constraints'], ['uca', 'UCAs'], ['scenario', 'Scenarios'], ['requirement', 'Requirements']]
+
 const heading3Run = { size: 21, bold: true, color: NAVY }
-const heading3Par = { keepNext: true, spacing: { after: 80, line: 264 }, tabStops: [{ type: 'right', position: TOTAL - 360 }] }
+const heading3Par = { keepNext: true, spacing: { after: 80, line: 264 }, tabStops: [{ type: 'right', position: TOTAL - RIGHT - 200 }] }
+
+/** Card look: coloured bar on the left, light background, padding via invisible top/bottom borders. */
+const card = (color: string, left = PAD, hanging = 0) => ({
+  border: { top: { style: BorderStyle.SINGLE, size: 4, color: CARD, space: 5 }, bottom: { style: BorderStyle.SINGLE, size: 4, color: CARD, space: 5 }, right: none, left: { style: BorderStyle.SINGLE, size: 24, color, space: 8 } },
+  shading: { type: ShadingType.CLEAR, fill: CARD, color: 'auto' },
+  indent: { left, right: RIGHT, ...(hanging ? { hanging } : {}) },
+})
+const BARS: [string, string][] = [['', NEUTRAL], ...Object.entries(STATUS).map(([k, c]) => [cap(k), c] as [string, string])]
+const barStyles = (): P[] => BARS.flatMap(([sfx, color]) => [
+  para('Heading3' + sfx, 'heading 3' + (sfx ? ' ' + sfx : ''), heading3Run, { ...heading3Par, ...card(color), outlineLevel: 2 }, { next: 'Field' + sfx }),
+  para('Field' + sfx, 'Record Field' + (sfx ? ' ' + sfx : ''), { size: 19 }, { spacing: { after: 50, line: 264 }, ...card(color, PAD + LABEL_W, LABEL_W), tabStops: [{ type: 'left', position: PAD + LABEL_W }] }),
+])
 
 /** Named styles of the report: the single place that says how things look. */
 const STYLES = {
@@ -36,27 +51,26 @@ const STYLES = {
     para('Subtitle', 'Subtitle', { size: 22, color: MUTED }, { spacing: { after: 360 }, border: rule(ORANGE, 24) }, { next: 'BodyText' }),
     para('Heading1', 'heading 1', { size: 34, bold: true, color: NAVY }, { pageBreakBefore: true, keepNext: true, spacing: { before: 0, after: 200 }, border: rule(ORANGE, 12), outlineLevel: 0 }, { next: 'BodyText' }),
     para('Heading2', 'heading 2', { size: 24, bold: true, color: NAVY }, { keepNext: true, spacing: { before: 300, after: 120 }, outlineLevel: 1 }, { next: 'BodyText' }),
-    para('Heading3', 'heading 3', heading3Run, { ...heading3Par, outlineLevel: 2 }, { next: 'Field' }),
     // cover
     para('CoverEyebrow', 'Cover Eyebrow', { size: 24, bold: true, color: ORANGE, allCaps: true, characterSpacing: 40 }, { spacing: { before: 600, after: 120 } }),
     para('CoverHeading', 'Cover Heading', { size: 26, bold: true, color: NAVY }, { keepNext: true, spacing: { before: 360, after: 100 } }, { next: 'BodyText' }),
     para('BodyText', 'Body Text', { size: 21 }, { spacing: { after: 100, line: 276 } }),
     para('TOC1', 'toc 1', { size: 21 }, { spacing: { after: 50 } }),
-    para('StatNumber', 'Stat Number', { size: 48, bold: true, color: NAVY }, {}),
-    para('StatLabel', 'Stat Label', { size: 18, color: MUTED }, {}),
+    para('StatNumber', 'Stat Number', { size: 48, bold: true, color: NAVY }, { keepNext: true, shading: { type: ShadingType.CLEAR, fill: SOFT, color: 'auto' }, tabStops: STAT_TABS(), spacing: { before: 0, after: 0 }, indent: { left: 120 } }),
+    para('StatLabel', 'Stat Label', { size: 17, color: MUTED }, { shading: { type: ShadingType.CLEAR, fill: SOFT, color: 'auto' }, tabStops: STAT_TABS(), spacing: { before: 0, after: 0 }, indent: { left: 120 } }),
     para('Figure', 'Figure', {}, { alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
     para('Spacer', 'Spacer', { size: 8 }, { spacing: { after: 0, line: 160 } }),
-    // records (cards)
-    para('Field', 'Record Field', { size: 19 }, { spacing: { after: 50, line: 264 }, indent: { left: LABEL_W, hanging: LABEL_W }, tabStops: [{ type: 'left', position: LABEL_W }] }),
-    para('CardTitle', 'Card Title', heading3Run, heading3Par, { next: 'Field' }),
-    para('TraceStep', 'Trace Step', { size: 19 }, { spacing: { before: 60, after: 20, line: 252 }, indent: { left: STEP_W, hanging: STEP_W }, tabStops: [{ type: 'left', position: STEP_W }] }),
-    para('TraceDetail', 'Trace Detail', { size: 16, color: MUTED }, { spacing: { after: 20 }, indent: { left: STEP_W } }),
+    // records (cards): Heading 3 / Record Field per status colour
+    ...barStyles(),
+    para('CardTitle', 'Card Title', heading3Run, { ...heading3Par, ...card(NEUTRAL) }, { next: 'TraceStep' }),
+    para('TraceStep', 'Trace Step', { size: 19 }, { spacing: { before: 60, after: 20, line: 252 }, ...card(NEUTRAL, PAD + STEP_W, STEP_W), tabStops: [{ type: 'left', position: PAD + STEP_W }] }),
+    para('TraceDetail', 'Trace Detail', { size: 16, color: MUTED }, { spacing: { after: 20 }, ...card(NEUTRAL, PAD + STEP_W) }),
     // page furniture
     para('Header', 'header', { size: 16, color: MUTED }, { border: rule(LINE, 4), tabStops: [{ type: 'right', position: TOTAL }] }),
     para('Footer', 'footer', { size: 15, color: MUTED }, { tabStops: [{ type: 'right', position: TOTAL }] }),
   ],
   characterStyles: [
-    chr('Hyperlink', 'Hyperlink', { color: TEXT, underline: { type: 'none' } }),
+    chr('Hyperlink', 'Hyperlink', { color: NAVY, underline: { type: 'single' } }),
     chr('SectionNumber', 'Section Number', { bold: true, color: ORANGE }),
     chr('RecordId', 'Record ID', { bold: true, color: ORANGE }),
     chr('FieldLabel', 'Field Label', { size: 15, bold: true, color: MUTED, allCaps: true, characterSpacing: 10 }),
@@ -74,63 +88,75 @@ const STYLES = {
   ],
 }
 
+type Child = TextRun | InternalHyperlink
 const ch = (text: string, style?: string, o: { break?: number } = {}) => new TextRun({ text, style, break: o.break })
 const dot = (st: string) => ch('● ' + st, 'Status' + cap(st))
 
-/** Value of one field as runs: flags and ratings coloured, tags as chips, lines joined by breaks. */
-function valueRuns(col: string, text: string): TextRun[] {
-  return text.split('\n').flatMap((line, k) => {
+// Cross-references: label (H-1, V-5, OP-2, UCA-3, LS-1.2, ...) or exact title of a record -> bookmark of its heading
+const LABEL = /[A-Z]+(?:-[A-Z]+)*-\d+(?:\.\d+)*/g
+let known = new Set<string>()
+let byTitle = new Map<string, string>()
+const mark = (label: string) => 'rec_' + label.replace(/[^A-Za-z0-9]/g, '_')
+const link = (label: string, text: string, brk = 0): InternalHyperlink => new InternalHyperlink({ anchor: mark(label), children: [ch(text, 'Hyperlink', { break: brk })] })
+
+/** Text with references to known records turned into internal hyperlinks. */
+function linked(text: string, brk: number): Child[] {
+  const out: Child[] = []
+  const exact = byTitle.get(text)
+  if (exact) return [link(exact, text, brk)]
+  let last = 0, first = true
+  const plain = (t: string) => { if (t) { out.push(ch(t, undefined, first ? { break: brk } : {})); first = false } }
+  for (const m of text.matchAll(LABEL)) {
+    if (!known.has(m[0])) continue
+    plain(text.slice(last, m.index))
+    out.push(link(m[0], m[0], first ? brk : 0)); first = false
+    last = m.index! + m[0].length
+  }
+  plain(text.slice(last))
+  return out.length ? out : [ch('', undefined, { break: brk })]
+}
+
+/** Value of one field as runs: flags and ratings coloured, tags as chips, references linked, lines joined by breaks. */
+function valueRuns(col: string, text: string): Child[] {
+  return text.split('\n').flatMap((line, k): Child[] => {
     const br = k ? 1 : 0
     if (col === 'Tags') return line.split(', ').flatMap((t, i) => [...(i ? [ch('  ')] : []), ch(` ${t} `, 'Tag', i ? {} : { break: br })])
     if (col === 'Security' || col === 'Adversarial') return [ch(line === 'yes' ? '● yes' : line, 'Flag', { break: br })]
     if (col === 'Risk') return [ch(line, Number(line) >= 15 ? 'RiskHigh' : Number(line) >= 8 ? 'RiskMedium' : 'RiskLow', { break: br })]
-    return [ch(line, undefined, { break: br })]
+    return linked(line, br)
   })
 }
 
-const field = (label: string, value: TextRun[]) => new Paragraph({ style: 'Field', children: [ch(label, 'FieldLabel'), ch('\t'), ...value] })
-
-const cardCell = (color: string, children: Paragraph[]) => new Table({
-  width: { size: TOTAL, type: WidthType.DXA }, columnWidths: [TOTAL], layout: TableLayoutType.FIXED,
-  borders: { top: none, right: none, insideHorizontal: none, insideVertical: none, left: none, bottom: none },
-  rows: [new TableRow({
-    cantSplit: children.length < 14,
-    children: [new TableCell({
-      width: { size: TOTAL, type: WidthType.DXA },
-      shading: { type: ShadingType.CLEAR, fill: 'F9FAFB', color: 'auto' },
-      borders: { top: none, right: none, bottom: hair, left: { style: BorderStyle.SINGLE, size: 24, color } },
-      margins: { top: 110, bottom: 90, left: 200, right: 160 },
-      children,
-    })],
-  })],
-})
+const sfxOf = (status: string) => (status ? cap(status) : '')
+const field = (label: string, value: Child[], status: string, keep: boolean) => new Paragraph({ style: 'Field' + sfxOf(status), keepNext: keep, keepLines: true, children: [ch(label, 'FieldLabel'), ch('\t'), ...value] })
 
 const gap = () => new Paragraph({ style: 'Spacer', children: [] })
 
-/** Heading of a record: a Heading 3 (navigation pane) with id, title and status at the right. */
-const heading = (id: string, title: string, status: string, style = 'Heading3') => new Paragraph({
+const made = new Set<string>()
+/** Heading of a record: a Heading 3 (navigation pane) with id (the link target), title and status at the right. */
+const heading = (id: string, title: string, status: string, style = 'Heading3' + sfxOf(status), target = true) => new Paragraph({
   style,
-  children: [...(id ? [ch(id + '  ', 'RecordId')] : []), ch(title), ...(status ? [ch(title.length > 62 ? '   ' : '\t'), dot(status)] : [])],
+  children: [...(id ? [target && known.has(id) && !made.has(id) && made.add(id) ? new Bookmark({ id: mark(id), children: [ch(id + '  ', 'RecordId')] }) : ch(id + '  ', 'RecordId')] : []), ch(title), ...(status ? [ch(title.length > 62 ? '   ' : '\t'), dot(status)] : [])],
 })
 
 /** Scenario traces: the row group of one scenario as a small timeline. */
-function traceCards(t: Tbl): Table[] {
+function traceCards(t: Tbl): Paragraph[][] {
   const groups: string[][][] = []
   for (const r of t.rows) { if (r[0] || !groups.length) groups.push([]); groups[groups.length - 1].push(r) }
-  return groups.map((g) => cardCell(MUTED, [
-    heading(g[0][0], 'Trace', '', 'CardTitle'),
+  return groups.map((g) => [
+    heading(g[0][0], 'Trace', '', 'CardTitle', false),
     ...g.flatMap((r) => {
-      const lines = (x: string, style?: string) => x.split('\n').filter(Boolean).map((l) => new Paragraph({ style: 'TraceDetail', children: [ch(l, style)] }))
+      const lines = (x: string, style?: string) => x.split('\n').filter(Boolean).map((l) => new Paragraph({ style: 'TraceDetail', keepNext: true, children: [ch(l, style)] }))
       return [
-        new Paragraph({ style: 'TraceStep', children: [ch(r[1], 'StepTime'), ch('\t'), ch(r[4] || '–')] }),
+        new Paragraph({ style: 'TraceStep', keepNext: true, children: [ch(r[1], 'StepTime'), ch('\t'), ch(r[4] || '–')] }),
         ...lines(r[2], 'Warning'), ...lines(r[3]),
       ]
     }),
-  ]))
+  ])
 }
 
-/** Report records instead of table rows: one card per item with its non-empty fields. */
-function cards(t: Tbl): Table[] {
+/** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
+function cards(t: Tbl): Paragraph[][] {
   if (t.name === 'Scenario traces') return traceCards(t)
   const hasId = t.columns[0] === 'ID'
   const hc = t.columns.indexOf(HEADING_COL[t.name] ?? '')
@@ -140,10 +166,7 @@ function cards(t: Tbl): Table[] {
     const titleIdx = hc >= 0 ? hc : hasId ? 1 : 0
     const idTxt = hasId ? r[0] : ''
     const fields = t.columns.map((c, i) => ({ c, i, v: r[i] ?? '' })).filter(({ i, v }) => v !== '' && i !== titleIdx && !(hasId && i === 0) && i !== st)
-    return cardCell(status ? STATUS[status] : 'C9D1DB', [
-      heading(idTxt, r[titleIdx], status),
-      ...fields.map(({ c, v }) => field(c, valueRuns(c, v))),
-    ])
+    return [heading(idTxt, r[titleIdx], status), ...fields.map(({ c, v }, k) => field(c, valueRuns(c, v), status, k < fields.length - 1 && fields.length < 14))]
   })
 }
 
@@ -156,32 +179,25 @@ const H1 = (key: string, num: number, text: string) => new Paragraph({
 })
 const H2 = (text: string) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ch(text)] })
 
-const KIND_STATS: [Kind, string][] = [['loss', 'Losses'], ['hazard', 'Hazards'], ['constraint', 'Constraints'], ['uca', 'Unsafe control actions'], ['scenario', 'Loss scenarios'], ['requirement', 'Requirements']]
+function STAT_TABS() { return KIND_STATS.map((_, i) => ({ type: 'left', position: 120 + Math.round((TOTAL - 120) / KIND_STATS.length) * i })) }
 
-/** Row of stat tiles on the cover page (counts of the main item kinds). */
-function stats(p: Project): Table {
-  const w = Math.floor(TOTAL / KIND_STATS.length)
-  const cell = (n: number, label: string, i: number) => new TableCell({
-    width: { size: w, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, fill: i % 2 ? CHIP : SOFT, color: 'auto' },
-    borders: { top: none, bottom: none, right: { style: BorderStyle.SINGLE, size: 24, color: 'FFFFFF' }, left: none },
-    margins: { top: 140, bottom: 140, left: 180, right: 120 },
-    children: [
-      new Paragraph({ style: 'StatNumber', children: [ch(String(n), i % 2 ? undefined : 'Accent')] }),
-      new Paragraph({ style: 'StatLabel', children: [ch(label)] }),
-    ],
-  })
-  return new Table({
-    width: { size: w * KIND_STATS.length, type: WidthType.DXA }, columnWidths: KIND_STATS.map(() => w), layout: TableLayoutType.FIXED,
-    borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
-    rows: [new TableRow({ children: KIND_STATS.map(([k, l], i) => cell(itemsOfKind(p, k).length, l, i)) })],
-  })
+/** Cover stat strip: two shaded paragraphs (numbers, labels) aligned on tab stops. */
+function stats(p: Project): Paragraph[] {
+  const nums = KIND_STATS.flatMap(([k], i) => [...(i ? [ch('\t')] : []), ch(String(itemsOfKind(p, k).length), i % 2 ? undefined : 'Accent')])
+  const labels = KIND_STATS.flatMap(([, l], i) => [...(i ? [ch('\t')] : []), ch(l)])
+  return [new Paragraph({ style: 'StatNumber', children: nums }), new Paragraph({ style: 'StatLabel', children: labels })]
 }
 
 /** Word report following the STPA steps; only selected sections, filtered by status/tag. */
 export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   const tables = buildTables(p, o)
+  made.clear()
+  known = new Set(tables.filter((t) => t.columns[0] === 'ID' && t.name !== 'Scenario traces').flatMap((t) => t.rows.map((r) => r[0]).filter(Boolean)))
+  const titles = new Map<string, string[]>()
+  for (const t of tables) if (t.columns[0] === 'ID' && t.name !== 'Scenario traces') for (const r of t.rows) if (r[0] && r[1]) titles.set(r[1], [...(titles.get(r[1]) ?? []), r[0]])
+  byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
   const date = new Date().toISOString().slice(0, 10)
-  const kids: (Paragraph | Table)[] = []
+  const kids: Paragraph[] = []
 
   const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const imgs = new Map<string, Awaited<ReturnType<typeof structureSvg>>>()
@@ -197,7 +213,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   kids.push(new Paragraph({ heading: HeadingLevel.TITLE, children: [ch(p.meta.name)] }))
   kids.push(new Paragraph({ style: 'Subtitle', children: [ch([p.meta.author, date].filter(Boolean).join('  ·  '))] }))
   if (o.sections.includes('summary')) {
-    kids.push(stats(p), gap())
+    kids.push(...stats(p), gap())
     if (p.meta.description) {
       kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('System description')] }))
       for (const para of p.meta.description.split('\n')) kids.push(new Paragraph({ style: 'BodyText', children: [ch(para)] }))
@@ -205,7 +221,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   }
   if (present.length) {
     kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('Contents')] }))
-    present.forEach(([key, title], i) => kids.push(new Paragraph({ style: 'TOC1', children: [new InternalHyperlink({ anchor: anchor(key), children: [ch(num2(i + 1) + '  ', 'SectionNumber'), ch(title)] })] })))
+    present.forEach(([key, title], i) => kids.push(new Paragraph({ style: 'TOC1', children: [new InternalHyperlink({ anchor: anchor(key), children: [ch(num2(i + 1) + '  ', 'SectionNumber'), ch(title, 'Hyperlink')] })] })))
   }
 
   let n = 0
@@ -220,7 +236,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     }
     for (const t of ts) {
       if (ts.length > 1 || key === 'step1') kids.push(H2(t.name))
-      for (const c of cards(t)) kids.push(c, gap())
+      for (const c of cards(t)) kids.push(...c, gap())
     }
   }
 
