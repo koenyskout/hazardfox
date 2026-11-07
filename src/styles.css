@@ -733,7 +733,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .conds > .ite-box > .ite-line { flex-wrap: nowrap; }
 .conds > .ite-box > .ite-line:first-child > .x { position: absolute; right: -30px; top: 6px; }
 
-.feasible { position: sticky; top: 0; z-index: 5; margin: 0 0 10px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border, #d0d5dd); border-left-width: 4px; border-radius: 6px; font-size: 12.5px; background: #f8fafc; transition: opacity .15s; }
+.feasible { position: sticky; bottom: -12px; z-index: 5; margin: 10px 0 -12px; box-shadow: 0 -6px 10px -6px rgba(0,0,0,.18); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border, #d0d5dd); border-left-width: 4px; border-radius: 6px; font-size: 12.5px; background: #f8fafc; transition: opacity .15s; }
 .feasible.stale { opacity: .55; }
 .feasible.sat { border-color: #16a34a; background: #f0fdf4; }
 .feasible.never { border-color: #dc2626; background: #fef2f2; }

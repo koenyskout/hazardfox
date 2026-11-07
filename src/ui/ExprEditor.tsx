@@ -90,7 +90,6 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
   }
   return (
     <div className="rule">
-      {e && <FeasibilityCheck e={e} ctx={ctx} />}
       <div className="tx-tabs">
         <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the condition as text">Text</button>
@@ -98,6 +97,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
       {mode === 'text'
         ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} /></>
         : <Group env={env} x={root} path={[]} head={head} top />}
+      {e && <FeasibilityCheck e={e} ctx={ctx} />}
     </div>
   )
 }
