@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from './build'
+import { handbookExampleProject } from './handbookExamples'
 import { updateItem } from './ops'
 import { publishedExampleProject } from './publishedExamples'
 import { applyOverrides, layoutStructure } from './structure'
@@ -193,5 +194,88 @@ describe('element height', () => {
     }
     // minH is the displayed height without extra height, so a resize drag starts from the actual size
     for (const n of Object.values((await layoutStructure(p)).nodes)) expect(n.minH).toBe(n.h)
+  })
+})
+
+describe('information arrows: routing across levels and element types', () => {
+  type D = ReturnType<typeof applyOverrides>
+  /** every information arrow: ends on a left/right side, orthogonal, no segment through a node other than its own ends, endpoints apart */
+  const check = (d: D) => {
+    const bad: string[] = []
+    for (const e of d.edges.filter((x) => x.kind === 'information')) {
+      const A = d.nodes.find((n) => n.id === e.from)!, B = d.nodes.find((n) => n.id === e.to)!
+      const s = e.points[0], t = e.points[e.points.length - 1]
+      const side = (q: { x: number }, N: typeof A) => Math.min(Math.abs(q.x - N.x), Math.abs(q.x - N.x - N.w)) < 1
+      if (!side(s, A) || !side(t, B)) bad.push(`${e.text}: not on a side`)
+      e.points.slice(1).forEach((q, i) => { const p = e.points[i]; if (p.x !== q.x && p.y !== q.y) bad.push(`${e.text}: diagonal`) })
+      for (const N of d.nodes) {
+        if (N.id === e.from || N.id === e.to) continue
+        if (N.compound) continue // containers may be crossed
+        e.points.slice(1).forEach((q, i) => {
+          const p = e.points[i]
+          if (Math.max(p.x, q.x) > N.x + 1 && Math.min(p.x, q.x) < N.x + N.w - 1 && Math.max(p.y, q.y) > N.y + 1 && Math.min(p.y, q.y) < N.y + N.h - 1) bad.push(`${e.text}: crosses ${N.lines[0]}`)
+        })
+      }
+      if (e.points.length > 9) bad.push(`${e.text}: ${e.points.length} points`)
+    }
+    return bad
+  }
+  const chain = () => {
+    const b = projectBuilder(), mk = b.add
+    const top = mk('node', { title: 'Top', role: 'controller' })
+    const mid = mk('node', { title: 'Mid', role: 'controller' })
+    const low = mk('node', { title: 'Low', role: 'controller' })
+    const pr = mk('node', { title: 'Process', role: 'process' })
+    const ext = mk('node', { title: 'Env', role: 'external' })
+    mk('ca', { title: 'a', from: top, to: mid }); mk('ca', { title: 'b', from: mid, to: low }); mk('ca', { title: 'c', from: low, to: pr })
+    return { b, top, mid, low, pr, ext }
+  }
+
+  it('cross-level, skip-level and controller-to-process arrows stay on the sides without crossing boxes', async () => {
+    const { b, top, mid, low, pr } = chain()
+    b.add('information', { title: 'top-low', from: top, to: low })
+    b.add('information', { title: 'low-top', from: low, to: top })
+    b.add('information', { title: 'mid-pr', from: mid, to: pr })
+    b.add('information', { title: 'pr-top', from: pr, to: top })
+    const l = await layoutStructure(b.project)
+    expect(check(applyOverrides(b.project, l))).toEqual([])
+  })
+
+  it('an external element and a container sibling can exchange information with a controller', async () => {
+    const { b, top, mid, ext } = chain()
+    const box = b.add('node', { title: 'Subsystem', role: 'controller' })
+    const inner = b.add('node', { title: 'Inner', role: 'controller', parent: box })
+    b.add('ca', { title: 'd', from: mid, to: box })
+    b.add('information', { title: 'env-mid', from: ext, to: mid })
+    b.add('information', { title: 'mid-inner', from: mid, to: inner })
+    b.add('information', { title: 'top-box', from: top, to: box })
+    const l = await layoutStructure(b.project)
+    expect(check(applyOverrides(b.project, l))).toEqual([])
+  })
+
+  it('several arrows between the same pair, both directions, and a self-level chain', async () => {
+    const { b, top, mid, low } = chain()
+    for (const [i, [f, t]] of ([[mid, low], [low, mid], [mid, low], [top, mid], [mid, top]] as const).entries()) b.add('information', { title: `i${i}`, from: f, to: t })
+    const l = await layoutStructure(b.project)
+    expect(check(applyOverrides(b.project, l))).toEqual([])
+  })
+
+  it('stays valid when nodes are nudged around (cross-level arrows)', async () => {
+    const { b, top, mid, low } = chain()
+    b.add('information', { title: 'top-low', from: top, to: low })
+    b.add('information', { title: 'low-mid', from: low, to: mid })
+    const l = await layoutStructure(b.project)
+    const bad: string[] = []
+    for (let dx = -200; dx <= 200; dx += 50) for (let dy = -120; dy <= 120; dy += 60)
+      bad.push(...check(applyOverrides(updateItem(b.project, low, { nudge: { dx, dy } }), l)).map((m) => `${dx},${dy} ${m}`))
+    expect(bad).toEqual([])
+  })
+
+  it('the Überlingen example (peer, cross-level, external) routes cleanly', async () => {
+    const p = handbookExampleProject('hb-cs-ueberlingen')
+    const l = await layoutStructure(p)
+    const d = applyOverrides(p, l)
+    expect(d.edges.filter((e) => e.kind === 'information')).toHaveLength(5)
+    expect(check(d)).toEqual([])
   })
 })

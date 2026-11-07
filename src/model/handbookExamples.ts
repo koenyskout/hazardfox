@@ -11,7 +11,7 @@ interface Spec {
   /** control structure from Appendix B: key, title, role, parent key (a container); links: from, to, ca|fb, label */
   nodes?: [key: string, title: string, role: NodeRole, parent?: string][]
   /** the optional 5th element is the actuator (ca) or sensor (fb) attached to the arrow */
-  links?: [from: string, to: string, type: 'ca' | 'fb', title: string, device?: string][]
+  links?: [from: string, to: string, type: 'ca' | 'fb' | 'info', title: string, device?: string][]
   controller?: string
   process?: string
   cas?: string[]
@@ -86,6 +86,15 @@ const STRUCTURES = [
     ['D', 'PCM', 'ca', 'Accelerate Cmd, Acceleration Signal', 'Accelerator Pedal'], ['ACC', 'PCM', 'ca', 'Acceleration Signal'], ['D', 'BCM', 'ca', 'Brake Cmd, Braking Signal', 'Brake Pedal'],
     ['BCM', 'ACC', 'fb', 'Braking status, Vehicle speed'], ['LV', 'ACC', 'fb', 'Distance to lead vehicle', 'Radar'],
     ['BCM', 'V', 'ca', 'Brake Cmd', 'Service Brakes'], ['V', 'BCM', 'fb', 'Wheel Speed', 'Wheel Speed Sensor'], ['PCM', 'V', 'ca', 'Throttle opening', 'Electronic Throttle Body'], ['V', 'PCM', 'fb', 'Throttle position', 'Electronic Throttle Body'],
+  ]),
+  struct('hb-cs-ueberlingen', 'Midair collision avoidance (Überlingen)', 'Not a Handbook figure: sketched from the Handbook text on the 2002 Überlingen collision (TCAS, ground controller and airline operations all influence the pilots). Shows "other information" between peers (ATC and the adjacent centre), across levels (TCAS and ATC; pilots and the adjacent centre) and from an external element (weather).', [
+    ['AA', 'Air traffic management authority', 'controller'], ['AO', 'Airline operations centre', 'controller'], ['ATC', 'Air traffic controller (ACC Zurich)', 'controller'], ['ACC', 'Adjacent ACC', 'controller'],
+    ['T', 'TCAS', 'controller'], ['P', 'Flight crew', 'controller'], ['AC', 'Aircraft', 'process'], ['W', 'Weather service', 'external'],
+  ], [
+    ['AA', 'ATC', 'ca', 'Procedures, staffing rules'], ['ATC', 'AA', 'fb', 'Incident reports'], ['AA', 'AO', 'ca', 'Regulations'], ['AO', 'P', 'ca', 'TCAS response procedures, training'], ['P', 'AO', 'fb', 'Reports'],
+    ['ATC', 'P', 'ca', 'Clearances, descend / climb instructions'], ['P', 'ATC', 'fb', 'Readbacks, position reports'], ['T', 'P', 'ca', 'Resolution advisory (climb / descend)'], ['P', 'T', 'fb', 'Pilot inputs'],
+    ['P', 'AC', 'ca', 'Control inputs'], ['AC', 'P', 'fb', 'Flight state'], ['T', 'AC', 'fb', 'Surveillance of intruder'], ['AC', 'T', 'fb', 'Transponder replies'],
+    ['ATC', 'ACC', 'info', 'Coordination, handoff'], ['ACC', 'ATC', 'info', 'Traffic information'], ['T', 'ATC', 'info', 'TCAS advisory issued (not downlinked in the real system)'], ['P', 'ACC', 'info', 'Frequency change, position'], ['W', 'ATC', 'info', 'Weather information'],
   ]),
 ]
 
@@ -278,7 +287,7 @@ export function handbookExampleProject(id: string): Project {
   if (spec.nodes) {
     const node: Record<string, Id<'node'>> = {}
     for (const [k, t, role, parent] of spec.nodes) node[k] = add('node', { title: t, role, parent: parent ? node[parent] : null })
-    for (const [from, to, type, t, dev] of spec.links ?? []) { const id = type === 'fb' ? add('feedback', { title: t, from: node[from], to: node[to], sensor: dev ?? '' }) : add('ca', { title: t, from: node[from], to: node[to], actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
+    for (const [from, to, type, t, dev] of spec.links ?? []) { if (type === 'info') { add('information', { title: t, from: node[from], to: node[to] }); continue }; const id = type === 'fb' ? add('feedback', { title: t, from: node[from], to: node[to], sensor: dev ?? '' }) : add('ca', { title: t, from: node[from], to: node[to], actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
   } else if (spec.ucas) {
     const ctrl = add('node', { title: spec.controller, role: 'controller' })
     const proc = add('node', { title: spec.process, role: 'process' })
