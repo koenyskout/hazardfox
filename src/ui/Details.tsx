@@ -13,7 +13,7 @@ import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } fr
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
-import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf } from '../model/types'
+import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf, ASSUMPTION_ROLES, type AssumptionRole } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
 import { updateItem, setScenarioType } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
@@ -169,7 +169,26 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
         </>
       )
     case 'assumption':
-      return <Field label="About"><RefList value={it.about} options={Object.values(p.items).filter((o) => o.id !== it.id)} onChange={(v) => set({ about: v })} /></Field>
+      return (
+        <>
+          <Field label="About"><RefList value={it.about} options={Object.values(p.items).filter((o) => o.id !== it.id)} onChange={(v) => set({ about: v })} /></Field>
+          <Field single label="Kind" hint="Optional. A note is plain text. A domain law or an initial condition can be made precise, so the solver can use it.">
+            <Select value={it.role} onChange={(e) => set({ role: e.target.value as AssumptionRole })}>
+              {ASSUMPTION_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+            </Select>
+          </Field>
+          {it.role !== 'note' && (
+            <Field single label={it.role === 'invariant' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
+              {it.role === 'invariant' && <p className="muted"><b>Only domain laws, never goals.</b> A law is something the world guarantees (physics, contract, a rule that cannot be broken), e.g. ‘a door is never open while the train moves’ only if the world enforces it. A goal such as ‘the door must stay closed’ belongs in a hazard or constraint. A law that is too strong hides real findings: the solver will treat violations as impossible.</p>}
+              {it.role === 'initial' && <p className="muted">What is true when the system starts. It is a fact about the start state, not a goal; the solver searches for ways to reach a hazard from it.</p>}
+              <EditPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.when} />}>
+                <p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>
+                <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')} />
+              </EditPopup>
+            </Field>
+          )}
+        </>
+      )
     case 'entity':
       return (
         <>
@@ -535,15 +554,18 @@ function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard
   return <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={vars} head={head} />
 }
 
+const ROLE_LABELS: Record<AssumptionRole, string> = { note: 'Note (text only)', invariant: 'Domain law (formal)', initial: 'Initial condition (formal)' }
+
 const BLANK_PARAM: Param = { name: '', ...typeSpec({ type: 'range' }) }
 
 /** The parameters of a control action: a name and a type (enum with states / boolean / range with bounds and unit), as for variables. */
 /** Summary lines with a button that opens the editor in a dialog. */
-function EditPopup({ title, lines, empty, button, children }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode }) {
+function EditPopup({ title, lines, empty, button, children, view }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode; view?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="ctx-summary">
-      {lines.length ? <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <span className="muted">{empty}</span>}
+      {view && view}
+      {!view && (lines.length ? <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <span className="muted">{empty}</span>)}
       <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> {button}</button>
       {open && (
         <Modal title={title} onClose={() => setOpen(false)} wide>
@@ -902,7 +924,7 @@ function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
   const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
   return (
     <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(it.pre, mention))] : []} empty="Always possible" button="Edit precondition…">
-      <p className="muted">When the operation is <em>possible</em> at all, in the state before it. Not when it is safe: finding those conditions is what the analysis is for.</p>
+      <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>
       <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} />
     </EditPopup>
   )

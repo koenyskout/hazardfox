@@ -10,7 +10,7 @@ Free text may mention items as @[H-1]. Create items as status "draft"; leave app
 
 Workflow: project_summary -> update_project_meta (system description!) -> steps 1-4 below -> validate -> export_report.
 Formalism is optional: everything can be done in plain text (titles, descriptions, free-text UCA context). Add variables, conditions, beliefs/signals and traces only when the user wants that precision, or when they are already in use in the project; never force them.
-Ask the user for missing system knowledge instead of inventing it; mark assumptions with kind "assumption".
+Ask the user for missing system knowledge instead of inventing it; mark assumptions with kind "assumption". Optionally give one role "invariant" (a domain law, formal when-condition) or "initial" (initial state): only laws the world guarantees, never goals or safety conditions (same for operation preconditions); the solver then assumes them.
 
 ## Step 1 - Purpose of the analysis
 - loss: something of value to stakeholders that is lost ("Loss of life or injury to people", "Loss of sensitive information").

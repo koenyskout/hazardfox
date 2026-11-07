@@ -69,7 +69,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'duration' && kind === 'operation') info.type = 'string: how long the operation takes, a number with a time unit ("3 s"), empty = instantaneous; the postcondition then applies at the first trace step at or after start + duration (only when step times are numeric)'
     if (f === 'post') info.type = 'string[]: postcondition rows in order, TLA+ style: "@[V-1]\' = closed" assigns the new value (a name without \' is the old value; later rows may read earlier new values), "UNCHANGED @[V-2]", "if c then a else b", constraints like "@[V-3]\' <= 10"; parameters are instance names or $value; variables of the parameters\' instances that no row assigns stay unchanged'
     if (f === 'args') info.type = '{param: string (name of a parameter of the UCA\'s control action), op?: =, ≠, in, not in (set), < ≤ > ≥ between (range), state, to?, set?}[] (conditions on the control action\'s parameters, e.g. {param: "dose", op: ">", state: "5"})'
-    if (f === 'when') info.type = `${WHEN}, or null`
+    if (f === 'when') info.type = kind === 'assumption' ? `${WHEN}, or null: only for role "invariant" (a domain law that holds in every state) or "initial" (true at the start). Only laws of the domain (physics, contract), never goals or safety conditions: a too-strong law hides real findings` : `${WHEN}, or null`
     if (f === 'rules') info.type = `{state: string (a value of this variable), when: ${WHEN} over lower-level world variables}[] (refinement of a world variable: the first rule whose condition holds gives its value, else otherwise)`
     if (f === 'min' || f === 'max') info.type = 'number | null'
     if (f === 'stride') info.type = 'string[]'

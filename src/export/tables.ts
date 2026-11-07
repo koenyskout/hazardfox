@@ -95,7 +95,7 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'],
     flat('scenario').sort(byLabel(L)).flatMap((s) => s.trace.steps.map((st, i) => [i ? '' : L[s.id], st.t || String(i), st.events.map((e) => `${L[e.on] ?? DELETED} ${TRACE_EVENT_LABELS[e.what]}`).join('\n'), Object.entries(st.values).map(([k, x]) => `${L[k] ?? DELETED} ${p.items[k]?.title ?? ''} = ${x}`).join('\n'), T(st.note)])), [1, 0.8, 2, 3, 4])
   push('requirements', 'Requirements & mitigations', ['ID', 'Requirement', 'Type', 'Derived from', ...tailH], tree('requirement').map(({ item }) => [...common(item), item.type, lab(item.sources), ...tail(item)]))
-  push('assumptions', 'Assumptions', ['ID', 'Assumption', 'About', ...tailH], flat('assumption').map((a) => [...common(a), lab(a.about), ...tail(a)]))
+  push('assumptions', 'Assumptions', ['ID', 'Assumption', 'Kind', 'Formal condition', 'About', ...tailH], flat('assumption').map((a) => { const c = common(a); return [...c.slice(0, 2), a.role === 'invariant' ? 'Domain law' : a.role === 'initial' ? 'Initial condition' : 'Note', F(a.when), lab(a.about), ...c.slice(2), ...tail(a)] }))
 
   // trace
   const ucaList = itemsOfKind(p, 'uca').sort(byLabel(L))
