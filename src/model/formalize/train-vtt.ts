@@ -20,7 +20,7 @@ export function formalizeTrainVtt(id: 'pub-train-door' | 'pub-vtt-am', p: Projec
 type Box = { p: Project }
 const all = (b: Box) => Object.values(b.p.items)
 const named = <T extends Item>(xs: T[], title: string) => xs.find((x) => x.title.trim() === title)
-function ensure<K extends 'entity' | 'relationship' | 'variable' | 'operation'>(b: Box, kind: K, title: string, init: Record<string, unknown>, owner?: Id): Id {
+function ensure<K extends 'entity' | 'relationship' | 'variable' | 'operation' | 'definition'>(b: Box, kind: K, title: string, init: Record<string, unknown>, owner?: Id): Id {
   const have = all(b).find((i) => i.kind === kind && i.title.trim() === title && (!owner || i.parent === owner || (i.kind === 'relationship' && i.ends[0]?.entity === owner)))
   if (have) return have.id
   const r = createItem(b.p, kind, { title, ...init } as never)
@@ -103,7 +103,7 @@ function train(p0: Project): Project {
     [h2, some(d1, doorE, and(is(sit, 'unsafe for opening'), isNot(doorPos, 'fully closed', d1)))],
     [h3, none('do1', doorE, and(is(em, 'evacuation required'), is(doorPos, 'fully open', 'do1')))],
   ]
-  for (const [h, when] of hz) if (isEmpty(h.when)) set(b, h.id, { when, ...(h.variables.length ? {} : { variables: world(b, [...new Set(varsOf(when))]) }) })
+  for (const [h, when] of hz) if (isEmpty(h.when)) set(b, h.id, { when, ...(h.variables.length ? {} : { variables: world(b, [...new Set(varsOf(when, b.p))]) }) })
   return b.p
 }
 
@@ -121,10 +121,15 @@ function vtt(p0: Project): Project {
   const rel = (title: string, from: Id) => { const id = ensure(b, 'relationship', title, { ends: relEnds(from, am, '*', '1') }, from); return predicateOf(b.p, id)!.id }
   const near = rel('near', person), inWay = rel('in the way of', thing)
 
+  // Named conditions: used by the operational context below and by two hazards.
+  const call = (def: Id): Expr => ({ k: 'call', def, args: [] })
+  const personNear = call(ensure(b, 'definition', 'person nearby', { description: 'Some person is near the machine.', params: [], body: some('pe1', person, is(near, 'true', 'pe1')) }))
+  const thingInWay = call(ensure(b, 'definition', 'object in the way', { description: 'Some vehicle or other object is in the way of the machine.', params: [], body: some('ve1', thing, is(inWay, 'true', 've1')) }))
+
   // Hierarchical: "operational context" the drive command has to be adjusted to (people near, objects in the way, extraordinary environment).
   const ctx = V('Operational context', am, ['normal', 'adjusted driving required'], 'The situation the drive command must be adjusted to: people nearby, vehicles or objects in the way or extraordinary environmental conditions.')
   if (!rulesOf((b.p.items[ctx] as Variable)).length)
-    set(b, ctx, { rules: [{ state: 'adjusted driving required', when: or(some('pe1', person, is(near, 'true', 'pe1')), some('ve1', thing, is(inWay, 'true', 've1')), is(cnd, 'extraordinary')) }], otherwise: 'normal' })
+    set(b, ctx, { rules: [{ state: 'adjusted driving required', when: or(personNear, thingInWay, is(cnd, 'extraordinary')) }], otherwise: 'normal' })
 
   // Elements know their entities; the movement control action changes the AM's world state.
   const node = (t: string) => named(itemsOfKind(b.p, 'node'), t)
@@ -166,11 +171,11 @@ function vtt(p0: Project): Project {
 
   const hz = (re: RegExp) => itemsOfKind(b.p, 'hazard').find((h) => re.test(h.title))!
   const hzs: [ReturnType<typeof hz>, Expr][] = [
-    [hz(/people nearby/), some('pe1', person, and(is(motion, 'moving'), is(near, 'true', 'pe1')))],
-    [hz(/vehicles or other objects/), some('ve1', thing, and(is(motion, 'moving'), is(inWay, 'true', 've1')))],
+    [hz(/people nearby/), and(is(motion, 'moving'), personNear)],
+    [hz(/vehicles or other objects/), and(is(motion, 'moving'), thingInWay)],
     [hz(/leaves the area/), is(loc, 'outside operating area')],
   ]
-  for (const [h, when] of hzs) if (isEmpty(h.when)) set(b, h.id, { when, ...(h.variables.length ? {} : { variables: world(b, [...new Set(varsOf(when))]) }) })
+  for (const [h, when] of hzs) if (isEmpty(h.when)) set(b, h.id, { when, ...(h.variables.length ? {} : { variables: world(b, [...new Set(varsOf(when, b.p))]) }) })
 
   const uca = (ca: string, guide: string, re = /./) => itemsOfKind(b.p, 'uca').find((u) => (b.p.items[u.ca] as { title: string }).title === ca && u.guide === guide && re.test(u.override))!
   const ucs: [ReturnType<typeof uca>, Expr[]][] = [
