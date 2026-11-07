@@ -427,7 +427,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       for (const a of timed) if (a.lit?.kind === 'event' && p.items[a.lit.event]) sent.add(a.lit.event)
     }
     ctx.events = [...[...sent].map((on) => ({ on, what: 'occurs' as const })), ...[...lost].map((on) => ({ on, what: 'lost' as const }))]
-    ctx.note = s.cause === 'feedback' ? 'The world changes into the UCA context, but the feedback does not report it.'
+    ctx.note = s.cause === 'feedback' ? 'The world changes into the UCA context, but the feedback or information does not report it.'
       : s.cause === 'process-model' ? 'The world changes and the feedback reports it, but the process model is not updated.'
       : 'The world changes into the UCA context; the controller observes it.'
     act.events = [{ on: ca.id, what: u.guide === 'not-provided' ? 'absent' : 'occurs' }]

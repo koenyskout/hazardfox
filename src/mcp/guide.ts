@@ -24,10 +24,10 @@ Ask the user for missing system knowledge instead of inventing it; mark assumpti
 ## Step 2 - Control structure
 - domain model (optional but needed for context-aware UCAs): entity (its attributes are its world variables; nested entities may set relation = specialisation (is-a: inherits attributes and operations, and many) or part (part-of); default specialisation), operation (params [{name, entity}] typed by entity/relationship, or a value parameter [{name, entity: '', data: {type, states, min, max, unit, rangeType, enumType}}]; pre (null or a condition string like when: when the operation is possible at all, old values only; not when it is safe); post [rows as strings, TLA+ style: \"@[V-1]' = closed\" assigns the new value (x = old, x' = new; later rows read earlier new values; if c then a else b; UNCHANGED x; constraints like x' <= 10); parameters are instance names or $value; unassigned variables of the parameters' instances stay unchanged]; a control action realizes one via its operation field, and a trace applies the post rows when it occurs, to the instances named in the event args), relationship (ends: at least two {entity, role?, card}; a time-varying predicate R(end1, end2, …): creating one also creates its untitled boolean world variable, usable in UCA contexts and traces), variable
   (type enum with states[] (ordered: true makes the list order the ranking, e.g. s < m < l, so conditions may use < ≤ > ≥), boolean, range with min/max/unit, or symbolic = opaque values compared with = ≠ and also < ≤ > ≥ (ordered); further properties unique, monotonic, sequential are checked on scenario traces). Keep the layers apart (layer field):
-  domain = actual world state (parent = entity); signal = what a feedback carries (parent = feedback, about = the world variable it observes);
+  domain = actual world state (parent = entity); signal = what a feedback or an information arrow carries (parent = feedback or information, about = the world variable it observes);
   belief = the controller's process model (parent = controller node, about = the world variable it stands for); internal = controller mode/timer (parent = node).
   definition (rich text) states the meaning: the abstraction for derived world variables (moving := |speed| > 0), the interface semantics of a signal, the
-  world predicate a belief designates. A belief is updated by signals about the same world variable (or one of its parts) on feedback into its controller.
+  world predicate a belief designates. A belief is updated by signals about the same world variable (or one of its parts) on feedback or information into its controller.
   Hierarchical (refined) world variables: rules [{state, when: "condition string over lower-level world variables"}] tried in order, otherwise = the value when none holds
   (Emergency = evacuation required when Fire = true; … otherwise no emergency). Traces compute such variables (and controller beliefs about them) from their parts;
   A UCA refined by substituting such rules into its context links its higher-level UCA in refines.
@@ -48,7 +48,7 @@ A guide word that cannot be unsafe needs no UCA; set notApplicable on the contro
 - scenarioType "ca": why a control action is not executed properly (cause: actuator | controlled-process | delivery | receiver |
   environment); needs ca and own hazards.
 - trace (optional): a finite run that exhibits the scenario: lanes (variables shown), steps with values set at that step (carried forward) and events
-  on control actions / feedback. The UCA context must hold at the step where the action is (not) sent. Diagnosis: signal ≠ world → feedback;
+  on control actions / feedback / information. The UCA context must hold at the step where the action is (not) sent. Diagnosis: signal ≠ world → feedback;
   signal = world but belief ≠ signal → process-model; belief = world and still unsafe → control-algorithm.
 - Write a scenario as a story (factors combined), not a list of single faults. Optional element = control structure node of the cause.
 - STPA-Sec: adversarial=true, stride (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of

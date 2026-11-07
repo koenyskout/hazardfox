@@ -106,7 +106,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     setFound(r.path.length ? `Reached by ${r.path.length} operation${r.path.length > 1 ? 's' : ''}, added as steps.` : 'The hazard condition already holds.')
     save(s, { lanes: [...new Set([...t.lanes, ...add.lanes])], steps: [...t.steps, ...add.steps.slice(1).map((x, k) => ({ ...x, t: 't' + (t.steps.length + k) }))] })
   }
-  const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'operation')]
+  const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information'), ...itemsOfKind(p, 'operation')]
   const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(laneOf(v.id)))
   // Conditions in words are boolean lanes keyed by their text.
   const words = t.lanes.filter((k) => laneText(k) !== null).map((k) => ({ ...makeItem('variable', { title: renderText(labels, laneText(k)!), type: 'boolean' }), id: k }))

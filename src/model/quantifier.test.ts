@@ -3,7 +3,7 @@ import { emptyProject, relEnds } from './create'
 import { deleteItems } from './ops'
 import { createItem, updateItem } from './ops'
 import { and, every, gt, inWords, is, none, some, val, variable, type Expr } from './lang'
-import { addSignal, beliefsAbout, signalsOf } from './formal'
+import { addSignal, beliefsAbout, signalsOf, updatedBy, updates } from './formal'
 import { say } from './say'
 import { varsOf } from './atoms'
 import { deserialize, serialize } from './serialize'
@@ -158,6 +158,27 @@ describe('per-instance signals and beliefs', () => {
       expect(mismatches(withTrace, t, 1).map((m) => m.id)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
       expect(diagnose(withTrace, sc2)?.cause).toBe(cause)
     }
+  })
+  it('other information carries signals that update beliefs and are diagnosed like feedback', () => {
+    const w = world()
+    const peer = createItem(w.p, 'node', { title: 'Peer', role: 'controller' })
+    const inf = createItem(peer.project, 'information', { title: 'Peer report', from: peer.id, to: w.ctrl })
+    // only information (no feedback) reports the speed now
+    const p0 = deleteItems(inf.project, [w.fb])
+    const r0 = addSignal(p0, inf.id, w.speed)
+    expect(r0.id).not.toBe('')
+    const sig = signalsOf(r0.project, inf.id)[0].id, bel = beliefsAbout(r0.project, w.ctrl, w.speed)[0]
+    expect(updatedBy(r0.project, bel).map((x) => x.id)).toEqual([sig])
+    expect(updates(r0.project, r0.project.items[sig] as never).map((x) => x.id)).toEqual([bel.id])
+    expect(validate(r0.project).some((i) => i.rule === 'signal-unused')).toBe(false)
+    const uca = createItem(r0.project, 'uca', { ca: w.ca, guide: 'provided', when: some('t1', Object.keys(r0.project.items).find((k) => r0.project.items[k].kind === 'entity')!, gt(variable(w.speed, 't1'), val('10'))) })
+    const r = createItem(uca.project, 'scenario', { uca: uca.id, cause: 'feedback' })
+    const t = draftTrace(r.project, r.project.items[r.id] as Scenario)
+    expect(t.lanes).toContain(`${sig}@t1`)
+    expect(t.steps.some((x) => x.events.some((e) => e.on === inf.id))).toBe(true)
+    const withTrace = updateItem(r.project, r.id, { trace: t }) as Project
+    expect(diagnose(withTrace, withTrace.items[r.id] as Scenario)?.cause).toBe('feedback')
+    expect(validate(withTrace).filter((i) => i.severity === 'error')).toEqual([])
   })
   it('instance lanes follow the variable when it is deleted', () => {
     const w = world()

@@ -167,7 +167,7 @@ export function validate(p: Project): Issue[] {
         : varsOf(r.when).map((id) => p.items[id]).flatMap((w) => (w?.kind === 'variable' && w.layer !== 'domain' ? [`condition on ${w.layer} ${w.title}`] : [])).find(Boolean)
       if (bad) add('warning', v, 'refinement-invalid', `${nm(v)}: ${bad}`)
     }
-    if (v.layer === 'signal' && v.about && owner?.kind === 'feedback') {
+    if (v.layer === 'signal' && v.about && (owner?.kind === 'feedback' || owner?.kind === 'information')) {
       const to = p.items[owner.to]
       if (to?.kind === 'node' && to.role === 'controller' && !updates(p, v).length) add('info', v, 'signal-unused', `${nm(v)}: the receiving controller has no belief about it`, [v.about])
     }

@@ -176,7 +176,7 @@ export interface TypeSpec {
   symbolicType: string
 }
 /** What every variable has, whatever its layer. The owner (`parent`) depends on the layer: domain → entity / relationship, signal → feedback, belief / internal → controller node. */
-interface VariableBase extends Base<'variable', Id<'entity' | 'relationship' | 'feedback' | 'node'>>, TypeSpec {
+interface VariableBase extends Base<'variable', Id<'entity' | 'relationship' | 'feedback' | 'information' | 'node'>>, TypeSpec {
   kind: 'variable'
   /** Rich text. domain: abstraction of other variables (e.g. moving := |@speed| > ε); signal: interface semantics; belief: world predicate it designates; internal: meaning */
   definition: string
@@ -339,7 +339,7 @@ export const TRACE_EVENTS = ['occurs', 'absent', 'lost', 'interrupted'] as const
 export type TraceEventKind = (typeof TRACE_EVENTS)[number]
 export const TRACE_EVENT_LABELS: Record<TraceEventKind, string> = { occurs: 'sent', absent: 'not sent', lost: 'sent but lost / not executed', interrupted: 'interrupted (an operation under way)' }
 /** `args`: the instance (or, for a value parameter, the value) of each parameter of the operation (by parameter name), e.g. `{ train: 't1' }`; a relationship's two ends are "t1|c1". */
-export interface TraceEvent { on: Id<'ca' | 'feedback' | 'operation'>; what: TraceEventKind; args?: Record<string, string> }
+export interface TraceEvent { on: Id<'ca' | 'feedback' | 'information' | 'operation'>; what: TraceEventKind; args?: Record<string, string> }
 /** A column of a trace: a variable id, `<variable>@<instances>` for one instance of a many-instance variable, or `text:<condition>` for a condition in words (build with `laneOf`/`instLane`/`condKey`, take apart with `laneParts`/`laneText`). */
 export type Lane = string & { readonly __lane: true }
 /** `values` sets lanes at this step (unset ones keep their previous value). */

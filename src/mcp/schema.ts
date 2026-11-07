@@ -199,7 +199,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
             values: Object.fromEntries(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
             events: ((st.events ?? []) as Rec[]).map((e) => {
               const on = r.resolve(e.on)
-              if (!['ca', 'feedback', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback or operation`)
+              if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
               if (!(TRACE_EVENTS as readonly unknown[]).includes(e.what ?? 'occurs')) throw new Error(`event "what" must be one of ${TRACE_EVENTS.join(', ')}`)
               const args = e.args && typeof e.args === 'object' ? Object.fromEntries(Object.entries(e.args as Rec).map(([k, x]) => [k, String(x)])) : undefined
               return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }

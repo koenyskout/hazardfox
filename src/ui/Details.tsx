@@ -225,7 +225,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
       )
     case 'variable': {
       const ownerKind = VARIABLE_OWNER[it.layer][0]
-      const owners = ownerKind === 'node' ? of('node').filter((n) => n.role === 'controller') : ownerKind === 'entity' ? [...of('entity'), ...of('relationship')] : of(ownerKind)
+      const owners = ownerKind === 'node' ? of('node').filter((n) => n.role === 'controller') : ownerKind === 'entity' ? [...of('entity'), ...of('relationship')] : ownerKind === 'feedback' ? [...of('feedback'), ...of('information')] : of(ownerKind)
       const world = of('variable').filter((v) => v.layer === 'domain' && v.id !== it.id)
       const pickLayer = (l: VariableLayer) => {
         const cur = it.parent ? p.items[it.parent] : null
@@ -238,7 +238,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field label="Layer" hint={LAYER_HINTS[it.layer]}>
             <ChoicePicker options={VARIABLE_LAYERS} value={it.layer} onPick={pickLayer} label={(l) => VARIABLE_LAYER_LABELS[l]} icon={(l) => <LayerIcon layer={l} size={16} />} />
           </Field>
-          <Field label={ownerKind === 'entity' ? 'Owner (entity or relationship)' : ownerKind === 'feedback' ? 'Carried by feedback' : 'Controller'}>
+          <Field label={ownerKind === 'entity' ? 'Owner (entity or relationship)' : ownerKind === 'feedback' ? 'Carried by feedback or information' : 'Controller'}>
             <SingleRef value={it.parent} options={owners} onChange={(v) => v && set({ parent: v })} />
           </Field>
           {(it.layer === 'signal' || it.layer === 'belief') && (
@@ -349,8 +349,8 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
               <input value={it.actuator} onChange={(e) => set({ actuator: e.target.value }, 'actuator')} />
             </Field>
           )}
-          {it.kind === 'feedback' && (
-            <Field label="Signals" hint="What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.">
+          {(it.kind === 'feedback' || it.kind === 'information') && (
+            <Field label="Signals" hint={it.kind === 'feedback' ? 'What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.' : 'What this information tells the receiver about a world variable (e.g. a peer reporting a state it observed). The receiving controller gets a matching belief and may use it in its process model.'}>
               <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" options={of('variable').filter((v) => v.layer === 'domain' && !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
             </Field>
           )}

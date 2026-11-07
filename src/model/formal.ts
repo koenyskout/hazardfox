@@ -7,7 +7,7 @@ import { itemsOfKind } from './tree'
 import { aboutOf, structOf, rulesOf, computedOf } from './types'
 import { isWorld } from './types'
 import type { Expr } from './lang'
-import type { Feedback, Id, Project, Rule, Variable, VariableLayer, WorldVariable } from './types'
+import type { Feedback, Id, Information, Project, Rule, Variable, VariableLayer, WorldVariable } from './types'
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
 
@@ -31,11 +31,11 @@ export const attributesOf = (p: Project, e: Id): { v: Variable; from: Id; inheri
 
 /** Process model of a controller. */
 export const beliefsOf = (p: Project, node: Id<'node'>) => variablesIn(p, 'belief', node)
-/** Observations carried by a feedback. */
-export const signalsOf = (p: Project, fb: Id<'feedback'>) => variablesIn(p, 'signal', fb)
+/** Observations carried by a feedback or by other information. */
+export const signalsOf = (p: Project, fb: Id<'feedback' | 'information'>) => variablesIn(p, 'signal', fb)
 
-/** Feedback arriving at a node. */
-export const feedbackInto = (p: Project, node: Id<'node'>): Feedback[] => itemsOfKind(p, 'feedback').filter((f) => f.to === node)
+/** Feedback and other information arriving at a node: both carry signals that update its beliefs. */
+export const feedbackInto = (p: Project, node: Id<'node'>): (Feedback | Information)[] => [...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information')].filter((f) => f.to === node)
 /** Signals a node receives. */
 export const signalsInto = (p: Project, node: Id<'node'>) => feedbackInto(p, node).flatMap((f) => signalsOf(p, f.id))
 
@@ -79,7 +79,7 @@ export function updatedBy(p: Project, belief: Variable) {
 /** Beliefs a signal updates (in the receiving controller). */
 export const updates = (p: Project, signal: Variable) => {
   const fb = signal.parent ? p.items[signal.parent] : null
-  if (fb?.kind !== 'feedback' || !aboutOf(signal)) return []
+  if ((fb?.kind !== 'feedback' && fb?.kind !== 'information') || !aboutOf(signal)) return []
   const about = [aboutOf(signal), ...wholesOf(p, aboutOf(signal)!)]
   return beliefsOf(p, fb.to).filter((b) => aboutOf(b) && about.includes(aboutOf(b)))
 }
@@ -102,11 +102,11 @@ export function addBelief(p: Project, node: Id<'node'>, world: Id<'variable'>): 
   return createItem(p, 'variable', { ...copyOf(p, w), layer: 'belief', parent: node })
 }
 
-/** Let a feedback report a world variable: a signal on it, plus the receiving controller's belief when missing. */
-export function addSignal(p: Project, fb: Id<'feedback'>, world: Id<'variable'>): { project: Project; id: Id<'variable'> } {
+/** Let a feedback (or other information) report a world variable: a signal on it, plus the receiving controller's belief when missing. */
+export function addSignal(p: Project, fb: Id<'feedback' | 'information'>, world: Id<'variable'>): { project: Project; id: Id<'variable'> } {
   const f = p.items[fb]
   const w = p.items[world]
-  if (f?.kind !== 'feedback' || w?.kind !== 'variable') return { project: p, id: '' }
+  if ((f?.kind !== 'feedback' && f?.kind !== 'information') || w?.kind !== 'variable') return { project: p, id: '' }
   const have = signalsOf(p, fb).find((s) => aboutOf(s) === world)
   if (have) return { project: p, id: have.id }
   const r = createItem(p, 'variable', { ...copyOf(p, w), layer: 'signal', parent: fb })
