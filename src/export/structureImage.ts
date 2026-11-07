@@ -22,6 +22,8 @@ export async function svgToPng(img: StructureImage, scale = 2): Promise<Uint8Arr
   c.width = Math.ceil(img.width * scale)
   c.height = Math.ceil(img.height * scale)
   const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, c.width, c.height)
   ctx.drawImage(el, 0, 0, c.width, c.height)
   URL.revokeObjectURL(url)
   const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'))
