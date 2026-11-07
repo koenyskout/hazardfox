@@ -5,8 +5,24 @@ import { endName } from './labels'
 import type { Id, Project, Variable } from './types'
 import { ownerEnds } from './lang'
 
-/** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. */
-const symPrefix = (title: string) => (title.trim().split(/\s+/).pop() ?? '').slice(0, 2).toLowerCase() || 'v'
+/** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
+const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id
+function symPrefixes(p: Project): Map<string, string> {
+  const base = new Map<string, string>()
+  for (const v of Object.values(p.items)) if (v.kind === 'variable' && v.type === 'symbolic') base.set(symKey(v), (((v.symbolicType || v.title).trim().split(/\s+/).pop() ?? '').replace(/\W/g, '').toLowerCase()) || 'v')
+  const out = new Map<string, string>()
+  for (const [k, w] of base) {
+    let n = 2
+    const clash = (x: number) => [...base].some(([k2, w2]) => k2 !== k && w2.slice(0, x) === w.slice(0, x))
+    while (n < w.length && clash(n)) n++
+    out.set(k, w.slice(0, n))
+  }
+  // identical words: number them apart
+  const seen = new Map<string, string[]>()
+  for (const [k, pre] of out) seen.set(pre, [...(seen.get(pre) ?? []), k])
+  for (const ks of seen.values()) if (ks.length > 1) ks.forEach((k, i) => out.set(k, out.get(k)! + String.fromCharCode(97 + i)))
+  return out
+}
 
 export type Witness = { label: string; value: string; id?: string; names?: string[] }[]
 
@@ -16,6 +32,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * Only the variables in `only` are shown (when given).
  */
 export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>): Promise<DomainLayout> {
+  const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string }[] = []
   const obj = (entity: Id, name: string) => {
@@ -28,7 +45,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     if (!v || v.kind !== 'variable' || (only && !only.has(v.id)) || w.label.includes('′') || w.value === '') continue
     const ends = ownerEnds(p, v), names = w.names ?? []
     const raw = w.value.replace(/^#/, '')
-    const value = v.type === 'symbolic' && /^\d+$/.test(raw) ? `${symPrefix(v.title)}${+raw + 1}` : raw + (v.type === 'range' && v.unit ? ` ${v.unit}` : '')
+    const value = v.type === 'symbolic' && /^\d+$/.test(raw) ? `${pre.get(symKey(v)) ?? 'v'}${+raw + 1}` : raw + (v.type === 'range' && v.unit ? ` ${v.unit}` : '')
     const owner = p.items[v.parent ?? '']
     if (owner?.kind === 'relationship') {
       const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
