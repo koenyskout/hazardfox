@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
+import { smtIssues } from '../model/smtIssues'
+import { solverAvailable } from '../model/smtSolve'
 import { CHECKS } from '../llm/review'
 import { useStore } from '../model/store'
 import { computeLabels, renderText } from '../model/labels'
 import { generateUcaText } from '../model/uca'
 import { KIND_NAMES, count as plural, type Id, type Kind, aboutOf } from '../model/types'
-import { RULES, SEVERITIES, validate, type RuleId, type Severity } from '../model/validate'
+import { RULES, SEVERITIES, validate, type Issue, type RuleId, type Severity } from '../model/validate'
 import { Ref, VIEW_OF } from './Fields'
 import { addItem, commit, useProject } from './hooks'
 import { askConfirm } from './dialogs'
@@ -79,7 +81,14 @@ function Explain({ why, fix }: { why: string; fix: string }) {
 
 export function Validation({ details }: { details?: boolean }) {
   const p = useProject()
-  const rules = useMemo(() => validate(p), [p])
+  const [smt, setSmt] = useState<{ items: typeof p.items; issues: Issue[] } | { running: true } | { error: string } | null>(null)
+  const smtIssuesNow = smt && 'issues' in smt && smt.items === p.items ? smt.issues : []
+  const runSmt = () => {
+    setSmt({ running: true })
+    const items = p.items
+    smtIssues(p).then((issues) => setSmt({ items, issues }), (e) => setSmt({ error: String(e?.message ?? e) }))
+  }
+  const rules = useMemo(() => [...validate(p), ...smtIssuesNow], [p, smtIssuesNow])
   const ai = useAiFindings()
   const [sev, setSev] = useState<'all' | Severity>('all')
   const [by, setBy] = useState<'rule' | 'element'>('rule')
@@ -121,6 +130,11 @@ export function Validation({ details }: { details?: boolean }) {
     <div className="page">
       <h2>Validation <small className="muted" title="The badge in the sidebar counts errors and warnings only">{plural(findings.length, 'finding')} · {count('error') + count('warning')} errors and warnings</small></h2>
       <AiStatus />
+      <p className="muted">
+        <button onClick={runSmt} disabled={!!smt && 'running' in smt}>{smt && 'running' in smt ? 'Checking…' : 'Check conditions with solver'}</button>{' '}
+        {!solverAvailable() ? 'The solver needs a cross-origin isolated page: reload once. ' : ''}
+        {smt && 'issues' in smt ? (smt.items === p.items ? `Solver: ${smt.issues.length ? plural(smt.issues.length, 'condition') + ' can never hold' : 'no condition is contradictory'}.` : 'Solver result is out of date: the project changed.') : smt && 'error' in smt ? `Solver failed: ${smt.error}` : 'Proves hazard and UCA conditions contradictory (with the domain rules), or a provided action impossible.'}
+      </p>
       <div className="tabs">
         <button className={!showDetails ? 'on' : ''} onClick={() => setShowDetails(false)}>Findings</button>
         <button className={showDetails ? 'on' : ''} onClick={() => setShowDetails(true)}>AI review details &amp; rewrites</button>

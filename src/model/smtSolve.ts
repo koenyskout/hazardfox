@@ -7,9 +7,28 @@ export type SmtResult =
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 
-const make = () => import('z3-solver').then((m) => m.init()).then((m) => m.Context('main'))
+/** z3 cannot start without cross-origin isolation (SharedArrayBuffer): the page must be served with COOP/COEP headers, or through `public/coi-serviceworker.js`. */
+export class SolverUnavailable extends Error {}
+
+const loadScript = (src: string) => new Promise<void>((res, rej) => {
+  const s = document.createElement('script')
+  s.src = src; s.onload = () => res(); s.onerror = () => rej(new SolverUnavailable('could not load the solver'))
+  document.head.append(s)
+})
+async function make() {
+  if (typeof window === 'undefined') return (await import('z3-solver')).init().then((m) => m.Context('main'))
+  if (!window.crossOriginIsolated) throw new SolverUnavailable('the solver needs a cross-origin isolated page: reload once (the service worker enables it), or serve the app with COOP/COEP headers')
+  // browser build: the classic script defines `initZ3`, the wasm is fetched next to it
+  const [js, wasm] = await Promise.all([import('z3-solver/build/z3-built.js?url'), import('z3-solver/build/z3-built.wasm?url')])
+  await loadScript(js.default)
+  const { init } = await import('z3-solver/build/browser.js')
+  const m = await init({ locateFile: (f: string) => (f.endsWith('.wasm') ? wasm.default : new URL(f, new URL(js.default, location.href)).href) })
+  return m.Context('main')
+}
 let z3p: ReturnType<typeof make> | null = null
-const z3 = () => (z3p ??= make())
+const z3 = () => (z3p ??= make().catch((e) => { z3p = null; throw e }))
+/** Whether the solver can start here (Node, or an isolated page). */
+export const solverAvailable = () => typeof window === 'undefined' || window.crossOriginIsolated
 
 /** A z3 model value as plain text: `(/ 1.0 2.0)` → 0.5, `(- 3.0)` → -3, `4.0` → 4. */
 function modelValue(raw: string): string {
@@ -24,7 +43,8 @@ function modelValue(raw: string): string {
 export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number } = {}): Promise<SmtResult> {
   let low: Lowered
   try { low = lower(p, parts, opts) } catch (e) { if (e instanceof Unsupported) return { status: 'unknown', reason: e.message }; throw e }
-  const ctx = await z3()
+  let ctx: Awaited<ReturnType<typeof z3>>
+  try { ctx = await z3() } catch (e) { if (e instanceof SolverUnavailable) return { status: 'unknown', reason: e.message }; throw e }
   const s = new ctx.Solver()
   s.set('timeout', opts.timeoutMs ?? 5000)
   try { s.fromString(low.smt) } catch (e) { return { status: 'unknown', reason: `solver rejected the problem: ${(e as Error).message}` } }
