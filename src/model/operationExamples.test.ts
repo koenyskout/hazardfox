@@ -7,6 +7,7 @@ import { reach } from './reach'
 import { publishedExampleProject } from './publishedExamples'
 import { postIssues, traceState } from './traces'
 import { itemsOfKind } from './tree'
+import { laneOf } from './variables'
 import type { Project, Trace } from './types'
 
 /** Worked-out operations (pre/postconditions) of three examples, run on traces. Findings: docs/operations-examples.md. */
@@ -44,14 +45,18 @@ describe('infusion pump operations', () => {
     const init = { [run]: 'stopped', [occ]: 'clear', [al]: 'none', [flow]: '0', [rx]: '100', [cmd]: '0', [vr(p, 'Container volume')]: '500' }
     const t = trace(p, init, [['Set rate'], ['Start infusion'], ['Line becomes occluded'], ['Raise occlusion alarm']])
     t.steps[1].events[0].args = { rate: '80' }
+    // flow is not derived from the command (the drive may deviate), so the trace states it in steps of its own
+    const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: { [laneOf(flow)]: v }, events: [] })
+    at(t, 3, '80'); at(t, 5, '0')
     expect(postIssues(p, t)).toEqual([])
-    expect(traceState(p, t, 2)[flow]).toBe('80')
+    expect(traceState(p, t, 3)[flow]).toBe('80')
     const s = end(p, t)
     expect([s[flow], s[run], s[al]]).toEqual(['0', 'paused', 'active'])
     const over = trace(p, init, [['Set rate']])
     over.steps[1].events[0].args = { rate: '150' }
     expect(postIssues(p, over)).toEqual([])
     over.steps.push({ t: '2', note: '', values: {}, events: [{ on: op(p, 'Start infusion'), what: 'occurs' }] })
+    at(over, 3, '150')
     expect(end(p, over)[flow]).toBe('150')
   })
 })

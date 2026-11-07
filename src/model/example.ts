@@ -2,7 +2,7 @@ import { projectBuilder } from './build'
 import { relEnds, typeSpec } from './create'
 import { addBelief, addSignal } from './formal'
 import { defineEnumType, defineRangeType, defineSymbolicType } from './ops'
-import { and, eq, gt, ite, is, isNot, lt, num, or, param, primed, refsOf, val, variable } from './lang'
+import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from './lang'
 import { mention } from './refs'
 import { refineUca } from './refinement'
 import { laneOf, laneParts } from './variables'
@@ -84,8 +84,7 @@ export function exampleProject(): Project {
   const vRx = add('variable', { title: 'Prescribed rate', parent: order, ...rate, definition: 'Rate prescribed for the patient (for the example drug, the library hard limit is 250 ml/h).' })
   const vVer = add('variable', { title: 'Order verified', parent: order, type: 'boolean', definition: 'A pharmacist (or independent second check) verified the order.' })
   const vCond = add('variable', { title: 'Condition', parent: patient, states: ['stable', 'deteriorating', 'critical'] })
-  const vFlow = add('variable', { title: 'Flow', parent: patient, ...rate, definition: 'Actual rate at which the drug enters the patient: the commanded rate while the pump runs, the line is clear and there is drug left, else nothing.' })
-  b.set(vFlow, { computed: ite(and(is(vRun, 'running'), is(vOcc, 'clear'), gt(variable(vVol), num(0))), variable(vCmd), num(0)) })
+  const vFlow = add('variable', { title: 'Flow', parent: patient, ...rate, definition: 'Actual rate at which the drug enters the patient. Not derived from the command: the drive can over- or under-deliver (motor fault, free flow), which is what the Drive motor scenarios explain.' })
 
   // hazard conditions (formal definitions of the hazardous states)
   b.set(h11, { variables: [vFlow, vRx], when: and(gt(variable(vFlow), variable(vRx))) })
@@ -298,8 +297,9 @@ export function exampleProject(): Project {
   add('assumption', { title: 'Nurse verifies the prescription and the displayed rate before starting', about: [nurse], status: 'review' })
   add('assumption', { title: 'The pump network is segmented from guest and office networks', about: [his, ctrl], description: 'If this does not hold, adversarial scenarios become far more likely.' })
   add('assumption', { title: 'Biomedical engineering updates firmware only while the pump is not connected to a patient', about: [biomed] })
+  add('assumption', { title: 'Law: nothing flows through an occluded line or out of an empty container', role: 'invariant', about: [patient, line], when: and(implies(is(vOcc, 'occluded'), eq(variable(vFlow), num(0))), implies(le(variable(vVol), num(0)), eq(variable(vFlow), num(0)))) })
   add('assumption', { title: 'Law: an occluded line or air in the line is never a usable line', role: 'invariant', about: [line], when: or(and(is(vOcc, 'clear'), is(vAir, 'false')), isNot(vLine, 'usable')) })
-  add('assumption', { title: 'Start of a therapy: the pump is stopped, silent, with genuine firmware and a current library, and the line is clear', role: 'initial', about: [pump, line], when: and(is(vRun, 'stopped'), is(vAlarm, 'none'), is(vSw, 'genuine'), is(vLib, 'current'), is(vOcc, 'clear'), is(vAir, 'false'), is(vSrc, 'authorised'), is(vData, 'protected')) })
+  add('assumption', { title: 'Start of a therapy: the pump is stopped, silent, with genuine firmware and a current library, and the line is clear', role: 'initial', about: [pump, line], when: and(is(vRun, 'stopped'), is(vAlarm, 'none'), is(vSw, 'genuine'), is(vLib, 'current'), is(vOcc, 'clear'), is(vAir, 'false'), is(vSrc, 'authorised'), is(vData, 'protected'), eq(variable(vFlow), num(0))) })
   add('assumption', { title: 'The attacker has access to the ward wireless network, but not to the pump\'s physical ports', about: [ctrl] })
   void [sBack, h1]
   return b.project
