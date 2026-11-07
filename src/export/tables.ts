@@ -1,13 +1,13 @@
 import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../model/derived'
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, variableName } from '../model/labels'
-import { inheritedOperations, operationsOf } from '../model/operations'
+import { inheritedOperations, opCtx, operationsOf } from '../model/operations'
 import { scenarioTarget } from '../model/refs'
 import { flatten, itemsOfKind } from '../model/tree'
 import { generateUcaText } from '../model/uca'
 import { paramSummary } from '../model/params'
 import { describeStates } from '../model/variables'
 import { attributesOf, beliefsOf, controlledBy, isPredicate, signalsOf, variablesIn } from '../model/formal'
-import { formatExpr, type Expr, type Reader } from '../model/lang'
+import { elideAt, formatExpr, type Expr, type Reader } from '../model/lang'
 import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/types'
 
 export const SECTIONS = [
@@ -53,7 +53,7 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
   /** A formal condition as the rule editor shows it: TLA+-style block, items by title. */
   const read: Reader = (id, at, next) => { const v = p.items[id]; const r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null; return r?.kind === 'relationship' && v && isPredicate(p, v as Variable) ? readRel(r, r.ends.map((_, i) => at[i] || '?')) + (next ? "'" : '') : null }
-  const F = (e: Expr | null | undefined) => (e ? formatExpr(e, (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read) : '')
+  const F = (e: Expr | null | undefined, scope?: Record<string, Id<'entity'>>) => (e ? formatExpr(elideAt(p, e, scope), (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read) : '')
   const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
   const common = (it: Item) => [L[it.id], it.title]
   const tail = (it: Item) => [T(it.description), it.status, it.tags.join(', '), T(it.notes)]
@@ -72,7 +72,7 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Definition', 'Computed from', 'Description', 'Status'],
     itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`=\n${F(computedOf(v)).split('\n').map((l) => '  ' + l).join('\n')}`] : []).concat(rulesOf(v).map((r) => `${r.state} when\n${F(r.when).split('\n').map((l) => '  ' + l).join('\n')}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 1])
   push('domain', 'Operations', ['ID', 'Operation', 'Source', 'Parameters', 'Precondition', 'Postcondition', 'Realized by', 'Duration', 'Status'],
-    flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre), o.post.map((r) => F(r)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 1, 2, 3, 4, 2, 1, 1])
+    flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre, opCtx(p, o).scope), o.post.map((r) => F(r, opCtx(p, o).scope)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 1, 2, 3, 4, 2, 1, 1])
   push('domain', 'Variable map', ['World variable', 'Observed by (signals)', 'Believed by (process models)', 'Controlled by'],
     itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').sort(byLabel(L)).filter(keep).map((v) => {
       const about = itemsOfKind(p, 'variable').filter((x) => aboutOf(x) === v.id)

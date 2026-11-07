@@ -11,7 +11,7 @@ import { manyEndsOf, manyEntity } from '../model/variables'
 import { assignment, opCtx, postDiags } from '../model/operations'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../model/types'
 import { highlight, complete, type Completion } from '../model/textsyntax'
-import { isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
+import { elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../model/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void
@@ -95,7 +95,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
 export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
-  const canonical = e.k === 'hole' ? '' : formatExpr(e, name)
+  const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)
   const [draft, setDraft] = useState(canonical)
   const [focus, setFocus] = useState(false)
   const [caret, setCaret] = useState(0)
@@ -107,7 +107,7 @@ export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onCha
   useLayoutEffect(() => { if (nextCaret.current !== null && area.current) { area.current.setSelectionRange(nextCaret.current, nextCaret.current); setCaret(nextCaret.current); nextCaret.current = null } })
   let parsed: Expr | null = null
   let error: string | null = null
-  if (draft.trim()) { try { parsed = parseExpr(p, draft, namesOf(p)); error = checkError(ctx, parsed) } catch (x) { error = (x as Error).message } }
+  if (draft.trim()) { try { parsed = parseExpr(p, draft, namesOf(p), ctx.scope); error = checkError(ctx, parsed) } catch (x) { error = (x as Error).message } }
   const commit = () => { setFocus(false); if (!draft.trim()) onChange(HOLE); else if (parsed && !error) onChange(parsed) }
   const names = useMemo(() => namesOf(p), [p])
   const segs = useMemo(() => highlight(p, draft, names), [p, draft, names])

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
+import { primed, elideAt, inferAt, iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -97,6 +97,27 @@ describe('typed expression language', () => {
     expect(printExpr(e)).toContain(' iff ')
     expect(parseExpr(s.p, printExpr(e))).toEqual(e)
     expect(parseExpr(s.p, formatExpr(and(e, unk)))).toEqual(and(e, unk))
+  })
+
+  it('leaves out an instance name when exactly one in scope fits, and restores it when reading', () => {
+    const s = setup()
+    const full = every('t', s.train, eq(variable(s.door, 't'), val('open')))
+    const short = every('t', s.train, eq(variable(s.door), val('open')))
+    expect(elideAt(s.p, full)).toEqual(short)
+    expect(inferAt(s.p, short)).toEqual(full)
+    expect(printExpr(elideAt(s.p, full), () => 'V')).not.toContain('@')
+    expect(parseExpr(s.p, printExpr(elideAt(s.p, full)))).toEqual(full)
+    // two fitting names: both stay
+    const two = every('a', s.train, every('b', s.train, eq(variable(s.door, 'a'), variable(s.door, 'b'))))
+    expect(elideAt(s.p, two)).toEqual(two)
+    // postcondition, primed and UNCHANGED, with the operation's instance parameter in scope
+    const post = eq(primed(s.door, 't'), val('open'))
+    const el = elideAt(s.p, post, { t: s.train })
+    expect(printExpr(el, () => 'V')).not.toContain('@')
+    expect(parseExpr(s.p, printExpr(el), undefined, { t: s.train })).toEqual(post)
+    const unch = eq(primed(s.flag, 't'), variable(s.flag, 't'))
+    expect(printExpr(elideAt(s.p, unch, { t: s.train }), () => 'V')).toBe('UNCHANGED V')
+    expect(parseExpr(s.p, printExpr(elideAt(s.p, unch, { t: s.train })), undefined, { t: s.train })).toEqual(unch)
   })
 
   it('evaluates with Kleene logic, prev, heldFor, since and quantifiers', () => {

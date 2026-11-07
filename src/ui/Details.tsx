@@ -4,12 +4,12 @@ import { WhenView } from './WhenView'
 import { ComputedEditor, ConditionEditor, PostEditor } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
-import { HOLE, printExpr, renameName, usesNames, type Expr } from '../model/lang'
+import { HOLE, elideAt, printExpr, renameName, usesNames, type Expr } from '../model/lang'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../model/labels'
 import { affectable, attributesOf, generalisations, isA, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
 import { guideApplies } from '../model/uca'
-import { inheritedOperations,  opSignature, operationsOf, paramText, preCtx } from '../model/operations'
+import { inheritedOperations,  opSignature, operationsOf, opCtx, paramText, preCtx } from '../model/operations'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../model/params'
 import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../model/variables'
 import { typeSpec } from '../model/create'
@@ -384,8 +384,8 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
                 <option value="">— none —</option>
                 {of('operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
               </Select>
-              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).pre && <div className="muted">Pre: {renderText(labels, printExpr((p.items[it.operation] as ItemOf<'operation'>).pre!, mention))}</div>}
-              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).post.length > 0 && <div className="muted">Post: {(p.items[it.operation] as ItemOf<'operation'>).post.map((r) => renderText(labels, printExpr(r, mention))).join('; ')}</div>}
+              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).pre && <div className="muted">Pre: {renderText(labels, printExpr(elideAt(p, (p.items[it.operation] as ItemOf<'operation'>).pre!, opCtx(p, p.items[it.operation] as ItemOf<'operation'>).scope), mention))}</div>}
+              {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).post.length > 0 && <div className="muted">Post: {(p.items[it.operation] as ItemOf<'operation'>).post.map((r) => renderText(labels, printExpr(elideAt(p, r, opCtx(p, p.items[it.operation!] as ItemOf<'operation'>).scope), mention))).join('; ')}</div>}
             </Field>
           )}
           {it.kind === 'ca' && (
@@ -923,7 +923,7 @@ function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
   const ctx = useMemo(() => preCtx(p, it), [p, it])
   const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
   return (
-    <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(it.pre, mention))] : []} empty="Always possible" button="Edit precondition…">
+    <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…">
       <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>
       <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} />
     </EditPopup>
@@ -932,10 +932,11 @@ function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
 
 /** Postcondition of an operation, edited in a dialog (`PostEditor`). */
 function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation'>; set: Set; field?: 'post' | 'interrupt' }) {
+  const p = useProject()
   const labels = useLabels()
   const what = field === 'post' ? 'Postcondition' : 'Interrupted outcome'
   return (
-    <EditPopup title={`${what} of ${it.title || 'operation'}`} lines={it[field].map((r) => renderText(labels, printExpr(r, mention)))} empty={`No ${what.toLowerCase()}`} button={`Edit ${what.toLowerCase()}…`}>
+    <EditPopup title={`${what} of ${it.title || 'operation'}`} lines={it[field].map((r) => renderText(labels, printExpr(elideAt(p, r, opCtx(p, it).scope), mention)))} empty={`No ${what.toLowerCase()}`} button={`Edit ${what.toLowerCase()}…`}>
       <PostEditor op={it} rows={it[field]} onChange={(rows) => set({ [field]: rows })} />
     </EditPopup>
   )
