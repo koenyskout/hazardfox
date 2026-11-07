@@ -9,7 +9,7 @@ import { describeStates } from '../model/variables'
 import { say } from '../model/say'
 import { attributesOf, beliefsOf, controlledBy, signalsOf, variablesIn } from '../model/formal'
 import { printExpr } from '../model/lang'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, aboutOf, computedOf, otherwiseOf, rulesOf } from '../model/types'
+import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/types'
 
 export const SECTIONS = [
   ['summary', 'Summary'],
@@ -47,6 +47,8 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const lab = (ids: Id[]) => ids.map((i) => L[i] ?? DELETED).join(', ')
   const name = (id: Id) => (id && p.items[id] ? `${L[id]} ${p.items[id].title}`.trim() : '')
   const keep = (it: Item) => o.statuses.includes(it.status) && (!o.tag || it.tags.includes(o.tag))
+  const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
+  const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
   const common = (it: Item) => [L[it.id], it.title]
   const tail = (it: Item) => [T(it.description), it.status, it.tags.join(', '), T(it.notes)]
   const tailH = ['Description', 'Status', 'Tags', 'Notes']
@@ -56,13 +58,13 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   const push = (section: SectionKey, name: string, columns: string[], rows: string[][], widths?: number[]) => out.push({ section, name, columns, rows, widths })
 
   push('step1', 'Losses', ['ID', 'Loss', ...tailH], tree('loss').map(({ item }) => [...common(item), ...tail(item)]), [1, 3, 5, 1.2, 1.5, 3])
-  push('step1', 'Hazards', ['ID', 'Hazard', 'Losses', 'State variables', 'Condition', 'Security', ...tailH], tree('hazard').map(({ item }) => [...common(item), lab(effectiveLosses(p, item.id)), lab(item.variables), T(say(p, item.when)), item.security ? 'yes' : '', ...tail(item)]), [1, 3, 1.3, 1.5, 2.5, 1, 4, 1.2, 1.5, 2.5])
+  push('step1', 'Hazards', ['ID', 'Hazard', 'Losses', 'State variables', 'Condition', 'Security', ...tailH], tree('hazard').map(({ item }) => [...common(item), lab(effectiveLosses(p, item.id)), item.variables.map((v) => name(v)).join('\n'), T(say(p, item.when)), item.security ? 'yes' : '', ...tail(item)]), [1, 3, 1.3, 1.5, 2.5, 1, 4, 1.2, 1.5, 2.5])
   push('step1', 'System constraints', ['ID', 'Constraint', 'Hazards', ...tailH], tree('constraint').map(({ item }) => [...common(item), lab(item.hazards), ...tail(item)]), [1, 3, 1.3, 4, 1.2, 1.5, 2.5])
 
   push('domain', 'Entities', ['ID', 'Entity', 'Relation to parent', 'Variables', 'Operations', 'Description', 'Status', 'Tags'],
-    tree('entity').map(({ item: e }) => [...common(e), e.parent ? e.relation : '', attributesOf(p, e.id).map((a) => a.v.title + (a.inherited ? ` (from ${name(a.from)})` : '')).join('\n'), [...operationsOf(p, e.id).map((o) => o.title), ...inheritedOperations(p, e.id).map(({ o, from }) => `${o.title} (from ${name(from)})`)].join('\n'), T(e.description), e.status, e.tags.join(', ')]), [0.8, 2, 1.2, 3, 3, 4, 1.2, 1.5])
-  push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'States', 'Definition', 'Computed from', 'Description', 'Status'],
-    itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), describeStates(v), T(v.definition), (computedOf(v) ? [`= ${T(printExpr(computedOf(v)!, (id) => L[id] ?? id))}`] : []).concat(rulesOf(v).map((r) => `${r.state} when ${T(say(p, r.when))}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 2, 5, 3, 3, 1])
+    tree('entity').map(({ item: e }) => [...common(e), e.parent ? e.relation : '', attributesOf(p, e.id).map((a) => `${vname(a.v)} : ${vtype(a.v)}` + (a.inherited ? ` (from ${name(a.from)})` : '')).join('\n'), [...operationsOf(p, e.id).map((o) => o.title), ...inheritedOperations(p, e.id).map(({ o, from }) => `${o.title} (from ${name(from)})`)].join('\n'), T(e.description), e.status, e.tags.join(', ')]), [0.8, 2, 1.2, 3, 3, 4, 1.2, 1.5])
+  push('domain', 'Variables', ['ID', 'Variable', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Definition', 'Computed from', 'Description', 'Status'],
+    itemsOfKind(p, 'variable').sort(byLabel(L)).filter(keep).map((v) => [...common(v), LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), T(v.definition), (computedOf(v) ? [`= ${T(printExpr(computedOf(v)!, (id) => L[id] ?? id))}`] : []).concat(rulesOf(v).map((r) => `${r.state} when ${T(say(p, r.when))}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`otherwise ${otherwiseOf(v)}`] : []).join('\n'), T(v.description), v.status]), [0.8, 2, 0.9, 2, 2, 1.4, 2, 5, 3, 3, 1])
   push('domain', 'Variable map', ['World variable', 'Observed by (signals)', 'Believed by (process models)', 'Controlled by'],
     itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').sort(byLabel(L)).filter(keep).map((v) => {
       const about = itemsOfKind(p, 'variable').filter((x) => aboutOf(x) === v.id)
@@ -71,7 +73,7 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
     }))
   push('domain', 'Relationships', ['ID', 'Name', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
-  const titles = (vs: { title: string }[]) => vs.map((v) => v.title).join(', ')
+  const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${vname(v)} : ${vtype(v as Variable)}`).join('\n')
   push('structure', 'Control structure elements', ['ID', 'Element', 'Role', 'Parent', 'Domain entities', 'Process model', 'Internal state', 'Description', 'Status'],
     tree('node').map(({ item: n }) => [...common(n), n.role, n.parent ? name(n.parent) : '', n.entities.map(name).join(', '), titles(beliefsOf(p, n.id)), titles(variablesIn(p, 'internal', n.id)), T(n.description), n.status]))
   push('structure', 'Control actions', ['ID', 'Control action', 'From', 'To', 'Actuator', 'Parameters', 'Affects', 'Description', 'Status'], flat('ca').map((c) => [...common(c), name(c.from), name(c.to), c.actuator, c.params.map((x) => paramSummary(p, x)).join('; '), lab(c.affects), T(c.description), c.status]))
