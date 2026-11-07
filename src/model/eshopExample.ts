@@ -39,7 +39,8 @@ export function eshopExampleProject(): Project {
   const H4 = A('hazard', { title: 'The system makes it impossible for a customer to place an order', lossLinks: [L1, L4] })
   const H5 = A('hazard', { title: 'The system discloses customer details to an unauthorized party', lossLinks: [L3] })
   const H51 = A('hazard', { title: 'Customer details disclosed to another customer', parent: H5 })
-  const H52 = A('hazard', { title: 'Customer details disclosed to an outsider', parent: H5 })
+  const H52 = A('hazard', { title: 'Customer details disclosed to an outsider (a visitor without account, or a third party that does not need them)', parent: H5 })
+  const H53 = A('hazard', { title: 'A session is authenticated as a customer who is not using it', parent: H5 })
   const H6 = A('hazard', { title: 'The system incorrectly handles a refund', lossLinks: [L1, L2] })
   const H61 = A('hazard', { title: 'No refund is issued for a returned item', parent: H6, lossLinks: [L1] })
   const H62 = A('hazard', { title: 'A refund is issued for a non-existing or unpaid order (including refunding the same order multiple times)', parent: H6, lossLinks: [L2] })
@@ -54,8 +55,9 @@ export function eshopExampleProject(): Project {
   hz(H31, 'A customer must never be charged more than the amount due')
   hz(H32, 'A payment must be charged to the customer who placed the order')
   hz(H4, 'Customers must always be able to place an order')
-  hz(H51, "A customer must only be shown their own details")
-  hz(H52, 'Only the personal data needed for payment and shipping may leave the shop')
+  hz(H51, "A customer must only be shown their own orders and details: access to an order or to customer details requires a session authenticated as that customer")
+  hz(H53, 'A session may be authenticated as a customer only when that customer is the one using it')
+  hz(H52, 'Nothing about a customer may be shown without an authenticated session, and only the personal data needed for payment and shipping may leave the shop')
   hz(H61, 'A returned item must be refunded')
   hz(H62, 'An order may be refunded only up to the amount paid')
   hz(H63, 'Only an intact returned item may be refunded')
@@ -69,6 +71,7 @@ export function eshopExampleProject(): Project {
   const shipment = A('entity', { title: 'Shipment', many: true, description: 'One parcel that leaves the warehouse. An order may (wrongly) lead to none, one or several.' })
   const payment = A('entity', { title: 'Payment', many: true, description: 'Money taken from a customer for an order, through the payment provider.' })
   const refund = A('entity', { title: 'Refund', many: true, description: 'Money paid back for a payment.' })
+  const session = A('entity', { title: 'Session', many: true, description: 'A visit to the web site: who is actually using it (a customer, or someone without an account) and who the shop has authenticated it as.' })
   const ret = A('entity', { title: 'Return', many: true, description: 'An item the customer sends back.' })
   const shop = A('entity', { title: 'Shop' })
   b.update((p) => defineSymbolicType(p, 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
@@ -86,6 +89,9 @@ export function eshopExampleProject(): Project {
   const vContains = rP(rel('contains', shipment, product, '*', '*'))
   const vPays = rP(rel('pays for', payment, order, '*', '1'))
   const vCharged = rP(rel('charged to', payment, customer, '*', '1', 'The customer whose money is taken.'))
+  const vOperated = rP(rel('operated by', session, customer, '*', '0..1', 'The person actually using the session (none: a visitor without an account). Ground truth, not what the shop believes.'))
+  const vAuth = rP(rel('authenticated as', session, customer, '*', '0..1', 'The customer the shop recorded for the session (none: not logged in).'))
+  const vSeen = rP(rel('has seen details of', session, customer, '*', '*', 'The personal details (name, address, orders) of the customer were shown in the session.'))
   const vRefunds = rP(rel('refunds', refund, payment, '*', '1'))
   const vReturns = rP(rel('returns an item of', ret, order, '*', '1'))
   const oStatus = A('variable', { title: 'Order status', parent: order, states: ['being composed', 'placed', 'shipped', 'closed', 'cancelled'], enumType: 'Order status', definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: completed. Cancelled: abandoned or called off.' })
@@ -96,7 +102,7 @@ export function eshopExampleProject(): Project {
   const rAmt = A('variable', { title: 'Refund amount', parent: refund, ...eur })
   const rCond = A('variable', { title: 'Condition of returned item', parent: ret, states: ['returned intact', 'returned wrong, damaged or missing'] })
   const sDest = A('variable', { title: 'Destination', parent: shipment, ...address, definition: 'The address on the label of the parcel.' })
-  const cDisc = A('variable', { title: 'Details disclosed to', parent: customer, states: ['nobody outside', 'another customer', 'an outsider'], definition: "Who, beyond the customer and the parties that need them for payment and shipping, has this customer's details." })
+  const cShared = A('variable', { title: 'Data given to third parties', parent: customer, states: ['only what is needed', 'all personal details'], definition: 'What the payment provider and the carrier receive about this customer.' })
   const pStock = A('variable', { title: 'Stock', parent: product, states: ['in stock', 'out of stock'] })
   const pListed = A('variable', { title: 'Listed in catalog', parent: product, ...bool })
   const pPromo = A('variable', { title: 'Promotion active', parent: product, ...bool })
@@ -106,13 +112,13 @@ export function eshopExampleProject(): Project {
 
   /* ---- control structure */
   const marketing = A('node', { title: 'Marketing', role: 'controller', entities: [shop], description: 'Marketing controls the customer, or at least tries to: the intent matters, not whether it succeeds.' })
-  const cust = A('node', { title: 'Customer', role: 'controller', entities: [customer] })
+  const cust = A('node', { title: 'Customer', role: 'controller', entities: [customer, session] })
   const oc = A('node', { title: 'Order controller', role: 'controller', description: 'Works with a process model of the order, based on what it reads from the order database (modelled as a sensor). Could be refined into payment / shipping / refund controllers.' })
   const info = A('node', { title: 'Customer information controller', role: 'controller', description: 'Added: shows order history and account details (slides: "we could add a new controller with explicit actions, e.g. display order history").' })
   const pOrder = A('node', { title: 'Order', role: 'process', entities: [order], description: 'The state of the actual (abstract) order as a business process, irrespective of what the database says.' })
   const pPay = A('node', { title: 'Payment', role: 'process', entities: [order, payment, refund] })
   const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product, shipment, ret] })
-  const pAcct = A('node', { title: 'Customer account pages', role: 'process', entities: [customer] })
+  const pAcct = A('node', { title: 'Customer account pages', role: 'process', entities: [customer, session, order] })
 
   const caBrowse = A('ca', { title: 'Browse catalog', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'too-early-late', reason: 'Not time-critical: the catalog is browsed whenever the customer wants.' }, { guide: 'stopped-too-soon', reason: 'No hazard from a catalog shown for a shorter or longer time.' }] })
   const caPromo = A('ca', { title: 'Offer promotion', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'not-provided', reason: 'Not offering a promotion hurts no one.' }, { guide: 'too-early-late', reason: 'The timing of a promotion is not safety-relevant.' }] })
@@ -123,7 +129,9 @@ export function eshopExampleProject(): Project {
   const caPay = A('ca', { title: 'Initiate payment', from: oc, to: pPay, actuator: 'Customer browser', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'Slides: not initiating a payment is not hazardous for the current hazards.' }] })
   const caShip = A('ca', { title: 'Ship', from: oc, to: pWare, actuator: 'Intranet', duration: 'instantaneous' })
   const caRefund = A('ca', { title: 'Issue refund', from: oc, to: pPay, actuator: 'Payment provider', duration: 'instantaneous', description: 'Added: the slides only cover payments, not refunds.' })
-  const caHistory = A('ca', { title: 'Display order history', from: info, to: pAcct, actuator: 'Website', duration: 'instantaneous', description: 'Added: the only action in the structure that can reveal customer details to customers.' })
+  const caView = A('ca', { title: 'View order', from: info, to: pAcct, actuator: 'Website', duration: 'instantaneous', description: 'Added: shows an order, with the details of the customer who placed it, in a session.' })
+  const caViewCust = A('ca', { title: 'View customer details', from: info, to: pAcct, actuator: 'Website', duration: 'instantaneous', description: "Added: shows a customer's personal details (name, address, order history) in a session." })
+  const caAuth = A('ca', { title: 'Authenticate customer', from: info, to: pAcct, actuator: 'Website', duration: 'instantaneous', description: 'Added: records a session as authenticated as a customer, which is what access to orders and details is based on.' })
   const fbConfirm = A('feedback', { title: 'Order confirmation', from: oc, to: cust, sensor: 'E-mail' })
   const fbRetInstr = A('feedback', { title: 'Return instructions', from: oc, to: cust, sensor: 'E-mail' })
   const fbLatest = A('feedback', { title: 'Latest order status', from: oc, to: cust, sensor: 'Website' })
@@ -134,7 +142,8 @@ export function eshopExampleProject(): Project {
   const fbReturn = A('feedback', { title: 'Return received', from: pWare, to: oc, description: 'Added: the order controller needs to know what came back before it refunds.' })
   const fbStatus = A('feedback', { title: 'Order status', from: pOrder, to: oc, sensor: 'OrderDB' })
   const fbPay = A('feedback', { title: 'Payment confirmation or cancellation', from: pPay, to: oc, sensor: 'Customer browser' })
-  const fbSession = A('feedback', { title: 'Logged-in customer', from: cust, to: info, sensor: 'Session' })
+  const fbSession = A('feedback', { title: 'Login evidence', from: cust, to: info, sensor: 'Session', description: 'What the session shows about who is using it (credentials, session token).' })
+  const fbOwner = A('feedback', { title: 'Order owner', from: pOrder, to: info, sensor: 'OrderDB' })
   void [fbInterests, fbConfirm, fbRetInstr]
 
   // signals (and, through them, beliefs of the receiving controller)
@@ -147,7 +156,8 @@ export function eshopExampleProject(): Project {
   sig(fbTrack, vFul)
   sig(fbConfirm, vIncludes, pStock)
   sig(fbStock, pStock)
-  sig(fbSession, cDisc, vPlacedBy)
+  sig(fbSession, vAuth, vOperated)
+  sig(fbOwner, vPlacedBy, oStatus)
   b.update((p) => addSignal(p, fbStock, pListed).project)
   b.update((p) => addSignal(p, fbStock, pPromo).project)
   b.update((p) => addSignal(p, fbStock, pAllowed).project)
@@ -160,7 +170,7 @@ export function eshopExampleProject(): Project {
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const O = 'order', C = 'customer', P = 'product'
   const dataP = valP('data', { type: 'enum', states: ['payment or shipping data only', 'all personal details'], enumType: 'Shared data' })
-  const leaks = ite(eq(param('data'), val('all personal details')), val('an outsider'), val('nobody outside'))
+  const leaks = ite(eq(param('data'), val('all personal details')), val('all personal details'), val('only what is needed'))
   const payP = { name: 'payment', entity: payment }, refP = { name: 'refund', entity: refund }, retP = { name: 'ret', entity: ret }, shpP = { name: 'shipment', entity: shipment }
   const fresh = (name: string, ent: Id<'entity'>, r: Id<'variable'>) => none('x', ent, is(r, 'true', name, 'x'))
   const shippedPre = some('x', shipment, is(vFul, 'true', 'x', O))
@@ -175,27 +185,32 @@ export function eshopExampleProject(): Project {
     eq(primed(vCharged, 'payment', C), val('true')),
     eq(primed(pAmt, 'payment'), param('amount')),
     eq(primed(pStatus, 'payment'), val('initiated')),
-    eq(primed(cDisc, C), leaks),
+    eq(primed(cShared, C), leaks),
   ])
   const opShip = op('Ship order', [ordP, shpP, prodP, custP, valP('address', address), dataP], fresh('shipment', order, vFul), [
     eq(primed(vFul, 'shipment', O), val('true')),
     eq(primed(vContains, 'shipment', P), val('true')),
     eq(primed(sDest, 'shipment'), param('address')),
-    eq(primed(cDisc, C), leaks),
+    eq(primed(cShared, C), leaks),
   ])
   const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'shipped', 'closed', 'cancelled'], enumType: 'Order status' })], null, [eq(primed(oStatus, O), param('status'))])
   const opRefund = op('Issue refund', [refP, payP, valP('amount', eur)], and(ge(param('amount'), num(0)), fresh('refund', payment, vRefunds)), [
     eq(primed(vRefunds, 'refund', 'payment'), val('true')),
     eq(primed(rAmt, 'refund'), param('amount')),
   ])
-  const opHistory = op('Display order history', [custP, ordP], null, [eq(primed(cDisc, C), ite(is(vPlacedBy, 'true', O, C), val('nobody outside'), val('another customer')))])
+  const sesP = { name: 'session', entity: session }
+  // What the function shows is determined by its parameters; whether the session may see it is the access control the shop must add (the UCAs show where it is missing).
+  const opView = op('View order', [sesP, ordP, custP], is(vPlacedBy, 'true', O, C), [eq(primed(vSeen, 'session', C), val('true'))])
+  const opViewCust = op('View customer details', [sesP, custP], null, [eq(primed(vSeen, 'session', C), val('true'))])
+  const opAuth = op('Authenticate customer', [sesP, custP], fresh('session', customer, vAuth), [eq(primed(vAuth, 'session', C), val('true'))])
+  op('Person starts a session', [sesP, custP], fresh('session', customer, vOperated), [eq(primed(vOperated, 'session', C), val('true'))], 'environment')
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
   const opPromo = op('Offer promotion', [prodP], null, [eq(primed(pPromo, P), val('true'))])
   op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
   op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
   op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], 'environment')
   op('Payment fails or is cancelled', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('cancelled'))], 'environment')
-  for (const [ca, o] of [[caPlace, opPlace], [caPay, opPay], [caShip, opShip], [caStatus, opStatus], [caRefund, opRefund], [caHistory, opHistory], [caBrowse, opList], [caPromo, opPromo]] as const) b.set(ca, { operation: o })
+  for (const [ca, o] of [[caPlace, opPlace], [caPay, opPay], [caShip, opShip], [caStatus, opStatus], [caRefund, opRefund], [caView, opView], [caViewCust, opViewCust], [caAuth, opAuth], [caBrowse, opList], [caPromo, opPromo]] as const) b.set(ca, { operation: o })
 
   /* ---- hazard conditions (leaf hazards) */
   const q = (name: string, ...body: Expr[]) => some(name, order, and(...body))
@@ -223,8 +238,10 @@ export function eshopExampleProject(): Project {
   b.set(H31, { when: q('o', or(some('p', payment, and(pays('p', 'o'), confirmed('p'), gt(variable(pAmt, 'p'), variable(oDue, 'o')))), ge(count('p', payment, and(pays('p', 'o'), confirmed('p'))), num(2)))) })
   b.set(H32, { when: q('o', some('p', payment, some('c', customer, and(pays('p', 'o'), is(vCharged, 'true', 'p', 'c'), is(vPlacedBy, 'false', 'o', 'c'))))) })
   b.set(H4, { when: is(sOpen, 'false') })
-  b.set(H51, { when: some('c', customer, is(cDisc, 'another customer', 'c')) })
-  b.set(H52, { when: some('c', customer, is(cDisc, 'an outsider', 'c')) })
+  const seenBy = (...body: Expr[]) => some('s', session, some('c', customer, and(is(vSeen, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c'), ...body)))
+  b.set(H51, { when: seenBy(some('x', customer, is(vOperated, 'true', 's', 'x'))) })
+  b.set(H52, { when: or(seenBy(none('x', customer, is(vOperated, 'true', 's', 'x'))), some('c', customer, is(cShared, 'all personal details', 'c'))) })
+  b.set(H53, { when: some('s', session, some('c', customer, and(is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c')))) })
   b.set(H61, { when: q('o', intactReturn('o'), paidAny('o'), not(refunded('o')), is(oStatus, 'closed', 'o')) })
   b.set(H62, { when: q('o', some('p', payment, and(pays('p', 'o'), or(isNot(pStatus, 'confirmed', 'p'), some('r', refund, and(is(vRefunds, 'true', 'r', 'p'), gt(variable(rAmt, 'r'), variable(pAmt, 'p')))), ge(count('r', refund, is(vRefunds, 'true', 'r', 'p')), num(2)))))) })
   b.set(H63, { when: q('o', refunded('o'), not(intactReturn('o'))) })
@@ -264,7 +281,12 @@ export function eshopExampleProject(): Project {
   const u81 = U(caRefund, 'not-provided', [H61], q('o', intactReturn('o'), paidAny('o'), not(refunded('o'))), 'The order controller must refund a paid order whose item came back intact')
   const u82 = U(caRefund, 'provided', [H63], q('o', not(intactReturn('o'))), 'The order controller must not refund an order when no intact item was returned')
   const u83 = U(caRefund, 'provided', [H62], q('o', refunded('o')), 'The order controller must not refund more than was paid for the order', { context: 'including refunding the same order multiple times' })
-  const u91 = U(caHistory, 'provided', [H51], words("the order history shows another customer's orders or details"), 'The order history must show only the logged-in customer\'s own orders')
+  const ses = (...body: Expr[]) => some('s', session, some('c', customer, and(...body)))
+  const u91 = U(caView, 'provided', [H51, H52], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'false', 's', 'c'))))), 'The order may be shown only in a session authenticated as the customer who placed it', { context: 'no access control: the session is not authenticated as the order\'s customer (a different customer, or no one)' })
+  const u92 = U(caView, 'provided', [H51], some('s', session, some('o', order, some('c', customer, and(is(vPlacedBy, 'true', 'o', 'c'), is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c'))))), 'The order may be shown only to the customer who placed it, not to someone merely authenticated as them', { context: 'the session is authenticated as the order\'s customer, but someone else is using it' })
+  const u93 = U(caViewCust, 'provided', [H51, H52], ses(is(vAuth, 'false', 's', 'c')), 'Customer details may be shown only in a session authenticated as that customer', { context: 'no access control: the session is not authenticated as this customer' })
+  const u94 = U(caViewCust, 'provided', [H51], ses(is(vAuth, 'true', 's', 'c'), is(vOperated, 'false', 's', 'c')), 'Customer details may be shown only to the customer themself, not to someone merely authenticated as them', { context: 'someone else is using a session that is authenticated as this customer' })
+  const u95 = U(caAuth, 'provided', [H53], ses(is(vOperated, 'false', 's', 'c'), is(vAuth, 'false', 's', 'c')), 'A session may be authenticated as a customer only when that customer is using it', { context: 'the evidence (credentials, token) does not come from that customer' })
 
   /* ---- loss scenarios (from the slides: type A = why the UCA occurs, type B = why the action is not executed properly) */
   const S = (uca: Id<'uca'>, cause: Parameters<typeof A<'scenario'>>[1] extends infer I ? (I extends { cause?: infer C } ? NonNullable<C> : never) : never, title: string, element?: Id<'node' | 'feedback' | 'ca'>, adversarial = false) => A('scenario', { uca, cause, title, adversarial, ...(element ? { element } : {}) })
@@ -289,6 +311,6 @@ export function eshopExampleProject(): Project {
   R('Show an order as "refund in progress" as soon as a refund request is accepted', u51, 'mitigation')
   A('assumption', { title: 'Payment is handled by an external payment provider that the order controller reaches through the customer\'s browser', about: [pPay] })
   A('assumption', { title: 'Financial reporting (loss of financial information, hazard "cannot produce a correct financial report") is outside the considered system', notes: 'The slides list it as L5 / H7 and question whether it belongs here.' })
-  void [u23, u24, u25, u31, u32, u33, u34, u35, u36, u41, u42, u43, u44, u52, u61, u62, u71, u72, u81, u82, u83, u91, mention, isNot]
+  void [u23, u24, u25, u31, u32, u33, u34, u35, u36, u41, u42, u43, u44, u52, u61, u62, u71, u72, u81, u82, u83, u91, u92, u93, u94, u95, mention, isNot]
   return b.project
 }
