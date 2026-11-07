@@ -1,4 +1,4 @@
-import { effectiveLosses, hazardTrace, scenarioHazards } from '../model/derived'
+import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../model/derived'
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, variableName } from '../model/labels'
 import { inheritedOperations, operationsOf } from '../model/operations'
 import { scenarioTarget } from '../model/refs'
@@ -31,6 +31,8 @@ export interface ExportOptions {
 export const defaultOptions = (): ExportOptions => ({ sections: SECTIONS.map((s) => s[0]), statuses: ['draft', 'review', 'approved'], tag: '' })
 
 export interface Table {
+  /** Rendered as a grid (first column = row label, other cells a mark) instead of cards. */
+  matrix?: boolean
   section: SectionKey
   name: string
   columns: string[]
@@ -94,6 +96,9 @@ export function buildTables(p: Project, o: ExportOptions): Table[] {
   push('assumptions', 'Assumptions', ['ID', 'Assumption', 'About', ...tailH], flat('assumption').map((a) => [...common(a), lab(a.about), ...tail(a)]))
 
   // trace
+  const ucaList = itemsOfKind(p, 'uca').sort(byLabel(L))
+  out.push({ section: 'trace', name: 'Hazard × UCA matrix', matrix: true, columns: ['Hazard', ...ucaList.map((u) => L[u.id])],
+    rows: flatten(p, 'hazard').map(({ item, depth }) => { const sc = hazardScope(p, item.id); return ['\u00a0'.repeat(depth * 2) + name(item.id), ...ucaList.map((u) => (u.hazards.some((h) => sc.has(h)) ? '●' : ''))] }) })
   push('trace', 'Traceability per hazard', ['Hazard', 'Losses', 'Constraints', 'UCAs', 'Scenarios', 'Requirements'],
     flatten(p, 'hazard').map(({ item }) => {
       const t = hazardTrace(p, item.id)

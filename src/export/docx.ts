@@ -1,6 +1,6 @@
 import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
-  ShadingType, TextRun,
+  ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, WidthType,
 } from 'docx'
 import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
@@ -63,6 +63,7 @@ const STYLES = {
     // records (cards): Heading 3 / Record Field per status colour
     ...barStyles(),
     para('CardTitle', 'Card Title', heading3Run, { ...heading3Par, ...card(NEUTRAL) }, { next: 'TraceStep' }),
+    para('MatrixCell', 'Matrix Cell', { size: 15 }, { spacing: { before: 0, after: 0, line: 220 } }),
     para('TraceStep', 'Trace Step', { size: 19 }, { spacing: { before: 60, after: 20, line: 252 }, ...card(NEUTRAL, PAD + STEP_W, STEP_W), tabStops: [{ type: 'left', position: PAD + STEP_W }] }),
     para('TraceDetail', 'Trace Detail', { size: 16, color: MUTED }, { spacing: { after: 20 }, ...card(NEUTRAL, PAD + STEP_W) }),
     // page furniture
@@ -74,6 +75,7 @@ const STYLES = {
     chr('SectionNumber', 'Section Number', { bold: true, color: ORANGE }),
     chr('RecordId', 'Record ID', { bold: true, color: ORANGE }),
     chr('FieldLabel', 'Field Label', { size: 15, bold: true, color: MUTED, allCaps: true, characterSpacing: 10 }),
+    chr('MatrixHead', 'Matrix Head', { size: 14, bold: true, color: NAVY }),
     chr('Accent', 'Accent', { color: ORANGE }),
     chr('Strong', 'Strong', { bold: true }),
     chr('HeaderName', 'Header Name', { bold: true, color: NAVY }),
@@ -160,6 +162,21 @@ function traceCards(t: Tbl): Paragraph[][] {
   ])
 }
 
+/** The one real table of the report: a traceability matrix (rows × columns with a mark), column labels turned upright. */
+function matrixTable(t: Tbl): Table {
+  const first = 2900, w = Math.max(220, Math.min(420, Math.floor((TOTAL - first) / Math.max(1, t.columns.length - 1))))
+  const b = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: b, bottom: b, left: b, right: b }
+  const cell = (text: string, width: number, o: { head?: boolean; label?: boolean; shade?: string } = {}) => new TableCell({
+    width: { size: width, type: WidthType.DXA }, borders, verticalAlign: VerticalAlign.CENTER, margins: { top: 20, bottom: 20, left: 60, right: 60 },
+    textDirection: o.head && !o.label ? TextDirection.BOTTOM_TO_TOP_LEFT_TO_RIGHT : undefined,
+    shading: o.shade ? { type: ShadingType.CLEAR, color: 'auto', fill: o.shade } : undefined,
+    children: [new Paragraph({ style: 'MatrixCell', alignment: o.label ? AlignmentType.LEFT : AlignmentType.CENTER, children: [ch(text, o.head ? 'MatrixHead' : o.label ? undefined : 'Accent')] })],
+  })
+  const head = new TableRow({ tableHeader: true, cantSplit: true, height: { value: 900, rule: 'atLeast' as never }, children: t.columns.map((c, i) => cell(c, i ? w : first, { head: true, label: !i, shade: CHIP })) })
+  const body = t.rows.map((r) => new TableRow({ cantSplit: true, children: r.map((v, i) => cell(v, i ? w : first, { label: !i, shade: i && v ? SOFT : undefined })) }))
+  return new Table({ width: { size: first + w * (t.columns.length - 1), type: WidthType.DXA }, columnWidths: [first, ...t.columns.slice(1).map(() => w)], rows: [head, ...body] })
+}
+
 /** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
 function cards(t: Tbl): Paragraph[][] {
   if (t.name === 'Scenario traces') return traceCards(t)
@@ -202,7 +219,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   for (const t of tables) if (t.columns[0] === 'ID' && t.name !== 'Scenario traces') for (const r of t.rows) if (r[0] && r[1]) titles.set(r[1], [...(titles.get(r[1]) ?? []), r[0]])
   byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
   const date = new Date().toISOString().slice(0, 10)
-  const kids: Paragraph[] = []
+  const kids: (Paragraph | Table)[] = []
 
   const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const imgs = new Map<string, Awaited<ReturnType<typeof structureSvg>>>()
@@ -241,6 +258,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     }
     for (const t of ts) {
       if (ts.length > 1 || key === 'step1') kids.push(H2(t.name))
+      if (t.matrix) { kids.push(matrixTable(t), gap()); continue }
       for (const c of cards(t)) kids.push(...c, gap())
     }
   }
