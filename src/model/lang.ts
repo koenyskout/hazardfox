@@ -82,6 +82,8 @@ export type Expr =
   | { k: 'or'; of: Expr[] }
   /** if c then a else b: both branches of one type; the guard may read old or new values. */
   | { k: 'ite'; c: Expr; a: Expr; b: Expr }
+  /** if a then b (implication): holds unless a holds and b does not. */
+  | { k: 'imp'; a: Expr; b: Expr }
   | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
   /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
   | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
@@ -99,6 +101,7 @@ export const children = (e: Expr): Expr[] => {
     case 'and': case 'or': return e.of
     case 'quant': case 'count': return [e.body]
     case 'ite': return [e.c, e.a, e.b]
+    case 'imp': return [e.a, e.b]
     default: return []
   }
 }
@@ -113,6 +116,7 @@ export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
     case 'and': case 'or': return { ...e, of: e.of.map(f) }
     case 'quant': case 'count': return { ...e, body: f(e.body, 0) }
     case 'ite': return { ...e, c: f(e.c, 0), a: f(e.a, 1), b: f(e.b, 2) }
+    case 'imp': return { ...e, a: f(e.a, 0), b: f(e.b, 1) }
     default: return e
   }
 }
@@ -157,6 +161,7 @@ export const variable = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ k
 /** The value after the operation, x' (postconditions). */
 export const primed = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ ...variable(id, ...atNames), next: true } as Expr)
 export const ite = (c: Expr, a: Expr, b: Expr): Expr => ({ k: 'ite', c, a, b })
+export const implies = (a: Expr, b: Expr): Expr => ({ k: 'imp', a, b })
 export const nameRef = (name: string): Expr => ({ k: 'name', name })
 export const param = (name: string): Expr => ({ k: 'param', name })
 export const app = (fn: Fn, ...args: Expr[]): Expr => ({ k: 'app', fn, args })
@@ -341,6 +346,7 @@ function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): 
       return ta.t === 'any' ? tb : ta
     }
     case 'not': want(e.e, 0, BOOL); return BOOL
+    case 'imp': want(e.a, 0, BOOL); want(e.b, 1, BOOL); return BOOL
     case 'and': case 'or': e.of.forEach((x, i) => want(x, i, BOOL)); return BOOL
     case 'quant': case 'count': {
       const ent = p.items[e.entity]
@@ -390,7 +396,7 @@ export function slotType(ctx: Ctx, root: Expr, path: number[]): Ty {
   if (!parent) return ANY
   const c = scopeAt(ctx, root, path.slice(0, -1))
   switch (parent.k) {
-    case 'not': case 'and': case 'or': case 'quant': case 'count': return BOOL
+    case 'not': case 'and': case 'or': case 'imp': case 'quant': case 'count': return BOOL
     case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
     case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
     case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
@@ -549,6 +555,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     }
     case 'ite': { const c = evb(e.c); return c === null ? null : ev(c ? e.a : e.b, wantUnit) }
     case 'not': { const b = evb(e.e); return b === null ? null : !b }
+    case 'imp': return kleeneOr([evb(e.a) === null ? null : !evb(e.a), evb(e.b)])
     case 'and': return kleeneAnd(e.of.map(evb))
     case 'or': return kleeneOr(e.of.map(evb))
     case 'quant': {
@@ -746,7 +753,7 @@ class Parser {
         if (!this.isWord('then')) throw new Error('expected "then"')
         this.i++
         const a = this.or()
-        if (!this.isWord('else')) throw new Error('expected "else"')
+        if (!this.isWord('else')) return { k: 'imp', a: c, b: a }
         this.i++
         return { k: 'ite', c, a, b: this.or() }
       }
@@ -826,7 +833,7 @@ export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: R
 
 /** x' = x, written UNCHANGED x. */
 export const isUnchanged = (e: Expr): boolean => e.k === 'cmp' && e.op === '=' && e.l.k === 'var' && !!e.l.next && e.r.k === 'var' && !e.r.next && e.l.id === e.r.id && (e.l.at ?? []).join('|') === (e.r.at ?? []).join('|')
-const PREC: Record<string, number> = { quant: 0, ite: 0, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
+const PREC: Record<string, number> = { quant: 0, ite: 0, imp: 0, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
 const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : `"${e.v}"`)
 /** Text of an expression; `name` writes the item an id refers to (as a reference `@[id]` by default, as a label in the UI). */
@@ -856,6 +863,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
     case 'ite': s = `if ${sub(e.c, 1)} then ${sub(e.a, 1)} else ${sub(e.b, 1)}`; break
+    case 'imp': s = `if ${sub(e.a, 1)} then ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} between ${sub(e.lo, 5)} and ${sub(e.hi, 5)}`; break
     case 'in': s = `${sub(e.e, 5)} in {${e.set.map((x) => sub(x, 5)).join(', ')}}`; break
     case 'not': s = `not ${sub(e.e, 4)}`; break
@@ -865,5 +873,5 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'quant': s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${e.name} in ${name(e.entity)}: ${sub(e.body, 0)}`; break
   }
   const pr = precOf(e)
-  return pr < parent || (e.k === 'ite' && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
+  return pr < parent || ((e.k === 'ite' || e.k === 'imp') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
 }

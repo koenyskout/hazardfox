@@ -78,6 +78,7 @@ function dnf(p: Project, e: Expr, neg: boolean, prefix: Binding[]): Dnf {
   const lits = (x: Expr): Expr[][] => [[x]]
   switch (e.k) {
     case 'not': return dnf(p, e.e, !neg, prefix)
+    case 'imp': return dnf(p, { k: 'or', of: [{ k: 'not', e: e.a }, e.b] }, neg, prefix)
     case 'and': case 'or': {
       const conjunctive = (e.k === 'and') !== neg
       const parts = e.of.map((x) => dnf(p, x, neg, prefix))

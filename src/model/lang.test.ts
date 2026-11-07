@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr } from './lang'
+import { and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -64,6 +64,24 @@ describe('typed expression language', () => {
     expect(checkError(c, is(s.door, 'open', 't1'))).toMatch(/not introduced/)
     expect(checkError(c, some('t1', s.train, some('t1', s.train, inWords('x'))))).toMatch(/already/)
     expect(checkError(c, every('t1', s.train, or(is(s.door, 'open', 't1'), not(is(s.flag, 'true', 't1')))))).toBeNull()
+  })
+
+  it('implication: typed, three-valued, printed and parsed as "if A then B"', () => {
+    const s = setup()
+    const c: Ctx = { p: s.p }
+    const rows = [{ t: 0, v: { [s.door]: 'open' } }]
+    const h = (e: Expr) => holds(c, e, steps(rows, 0))
+    const unk = lt(variable(s.speed), num(20))
+    expect(h(implies(is(s.door, 'closed'), unk))).toBe(true)
+    expect(h(implies(is(s.door, 'open'), is(s.door, 'closed')))).toBe(false)
+    expect(h(implies(is(s.door, 'open'), unk))).toBeNull()
+    expect(h(implies(unk, is(s.door, 'open')))).toBe(true)
+    const e = implies(is(s.door, 'open'), not(unk))
+    expect(checkError(c, e)).toBeNull()
+    expect(checkError(c, implies(variable(s.speed), unk))).not.toBeNull()
+    expect(printExpr(e).startsWith('if ')).toBe(true)
+    expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+    expect(parseExpr(s.p, formatExpr(and(e, unk)))).toEqual(and(e, unk))
   })
 
   it('evaluates with Kleene logic, prev, heldFor, since and quantifiers', () => {

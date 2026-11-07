@@ -66,7 +66,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given }: { e: Ex
     wrap: (path, q) => {
       let k = 0
       let x: Expr | undefined = root
-      while (x && k < path.length && (x.k === 'and' || x.k === 'or' || x.k === 'not' || x.k === 'quant' || x.k === 'ite')) { x = children(x)[path[k]]; k++ }
+      while (x && k < path.length && (x.k === 'and' || x.k === 'or' || x.k === 'not' || x.k === 'quant' || x.k === 'ite' || x.k === 'imp')) { x = children(x)[path[k]]; k++ }
       const atom = path.slice(0, k)
       const inner = at(root, atom) ?? HOLE
       set(replaceAt(root, atom, { ...q, body: inner }))
@@ -207,6 +207,7 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
           <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
           <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
           {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
+          <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
           <button title="If a condition holds, one thing must hold, otherwise another" onClick={() => put({ k: 'ite', c: HOLE, a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if</button>
           <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
           <button title="About instances of an entity with several instances: some / every / no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
@@ -231,6 +232,12 @@ function Row({ env, x, path, onRemove }: { env: Env; x: Expr; path: number[]; on
       </div>
     )
     case 'quant': return <QuantRow env={env} x={x} path={path} remove={remove} />
+    case 'imp': return (
+      <div className="ite-box">
+        <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
+        <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
+      </div>
+    )
     case 'ite': return (
       <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.c} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
@@ -284,6 +291,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0any') return edit(path, { k: 'or', of: [HOLE, HOLE] })
     if (v === '\0not') return edit(path, { k: 'not', e: HOLE })
     if (v === '\0some') return edit(path, quant('some', '', firstMany(p) ?? ('' as Id<'entity'>), HOLE))
+    if (v === '\0imp') return edit(path, { k: 'imp', a: HOLE, b: HOLE })
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
     if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })
     const x = p.items[v]
@@ -293,7 +301,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
   const groups: CGroup[] = [
     { key: 'var', label: 'Variable', options: varOpts(p, labels, vars, vars, (v) => v.id) },
     { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
-    { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
+    { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
   return <Cascade className="cond-var" groups={groups} onPick={pick} display={<span className="muted">variable or condition…</span>} />
 }

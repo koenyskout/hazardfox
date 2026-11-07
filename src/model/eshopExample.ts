@@ -4,7 +4,7 @@ import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from 
 import { mention } from './refs'
 import type { Id, Project } from './types'
 import { relEnds, typeSpec } from './create'
-import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
+import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, implies, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -25,7 +25,7 @@ export function eshopExampleProject(): Project {
   const L3 = A('loss', { title: "Loss of customer's personal information", description: 'GDPR violation.' })
   const L4 = A('loss', { title: 'Loss of function', description: 'Not able to sell products.' })
 
-  const H1 = A('hazard', { title: 'The system does not ship a (paid) item to the customer', lossLinks: [L1] })
+  const H1 = A('hazard', { title: 'A paid order is not delivered correctly to the customer', lossLinks: [L1] })
   const H11 = A('hazard', { title: 'Nothing is shipped', parent: H1 })
   const H12 = A('hazard', { title: 'Wrong item is shipped', parent: H1 })
   const H13 = A('hazard', { title: 'Item is shipped to someone else', parent: H1 })
@@ -236,9 +236,9 @@ export function eshopExampleProject(): Project {
   const stuck = (o: string) => or(is(oStatus, 'closed', o), is(oStatus, 'cancelled', o), outOfStock(o))
   const wrongItems = (s: string, o: string) => some('p', product, or(and(inShipment(s, 'p'), not(ordered(o, 'p'))), and(ordered(o, 'p'), not(inShipment(s, 'p')))))
   const wrongDest = (s: string, o: string) => ne(variable(sDest, s), variable(oAddr, o))
-  const correct = (s: string, o: string) => and(ful(s, o), eq(variable(sDest, s), variable(oAddr, o)), every('p', product, and(or(not(inShipment(s, 'p')), ordered(o, 'p')), or(not(ordered(o, 'p')), inShipment(s, 'p')))))
+  const correct = (s: string, o: string) => and(ful(s, o), eq(variable(sDest, s), variable(oAddr, o)), every('p', product, and(implies(inShipment(s, 'p'), ordered(o, 'p')), implies(ordered(o, 'p'), inShipment(s, 'p')))))
   const noneCorrect = (o: string) => none('s', shipment, correct('s', o))
-  // H1 as a whole: a paid order that has no correct shipment and either cannot be fulfilled any more or was shipped wrongly
+  // H1 as a whole: a paid order without a correct shipment that either can no longer be fulfilled or was shipped wrongly
   b.set(H1, { when: q('o', paidInFull('o'), noneCorrect('o'), or(stuck('o'), shipped('o'))) })
   b.set(H11, { when: q('o', paidInFull('o'), unshipped('o'), stuck('o')) })
   b.set(H12, { when: q('o', paidInFull('o'), noneCorrect('o'), some('s', shipment, and(ful('s', 'o'), wrongItems('s', 'o')))) })
