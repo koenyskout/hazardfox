@@ -40,12 +40,12 @@ describe('mcp tools', () => {
   it('updates, moves and deletes', () => {
     let p = exampleProject()
     ;({ p } = run(p, 'update_items', { updates: [{ ref: 'H-1.2', fields: { parent: null, title: 'Underdose' } }] }))
-    expect(run(p, 'get_item', { ref: 'H-3' }).r.title).toBe('Underdose')
+    expect(run(p, 'get_item', { ref: 'H-6' }).r.title).toBe('Underdose')
     const dry = run(p, 'delete_items', { refs: ['CA-2'], dry_run: true })
     expect(dry.r.deleted.length).toBeGreaterThan(1)
     expect(dry.p).toBe(p)
     ;({ p } = run(p, 'delete_items', { refs: ['CA-2'] }))
-    expect(run(p, 'list_items', { kind: 'ca' }).r.total).toBe(1)
+    expect(run(p, 'list_items', { kind: 'ca' }).r.total).toBe(8)
     expect(() => run(p, 'move_item', { ref: 'H-1', parent: 'H-1' })).toThrow()
   })
 

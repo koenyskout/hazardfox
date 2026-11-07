@@ -41,7 +41,7 @@ describe('infusion pump operations', () => {
   const [run, occ, flow, cmd, rx, al] = ['Infusion state', 'Line occlusion', 'Flow', 'Commanded rate', 'Prescribed rate', 'Alarm'].map((t) => vr(p, t))
   it('are well-formed', () => noDiags(p))
   it('an occlusion stops the flow; a rate above the prescription is possible and gives an overdose', () => {
-    const init = { [run]: 'stopped', [occ]: 'clear', [al]: 'none', [flow]: '0', [rx]: '100', [cmd]: '0' }
+    const init = { [run]: 'stopped', [occ]: 'clear', [al]: 'none', [flow]: '0', [rx]: '100', [cmd]: '0', [vr(p, 'Container volume')]: '500' }
     const t = trace(p, init, [['Set rate'], ['Start infusion'], ['Line becomes occluded'], ['Raise occlusion alarm']])
     t.steps[1].events[0].args = { rate: '80' }
     expect(postIssues(p, t)).toEqual([])
