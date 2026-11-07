@@ -93,3 +93,9 @@ it('uca-gap: a provided action that can lead to a hazard in an uncovered context
   expect(f.length).toBeGreaterThan(0)
   expect(f[0].draft?.ca).toBeTruthy()
 }, 120000)
+
+it('names the conflicting conjuncts of a condition that can never hold', async () => {
+  const f = await smtIssues(loadExample('smt-flawed'))
+  const m = f.filter((i) => i.rule === 'cond-unsat').map((i) => i.message)
+  expect(m.some((x) => /cannot hold together|can never hold \(|“/.test(x))).toBe(true)
+})
