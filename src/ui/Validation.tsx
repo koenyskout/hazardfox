@@ -134,7 +134,7 @@ export function Validation({ details }: { details?: boolean }) {
       <p className="muted">
         <button onClick={runSmt} disabled={!!smt && 'running' in smt}>{smt && 'running' in smt ? 'Checking…' : 'Check conditions with solver'}</button>{' '}
         {!solverAvailable() ? 'The solver needs a cross-origin isolated page: reload once. ' : ''}
-        {smt && 'issues' in smt ? (smt.items === p.items ? `Solver: ${smt.issues.length ? plural(smt.issues.length, 'condition') + ' can never hold' : 'no condition is contradictory'}.` : 'Solver result is out of date: the project changed.') : smt && 'error' in smt ? `Solver failed: ${smt.error}` : 'Proves hazard and UCA conditions contradictory (with the domain rules), or a provided action impossible.'}
+        {smt && 'issues' in smt ? (smt.items === p.items ? `Solver: ${[(n => n ? plural(n, 'condition') + ' can never hold' : 'no condition is contradictory')(smt.issues.filter((i) => i.rule !== 'op-hazard').length), (n => n ? plural(n, 'operation') + ' can lead to a hazard' : '')(smt.issues.filter((i) => i.rule === 'op-hazard').length)].filter(Boolean).join('; ')}.` : 'Solver result is out of date: the project changed.') : smt && 'error' in smt ? `Solver failed: ${smt.error}` : 'Proves hazard and UCA conditions contradictory (with the domain rules), a provided action impossible, or shows an operation that can lead to a hazard.'}
       </p>
       <div className="tabs">
         <button className={!showDetails ? 'on' : ''} onClick={() => setShowDetails(false)}>Findings</button>
