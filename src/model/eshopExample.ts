@@ -1,9 +1,10 @@
 import { projectBuilder } from './build'
-import { addSignal } from './formal'
+import { addSignal, predicateOf } from './formal'
+import { defineSymbolicType, updateItem } from './ops'
 import { mention } from './refs'
 import type { Id, Project } from './types'
-import { typeSpec } from './create'
-import { and, eq, ge, gt, is, isNot, ite, lt, num, oneOf, or, param, primed, some, val, variable, inWords, add, type Expr } from './lang'
+import { relEnds, typeSpec } from './create'
+import { and, count, eq, ne, not, ge, gt, is, isNot, ite, lt, num, oneOf, or, param, primed, none, some, val, variable, inWords, add, type Expr } from './lang'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -14,7 +15,7 @@ import { and, eq, ge, gt, is, isNot, ite, lt, num, oneOf, or, param, primed, som
 export function eshopExampleProject(): Project {
   const b = projectBuilder({
     name: 'E-shop (STPA-Sec lecture example)',
-    description: 'Web shop that sells products over the internet by accepting orders, handling payment, shipping goods and accepting returns. Follows the slides "STPA-Sec worked example: e-shop" (RSbD 2026-2027); the domain model, conditions and operations are added here. Differences from the slides: the control structure also has refund, return and order-history actions (the slides note they are missing); L5/H7 (financial reporting) is out of scope; UCA 2.3 is linked to H3.1 (the slide says H2.2) and UCA 2.5 to H2.3 and H3.1.',
+    description: 'Web shop that sells products over the internet by accepting orders, handling payment, shipping goods and accepting returns. Follows the slides "STPA-Sec worked example: e-shop" (RSbD 2026-2027); the domain model (orders placed by customers, shipments that fulfil orders and contain products, charges, a symbolic Address type), conditions and operations are added here. Differences from the slides: the control structure also has refund, return and order-history actions (the slides note they are missing); L5/H7 (financial reporting) is out of scope; UCA 2.3 is linked to H3.1 (the slide says H2.2) and UCA 2.5 to H2.3 and H3.1.',
   })
   const { add: A } = b
 
@@ -59,29 +60,39 @@ export function eshopExampleProject(): Project {
   hz(H62, 'An order may be refunded only up to the amount paid')
   hz(H63, 'Only an intact returned item may be refunded')
 
-  /* ---- domain model */
+  /* ---- domain model. Who ordered what, what was shipped where and who was charged are relationships between entities (time-varying predicates),
+     not flags on the order; addresses are values of a symbolic type that can only be compared. */
   const customer = A('entity', { title: 'Customer', many: true })
   const order = A('entity', { title: 'Order', many: true, description: 'The order as a business process, irrespective of what the database says.' })
   const product = A('entity', { title: 'Product', many: true })
+  const shipment = A('entity', { title: 'Shipment', many: true, description: 'One parcel that leaves the warehouse. An order may (wrongly) lead to none, one or several.' })
   const shop = A('entity', { title: 'Shop' })
+  b.update((p) => defineSymbolicType(p, 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
   const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000 }
   const bool = { type: 'boolean' as const }
+  const address = { type: 'symbolic' as const, symbolicType: 'Address' }
+  const placedBy = A('relationship', { title: 'placed by', ends: relEnds(order, customer, '*', '1') })
+  const includes = A('relationship', { title: 'includes', ends: relEnds(order, product, '*', '*') })
+  const fulfils = A('relationship', { title: 'fulfils', ends: relEnds(shipment, order, '*', '1') })
+  const contains = A('relationship', { title: 'contains', ends: relEnds(shipment, product, '*', '*') })
+  const chargedTo = A('relationship', { title: 'charged to', ends: relEnds(order, customer, '*', '*'), description: 'The customer whose money was taken for the order.' })
+  const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
+  const vPlacedBy = rP(placedBy), vIncludes = rP(includes), vFul = rP(fulfils), vContains = rP(contains), vCharged = rP(chargedTo)
   const oStatus = A('variable', { title: 'Order status', parent: order, states: ['being composed', 'placed', 'shipped', 'closed'], definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: the order is complete or cancelled.' })
   const oDue = A('variable', { title: 'Amount due', parent: order, ...eur, definition: 'The correct total for the items and delivery that the customer ordered.' })
   const oPaid = A('variable', { title: 'Amount paid', parent: order, ...eur, definition: 'Money received for this order.' })
   const oRef = A('variable', { title: 'Amount refunded', parent: order, ...eur })
-  const oShip = A('variable', { title: 'Shipments sent', parent: order, type: 'range', min: 0, max: 3, unit: '', definition: 'How many times the warehouse shipped this order.' })
-  const oItems = A('variable', { title: 'Shipment has the ordered items', parent: order, ...bool })
-  const oAddr = A('variable', { title: "Shipment goes to the customer's address", parent: order, ...bool })
+  const oAddr = A('variable', { title: 'Delivery address', parent: order, ...address, definition: 'The address the customer gave for this order.' })
   const oStock = A('variable', { title: 'All items in stock', parent: order, ...bool })
-  const oPayer = A('variable', { title: 'Charged to the customer who ordered', parent: order, ...bool, definition: 'Whether the money was taken from the customer that placed the order.' })
   const oRet = A('variable', { title: 'Return', parent: order, states: ['nothing returned', 'returned intact', 'returned wrong, damaged or missing'] })
+  const sDest = A('variable', { title: 'Destination', parent: shipment, ...address, definition: 'The address on the label of the parcel.' })
   const cDisc = A('variable', { title: 'Details disclosed to', parent: customer, states: ['nobody outside', 'another customer', 'an outsider'], definition: "Who, beyond the customer and the parties that need them for payment and shipping, has this customer's details." })
   const pStock = A('variable', { title: 'Stock', parent: product, states: ['in stock', 'out of stock'] })
   const pListed = A('variable', { title: 'Listed in catalog', parent: product, ...bool })
   const pPromo = A('variable', { title: 'Promotion active', parent: product, ...bool })
   const pAllowed = A('variable', { title: 'Promotion allowed', parent: product, ...bool, definition: 'Whether this item may be discounted.' })
   const sOpen = A('variable', { title: 'Ordering possible', parent: shop, ...bool, definition: 'A customer can place an order right now.' })
+  for (const v of [oAddr, sDest]) b.update((p) => updateItem(p, v, { symbolicType: 'Address' }))
 
   /* ---- control structure */
   const marketing = A('node', { title: 'Marketing', role: 'controller', entities: [shop], description: 'Marketing controls the customer, or at least tries to: the intent matters, not whether it succeeds.' })
@@ -90,7 +101,7 @@ export function eshopExampleProject(): Project {
   const info = A('node', { title: 'Customer information controller', role: 'controller', description: 'Added: shows order history and account details (slides: "we could add a new controller with explicit actions, e.g. display order history").' })
   const pOrder = A('node', { title: 'Order', role: 'process', entities: [order], description: 'The state of the actual (abstract) order as a business process, irrespective of what the database says.' })
   const pPay = A('node', { title: 'Payment', role: 'process', entities: [order] })
-  const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product] })
+  const pWare = A('node', { title: 'Warehouse & shipping', role: 'process', entities: [order, product, shipment] })
   const pAcct = A('node', { title: 'Customer account pages', role: 'process', entities: [customer] })
 
   const caBrowse = A('ca', { title: 'Browse catalog', from: marketing, to: cust, actuator: 'Website', duration: 'continuous', notApplicable: [{ guide: 'too-early-late', reason: 'Not time-critical: the catalog is browsed whenever the customer wants.' }, { guide: 'stopped-too-soon', reason: 'No hazard from a catalog shown for a shorter or longer time.' }] })
@@ -118,15 +129,15 @@ export function eshopExampleProject(): Project {
 
   // signals (and, through them, beliefs of the receiving controller)
   const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
-  sig(fbStatus, oStatus, oDue, oPaid, oRef, oShip)
-  sig(fbPay, oPaid, oRef, oPayer)
-  sig(fbWeekly, oShip, oItems, oAddr)
+  sig(fbStatus, oStatus, oDue, oPaid, oRef, oAddr)
+  sig(fbPay, oPaid, oRef, vCharged)
+  sig(fbWeekly, vFul, vContains, sDest)
   sig(fbReturn, oRet)
-  sig(fbLatest, oStatus, oPaid, oDue, oRef, oShip)
-  sig(fbTrack, oShip)
+  sig(fbLatest, oStatus, oPaid, oDue, oRef, vFul)
+  sig(fbTrack, vFul)
   sig(fbConfirm, oStock)
   sig(fbStock, pStock)
-  sig(fbSession, cDisc)
+  sig(fbSession, cDisc, vPlacedBy)
   b.update((p) => addSignal(p, fbStock, pListed).project)
   b.update((p) => addSignal(p, fbStock, pPromo).project)
   b.update((p) => addSignal(p, fbStock, pAllowed).project)
@@ -138,21 +149,27 @@ export function eshopExampleProject(): Project {
   const ordP = { name: 'order', entity: order }, custP = { name: 'customer', entity: customer }, prodP = { name: 'product', entity: product }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const O = 'order', C = 'customer', P = 'product'
-  const opPlace = op('Place order', [ordP], is(oStatus, 'being composed', O), [eq(primed(oStatus, O), val('placed'))])
-  const opPay = op('Initiate payment', [ordP, valP('amount', eur), valP('orderer', bool), valP('needed', bool), custP], ge(param('amount'), num(0)), [
+  const opPlace = op('Place order', [ordP, custP, prodP, valP('address', address)], is(oStatus, 'being composed', O), [
+    eq(primed(oStatus, O), val('placed')),
+    eq(primed(vPlacedBy, O, C), val('true')),
+    eq(primed(vIncludes, O, P), val('true')),
+    eq(primed(oAddr, O), param('address')),
+  ])
+  const opPay = op('Initiate payment', [ordP, custP, valP('amount', eur), valP('needed', bool)], ge(param('amount'), num(0)), [
     eq(primed(oPaid, O), add(variable(oPaid, O), param('amount'))),
-    eq(primed(oPayer, O), param('orderer')),
+    eq(primed(vCharged, O, C), val('true')),
     eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
   ])
-  const opShip = op('Ship order', [ordP, valP('items', bool), valP('address', bool), valP('needed', bool), custP], null, [
-    eq(primed(oShip, O), add(variable(oShip, O), num(1))),
-    eq(primed(oItems, O), param('items')),
-    eq(primed(oAddr, O), param('address')),
+  const shpP = { name: 'shipment', entity: shipment }
+  const opShip = op('Ship order', [ordP, shpP, prodP, custP, valP('address', address), valP('needed', bool)], none('x', order, is(vFul, 'true', 'shipment', 'x')), [
+    eq(primed(vFul, 'shipment', O), val('true')),
+    eq(primed(vContains, 'shipment', P), val('true')),
+    eq(primed(sDest, 'shipment'), param('address')),
     eq(primed(cDisc, C), ite(param('needed'), val('nobody outside'), val('an outsider'))),
   ])
   const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'shipped', 'closed'] })], null, [eq(primed(oStatus, O), param('status'))])
   const opRefund = op('Issue refund', [ordP, valP('amount', eur)], ge(param('amount'), num(0)), [eq(primed(oRef, O), add(variable(oRef, O), param('amount')))])
-  const opHistory = op('Display order history', [custP, valP('own', bool)], null, [eq(primed(cDisc, C), ite(param('own'), val('nobody outside'), val('another customer')))])
+  const opHistory = op('Display order history', [custP, ordP], null, [eq(primed(cDisc, C), ite(is(vPlacedBy, 'true', O, C), val('nobody outside'), val('another customer')))])
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
   const opPromo = op('Offer promotion', [prodP], null, [eq(primed(pPromo, P), val('true'))])
   op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
@@ -163,15 +180,20 @@ export function eshopExampleProject(): Project {
   const q = (name: string, ...body: Expr[]) => some(name, order, and(...body))
   const paidInFull = (o: string) => and(ge(variable(oPaid, o), variable(oDue, o)), gt(variable(oDue, o), num(0)))
   const unpaid = (o: string) => lt(variable(oPaid, o), variable(oDue, o))
-  const shippedOnce = (o: string) => ge(variable(oShip, o), num(1))
-  b.set(H11, { when: q('o', paidInFull('o'), eq(variable(oShip, 'o'), num(0)), or(is(oStatus, 'closed', 'o'), is(oStock, 'false', 'o'))) })
-  b.set(H12, { when: q('o', shippedOnce('o'), is(oItems, 'false', 'o')) })
-  b.set(H13, { when: q('o', shippedOnce('o'), is(oAddr, 'false', 'o')) })
-  b.set(H21, { when: q('o', shippedOnce('o'), is(oStatus, 'being composed', 'o')) })
-  b.set(H22, { when: q('o', ge(variable(oShip, 'o'), num(2))) })
-  b.set(H23, { when: q('o', shippedOnce('o'), unpaid('o')) })
+  const ful = (s: string, o: string) => is(vFul, 'true', s, o)
+  const shipped = (o: string) => some('s', shipment, ful('s', o))
+  const unshipped = (o: string) => none('s', shipment, ful('s', o))
+  const inShipment = (s: string, p: string) => is(vContains, 'true', s, p)
+  const ordered = (o: string, p: string) => is(vIncludes, 'true', o, p)
+  const forShipment = (...body: Expr[]) => q('o', some('s', shipment, and(ful('s', 'o'), ...body)))
+  b.set(H11, { when: q('o', paidInFull('o'), unshipped('o'), or(is(oStatus, 'closed', 'o'), is(oStock, 'false', 'o'))) })
+  b.set(H12, { when: forShipment(some('p', product, or(and(inShipment('s', 'p'), not(ordered('o', 'p'))), and(ordered('o', 'p'), not(inShipment('s', 'p')))))) })
+  b.set(H13, { when: forShipment(ne(variable(sDest, 's'), variable(oAddr, 'o'))) })
+  b.set(H21, { when: forShipment(is(oStatus, 'being composed', 'o')) })
+  b.set(H22, { when: q('o', some('p', product, and(ordered('o', 'p'), ge(count('s', shipment, and(ful('s', 'o'), inShipment('s', 'p'))), num(2))))) })
+  b.set(H23, { when: forShipment(unpaid('o')) })
   b.set(H31, { when: q('o', gt(variable(oPaid, 'o'), variable(oDue, 'o'))) })
-  b.set(H32, { when: q('o', gt(variable(oPaid, 'o'), num(0)), is(oPayer, 'false', 'o')) })
+  b.set(H32, { when: q('o', some('c', customer, and(is(vCharged, 'true', 'o', 'c'), is(vPlacedBy, 'false', 'o', 'c')))) })
   b.set(H4, { when: is(sOpen, 'false') })
   b.set(H51, { when: some('c', customer, is(cDisc, 'another customer', 'c')) })
   b.set(H52, { when: some('c', customer, is(cDisc, 'an outsider', 'c')) })
@@ -191,15 +213,15 @@ export function eshopExampleProject(): Project {
   const u24 = U(caPay, 'provided', [H52], words('too much personal information is given to the payment handler'), 'The order controller must give the payment handler only the data needed to charge the customer')
   const u25 = U(caPay, 'too-early-late', [H23, H31], composing, 'The order controller must initiate payment only after the customer completed the order', { context: 'the customer changed the order afterwards' })
   // Ship
-  const u31 = U(caShip, 'not-provided', [H11], q('o', is(oStatus, 'placed', 'o'), paidInFull('o'), eq(variable(oShip, 'o'), num(0))), 'The order controller must ship every completed order that is paid in full')
+  const u31 = U(caShip, 'not-provided', [H11], q('o', is(oStatus, 'placed', 'o'), paidInFull('o'), unshipped('o')), 'The order controller must ship every completed order that is paid in full')
   const u32 = U(caShip, 'provided', [H12, H13], words('the ship command has an incorrect item list or customer address'), 'The ship command must contain exactly the ordered items and the customer address')
-  const u33 = U(caShip, 'provided', [H22], q('o', shippedOnce('o')), 'The order controller must give at most one ship command per order', { context: 'multiple ship commands for a single order' })
+  const u33 = U(caShip, 'provided', [H22], q('o', shipped('o')), 'The order controller must give at most one ship command per order', { context: 'multiple ship commands for a single order' })
   const u34 = U(caShip, 'provided', [H52], words('the ship command contains too much personal information'), 'The ship command must contain only the data the warehouse needs')
   const u35 = U(caShip, 'too-early-late', [H12, H13], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer changed the order or delivery address afterwards' })
   const u36 = U(caShip, 'too-early-late', [H21], composing, 'The order controller must not ship before the customer finished placing the order', { context: 'the customer never finishes the order' })
   const u37 = U(caShip, 'too-early-late', [H23], q('o', is(oStatus, 'placed', 'o'), unpaid('o')), 'The order controller must not ship an order that is not (fully) paid')
   // Customer
-  const u41 = U(cust === cust ? caPlace : caPlace, 'not-provided', [H4], words('the customer wanted to order an item'), 'The customer must be able to provide the place-order action whenever they want to order')
+  const u41 = U(caPlace, 'not-provided', [H4], words('the customer wanted to order an item'), 'The customer must be able to provide the place-order action whenever they want to order')
   const u42 = U(caPlace, 'provided', [H12, H13], words('the order has an incorrect item list or delivery address'), 'The order must contain what the customer wants and where they want it delivered')
   const u43 = U(caPlace, 'too-early-late', [H11], q('o', is(oStatus, 'being composed', 'o'), is(oStock, 'false', 'o')), 'The customer must not place an order for an item that is no longer in stock')
   const u44 = U(caPlace, 'stopped-too-soon', [H4], words('the order was complete and the customer did not finish placing it'), 'The customer must be able to finish placing a complete order')
