@@ -44,7 +44,6 @@ export const RULES = {
   'constraint-no-hazard': { title: 'Constraint not linked to a hazard', why: 'A system-level constraint exists to prevent hazards; without a link it cannot be traced or checked.', fix: 'Link the constraint to the hazard(s) it prevents.' },
   'ca-instantaneous-stsoon': { title: 'Instantaneous control action with "stopped too soon / applied too long" UCA', why: 'This guide word only applies to continuous control actions; an instantaneous one cannot be stopped or applied for too long.', fix: 'Delete the UCA, or change the duration of the control action to continuous if that is wrong.' },
   'ca-na-conflict': { title: 'Guide word marked not applicable but has UCAs', why: 'The control action says a guide word cannot apply, yet UCAs exist for it. One of the two is wrong.', fix: 'Remove the "not applicable" mark, or delete the UCAs.' },
-  'info-not-controllers': { title: 'Information flow not between controllers', why: 'Other information is what controllers exchange outside a control / feedback relationship (STPA Handbook, Fig. 2.13). An arrow from or to a controlled process or an external element is a control action or feedback instead.', fix: 'Make both ends controllers, or turn it into a control action or feedback.' },
   'ca-no-scenarios': { title: 'No scenarios for improper execution of the control action', why: 'Besides why a UCA happens, STPA asks why a control action is not executed properly (actuator, delay, controlled process).', fix: 'Add scenarios of type "control action not executed properly" for this control action.' },
   'controller-no-pm': { title: 'Controller without process model', why: 'A controller decides on what it believes about the process (its process model). UCA contexts and scenarios about flawed beliefs need these beliefs.', fix: 'Add beliefs to the controller: in the Variable map, use "+ belief" next to the world variables it must know about.' },
   'variable-owner': { title: 'Variable has an owner of the wrong kind', why: 'World variables belong to a domain entity, signals to the feedback that carries them, beliefs and internal state to a controller. Otherwise it is unclear whose state the variable is.', fix: 'Open the variable and choose an owner of the right kind, or change its layer.' },
@@ -133,10 +132,6 @@ export function validate(p: Project): Issue[] {
   }
 
   // control structure
-  for (const f of itemsOfKind(p, 'information')) {
-    const a = p.items[f.from], b = p.items[f.to]
-    if (a?.kind === 'node' && b?.kind === 'node' && (a.role !== 'controller' || b.role !== 'controller')) add('info', f, 'info-not-controllers', `${L[f.id]} ${f.title}: information flows between ${a.role} and ${b.role} elements; it is meant for controllers`)
-  }
   for (const ca of itemsOfKind(p, 'ca')) {
     if (!guideApplies(ca, 'stopped-too-soon') && ucas.some((u) => u.ca === ca.id && u.guide === 'stopped-too-soon')) add('warning', ca, 'ca-instantaneous-stsoon', `${L[ca.id]} ${ca.title}: instantaneous control action has "stopped too soon / applied too long" UCAs`)
     for (const n of ca.notApplicable)
