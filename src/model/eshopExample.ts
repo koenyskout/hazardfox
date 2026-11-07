@@ -4,7 +4,7 @@ import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from 
 import { mention } from './refs'
 import type { Id, Project } from './types'
 import { relEnds, typeSpec } from './create'
-import { and, count, eq, ne, not, ge, gt, is, isNot, ite, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
+import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, num, oneOf, or, param, primed, none, some, val, variable, inWords, type Expr } from './lang'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -236,7 +236,7 @@ export function eshopExampleProject(): Project {
   const stuck = (o: string) => or(is(oStatus, 'closed', o), is(oStatus, 'cancelled', o), outOfStock(o))
   const wrongItems = (s: string, o: string) => some('p', product, or(and(inShipment(s, 'p'), not(ordered(o, 'p'))), and(ordered(o, 'p'), not(inShipment(s, 'p')))))
   const wrongDest = (s: string, o: string) => ne(variable(sDest, s), variable(oAddr, o))
-  const correct = (s: string, o: string) => and(ful(s, o), not(wrongItems(s, o)), not(wrongDest(s, o)))
+  const correct = (s: string, o: string) => and(ful(s, o), eq(variable(sDest, s), variable(oAddr, o)), every('p', product, and(or(not(inShipment(s, 'p')), ordered(o, 'p')), or(not(ordered(o, 'p')), inShipment(s, 'p')))))
   const noneCorrect = (o: string) => none('s', shipment, correct('s', o))
   // H1 as a whole: a paid order that has no correct shipment and either cannot be fulfilled any more or was shipped wrongly
   b.set(H1, { when: q('o', paidInFull('o'), noneCorrect('o'), or(stuck('o'), shipped('o'))) })
