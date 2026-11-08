@@ -38,6 +38,10 @@ const PATHS: Record<string, ReactNode> = {
   entity: <><rect x="2.5" y="3" width="11" height="10" rx="1.2" /><path d="M2.5 6.5h11M2.5 9.8h11" /></>,
   /** relationship: two boxes joined by a line */
   relationship: <><rect x="1.5" y="5.5" width="4" height="5" rx="1" /><rect x="10.5" y="5.5" width="4" height="5" rx="1" /><path d="M5.5 8h5" /></>,
+  /** named condition: an equation in braces */
+  definition: <><path d="M5.5 2.5c-1.6 0-2.2.7-2.2 2.1v1.2c0 1-.5 1.8-1.3 2.2.8.4 1.3 1.2 1.3 2.2v1.2c0 1.4.6 2.1 2.2 2.1M10.5 2.5c1.6 0 2.2.7 2.2 2.1v1.2c0 1 .5 1.8 1.3 2.2-.8.4-1.3 1.2-1.3 2.2v1.2c0 1.4-.6 2.1-2.2 2.1" /><path d="M6.6 6.6h2.8M6.6 9.4h2.8" /></>,
+  /** operation: a state change, before to after */
+  operation: <><circle cx="3.6" cy="8" r="2.1" /><circle cx="12.4" cy="8" r="2.1" /><path d="M6.2 8h3.6M8.4 6.4L10 8l-1.6 1.6" /></>,
   'type-struct': <path d="M2.5 3.5h11v9h-11zM2.5 6.5h11M6.5 6.5v6" />,
   'type-range': <path d="M1.5 6v4M14.5 6v4M1.5 8h13M5.5 7v2M8 7v2M10.5 7v2" />,
   'type-enum': <><path d="M6 4h8M6 8h8M6 12h8" /><circle cx="2.8" cy="4" r=".7" /><circle cx="2.8" cy="8" r=".7" /><circle cx="2.8" cy="12" r=".7" /></>,
