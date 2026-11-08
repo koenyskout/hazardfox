@@ -136,8 +136,10 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
 
   // trace
   const ucaList = itemsOfKind(p, 'uca').sort(byLabel(L))
-  out.push({ section: 'trace', name: 'Hazard × UCA matrix', matrix: true, columns: ['Hazard', ...ucaList.map((u) => L[u.id])],
-    rows: flatten(p, 'hazard').map(({ item, depth }) => { const sc = hazardScope(p, item.id); return ['\u00a0'.repeat(depth * 2) + L[item.id], ...ucaList.map((u) => (u.hazards.some((h) => sc.has(h)) ? '●' : ''))] }) })
+  const hz = flatten(p, 'hazard')
+  const scopes = hz.map(({ item }) => hazardScope(p, item.id))
+  out.push({ section: 'trace', name: 'UCA × hazard matrix', matrix: true, columns: ['UCA', ...hz.map(({ item }) => L[item.id])],
+    rows: ucaList.map((u) => [L[u.id], ...scopes.map((sc) => (u.hazards.some((h) => sc.has(h)) ? '●' : ''))]) })
   // loss → hazard → UCA → scenario: one row per path, IDs only
   const chain: string[][] = []
   const leaves = flatten(p, 'hazard').filter(({ item }) => !flatten(p, 'hazard').some((x) => x.item.parent === item.id))
