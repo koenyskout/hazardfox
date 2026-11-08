@@ -125,9 +125,8 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     main.push(`<section class="chapter" id="${key}"><h1><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h1>${html}</section>`)
   }
 
-  const stat = (label: string, kinds: string[]) => `<div><b>${kinds.reduce((a, k) => a + (tables.find((t) => t.name === k)?.rows.length ?? 0), 0)}</b><span>${label}</span></div>`
   const desc = p.meta.description ? p.meta.description.split('\n').map((l) => `<p>${esc(l)}</p>`).join('') : ''
-  const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}${o.sections.includes('summary') ? `<div class="stats">${stat('Losses', ['Losses'])}${stat('Hazards', ['Hazards'])}${stat('Constraints', ['System constraints'])}${stat('UCAs', ['Unsafe control actions'])}${stat('Scenarios', ['Loss scenarios'])}${stat('Requirements', ['Requirements & mitigations'])}</div>` : ''}</header>`
+  const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}</header>`
 
   const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 5).map(([c, v]) => [c, v.length > (c === 'Holds when' ? 900 : 220) ? v.slice(0, c === 'Holds when' ? 900 : 220) + '…' : v]) }]))
   const body = [hero, ...main].join('\n').replace(/@@USED:([^@]+)@@/g, (_, id: string) => {
@@ -169,8 +168,6 @@ nav b{color:var(--orange);margin-right:4px}nav a.on{background:var(--soft)}nav u
 main{flex:1;min-width:0;max-width:1000px;padding:0 36px 80px;margin:0 auto}
 .hero{padding:48px 0 24px}.eyebrow{color:var(--orange);font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:13px;margin:0}
 .hero h1{font-size:44px;line-height:1.1;color:var(--navy);margin:6px 0 8px}.meta{color:var(--muted);margin:0 0 18px;padding-bottom:14px;border-bottom:3px solid var(--orange)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:2px;margin:0 0 18px}.stats div{background:var(--soft);padding:10px 12px}.stats div:nth-child(even){background:var(--chip)}
-.stats b{display:block;font-size:30px;line-height:1.1;color:var(--orange)}.stats div:nth-child(even) b{color:var(--navy)}.stats span{font-size:12px;color:var(--muted)}
 .chapter{padding-top:28px;scroll-margin-top:8px}.chapter>h1{font-size:28px;color:var(--navy);border-bottom:2px solid var(--orange);padding-bottom:6px;margin:24px 0 18px}.chapter>h1 span{color:var(--orange);margin-right:10px;font-weight:400}
 .sub{scroll-margin-top:8px}h2{font-size:18px;color:var(--navy);margin:26px 0 10px}h2::before{content:"";display:inline-block;width:5px;height:16px;background:var(--orange);margin-right:8px;vertical-align:-2px}h2 small{color:var(--muted);font-weight:400;font-size:13px}
 .card{background:var(--card);border-left:5px solid #C9D1DB;border-radius:0 8px 8px 0;padding:10px 16px 8px;margin:0 0 12px;scroll-margin-top:12px;break-inside:avoid}

@@ -2,8 +2,7 @@ import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType,
 } from 'docx'
-import { itemsOfKind } from '../model/core/tree'
-import type { Kind, Project } from '../model/core/types'
+import type { Project } from '../model/core/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
 import { KW_OPEN } from '../model/lang/text'
@@ -28,7 +27,6 @@ type P = { id: string; name: string; basedOn?: string; next?: string; run?: Reco
 const para = (id: string, name: string, run: P['run'], paragraph: P['paragraph'], extra: Partial<P> = {}): P => ({ id, name, basedOn: 'Normal', quickFormat: true, run, paragraph, ...extra } as P)
 const chr = (id: string, name: string, run: Record<string, unknown>) => ({ id, name, basedOn: 'DefaultParagraphFont', quickFormat: true, run })
 
-const KIND_STATS: [Kind, string][] = [['loss', 'Losses'], ['hazard', 'Hazards'], ['constraint', 'Constraints'], ['uca', 'UCAs'], ['scenario', 'Scenarios'], ['requirement', 'Requirements']]
 
 const heading3Run = { size: 21, bold: true, color: NAVY }
 const heading3Par = { keepNext: true, spacing: { after: 80, line: 264 }, tabStops: [{ type: 'right', position: TOTAL - RIGHT - 200 }] }
@@ -59,8 +57,6 @@ const STYLES = {
     para('CoverHeading', 'Cover Heading', { size: 26, bold: true, color: NAVY }, { keepNext: true, spacing: { before: 360, after: 100 } }, { next: 'BodyText' }),
     para('BodyText', 'Body Text', { size: 21 }, { spacing: { after: 100, line: 276 } }),
     para('TOC1', 'toc 1', { size: 21 }, { spacing: { after: 50 } }),
-    para('StatNumber', 'Stat Number', { size: 48, bold: true, color: NAVY }, { keepNext: true, shading: { type: ShadingType.CLEAR, fill: SOFT, color: 'auto' }, tabStops: STAT_TABS(), spacing: { before: 0, after: 0 }, indent: { left: 120 } }),
-    para('StatLabel', 'Stat Label', { size: 17, color: MUTED }, { shading: { type: ShadingType.CLEAR, fill: SOFT, color: 'auto' }, tabStops: STAT_TABS(), spacing: { before: 0, after: 0 }, indent: { left: 120 } }),
     para('Figure', 'Figure', {}, { alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
     para('Spacer', 'Spacer', { size: 8 }, { spacing: { after: 0, line: 160 } }),
     // records (cards): Heading 3 / Record Field per status colour
@@ -242,14 +238,6 @@ const H1 = (key: string, num: number, text: string) => new Paragraph({
 })
 const H2 = (text: string) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ch(text)] })
 
-function STAT_TABS() { return KIND_STATS.map((_, i) => ({ type: 'left', position: 120 + Math.round((TOTAL - 120) / KIND_STATS.length) * i })) }
-
-/** Cover stat strip: two shaded paragraphs (numbers, labels) aligned on tab stops. */
-function stats(p: Project): Paragraph[] {
-  const nums = KIND_STATS.flatMap(([k], i) => [...(i ? [ch('\t')] : []), ch(String(itemsOfKind(p, k).length), i % 2 ? undefined : 'Accent')])
-  const labels = KIND_STATS.flatMap(([, l], i) => [...(i ? [ch('\t')] : []), ch(l)])
-  return [new Paragraph({ style: 'StatNumber', children: nums }), new Paragraph({ style: 'StatLabel', children: labels })]
-}
 
 /** Word report following the STPA steps; only selected sections, filtered by status/tag. */
 export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
@@ -288,7 +276,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
       kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('System description')] }))
       for (const para of p.meta.description.split('\n')) kids.push(new Paragraph({ style: 'BodyText', children: [ch(para)] }))
     }
-    kids.push(gap(), ...stats(p), gap())
+    kids.push(gap())
   }
   if (present.length) {
     kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('Contents')] }))
