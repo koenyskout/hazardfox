@@ -75,8 +75,31 @@ describe('architecture', () => {
     expect(noCycles(ui, 'ui/')).toEqual([])
   })
 
-  it('the UI-free layers do not import ui', () => {
-    const bad = files.filter((f) => ['mcp', 'llm'].includes(layerOf(f)) || layerOf(f) === 'model').flatMap((f) => edges(f).filter((t) => layerOf(t) === 'ui').map((t) => `${rel(f)} -> ${rel(t)}`))
+  /** Top-level layering of src/: what each folder may import (besides itself). */
+  const TOP: Record<string, string[]> = {
+    model: [],
+    render: ['model'],
+    export: ['model', 'render'],
+    llm: ['model'],
+    mcp: ['model', 'export', 'llm'],
+    ui: ['model', 'render', 'export', 'llm'],
+  }
+  it('top-level folders import only what they may', () => {
+    const bad: string[] = []
+    for (const f of files) {
+      const a = rel(f).split('/')[0]
+      if (!(a in TOP)) continue
+      for (const t of edges(f)) {
+        const b = rel(t).split('/')[0]
+        if (b !== a && !TOP[a].includes(b)) bad.push(`${rel(f)} -> ${rel(t)}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  /** ui/common is the base of the UI: it imports no other ui folder. */
+  it('ui/common imports no other ui folder', () => {
+    const bad = files.filter((f) => rel(f).startsWith('ui/common/')).flatMap((f) => edges(f).filter((t) => rel(t).startsWith('ui/') && !rel(t).startsWith('ui/common/')).map((t) => `${rel(f)} -> ${rel(t)}`))
     expect(bad).toEqual([])
   })
 })

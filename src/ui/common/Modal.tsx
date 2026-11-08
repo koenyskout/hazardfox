@@ -1,4 +1,4 @@
-import { Icon } from './Icon'
+import { Icon } from '../../render/Icon'
 import { useEffect, type ReactNode } from 'react'
 
 /** `behind` > 0: a dialog stacked under a newer one (peeks out offset, inert); `stacked`: not the lowest, so no extra dimming. */

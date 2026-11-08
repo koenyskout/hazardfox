@@ -1,4 +1,4 @@
-import { Icon } from './Icon'
+import { Icon } from '../../render/Icon'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Modal } from './Modal'
 

@@ -9,7 +9,7 @@ import type { RangeType, StructField, SymbolicType, Variable, TypeSpec, Param } 
 import { commit, useProject } from '../common/hooks'
 import { Field, NumberInput, TextInput } from '../common/Fields'
 import { Modal } from '../common/Modal'
-import { Icon } from '../common/Icon'
+import { Icon } from '../../render/Icon'
 import { askText } from '../common/dialogs'
 
 const usersOf = (items: ReturnType<typeof useProject>['items'], by: 'rangeType' | 'enumType' | 'symbolicType', name: string) => Object.values(items).filter((i): i is Variable => i.kind === 'variable' && i[by] === name)

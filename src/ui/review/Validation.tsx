@@ -15,7 +15,7 @@ import { addBelief } from '../../model/formal/formal'
 import { updateItem } from '../../model/core/ops'
 import { and } from '../../model/core/expr'
 import { draftTrace } from '../../model/formal/traces'
-import { Icon, type IconName } from '../common/Icon'
+import { Icon, type IconName } from '../../render/Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
 
 const SEV_ICON: Record<Severity, IconName> = { error: 'error', warning: 'warn', info: 'info' }

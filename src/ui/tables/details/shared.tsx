@@ -1,7 +1,7 @@
 import { Select } from '../../common/Select'
 import { typeSpec } from '../../../model/core/create'
 import { type Param, CARDINALITIES, type VariableLayer, type Kind, type Patch, type AssumptionRole } from '../../../model/core/types'
-import { Icon } from '../../common/Icon'
+import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
 import { Fragment, useState, type ReactNode } from 'react'
 import type { View } from '../../../model/core/store'

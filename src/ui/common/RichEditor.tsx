@@ -1,6 +1,6 @@
 import { NAMED } from './Picker'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { ChipLabel } from './Icon'
+import { ChipLabel } from './ChipLabel'
 import { createPortal } from 'react-dom'
 import {
   $applyNodeReplacement, $createParagraphNode, $createTextNode, $getRoot, $getSelection, $insertNodes, $isElementNode, $isRangeSelection, $isTextNode,
@@ -23,7 +23,7 @@ import { Ref } from './Ref'
 import { VIEW_OF } from './viewOf'
 import { useStore } from '../../model/core/store'
 import { useLabels, useProject } from './hooks'
-import { ItemCard, summary } from '../tables/ItemCard'
+import { ItemCard, summary } from './ItemCard'
 
 type SerializedMention = Spread<{ id: Id }, SerializedLexicalNode>
 

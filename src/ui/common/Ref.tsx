@@ -4,8 +4,8 @@ import { useStore } from '../../model/core/store'
 import type { Id } from '../../model/core/types'
 import { useLabels, useProject } from './hooks'
 import { HoverCard } from './HoverCard'
-import { ChipLabel } from './Icon'
-import { ItemCard } from '../tables/ItemCard'
+import { ChipLabel } from './ChipLabel'
+import { ItemCard } from './ItemCard'
 import { VIEW_OF } from './viewOf'
 
 /** Shows the item's hover card (title, description, traceability) when hovering the children. */

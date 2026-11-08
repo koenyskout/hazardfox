@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { ChipLabel, Icon } from './Icon'
+import { Icon } from '../../render/Icon'
+import { ChipLabel } from './ChipLabel'
 import type { Id, Item } from '../../model/core/types'
 import { useLabels, useProject } from './hooks'
 import { Picker } from './Picker'

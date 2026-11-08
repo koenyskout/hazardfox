@@ -8,7 +8,7 @@ import { CHECKS, FAIL, PASS, REVIEW_KINDS, WRITER_SYSTEM, canSuggest, cleanSugge
 import { aiFindings, aiIssues, freshReview, reviewProgress, saveReview, getAuto, reviewStale, setAutoEnabled, subscribe } from '../../llm/auto'
 import { updateItem } from '../../model/core/ops'
 import { commit, useLabels, useProject } from '../common/hooks'
-import { Icon } from '../common/Icon'
+import { Icon } from '../../render/Icon'
 import { ItemHover } from '../common/Ref'
 import { CheckHelp, CriteriaButton } from './Criteria'
 import { useMemo } from 'react'

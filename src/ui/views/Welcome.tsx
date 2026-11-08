@@ -3,7 +3,7 @@ import { exampleProject } from '../../model/examples/example'
 import { openProject } from '../../model/core/persist'
 import { useStore } from '../../model/core/store'
 import { useProject } from '../common/hooks'
-import { Icon } from '../common/Icon'
+import { Icon } from '../../render/Icon'
 
 export function Welcome() {
   const p = useProject()

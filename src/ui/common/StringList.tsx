@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Icon } from './Icon'
+import { Icon } from '../../render/Icon'
 
 const clean = (rows: string[]) => rows.map((s) => s.trim()).filter(Boolean)
 

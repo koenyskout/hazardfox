@@ -1,4 +1,4 @@
-import { Icon } from './ui/common/Icon'
+import { Icon } from './render/Icon'
 import { Select } from './ui/common/Select'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { fsAccess, openProject, saveProject } from './model/core/persist'

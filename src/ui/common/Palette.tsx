@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChipLabel } from './Icon'
+import { ChipLabel } from './ChipLabel'
 import { byLabel, renderText } from '../../model/core/labels'
 import { useStore } from '../../model/core/store'
 import { KIND_NAMES } from '../../model/core/types'

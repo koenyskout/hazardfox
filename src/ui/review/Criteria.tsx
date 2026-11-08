@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { EXAMPLES } from '../../llm/handbook'
 import { CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE, type Check } from '../../llm/review'
 import { KIND_NAMES, KIND_PLURALS, type Kind } from '../../model/core/types'
-import { Icon } from '../common/Icon'
+import { Icon } from '../../render/Icon'
 import { Modal } from '../common/Modal'
 
 /** What a check means: the question put to the model and how to repair a text that fails it. */

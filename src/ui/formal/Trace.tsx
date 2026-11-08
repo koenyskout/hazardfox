@@ -19,13 +19,13 @@ import { makeItem } from '../../model/core/create'
 import { CAUSE_LABELS, TRACE_EVENT_LABELS, TRACE_EVENTS, VARIABLE_LAYERS, type Id, type Project, type Scenario, type Trace, type TraceEventKind, type Variable, aboutOf } from '../../model/core/types'
 import { Ref } from '../common/Ref'
 import { RichText } from '../common/Fields'
-import { WhenView } from '../condition/WhenView'
+import { WhenView } from '../common/WhenView'
 
 import { commit, useLabels, useProject } from '../common/hooks'
 import { askConfirm } from '../common/dialogs'
 import { Picker } from '../common/Picker'
-import { Icon, LayerIcon, LayerTag } from '../common/Icon'
-import { StructureSvg } from '../diagram/StructureSvg'
+import { Icon, LayerIcon, LayerTag } from '../../render/Icon'
+import { StructureSvg } from '../../render/StructureSvg'
 
 /** A trace lane: a variable (all instances alike), a variable's single instance(s) ("<variable>@t1"), or a condition in words. */
 interface LaneRow { key: Lane; v: Variable; names: string[] }

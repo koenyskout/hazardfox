@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { DOM, type DomainEdge, type DomainLayout } from '../../model/diagram/domainLayout'
-import type { Pt } from '../../model/diagram/structure'
-import type { Id } from '../../model/core/types'
-import { Icon } from '../common/Icon'
+import { DOM, type DomainEdge, type DomainLayout } from '../model/diagram/domainLayout'
+import type { Pt } from '../model/diagram/structure'
+import type { Id } from '../model/core/types'
+import { Icon } from './Icon'
 
 const REL_SEL = 'hsl(300 75% 38%)'
 const ADD = '#16a34a', DEL = '#dc2626'

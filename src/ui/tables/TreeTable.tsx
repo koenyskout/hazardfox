@@ -18,7 +18,8 @@ import { addItem, commit, select, toggled, useIds, useLabels, useProject } from 
 import { Modal } from '../common/Modal'
 import { askText, showNotice } from '../common/dialogs'
 import { ReviewDot } from '../review/Review'
-import { ChipLabel, Icon, StatusIcon } from '../common/Icon'
+import { Icon, StatusIcon } from '../../render/Icon'
+import { ChipLabel } from '../common/ChipLabel'
 import { ItemHover } from '../common/Ref'
 
 type Dialog = null | { type: 'split'; id: Id } | { type: 'delete'; ids: Id[] }

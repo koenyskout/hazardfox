@@ -6,7 +6,8 @@ import { generateUcaText } from '../../model/analysis/uca'
 import { Ref } from '../common/Ref'
 import { addItem, commit, select, useIds, useLabels, useProject } from '../common/hooks'
 import { ReviewDot } from '../review/Review'
-import { ChipLabel, Icon, StatusIcon } from '../common/Icon'
+import { Icon, StatusIcon } from '../../render/Icon'
+import { ChipLabel } from '../common/ChipLabel'
 import { Picker } from '../common/Picker'
 
 export interface Column<K extends Kind> {

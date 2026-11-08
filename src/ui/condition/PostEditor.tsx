@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Cascade } from '../common/Cascade'
-import { Icon } from '../common/Icon'
+import { Icon } from '../../render/Icon'
 import { useLabels, useProject } from '../common/hooks'
 import { variableName } from '../../model/core/labels'
 import { isA } from '../../model/core/relations'
