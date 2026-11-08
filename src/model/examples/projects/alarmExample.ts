@@ -133,7 +133,7 @@ export function alarmExampleProject(): Project {
   const caShare = A('ca', { title: 'Share status', from: cloud, to: resident, actuator: 'Phone app', duration: 'continuous', description: 'Show arming state, who is home, event log and camera-free house status to an app user.', notApplicable: [{ guide: 'too-early-late', reason: 'Status is shown continuously; delays are covered by the feedback scenarios.' }] })
   const caSound = A('ca', { title: 'Sound siren', from: acu, to: houseN, actuator: 'Siren', duration: 'continuous', affects: [vLoud], description: 'Switch on the siren; it sounds until silenced or until its time limit.' })
   const caSilence = A('ca', { title: 'Silence siren', from: acu, to: houseN, actuator: 'Siren', duration: 'instantaneous', affects: [vLoud], description: 'Switch off the siren.' })
-  const caAlert = A('ca', { title: 'Send alert', from: acu, to: resident, actuator: 'Push, SMS and keypad display', duration: 'instantaneous', affects: [vWarned], description: 'Tell the residents of an intrusion.' })
+  const caRespond = A('ca', { title: 'Respond to alert', from: resident, to: houseN, actuator: 'Phone call to the police, or going to look', duration: 'instantaneous', description: 'React to an alert of an intrusion: call the police or check the house.' })
   const caService = acuTo('Start service mode', tech, 'Switch detection off so the technician can work.')
   const caEndService = acuTo('End service mode', tech, 'Leave service mode; the unit returns to disarmed.')
   const caUpdate = A('ca', { title: 'Install update', from: tech, to: acu, actuator: 'Maintenance port or remote', duration: 'continuous', description: 'Replace the control unit\'s software; it is out of function while the update runs.' })
@@ -146,6 +146,7 @@ export function alarmExampleProject(): Project {
   const fbView = A('feedback', { title: 'View of the house', from: houseN, to: resident, sensor: 'Eyes and ears' })
   const fbViewT = A('feedback', { title: 'View of the house', from: houseN, to: tech, sensor: 'Eyes and ears' })
   const fbSound = A('feedback', { title: 'Alarm sound heard', from: houseN, to: resident, sensor: 'Ears' })
+  const fbAlert = A('feedback', { title: 'Alert', from: acu, to: resident, sensor: 'Push, SMS and keypad display', description: 'Tells the residents of an intrusion: a push message, an SMS and the keypad display.' })
   const fbSeen = A('feedback', { title: 'Seeing who is home', from: people, to: resident, sensor: 'Eyes' })
   const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
   sig(fbContacts, vPos); sig(fbBreach, vCond); sig(fbMotion, vSomeone)
@@ -181,7 +182,7 @@ export function alarmExampleProject(): Project {
   const opOn = C('Loud warning sound starts', is(vLoud, 'false'), [eq(primed(vLoud), val('true'))])
   const opOff = C('Loud warning sound stops', is(vLoud, 'true'), [eq(primed(vLoud), val('false'))])
   const opWarn = C('Warn residents', null, [every('r', person, eq(primed(vWarned, 'r'), ite(is(vLives, 'true', 'r'), val('true'), variable(vWarned, 'r'))))])
-  b.set(caSound, { operation: opOn }); b.set(caSilence, { operation: opOff }); b.set(caAlert, { operation: opWarn })
+  b.set(caSound, { operation: opOn }); b.set(caSilence, { operation: opOff })
 
   /* ---- UCAs */
   const mode = (...s: string[]) => oneOf(variable(vMode), ...s)
@@ -201,12 +202,10 @@ export function alarmExampleProject(): Project {
   // Silence siren
   const q1 = U(caSilence, 'not-provided', [H2], and(is(vLoud, 'true'), not(intrusion())), 'The control unit must silence the siren when an entitled person disarms', { override: 'Control unit does not silence the siren after the alarm has ended and nobody is intruding' })
   const q2 = U(caSilence, 'provided', [H11, H12], and(mode('alarm'), intruderIn), 'The control unit must not silence the siren while an intruder is inside', { override: 'Control unit silences the siren while an intruder is still inside' })
-  // Send alert
-  const a1 = U(caAlert, 'not-provided', [H13, H11], and(oneOf(variable(vMode), 'armed away', 'armed stay', 'entry delay', 'alarm'), forced()), 'The control unit must alert the residents when an opening is forced while armed', { override: 'Control unit does not alert the residents when an opening is forced while armed' })
-  const a2 = U(caAlert, 'not-provided', [H11, H12], and(mode('armed away'), intruderIn), 'The control unit must alert the residents when an unentitled person is detected inside', { override: 'Control unit does not alert the residents when a person who may not enter is inside while the house is armed away' })
-  const a3 = U(caAlert, 'provided', [H3], is(vBreak, 'false'), 'The control unit must alert the residents only for a real intrusion', { override: 'Control unit alerts the residents although there has been no break-in' })
-  const a4 = U(caAlert, 'too-early-late', [H11, H13], and(mode('entry delay'), forced()), 'The control unit must alert the residents immediately when an opening is forced', { override: 'Control unit alerts the residents only after the entry delay has run out, although an opening was forced during it' })
-  const a5 = U(caAlert, 'too-early-late', [H3], and(mode('entry delay'), is(vBreak, 'false'), not(intrusion()), someIn), 'The control unit must not alert the residents before the entry delay has expired', { override: 'Control unit alerts the residents before the entry delay has run out, although nobody is intruding' })
+  // Respond to alert
+  const n1 = U(caRespond, 'not-provided', [H11, H12, H13], null, 'The resident must respond to an alert of an intrusion', { override: 'Resident does not call the police or look after an alert of an intrusion' })
+  const n2 = U(caRespond, 'provided', [H3], null, 'The resident must not respond to an alert when there has been no break-in', { override: 'Resident calls the police or runs to the house although there has been no break-in' })
+  const n3 = U(caRespond, 'too-early-late', [H11, H13], null, 'The resident must respond immediately to an alert of an intrusion', { override: 'Resident responds to an alert only after a long time, when the intruder has finished' })
   // Arm / Disarm / Bypass
   const r1 = U(caArm, 'not-provided', [H11], and(not(someIn), not(openSome)), 'The resident must arm the alarm when leaving the house empty and closed', { override: 'Resident does not arm the alarm when leaving the house empty with everything closed' })
   const r2 = U(caArm, 'provided', [H3], and(someIn, residentHome()), 'The resident must not arm away while people are staying inside', { args: [{ param: 'mode', op: '=', state: 'away' }] , override: 'Resident arms the alarm in away mode while people are staying inside' })
@@ -270,8 +269,8 @@ export function alarmExampleProject(): Project {
   S(t3, 'process-model', 'The technician is called away before the end of the visit and believes the unit leaves service mode on its own', tech)
   S(l2, 'process-model', 'The technician sets a very short delay to test the siren and forgets to restore it', tech)
   const c1 = SC(caSound, [H11, H13], 'actuator', 'The siren is damaged or its wiring cut, so nothing sounds when it is commanded', caSound, true, ['Tampering'])
-  const c2 = SC(caAlert, [H11, H12, H13], 'delivery', 'No mobile data coverage or a jammed connection: the push message and SMS are not delivered', caAlert, true, ['Denial of service'])
-  SC(caAlert, [H12], 'receiver', 'The resident has silenced notifications of the phone app, so a delivered alert goes unseen', resident)
+  const c2 = S(n1, 'feedback', 'No mobile data coverage or a jammed connection: the push message and SMS are not delivered', fbAlert, true, ['Denial of service'])
+  S(n1, 'feedback', 'The resident has silenced notifications of the phone app, so a delivered alert goes unseen', fbAlert)
   SC(caDisarm, [H11, H12], 'delivery', 'A disarm command from the app is replayed by an attacker after the legitimate disarm', caDisarm, true, ['Tampering', 'Repudiation'])
   SC(caSilence, [H2], 'controlled-process', 'The siren is a latching model and stays on after the silence command', caSilence)
   // one scenario for every remaining UCA
@@ -280,11 +279,11 @@ export function alarmExampleProject(): Project {
     [s6, 'control-algorithm', 'The entry delay is counted from the moment of arming instead of from the opening event, so it has expired when someone enters', acu],
     [q1, 'controller-failure', 'The disarm is accepted but the siren output is held by a stuck relay, and the mode is already disarmed', acu],
     [q2, 'other-controller', 'The intruder holds a stolen code or phone and disarms; the unit silences as it would for a resident', resident, true],
-    [a1, 'controller-failure', 'The notification service of the unit crashes while the siren task keeps running', acu],
-    [a2, 'feedback', 'The motion detector is in a blind spot, so the unit never sees the person inside and sends no alert', fbMotion],
-    [a3, 'process-model', 'A badly seated window contact flutters in the wind and the unit believes an opening was forced', fbBreach],
-    [a4, 'control-algorithm', 'Alerts are queued behind the entry delay timer for every opening event, even for a breach', acu],
-    [a5, 'control-algorithm', 'The firmware sends the alert at the start of the entry delay, while the resident is on the way to the keypad', acu],
+    [n1, 'feedback', 'The notification service of the unit crashes while the siren task keeps running', acu],
+    [n1, 'feedback', 'The motion detector is in a blind spot, so the unit never sees the person inside and sends no alert', fbMotion],
+    [n2, 'feedback', 'A badly seated window contact flutters in the wind and the unit believes an opening was forced', fbBreach],
+    [n3, 'feedback', 'Alerts are queued behind the entry delay timer for every opening event, even for a breach', acu],
+    [n2, 'feedback', 'The firmware sends the alert at the start of the entry delay, while the resident is on the way to the keypad', fbAlert],
     [r1, 'process-model', 'The resident believes that the last person leaving arms the alarm, and everybody leaves thinking so', resident],
     [r2, 'process-model', 'The resident believes everyone is leaving, but a child stays in bed', resident],
     [r3, 'feedback', 'The keypad shows a green "ready" light although a window in a room not visible from the hall is open', fbView],
@@ -310,6 +309,7 @@ export function alarmExampleProject(): Project {
     [l1, 'process-model', 'The technician sets a long entry delay in a house with a pet-friendly motion detector, to avoid false alarms', tech],
   ]
   for (const [uca, cause, title, el, adv] of M) S(uca, cause, title, el, !!adv, adv ? ['Spoofing'] : [])
+  SC(caRespond, [H11, H13], 'actuator', 'The phone has no signal or the line to the police is busy, so the call is not placed', caRespond)
   SC(caArm, [H11], 'receiver', 'The control unit ignores an arm command given while a contact is open and does not tell the resident', caArm)
   SC(caBypass, [H13], 'receiver', 'The bypass is stored for the opening of another zone because zone numbers shifted after a sensor was replaced', caBypass)
   SC(caInvite, [H5], 'delivery', 'The invitation link is intercepted (email or SMS), and the interceptor registers first', caInvite, true, ['Spoofing'])
@@ -348,7 +348,7 @@ export function alarmExampleProject(): Project {
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
-  void [caArm, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caShare, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, a1, a2, a3, a4, a5, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, h1, h2, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
+  void [opWarn, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caShare, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, h1, h2, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>
