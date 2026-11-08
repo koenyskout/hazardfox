@@ -69,3 +69,10 @@ export const TRACE_NOTES: [string, [string, string, string]][] = [
   ['The flash memory of the unit wears out', ['An update image is written to the unit.', 'The flash memory is worn and writes bad blocks.', 'The new image is corrupt and the unit does not run correctly.']],
   ['The control unit stores delays in the wrong unit', ['The technician sets a delay of 30 seconds.', 'After a firmware change the unit stores the value in minutes.', 'The delay is 30 minutes instead of 30 seconds.']],
 ]
+
+// Values that replace the drafted ones where the draft cannot tell the story: per lane (in the draft's lane order) the value at each step.
+// The siren scenarios: lane 1 = the siren sounds (world), lane 2 = the unit believes it sounds.
+export const TRACE_VALUES: [string, string[][]][] = [
+  ['The siren is damaged', [['false', 'false', 'false'], ['false', 'true', 'true']]],
+  ['The siren is a latching', [['true', 'true', 'true'], ['true', 'false', 'false']]],
+]

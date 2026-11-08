@@ -52,7 +52,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
       return `${QUANT_LABELS[e.q]} ${bs}${t ? ': ' + t : ''}`
     }
     case 'text': return e.text.trim()
-    case 'call': return `${(p.items[e.def]?.title ?? '').trim() || mention(e.def)}(${e.args.join(', ')})`
+    case 'call': return `${(p.items[e.def]?.title ?? '').trim() || mention(e.def)}${e.args.length ? `(${e.args.join(', ')})` : ''}`
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
     case 'var': return varText(p, e)
     case 'ite': case 'count': return operand(p, e)

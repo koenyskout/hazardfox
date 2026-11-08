@@ -1,5 +1,6 @@
 import { SCENARIO_NOTES } from './alarmScenarioNotes'
-import { TRACE_NOTES } from './alarmTraceNotes'
+import { TRACE_NOTES, TRACE_VALUES } from './alarmTraceNotes'
+import { say } from '../../lang/say'
 import { draftTrace } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
@@ -369,7 +370,12 @@ export function alarmExampleProject(): Project {
       if (s.kind !== 'scenario') continue
       const draft = draftTrace(q, s)
       const notes = TRACE_NOTES.find(([k]) => s.title.startsWith(k))?.[1]
-      if (notes) draft.steps.forEach((st, i) => { st.note = [notes[i], i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ') })
+      if (notes) draft.steps.forEach((st, i) => {
+        const ctx = s.scenarioType === 'uca' && i === 1 ? say(q, (items[s.uca] as { when: Expr | null }).when) : ''
+        st.note = [notes[i], ctx && `The grid now shows: ${ctx}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
+      })
+      const fix = TRACE_VALUES.find(([k]) => s.title.startsWith(k))?.[1]
+      if (fix && draft.lanes.length === fix.length) draft.steps.forEach((st, i) => { st.values = Object.fromEntries(draft.lanes.map((l, j) => [l, fix[j][i]])) })
       items[s.id] = { ...s, trace: draft }
     }
     return { ...p, items } as Project
