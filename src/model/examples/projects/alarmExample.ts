@@ -4,11 +4,11 @@ import { say } from '../../lang/say'
 import { draftTrace } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
-import { laneParts } from '../../core/variables'
+import { laneAt, laneParts } from '../../core/variables'
 import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
-import type { Id, Project, Variable } from '../../core/types'
+import type { Id, Item, Project, TraceEvent, Variable } from '../../core/types'
 import { relEnds, typeSpec } from '../../core/create'
 import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../core/expr'
 import { type Expr } from '../../core/types'
@@ -174,7 +174,7 @@ export function alarmExampleProject(): Project {
 
   const internal = (parent: Id<'node'>, title: string, definition: string) => A('variable', { layer: 'internal', parent, title, type: 'boolean', definition })
   const vOff = internal(tech, 'Detection switched off by me', 'The technician started service mode and has not ended it.')
-  const vUpd = internal(tech, 'Update running', 'The technician started an update that has not finished.')
+  const vUpd = internal(tech, 'Update running', 'The maintenance tool shows that an update started by the technician has not finished.')
   const vArmedSeen = internal(tech, 'Unit shows armed', 'The panel of the control unit shows an armed mode.')
   const vPending = internal(tech, 'Security update pending', 'The manufacturer published a security update that is not installed yet.')
   const bel = (node: Id<'node'>, v: Id<'variable'>, definition: string) => {
@@ -275,7 +275,7 @@ export function alarmExampleProject(): Project {
   S(s7, 'other-controller', 'The intruder cuts mains power and the backup battery is depleted: the unit stops, and so does the siren', acu, true, ['Denial of service'])
   const sPhone = S(d3, 'other-controller', 'A burglar steals the phone of a resident that is unlocked or has a weak PIN and disarms the alarm from the app', resident, true, ['Spoofing', 'Elevation of privilege'])
   const sTake = S(z1, 'process-model', 'An attacker takes over a resident\'s cloud account (credential stuffing) and invites themselves as resident', cloud, true, ['Spoofing', 'Elevation of privilege'])
-  const sFormer = S(e1, 'process-model', 'A former tenant or ex-partner still has an account and a code, because removal in the app does not remove the code from the control unit', cloud, false, [])
+  const sFormer = S(v1, 'control-algorithm', 'A former tenant or ex-partner still has an account and a code, because removal in the app does not remove the code from the control unit', cloud, false, [])
   const sRemote = S(t2, 'other-controller', 'An attacker abuses the technician\'s remote maintenance access (stolen credentials, shared account) to switch the detection off', tech, true, ['Spoofing', 'Elevation of privilege', 'Tampering'])
   const sLog = S(e1, 'feedback', 'The cloud service shows the event log to all accounts ever invited, not only to the current ones', fbShare, false, ['Information disclosure'])
   const sUpd = S(p3, 'other-controller', 'The mobile data connection drops half way through an over-the-air update, and the unit boots a broken image', tech)
@@ -299,7 +299,7 @@ export function alarmExampleProject(): Project {
     [q2, 'other-controller', 'The intruder holds a stolen code or phone and disarms; the unit silences as it would for a resident', resident, true],
     [n1, 'controller-failure', 'The notification service of the unit crashes while the siren task keeps running', acu],
     [n1, 'feedback', 'The motion detector is in a blind spot, so the unit never sees the person inside and sends no alert', fbMotion],
-    [n2, 'feedback', 'A badly seated window contact flutters in the wind and the unit believes an opening was forced', fbBreach],
+    [n2, 'feedback', 'A badly seated window contact flutters in the wind and the unit believes an opening was forced', fbAlert],
     [n3, 'control-algorithm', 'Alerts are queued behind the entry delay timer for every opening event, even for a breach', acu],
     [n2, 'feedback', 'The firmware sends the alert at the start of the entry delay, while the resident is on the way to the keypad', fbAlert],
     [r1, 'process-model', 'The resident believes that the last person leaving arms the alarm, and everybody leaves thinking so', resident],
@@ -396,15 +396,33 @@ export function alarmExampleProject(): Project {
         st.note = [notes[i], ctx && `${ctx[0].toUpperCase()}${ctx.slice(1)}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
       })
       const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
-      if (patch) for (const [key, vals] of Object.entries(patch)) {
-        if (key === 'events') { vals.split(' ').forEach((x, i) => { if (x === 'clear') draft.steps[i].events = []; else if (x.startsWith('from')) draft.steps[i].events = draft.steps[+x.slice(4)].events.map((e) => ({ ...e })); else if (x === 'absent') draft.steps[i].events = draft.steps[i].events.map((e) => ({ ...e, what: 'absent' as const })) }); continue }
-        const [layer, name0] = key.split(/:(.*)/), [name, inst] = name0.split('@')
-        const hit = draft.lanes.filter((l) => {
-          const { id, names } = laneParts(l), v = items[id] as Variable | undefined
-          return v?.kind === 'variable' && v.layer.slice(0, 3) === ({ wor: 'dom', sig: 'sig', bel: 'bel', int: 'int' } as Record<string, string>)[layer] && [variableName(q, v), v.title].some((x) => x.replace(/ \(\w+\)$/, '') === name.replace(/ \(\w+\)$/, '')) && (!inst || names.includes(inst))
-        })
-        if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
-        for (const l of hit) vals.split(' ').forEach((x, i) => { if (x !== '-') draft.steps[i].values[l] = x })
+      if (patch) {
+        const ca = items[s.scenarioType === 'uca' ? (items[s.uca] as { ca: Id }).ca : s.ca] as { from: Id }
+        for (const [key, vals] of Object.entries(patch)) {
+          if (key === 'events') {
+            vals.split(';').map((x) => x.trim()).forEach((x, i) => {
+              const st = draft.steps[i]
+              if (!x || x === '-') return
+              if (x === 'clear') st.events = []
+              else if (x.startsWith('from')) st.events = draft.steps[+x.slice(4)].events.map((e) => ({ ...e }))
+              else if (x === 'absent' || x === 'occurs' || x === 'lost') st.events = st.events.map((e) => ({ ...e, what: x }))
+              else st.events = x.split(',').map((y) => {
+                const [t, what] = y.trim().split(/:(?=[a-z]+$)/)
+                const on = Object.values(items).filter((it) => ['ca', 'feedback', 'information', 'operation'].includes(it.kind) && it.title === t).sort((a, b) => +((b as { to?: Id }).to === ca.from) - +((a as { to?: Id }).to === ca.from))[0]
+                if (!on) throw new Error(`alarm trace patch: no event target ${t} in "${s.title}"`)
+                return { on: on.id as TraceEvent['on'], what: what as TraceEvent['what'] }
+              })
+            })
+            continue
+          }
+          const [layer, name0] = key.split(/:(.*)/), [name, inst] = name0.split('@')
+          const fits = (v: Item | undefined): v is Variable => v?.kind === 'variable' && v.layer.slice(0, 3) === ({ wor: 'dom', sig: 'sig', bel: 'bel', int: 'int' } as Record<string, string>)[layer] && [variableName(q, v), v.title].some((x) => x.replace(/ \(\w+\)$/, '') === name.replace(/ \(\w+\)$/, ''))
+          let hit = draft.lanes.filter((l) => { const { id, names } = laneParts(l); return fits(items[id]) && (!inst || names.includes(inst)) })
+          // a lane the draft does not have is added
+          if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => laneAt(v.id, inst ?? '')); draft.lanes.push(...hit) }
+          if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
+          for (const l of hit) vals.split(' ').forEach((x, i) => { if (x !== '-') draft.steps[i].values[l] = x.replace(/_/g, ' ') })
+        }
       }
       items[s.id] = { ...s, trace: draft }
     }
