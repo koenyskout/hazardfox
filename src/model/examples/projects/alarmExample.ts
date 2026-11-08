@@ -40,12 +40,16 @@ export function alarmExampleProject(): Project {
   const H3 = A('hazard', { title: 'A resident is warned of an intrusion although there has been no break-in', lossLinks: [L4] })
   const H4 = A('hazard', { title: 'A person who may not enter the house knows when and whether anybody is home', lossLinks: [L3, L1] })
   const H5 = A('hazard', { title: 'A person who may not enter the house has the means to get in (key, code, app access, or switched-off protection)', lossLinks: [L1, L3, L2] })
+  const H6 = A('hazard', { title: 'An intrusion is in progress and nobody is responding to it', lossLinks: [L1, L2] })
+  const H7 = A('hazard', { title: 'The police are called although there has been no break-in', lossLinks: [L4] })
   const hz = (h: Id<'hazard'>, title: string) => A('constraint', { title, hazards: [h] })
   hz(H11, 'An intruder inside an unoccupied house must lead to a warning of the residents')
   hz(H12, 'An intruder inside a house with a resident at home must lead to a warning of that resident')
   hz(H13, 'A forced opening must lead to a warning of the residents')
   hz(H2, 'A loud warning sound must be present only while an intrusion is in progress')
   hz(H3, 'Residents must be warned only of an intrusion that is happening')
+  hz(H6, 'A resident who is warned of an intrusion must respond to it (check the house or call the police)')
+  hz(H7, 'The police must be called only after the resident has checked that there is an intrusion')
   hz(H4, 'Information about who is home and when must be given only to persons who may enter the house')
   hz(H5, 'Only persons who may enter the house may hold the means to get in or to control its protection')
 
@@ -62,6 +66,7 @@ export function alarmExampleProject(): Project {
   b.update((p) => defineEnumType(p, 'Position', ['closed', 'open']))
   b.update((p) => defineEnumType(p, 'Arming mode', ['away', 'stay']))
   b.update((p) => defineEnumType(p, 'User role', ['resident', 'guest']))
+  b.update((p) => defineEnumType(p, 'Response action', ['check', 'police']))
   b.update((p) => defineRangeType(p, 'Delay', { min: 0, max: 120, unit: 's' }))
   const vPos = A('variable', { title: 'Position', parent: opening, states: ['closed', 'open'], enumType: 'Position', definition: 'Whether the door or window is shut.' })
   const vCond = A('variable', { title: 'Condition', parent: opening, states: ['intact', 'forced'], definition: 'Forced: the opening was broken open, smashed or its lock defeated.' })
@@ -72,6 +77,7 @@ export function alarmExampleProject(): Project {
   const vBreak = A('variable', { title: 'Break-in happened', parent: house, type: 'boolean', definition: 'Since the house was last secured, someone who may not enter has been inside or an opening was forced. Stays until the break-in is dealt with.' })
   const vKnows = A('variable', { title: 'Knows the household routine', parent: person, type: 'boolean', definition: 'The person knows whether people are home and when the house is empty.' })
   const vMeans = A('variable', { title: 'Has means of entry', parent: person, type: 'boolean', definition: 'The person holds something that gets them in without force: a key, a door code, an app account, or protection that is switched off for them.' })
+  const vResp = A('variable', { title: 'Response', parent: house, states: ['none', 'checking', 'police'], definition: 'What is being done about an intrusion: nothing, somebody checks the house, or the police have been called.' })
   const vSomeone = A('variable', { title: 'Someone inside', parent: house, type: 'boolean', computed: some('p', person, is(vInside, 'true', 'p')), definition: 'At least one person is in the house.' })
 
   // named conditions
@@ -88,6 +94,8 @@ export function alarmExampleProject(): Project {
   const intrusion = D('an intrusion is in progress', 'Someone who may not enter is in the house, or an opening has been forced.', [], or(intruderIn, forced()))
   const openSome = some('o', opening, is(vPos, 'open', 'o'))
 
+  b.set(H6, { when: and(intrusion(), is(vResp, 'none')) })
+  b.set(H7, { when: and(is(vResp, 'police'), not(intrusion())) })
   b.set(H1, { when: or(and(intruderIn, not(residentHome()), noneWarned()), and(intruderIn, unwarnedHome()), and(forced(), noneWarned())) })
   b.set(H11, { when: and(intruderIn, not(residentHome()), noneWarned()) })
   b.set(H12, { when: and(intruderIn, unwarnedHome()) })
@@ -115,7 +123,9 @@ export function alarmExampleProject(): Project {
   E('Learn household routine', [perP], is(vKnows, 'false', P), [eq(primed(vKnows, P), val('true'))])
   E('Obtain means of entry', [perP], is(vMeans, 'false', P), [eq(primed(vMeans, P), val('true'))])
   E('Lose means of entry', [perP], is(vMeans, 'true', P), [eq(primed(vMeans, P), val('false'))])
-  E('Secure house', [], and(is(vBreak, 'true'), not(intrusion())), [eq(primed(vBreak), val('false')), every('r', person, eq(primed(vWarned, 'r'), val('false')))])
+  E('Check the house', [], is(vResp, 'none'), [eq(primed(vResp), val('checking'))])
+  E('Call the police', [], not(is(vResp, 'police')), [eq(primed(vResp), val('police'))])
+  E('Secure house', [], and(is(vBreak, 'true'), not(intrusion())), [eq(primed(vResp), val('none')), eq(primed(vBreak), val('false')), every('r', person, eq(primed(vWarned, 'r'), val('false')))])
   E('Stand down', [perP], is(vWarned, 'true', P), [eq(primed(vWarned, P), val('false'))])
 
   /* ---- control structure */
@@ -137,7 +147,7 @@ export function alarmExampleProject(): Project {
   const caRevoke = acuTo('Revoke user', cloud, 'Remove a user and their code from the control unit.')
   const caSound = A('ca', { title: 'Sound siren', from: acu, to: houseN, actuator: 'Siren', duration: 'continuous', affects: [vLoud], description: 'Switch on the siren; it sounds until silenced or until its time limit.' })
   const caSilence = A('ca', { title: 'Silence siren', from: acu, to: houseN, actuator: 'Siren', duration: 'instantaneous', affects: [vLoud], description: 'Switch off the siren.' })
-  const caRespond = A('ca', { title: 'Respond to alert', from: resident, to: houseN, actuator: 'Phone call to the police, or going to look', duration: 'instantaneous', description: 'React to an alert of an intrusion: call the police or check the house.' })
+  const caRespond = A('ca', { title: 'Respond to alert', from: resident, to: houseN, actuator: 'Phone call to the police, or going to look', duration: 'instantaneous', description: 'React to an alert of an intrusion: check the house or call the police.', params: [{ name: 'how', ...typeSpec({ type: 'enum', states: ['check', 'police'], enumType: 'Response action' }) }] })
   const caService = acuTo('Start service mode', tech, 'Switch detection off so the technician can work.')
   const caEndService = acuTo('End service mode', tech, 'Leave service mode; the unit returns to disarmed.')
   const caUpdate = A('ca', { title: 'Install update', from: tech, to: acu, actuator: 'Maintenance port or remote', duration: 'continuous', description: 'Replace the control unit\'s software; it is out of function while the update runs.' })
@@ -199,28 +209,29 @@ export function alarmExampleProject(): Project {
   const s1 = U(caSound, 'not-provided', [H13, H11, H12], and(armed, forced()), 'The control unit must sound the siren when an opening is forced while armed', { override: 'Control unit does not sound the siren when an opening is forced while armed' })
   const s2 = U(caSound, 'not-provided', [H11, H12], and(mode('armed away'), intruderIn), 'The control unit must sound the siren when an unentitled person is detected inside while armed away', { override: 'Control unit does not sound the siren when a person who may not enter is inside while the house is armed away' })
   const s3 = U(caSound, 'provided', [H2], not(intrusion()), 'The control unit must not sound the siren when nobody is intruding', { override: 'Control unit sounds the siren although nobody is intruding' })
-  const s4 = U(caSound, 'provided', [H2], mode('service'), 'The control unit must not sound the siren during service mode', { override: 'Control unit sounds the siren during service mode' })
+  const s4 = U(caSound, 'provided', [H2], and(mode('service'), not(intrusion())), 'The control unit must not sound the siren during service mode', { override: 'Control unit sounds the siren during service mode' })
   const s5 = U(caSound, 'too-early-late', [H11, H13], and(mode('entry delay'), forced()), 'The control unit must sound the siren immediately when an opening is forced, without waiting for the entry delay', { override: 'Control unit sounds the siren only after the entry delay has run out, although an opening was forced during it' })
   const s6 = U(caSound, 'too-early-late', [H2], and(mode('entry delay'), not(intrusion()), someIn), 'The control unit must not sound the siren before the entry delay has expired', { override: 'Control unit sounds the siren before the entry delay has run out, although nobody is intruding' })
   const s7 = U(caSound, 'stopped-too-soon', [H11, H12], and(mode('alarm'), intruderIn), 'The siren must keep sounding while the intruder is inside', { override: 'Control unit stops the siren while the intruder is still inside' })
-  const s8 = U(caSound, 'stopped-too-soon', [H2], ge(heldFor(is(vMode, 'alarm')), num(15, 'min')), 'The siren must stop after a legal maximum time (about 15 minutes)', { override: 'Control unit keeps the siren sounding for more than 15 minutes' })
+  const s8 = U(caSound, 'stopped-too-soon', [H2], and(ge(heldFor(is(vMode, 'alarm')), num(15, 'min')), not(intrusion())), 'The siren must stop after a legal maximum time (about 15 minutes)', { override: 'Control unit keeps the siren sounding for more than 15 minutes' })
+  const s9 = U(caSound, 'not-provided', [H11, H12], and(mode('entry delay'), intruderIn), 'The control unit must sound the siren when the entry delay runs out without a valid disarm', { override: 'Control unit does not sound the siren when the entry delay runs out without a valid disarm, although an unentitled person is inside' })
   // Silence siren
   const q1 = U(caSilence, 'not-provided', [H2], and(is(vLoud, 'true'), not(intrusion())), 'The control unit must silence the siren when an entitled person disarms', { override: 'Control unit does not silence the siren after the alarm has ended and nobody is intruding' })
   const q2 = U(caSilence, 'provided', [H11, H12], and(mode('alarm'), intruderIn), 'The control unit must not silence the siren while an intruder is inside', { override: 'Control unit silences the siren while an intruder is still inside' })
   // Respond to alert
-  const n1 = U(caRespond, 'not-provided', [H11, H12, H13], intrusion(), 'The resident must respond to an alert of an intrusion', { override: 'Resident does not call the police or look after an alert of an intrusion' })
-  const n2 = U(caRespond, 'provided', [H3], not(intrusion()), 'The resident must not respond to an alert when there has been no break-in', { override: 'Resident calls the police or runs to the house although there has been no break-in' })
-  const n3 = U(caRespond, 'too-early-late', [H11, H13], forced(), 'The resident must respond immediately to an alert of an intrusion', { override: 'Resident responds to an alert only after a long time, when the intruder has finished' })
+  const n1 = U(caRespond, 'not-provided', [H6], intrusion(), 'The resident must respond to an alert of an intrusion', { override: 'Resident does not call the police or look after an alert of an intrusion' })
+  const n2 = U(caRespond, 'provided', [H7], not(intrusion()), 'The resident must check an alert before calling the police', { args: [{ param: 'how', op: '=', state: 'police' }], override: 'Resident calls the police without checking, although there has been no break-in' })
+  const n3 = U(caRespond, 'too-early-late', [H6], forced(), 'The resident must respond immediately to an alert of an intrusion', { override: 'Resident responds to an alert only after a long time, when the intruder has finished' })
   // Arm / Disarm / Bypass
   const r1 = U(caArm, 'not-provided', [H11], and(not(someIn), not(openSome)), 'The resident must arm the alarm when leaving the house empty and closed', { override: 'Resident does not arm the alarm when leaving the house empty with everything closed' })
-  const r2 = U(caArm, 'provided', [H3], and(someIn, residentHome()), 'The resident must not arm away while people are staying inside', { args: [{ param: 'mode', op: '=', state: 'away' }] , override: 'Resident arms the alarm in away mode while people are staying inside' })
+  const r2 = U(caArm, 'provided', [H3, H2], residentHome(), 'The resident must not arm away while people are staying inside', { args: [{ param: 'mode', op: '=', state: 'away' }] , override: 'Resident arms the alarm in away mode while people are staying inside' })
   const r3 = U(caArm, 'provided', [H11, H13], openSome, 'The resident must close all openings before arming, or bypass them knowingly', { override: 'Resident arms the alarm while an opening is still open' })
-  const d1 = U(caDisarm, 'not-provided', [H2, H3], and(some('p', person, and(is(vInside, 'true', 'p'), is(vMay, 'true', 'p'))), not(intrusion())), 'An entitled person must be able to disarm', { override: 'Entitled person inside cannot disarm the alarm when nobody is intruding' })
-  const d2 = U(caDisarm, 'provided', [H11, H12], intruderIn, 'The alarm must not be disarmed while an unentitled person is inside', { override: 'Alarm is disarmed while a person who may not enter is inside' })
+  const d1 = U(caDisarm, 'not-provided', [H2, H3], and(some('p', person, and(is(vInside, 'true', 'p'), is(vMay, 'true', 'p'))), not(intrusion())), 'An entitled person must be able to disarm', { override: 'Resident does not disarm the alarm when entering the house, although nobody is intruding' })
+  const d2 = U(caDisarm, 'provided', [H11, H12], intruderIn, 'The alarm must not be disarmed while an unentitled person is inside', { override: 'Control unit disarms the alarm while a person who may not enter is inside' })
   const d3 = U(caDisarm, 'provided', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'The alarm must be disarmed only on a request from a person who may enter the house', { override: 'Alarm is disarmed at the request of a person who may not enter the house but has the means to' })
   const d4 = U(caDisarm, 'too-early-late', [H2, H3], and(is(vLoud, 'true'), not(intrusion()), someIn), 'Residents must disarm before the entry delay expires', { override: 'Resident disarms the alarm too late, after the entry delay has run out and the siren sounds' })
   const b1 = U(caBypass, 'provided', [H11, H13], and(not(someIn), openSome), 'The resident must not bypass an opening of an empty house that could be closed', { override: 'Resident bypasses an open opening while nobody is home' })
-  const b2 = U(caBypass, 'not-provided', [H3], and(openSome, someIn), 'The resident must be able to bypass an open opening while staying at home', { override: 'Resident cannot bypass an open opening while staying at home' })
+  const b2 = U(caBypass, 'not-provided', [H12], and(openSome, someIn), 'The resident must bypass an open opening instead of dropping the whole stay mode', { override: 'Resident does not bypass an open opening while staying at home and drops the stay mode instead' })
   // Users and access (cloud)
   const i1 = U(caInvite, 'provided', [H5], some('p', person, is(vMay, 'false', 'p')), 'The resident must invite a person with no more rights than intended', { args: [{ param: 'role', op: '=', state: 'resident' }] , override: 'Resident invites a person who may not enter the house, with the resident role' })
   const i2 = U(caInvite, 'provided', [H4, H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'false', 'p'))), 'An invitation must reach only the intended person', { override: 'Resident sends an invitation that reaches a person who may not enter the house' })
@@ -230,12 +241,12 @@ export function alarmExampleProject(): Project {
   const e3 = U(caRemove, 'too-early-late', [H5], some('p', person, and(is(vLives, 'false', 'p'), is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'Access must be removed promptly when the right to enter ends', { override: 'Resident removes access too late after the right to enter has ended' })
   const z1 = U(caAuth, 'provided', [H5], some('p', person, is(vMay, 'false', 'p')), 'The cloud service must authorise only users invited by a resident', { override: 'Cloud service authorises a user who may not enter the house' })
   const z2 = U(caAuth, 'not-provided', [H3], some('p', person, and(is(vMay, 'true', 'p'), is(vMeans, 'false', 'p'))), 'The cloud service must authorise users invited by a resident', { override: 'Cloud service does not authorise a user who may enter the house but has no access yet' })
-  const z3 = U(caAuth, 'too-early-late', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'An authorisation must lapse when the invitation expires', { override: 'Cloud service lets an authorisation lapse too late after the right to enter has ended' })
   const v1 = U(caRevoke, 'not-provided', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'The cloud service must revoke a user removed by a resident', { override: 'Cloud service does not revoke the access of a user who may no longer enter' })
   const v2 = U(caRevoke, 'provided', [H3], some('p', person, and(is(vMay, 'true', 'p'), is(vMeans, 'true', 'p'))), 'The cloud service must not revoke users who may enter', { override: 'Cloud service revokes the access of a user who may still enter' })
   const v3 = U(caRevoke, 'too-early-late', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'A revocation must reach the control unit even when it is offline for some time', { override: 'Cloud service delivers a revocation to the control unit too late' })
   // Technician
   const t1 = U(caService, 'provided', [H11, H13], not(someIn), 'Service mode must be started only for work on site or a request from a resident', { override: 'Technician starts service mode while nobody is home and no work is under way' })
+  const t6 = U(caService, 'not-provided', [H2], is(vArmedSeen, 'true'), 'The technician must start service mode before testing detectors', { override: 'Technician does not start service mode before testing the detectors of an armed house' })
   const t2 = U(caService, 'provided', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'Service mode may be started only by a person who may enter the house', { override: 'Service mode is started by a person who may not enter the house but has the means to' })
   const t3 = U(caEndService, 'not-provided', [H11, H13], and(not(someIn), is(vOff, 'true'), is(vUpd, 'false')), 'The technician must end service mode before leaving', { override: 'Technician does not end service mode before leaving the empty house' })
   const t4 = U(caEndService, 'too-early-late', [H12], and(is(vOff, 'true'), not(someIn)), 'Service mode must end when the visit ends', { override: 'Technician ends service mode too late, after the visit has ended and nobody is home' })
@@ -243,8 +254,8 @@ export function alarmExampleProject(): Project {
   const p1 = U(caUpdate, 'provided', [H11, H12, H13], is(vArmedSeen, 'true'), 'An update must not be installed while the house is armed', { override: 'Technician installs an update while the house is armed' })
   const p2 = U(caUpdate, 'not-provided', [H5], and(is(vPending, 'true'), is(vArmedSeen, 'false')), 'Security updates must be installed in time', { override: 'Technician does not install a pending security update' })
   const p3 = U(caUpdate, 'stopped-too-soon', [H11, H12, H13], is(vUpd, 'true'), 'An interrupted update must leave a working unit', { override: 'Update is stopped before it finishes, leaving the unit in a broken state' })
-  const l1 = U(caDelays, 'provided', [H13], null, 'The entry delay must be short enough to warn before damage is done', { args: [{ param: 'entry', op: '>', state: '60' }] , override: 'Resident sets an entry delay longer than 60 s' })
-  const l2 = U(caDelays, 'provided', [H3], null, 'The entry delay must be long enough for a resident to disarm', { args: [{ param: 'entry', op: '<', state: '10' }] , override: 'Resident sets an entry delay shorter than 10 s' })
+  const l1 = U(caDelays, 'provided', [H13], null, 'The entry delay must be short enough to warn before damage is done', { args: [{ param: 'entry', op: '>', state: '60' }] , override: 'Technician sets an entry delay longer than 60 s' })
+  const l2 = U(caDelays, 'provided', [H3], null, 'The entry delay must be long enough for a resident to disarm', { args: [{ param: 'entry', op: '<', state: '10' }] , override: 'Technician sets an entry delay shorter than 10 s' })
   for (const [ca, guide, reason] of [
     [caArm, 'too-early-late', 'Arming early or late is covered by the exit delay.'], [caArm, 'stopped-too-soon', 'Instantaneous.'],
   ] as const) b.update((p) => ({ ...p, items: { ...p.items, [ca]: { ...p.items[ca], notApplicable: [...(p.items[ca] as { notApplicable: unknown[] }).notApplicable, { guide, reason }] } } as never }))
@@ -278,21 +289,24 @@ export function alarmExampleProject(): Project {
   SC(caSilence, [H2], 'controlled-process', 'The siren is a latching model and stays on after the silence command', caSilence)
   // one scenario for every remaining UCA
   const M: [Id<'uca'>, Cause, string, Id<'node' | 'feedback' | 'ca'>, boolean?][] = [
-    [s4, 'process-model', 'The technician forgets to start service mode before testing the contacts, and the unit believes it is still armed', acu],
+    [t6, 'process-model', 'The technician forgets to start service mode before testing the contacts, and the unit believes it is still armed', tech],
+    [d1, 'process-model', 'The resident does not take the beeping of the entry delay as a request to disarm and first puts the shopping away', resident],
+    [d4, 'process-model', 'The resident underestimates the time needed to reach the keypad and stops at the door to greet someone', resident],
+    [s4, 'control-algorithm', 'The unit leaves service mode when the maintenance session times out, and detection is on again while the technician is still working', acu],
+    [s9, 'control-algorithm', 'The firmware cancels the pending alarm as soon as any code is entered at the keypad, even a wrong one', acu],
     [s6, 'control-algorithm', 'The entry delay is counted from the moment of arming instead of from the opening event, so it has expired when someone enters', acu],
     [q1, 'controller-failure', 'The disarm is accepted but the siren output is held by a stuck relay, and the mode is already disarmed', acu],
     [q2, 'other-controller', 'The intruder holds a stolen code or phone and disarms; the unit silences as it would for a resident', resident, true],
-    [n1, 'feedback', 'The notification service of the unit crashes while the siren task keeps running', acu],
+    [n1, 'controller-failure', 'The notification service of the unit crashes while the siren task keeps running', acu],
     [n1, 'feedback', 'The motion detector is in a blind spot, so the unit never sees the person inside and sends no alert', fbMotion],
     [n2, 'feedback', 'A badly seated window contact flutters in the wind and the unit believes an opening was forced', fbBreach],
-    [n3, 'feedback', 'Alerts are queued behind the entry delay timer for every opening event, even for a breach', acu],
+    [n3, 'control-algorithm', 'Alerts are queued behind the entry delay timer for every opening event, even for a breach', acu],
     [n2, 'feedback', 'The firmware sends the alert at the start of the entry delay, while the resident is on the way to the keypad', fbAlert],
     [r1, 'process-model', 'The resident believes that the last person leaving arms the alarm, and everybody leaves thinking so', resident],
     [r2, 'process-model', 'The resident believes everyone is leaving, but a child stays in bed', resident],
     [r3, 'feedback', 'The keypad shows a green "ready" light although a window in a room not visible from the hall is open', fbReady],
-    [d1, 'feedback', 'The keypad is dark (battery low) and the app has no connection, so the entering resident cannot disarm in time', acu],
-    [d2, 'process-model', 'The resident believes the sound upstairs is a family member, and disarms while a burglar is inside', resident],
-    [d4, 'control-algorithm', 'The entry delay is too short for the way from the door to the keypad', acu],
+        [d2, 'process-model', 'The resident believes the sound upstairs is a family member, and disarms while a burglar is inside', resident],
+    [s6, 'control-algorithm', 'The entry delay is too short for the way from the door to the keypad', acu],
     [b2, 'control-algorithm', 'The keypad offers no way to bypass an opening while the resident is at home, so the whole stay mode is dropped', acu],
     [i1, 'process-model', 'The resident does not see the difference between resident and guest role in the invitation screen', resident],
     [i2, 'feedback', 'The phone number was mistyped; the app does not ask for confirmation from the invited person', resident],
@@ -300,7 +314,7 @@ export function alarmExampleProject(): Project {
     [e2, 'process-model', 'The resident removes the wrong entry in a list of similar names', resident],
     [e3, 'process-model', 'The owner does not think of the babysitter\'s account when a stay ends', resident],
     [z2, 'controller-failure', 'The cloud service cannot reach the control unit and drops the authorisation without a retry', cloud],
-    [z3, 'control-algorithm', 'The cloud service ties the authorisation to the account, not to the invitation, so it does not lapse', cloud],
+    [v1, 'control-algorithm', 'The cloud service ties the authorisation to the account, not to the invitation, so it does not lapse', cloud],
     [v1, 'control-algorithm', 'The cloud service marks the user as removed but only revokes the code on the next status upload', cloud],
     [v2, 'process-model', 'The cloud service confuses two users with the same name and revokes the wrong one', cloud],
     [n1, 'feedback', 'The app has no push notifications because the cloud push certificate has expired', fbShare],
@@ -313,16 +327,17 @@ export function alarmExampleProject(): Project {
   ]
   for (const [uca, cause, title, el, adv] of M) S(uca, cause, title, el, !!adv, adv ? ['Spoofing'] : [])
   SC(caRespond, [H11, H13], 'actuator', 'The phone has no signal or the line to the police is busy, so the call is not placed', caRespond)
+  SC(caDisarm, [H2, H3], 'actuator', 'The keypad is dark (battery low) and the app has no connection, so the entering resident cannot disarm in time', caDisarm)
   SC(caArm, [H11], 'receiver', 'The control unit ignores an arm command given while a contact is open and does not tell the resident', caArm)
   SC(caBypass, [H13], 'receiver', 'The bypass is stored for the opening of another zone because zone numbers shifted after a sensor was replaced', caBypass)
   SC(caInvite, [H5], 'delivery', 'The invitation link is intercepted (email or SMS), and the interceptor registers first', caInvite, true, ['Spoofing'])
   SC(caRemove, [H5], 'receiver', 'The cloud service marks the account removed but a cached session token stays valid for 30 days', caRemove)
-  SC(caAuth, [H5], 'controlled-process', 'The control unit accepts the code of a user that exists in its table but is not known to the cloud service any more', caAuth)
+  SC(caAuth, [H5], 'receiver', 'The control unit accepts the code of a user that exists in its table but is not known to the cloud service any more', caAuth)
   SC(caRevoke, [H5], 'receiver', 'The control unit applies the revocation to the list, but a code stored in the keypad remains valid', caRevoke)
   S(e1, 'feedback', 'A push notification with status details appears on the lock screen of a lost phone', fbShare, false, ['Information disclosure'])
   SC(caService, [H13], 'receiver', 'The control unit enters service mode without telling the app, so the residents do not see that detection is off', caService)
   SC(caEndService, [H13], 'delivery', 'The end-of-service command from the maintenance tool is lost when the technician walks out of range', caEndService)
-  SC(caUpdate, [H11], 'actuator', 'The flash memory of the unit wears out and the new image is corrupt', caUpdate)
+  SC(caUpdate, [H11], 'receiver', 'The flash memory of the unit wears out and the new image is corrupt', caUpdate)
   SC(caDelays, [H13], 'receiver', 'The control unit stores delays in the wrong unit (minutes instead of seconds) after a firmware change', caDelays)
 
   /* ---- requirements and mitigations */
@@ -342,16 +357,20 @@ export function alarmExampleProject(): Project {
   R('The cloud service shall show the status and the event log only to users with a current authorisation', sLog)
   R('Updates shall be signed, installed into a second slot, and activated only after a successful self-test; the previous image stays as fallback', sUpd)
   R('The control unit shall report loss of connection to the cloud service to the residents and shall use a second path (SMS or a second network) for alerts', c2)
+  R('The alert shall name the zone or sensor that fired and the resident shall be asked to check the house before calling the police', n2)
+  R('An alert that no resident has acknowledged within two minutes shall be repeated and escalated to the other residents', n1)
+  R('The entry delay shall end with the siren unless a valid code was entered; a wrong code shall not cancel it', s9)
+  R('The technician tool shall show whether the unit is in service mode and warn before contacts are tested in an armed unit', t6)
   R('The siren shall have its own tamper switch and battery, so cutting its wire or the mains sounds it', c1)
 
   /* ---- laws, initial condition, scope */
   A('assumption', { title: 'Law: an intrusion in progress counts as a break-in', role: 'invariant', about: [house], when: { k: 'imp', a: intrusion(), b: is(vBreak, 'true') } })
   A('assumption', { title: 'Law: a person who lives in the house may enter it', role: 'invariant', about: [person], when: every('p', person, { k: 'imp', a: is(vLives, 'true', 'p'), b: is(vMay, 'true', 'p') }) })
-  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', role: 'initial', about: [house, opening, person], when: and(every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'), { k: 'imp', a: is(vMay, 'false', 'p'), b: and(is(vKnows, 'false', 'p'), is(vMeans, 'false', 'p')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false')) })
+  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', role: 'initial', about: [house, opening, person], when: and(every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'), { k: 'imp', a: is(vMay, 'false', 'p'), b: and(is(vKnows, 'false', 'p'), is(vMeans, 'false', 'p')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false'), is(vResp, 'none')) })
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
-  void [caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
+  void [caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, v1, v2, v3, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, s9, t6, isNot, defineRangeType, vIntent, sig]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>
@@ -378,6 +397,7 @@ export function alarmExampleProject(): Project {
       })
       const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
       if (patch) for (const [key, vals] of Object.entries(patch)) {
+        if (key === 'events') { vals.split(' ').forEach((x, i) => { if (x === 'clear') draft.steps[i].events = []; else if (x.startsWith('from')) draft.steps[i].events = draft.steps[+x.slice(4)].events.map((e) => ({ ...e })); else if (x === 'absent') draft.steps[i].events = draft.steps[i].events.map((e) => ({ ...e, what: 'absent' as const })) }); continue }
         const [layer, name0] = key.split(/:(.*)/), [name, inst] = name0.split('@')
         const hit = draft.lanes.filter((l) => {
           const { id, names } = laneParts(l), v = items[id] as Variable | undefined

@@ -2,6 +2,10 @@
 // The steps, lanes and events come from `draftTrace`; these notes tell the story of each scenario in the same three beats
 // (UCA scenarios: start, the context arises, the action is sent or withheld; control-action scenarios: start, the action is sent, the result).
 export const TRACE_NOTES: [string, [string, string, string]][] = [
+  ['The resident does not take the beeping', ['A resident enters the armed house with shopping and the entry delay starts.', 'The resident does not connect the beeping with the need to disarm and sorts the bags first.', 'The resident has not disarmed when the delay runs out.']],
+  ['The resident underestimates the time', ['A resident enters the armed house and the entry delay starts.', 'The resident stops at the door to greet someone and loses time.', 'The resident reaches the keypad after the delay has run out and disarms too late.']],
+  ['The unit leaves service mode when the maintenance session', ['The technician works on the wiring in service mode.', 'The maintenance session times out and the unit returns to normal detection.', 'The unit sounds the siren while the technician is still working.']],
+  ['The firmware cancels the pending alarm', ['A person who may not enter opens a door of the armed house and the entry delay starts.', 'The person types a random code at the keypad; the firmware stops the timer on any input.', 'The delay ends without a valid disarm and the siren is not sounded, while the person is inside.']],
   ['A pet or a draught', ['The house is empty and armed in stay mode; no one is inside.', 'A cat jumps on the sofa; the motion detector reports movement and the unit records "someone is inside".', 'Believing a person is inside, the unit takes the wrong action for an empty house.']],
   ['The intruder enters through an opening whose contact', ['The house is armed away; the intruder has forced a window whose contact was taped over.', 'The contact keeps reporting "closed".', 'The unit sees no opening and never starts the alarm sequence while the intruder walks in.']],
   ['The unit lost its sensor link', ['The house is armed away; a window is forced while the contact\'s battery is flat.', 'The contact has stopped reporting; the unit keeps the last value "closed" instead of marking the contact unknown.', 'The unit believes the opening is closed and does not raise the alarm.']],
@@ -71,7 +75,7 @@ export const TRACE_NOTES: [string, [string, string, string]][] = [
 ]
 
 // Authored values that replace the drafted ones where the draft cannot tell the story: per scenario (title prefix) a patch per variable,
-// `<layer>:<variable name>[@instance]`: wor, sig, bel or int; the values are space separated, one per step; "-" keeps the drafted value.
+// `<layer>:<variable name>[@instance]`: wor, sig, bel or int (or `events`: `clear` empties the step's events); the values are space separated, one per step; "-" keeps the drafted value.
 export const TRACE_PATCH: [string, Record<string, string>][] = [
   ['The siren is damaged', { 'wor:Loud warning sound': 'false false false', 'bel:Loud warning sound': 'false true true' }],
   ['The siren is a latching', { 'wor:Loud warning sound': 'true true true', 'bel:Loud warning sound': 'true false false' }],
