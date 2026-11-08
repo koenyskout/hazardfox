@@ -6,7 +6,7 @@ import { KW_CLOSE } from '../model/lang/text'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine
-// without JavaScript; the script adds search, status filter, hover cards on references, "referenced by" lists and diagram zoom.
+// without JavaScript; the script adds search, status filter, hover cards on references, diagram zoom.
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const STATUSES = ['draft', 'review', 'approved']
@@ -41,12 +41,9 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const { recs, byTitle, alias } = collect(tables)
   const ico = (t: string) => t.replace(ICON_RE, (_, n: string) => `<span class="vi">${iconSvg(n, 14)}</span>`)
   const date = new Date().toISOString().slice(0, 10)
-  const used = new Map<string, Set<string>>() // target -> records that mention it
-  let current = ''
 
   const ref = (label0: string, text: string) => {
     const label = alias[label0]?.to ?? label0
-    if (label !== current) (used.get(label) ?? used.set(label, new Set()).get(label)!).add(current)
     return `<a class="ref" href="#${anchor(label)}" data-id="${esc(label)}">${esc(text)}</a>`
   }
   // a use of a named condition reads `title(args)`: the title links to its definition
@@ -82,25 +79,23 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     const hc = t.columns.indexOf(HEADING_COL[t.name] ?? '')
     const ti = hc >= 0 ? hc : hasId ? 1 : 0
     const id = hasId ? r[0] : ''
-    current = id
     const fields = t.columns.map((c, i) => ({ c, v: r[i] ?? '', i })).filter(({ i, v }) => v && i !== ti && !(hasId && i === 0) && i !== st)
     const body = fields.map(({ c, v }) => `<div><dt>${esc(c)}</dt><dd>${value(c, v)}</dd></div>`).join('')
     const aid = id && !seen.has(id) ? (seen.add(id), ` id="${anchor(id)}"`) : ''
     const search = esc(stripIcons([id, ...r].join(' ')).toLowerCase())
-    return `<article class="card${status ? ' s-' + status : ''}"${aid} data-status="${status}" data-q="${search}"><header>${ico(/^\uE000[a-z-]+\uE001/.exec(r[ti])?.[0] ?? '')}${id ? `<span class="id">${esc(id)}</span>` : ''}<h3>${esc(stripIcons(r[ti]))}</h3>${status ? `<span class="status">${status}</span>` : ''}</header><dl>${body}</dl>${id ? `<footer class="used">@@USED:${esc(id)}@@</footer>` : ''}</article>`
+    return `<article class="card${status ? ' s-' + status : ''}"${aid} data-status="${status}" data-q="${search}"><header>${ico(/^\uE000[a-z-]+\uE001/.exec(r[ti])?.[0] ?? '')}${id ? `<span class="id">${esc(id)}</span>` : ''}<h3>${esc(stripIcons(r[ti]))}</h3>${status ? `<span class="status">${status}</span>` : ''}</header><dl>${body}</dl></article>`
   }
 
   const traces = (t: Tbl) => {
     const groups: string[][][] = []
     for (const r of t.rows) { if (r[0] || !groups.length) groups.push([]); groups[groups.length - 1].push(r) }
     return groups.map((g) => {
-      current = g[0][0]
       const steps = g.map((r) => `<li><span class="t">${esc(r[1])}</span><div>${r[4] ? `<p>${linked(r[4])}</p>` : ''}${r[2] ? `<p class="ev">${linked(r[2])}</p>` : ''}${r[3] ? `<p class="chg">${linked(r[3])}</p>` : ''}</div></li>`).join('')
       return `<article class="card trace" data-status="" data-q="${esc(g.flat().join(' ').toLowerCase())}"><header><span class="id">${ref(g[0][0], g[0][0])}</span><h3>Trace</h3></header><ol>${steps}</ol></article>`
     }).join('')
   }
 
-  const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => { current = ''; return `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c) => `<td>${linked(c)}</td>`).join('')}</tr>` }).join('')}</tbody></table></div>`
+  const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => { return `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c) => `<td>${linked(c)}</td>`).join('')}</tr>` }).join('')}</tbody></table></div>`
 
   const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const nav: string[] = []
@@ -129,10 +124,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}</header>`
 
   const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 5).map(([c, v]) => [c, v.length > (c === 'Holds when' ? 900 : 220) ? v.slice(0, c === 'Holds when' ? 900 : 220) + '…' : v]) }]))
-  const body = [hero, ...main].join('\n').replace(/@@USED:([^@]+)@@/g, (_, id: string) => {
-    const u = [...(used.get(id) ?? [])].filter((x) => x && recs.has(x))
-    return u.length ? `<span class="lbl">Referenced by</span> ${u.map((x) => `<a class="ref" href="#${anchor(x)}" data-id="${esc(x)}">${esc(x)}</a>`).join(' ')}` : ''
-  })
+  const body = [hero, ...main].join('\n')
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -177,7 +169,7 @@ main{flex:1;min-width:0;max-width:1000px;padding:0 36px 80px;margin:0 auto}
 .status{font-size:12px;font-weight:700}.s-draft .status{color:var(--draft)}.s-review .status{color:var(--review)}.s-approved .status{color:var(--approved)}.status::before{content:"● "}
 dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:2px 0}dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}dd{margin:0}
 .vi{display:inline-flex;vertical-align:-2px;margin-right:4px}.card header .vi{align-self:center;margin:0}.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}
-.used{margin-top:6px;font-size:12px;color:var(--muted)}.used:empty{display:none}.lbl{text-transform:uppercase;letter-spacing:.06em;font-size:11px;font-weight:700;margin-right:6px}
+
 a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link)}a.ref:hover{background:var(--chip)}
 .trace ol{list-style:none;margin:6px 0 0;padding:0}.trace li{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.trace .t{color:var(--orange);font-weight:700}.trace p{margin:0 0 2px}.trace .ev{color:var(--review);font-size:13px}.trace .chg{color:var(--muted);font-size:13px}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{position:sticky;top:0;background:var(--chip);text-align:left;padding:6px 10px;color:var(--navy)}td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}tbody tr:hover{background:var(--card)}
