@@ -125,7 +125,8 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
       // different names of one entity stand for different instances
       const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && isA(p, en, e.entity) || n in bind && isA(p, e.entity, en)).map(([n]) => bind[n])
       const all = env.instances?.(e.entity) ?? []
-      const inst = all.filter((x) => !taken.includes(x))
+      const pin = ctx.pins?.[e.name]
+      const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
       if (!all.length && taken.length) return null
       const rs = (all.length ? inst : ['']).map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       if (e.q === 'all') return kleeneAnd(rs)

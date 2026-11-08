@@ -9,7 +9,8 @@ type Lit =
   | { kind: 'value'; id: Id<'variable'>; at: string[]; c: Comparison }
   | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: ConditionOp }
   | { kind: 'event'; event: EventId }
-export interface Binder { q: Quant; entity: Id<'entity'> }
+/** `of`: the name in the expression when the binder was renamed apart from a sibling. */
+export interface Binder { q: Quant; entity: Id<'entity'>; of?: string }
 /** A required condition: the expression, its simple shape (if any), a timing bound on it, and the names bound around it. */
 export interface Atom { e: Expr; lit: Lit | null; time?: TimeBound; binders: Record<string, Binder> }
 
@@ -94,7 +95,7 @@ function atomsOf(e: Expr | null, binders: Record<string, Binder>, p: Project | u
       let name = e.name
       for (let k = 2; used.has(name) && used.get(name) !== e.q + e.entity; k++) name = `${e.name}${k}`
       used.set(name, e.q + e.entity)
-      return requiredAtoms(name === e.name ? e.body : renameName(e.body, e.name, name), { ...binders, [name]: { q: e.q, entity: e.entity } }, p)
+      return requiredAtoms(name === e.name ? e.body : renameName(e.body, e.name, name), { ...binders, [name]: { q: e.q, entity: e.entity, of: e.name } }, p)
     }
     case 'hole': return []
     case 'not': {

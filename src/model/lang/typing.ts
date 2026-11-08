@@ -65,6 +65,8 @@ export interface Ctx {
   rels?: Record<string, Id>
   /** the definition being edited (it may not call itself) */
   self?: Id
+  /** quantifier name -> the one instance it ranges over (used to find the instances a condition holds for, `bindings`) */
+  pins?: Record<string, string>
 }
 export interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 

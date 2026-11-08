@@ -3,7 +3,7 @@ import { partsOf } from './formal'
 import { variableName } from '../core/labels'
 import { evalExpr, holds as holdsExpr, type Env } from '../lang/eval'
 import { type Expr } from '../core/types'
-import { walk } from '../core/expr'
+import { unfold, walk } from '../core/expr'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from '../lang/atoms'
 import { applyPost, inFootprint, isOccurrence, operationOf, operationOfCa, preHolds, rawOf, resolveArgs } from './operations'
 import { mention } from '../core/mention'
@@ -315,6 +315,23 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
   return out
 }
 
+/** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
+export function bindings(p: Project, e: Expr | null, state: Record<Id, string>, clock?: Clock): Record<string, string> | null {
+  if (!e) return {}
+  e = unfold(p, e)
+  const names: { name: string; entity: Id<'entity'> }[] = []
+  walk(e, (x) => { if (x.k === 'quant' && !names.some((n) => n.name === x.name)) names.push({ name: x.name, entity: x.entity }) })
+  const get = getter(state, clock)
+  const env = envOf(p, get)
+  const go = (i: number, pins: Record<string, string>, ok: (h: boolean | null) => boolean, left: { n: number }): Record<string, string> | null => {
+    if (i === names.length) return --left.n >= 0 && ok(holdsExpr({ p, pins }, e, env)) ? pins : null
+    for (const x of universe(p, get, names[i].entity).concat('').slice(0, 20)) { const r = go(i + 1, { ...pins, [names[i].name]: x }, ok, left); if (r) return r }
+    return null
+  }
+  // a combination that makes the context hold, else one that does not contradict it (unknown values)
+  return go(0, {}, (h) => h === true, { n: 500 }) ?? go(0, {}, (h) => h !== false, { n: 500 })
+}
+
 /** Causal factor the trace points at, from comparing world, signals and beliefs of the controller at the action step. */
 export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string } | null {
   const u = ucaItem(p, s)
@@ -324,6 +341,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
   if (step < 0) return null
   const st = traceState(p, s.trace, step)
   const fbs = feedbackInto(p, ca.from)
+  const bind = bindings(p, u.when, st, clockAt(p, s.trace, step)) ?? {}
   let anyBelief = false
   for (const a of requiredAtoms(u.when, {}, p)) {
     const c = a.lit
@@ -331,7 +349,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
     const w = p.items[c.id]
     if (w?.kind !== 'variable' || w.layer !== 'domain') continue
     // per-instance lanes of a named instance ("<variable>@t1"), else the lanes for all instances
-    const il = laneOfVar(c)
+    const il = laneOfVar({ id: c.id as Id<'variable'>, at: (c.at ?? []).map((n) => (n && bind[a.binders[n]?.of ?? n]) || n) })
     const rd = (id: Id) => st[laneLike(id, il)] ?? st[laneOf(id)]
     if (rd(w.id) === undefined) continue
     // Signals about the variable or one of its parts, each compared with the world variable it is about.
