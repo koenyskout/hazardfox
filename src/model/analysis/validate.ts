@@ -98,6 +98,7 @@ export const RULES = {
   'trace-cause-mismatch': { title: 'Trace points at a different causal factor', why: 'Comparing world, signal and belief at the action step suggests another cause than the one chosen: signal ≠ world → feedback; signal = world but belief ≠ signal → process model; belief = world → control algorithm.', fix: 'Change the causal factor, or adjust the trace.' },
   'uca-no-hazard': { title: 'UCA not linked to a hazard', why: 'An unsafe control action is only unsafe because it can lead to a hazard. The link is the definition of "unsafe".', fix: 'Link the UCA to the hazard(s) it can cause. If there is none, the context is probably not unsafe.' },
   'uca-no-constraint': { title: 'UCA without controller constraint', why: 'Each UCA yields a controller constraint, the inverse of the UCA, from which requirements are derived.', fix: 'State what the controller must (not) do in that context.' },
+  'uca-no-context': { title: 'UCA without context', why: 'A control action is unsafe only in a context (a state of the system or its environment). Without it the UCA says nothing about when the action is hazardous, and cannot be told apart from the other UCAs of the same control action.', fix: 'State the context: a condition on the variables the controller knows about, or at least a sentence in the context field.' },
   'uca-no-scenario': { title: 'UCA without loss scenarios', why: 'Loss scenarios explain how each UCA could occur; they are where mitigations come from.', fix: 'Add scenarios explaining why the controller could provide or withhold the action in this context.' },
   'req-no-source': { title: 'Requirement not derived from anything', why: 'Requirements should trace to a constraint or scenario so that each one has a justification.', fix: 'Link the constraint(s) or scenario(s) this requirement addresses.' },
   'scenario-no-target': { title: 'Scenario not linked to its UCA / control action', why: 'A scenario explains one UCA or one control action; without that link its context is lost.', fix: 'Choose the UCA or control action this scenario belongs to.' },
@@ -242,6 +243,7 @@ export function validate(p: Project): Issue[] {
     }
     const imp = ucaImpossible(p, u)
     if (imp) add('warning', u, 'uca-impossible', `${L[u.id]}: ${imp.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there`)
+    if (!u.when && !u.context.trim() && u.args.length === 0) add('warning', u, 'uca-no-context', `${L[u.id]}: no context`)
     if (u.hazards.length === 0) add('warning', u, 'uca-no-hazard', `${L[u.id]}: no hazard linked`)
     nonLeafTargets(u, u.hazards)
     if (!u.constraint.trim()) add('info', u, 'uca-no-constraint', `${L[u.id]}: no controller constraint`)

@@ -130,7 +130,6 @@ export function alarmExampleProject(): Project {
   const caRemove = A('ca', { title: 'Remove user', from: resident, to: cloud, actuator: 'Phone app', duration: 'instantaneous', description: 'Delete a person\'s account and codes.' })
   const caAuth = acuTo('Authorise user', cloud, 'Register an app user and their code in the control unit so they can arm and disarm.')
   const caRevoke = acuTo('Revoke user', cloud, 'Remove a user and their code from the control unit.')
-  const caShare = A('ca', { title: 'Share status', from: cloud, to: resident, actuator: 'Phone app', duration: 'continuous', description: 'Show arming state, who is home, event log and camera-free house status to an app user.', notApplicable: [{ guide: 'too-early-late', reason: 'Status is shown continuously; delays are covered by the feedback scenarios.' }] })
   const caSound = A('ca', { title: 'Sound siren', from: acu, to: houseN, actuator: 'Siren', duration: 'continuous', affects: [vLoud], description: 'Switch on the siren; it sounds until silenced or until its time limit.' })
   const caSilence = A('ca', { title: 'Silence siren', from: acu, to: houseN, actuator: 'Siren', duration: 'instantaneous', affects: [vLoud], description: 'Switch off the siren.' })
   const caRespond = A('ca', { title: 'Respond to alert', from: resident, to: houseN, actuator: 'Phone call to the police, or going to look', duration: 'instantaneous', description: 'React to an alert of an intrusion: call the police or check the house.' })
@@ -147,10 +146,11 @@ export function alarmExampleProject(): Project {
   const fbViewT = A('feedback', { title: 'View of the house', from: houseN, to: tech, sensor: 'Eyes and ears' })
   const fbSound = A('feedback', { title: 'Alarm sound heard', from: houseN, to: resident, sensor: 'Ears' })
   const fbAlert = A('feedback', { title: 'Alert', from: acu, to: resident, sensor: 'Push, SMS and keypad display', description: 'Tells the residents of an intrusion: a push message, an SMS and the keypad display.' })
+  const fbShare = A('feedback', { title: 'Status & event log', from: cloud, to: resident, sensor: 'Phone app', description: 'Shows an app user the arming state, who is home, the event log and a camera-free house status.' })
   const fbSeen = A('feedback', { title: 'Seeing who is home', from: people, to: resident, sensor: 'Eyes' })
   const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
   sig(fbContacts, vPos); sig(fbBreach, vCond); sig(fbMotion, vSomeone)
-  sig(fbView, vPos, vSomeone, vCond); sig(fbStatus, vCond, vSomeone); sig(fbViewT, vPos, vSomeone); sig(fbSound, vLoud); sig(fbSeen, vInside)
+  sig(fbView, vPos, vSomeone, vCond); sig(fbStatus, vCond, vSomeone); sig(fbViewT, vPos, vSomeone); sig(fbSound, vLoud); sig(fbSeen, vInside); sig(fbAlert, vCond, vSomeone); sig(fbShare, vSomeone)
   b.update((p) => addBelief(p, resident, vMay).project)
   b.update((p) => addBelief(p, resident, vLives).project)
   for (const v of [vMay, vLives]) b.update((p) => addBelief(p, cloud, v).project)
@@ -203,9 +203,9 @@ export function alarmExampleProject(): Project {
   const q1 = U(caSilence, 'not-provided', [H2], and(is(vLoud, 'true'), not(intrusion())), 'The control unit must silence the siren when an entitled person disarms', { override: 'Control unit does not silence the siren after the alarm has ended and nobody is intruding' })
   const q2 = U(caSilence, 'provided', [H11, H12], and(mode('alarm'), intruderIn), 'The control unit must not silence the siren while an intruder is inside', { override: 'Control unit silences the siren while an intruder is still inside' })
   // Respond to alert
-  const n1 = U(caRespond, 'not-provided', [H11, H12, H13], null, 'The resident must respond to an alert of an intrusion', { override: 'Resident does not call the police or look after an alert of an intrusion' })
-  const n2 = U(caRespond, 'provided', [H3], null, 'The resident must not respond to an alert when there has been no break-in', { override: 'Resident calls the police or runs to the house although there has been no break-in' })
-  const n3 = U(caRespond, 'too-early-late', [H11, H13], null, 'The resident must respond immediately to an alert of an intrusion', { override: 'Resident responds to an alert only after a long time, when the intruder has finished' })
+  const n1 = U(caRespond, 'not-provided', [H11, H12, H13], intrusion(), 'The resident must respond to an alert of an intrusion', { override: 'Resident does not call the police or look after an alert of an intrusion' })
+  const n2 = U(caRespond, 'provided', [H3], not(intrusion()), 'The resident must not respond to an alert when there has been no break-in', { override: 'Resident calls the police or runs to the house although there has been no break-in' })
+  const n3 = U(caRespond, 'too-early-late', [H11, H13], forced(), 'The resident must respond immediately to an alert of an intrusion', { override: 'Resident responds to an alert only after a long time, when the intruder has finished' })
   // Arm / Disarm / Bypass
   const r1 = U(caArm, 'not-provided', [H11], and(not(someIn), not(openSome)), 'The resident must arm the alarm when leaving the house empty and closed', { override: 'Resident does not arm the alarm when leaving the house empty with everything closed' })
   const r2 = U(caArm, 'provided', [H3], and(someIn, residentHome()), 'The resident must not arm away while people are staying inside', { args: [{ param: 'mode', op: '=', state: 'away' }] , override: 'Resident arms the alarm in away mode while people are staying inside' })
@@ -229,8 +229,6 @@ export function alarmExampleProject(): Project {
   const v1 = U(caRevoke, 'not-provided', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'The cloud service must revoke a user removed by a resident', { override: 'Cloud service does not revoke the access of a user who may no longer enter' })
   const v2 = U(caRevoke, 'provided', [H3], some('p', person, and(is(vMay, 'true', 'p'), is(vMeans, 'true', 'p'))), 'The cloud service must not revoke users who may enter', { override: 'Cloud service revokes the access of a user who may still enter' })
   const v3 = U(caRevoke, 'too-early-late', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'A revocation must reach the control unit even when it is offline for some time', { override: 'Cloud service delivers a revocation to the control unit too late' })
-  const h1 = U(caShare, 'provided', [H4], and(not(intrusion()), some('p', person, and(is(vMay, 'false', 'p'), is(vKnows, 'true', 'p')))), 'Status and event log must be shown only to persons who may enter the house (during an intrusion the residents\' view has priority)', { override: 'Cloud service shows the status and event log to a person who may not enter the house but already knows the household routine' })
-  const h2 = U(caShare, 'not-provided', [H11, H12], and(intruderIn, not(residentHome())), 'Residents must be able to see the state of the alarm', { override: 'Cloud service does not show the residents the state of the alarm while an intruder is inside and no resident is home' })
   // Technician
   const t1 = U(caService, 'provided', [H11, H13], not(someIn), 'Service mode must be started only for work on site or a request from a resident', { override: 'Technician starts service mode while nobody is home and no work is under way' })
   const t2 = U(caService, 'provided', [H5], some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))), 'Service mode may be started only by a person who may enter the house', { override: 'Service mode is started by a person who may not enter the house but has the means to' })
@@ -263,7 +261,7 @@ export function alarmExampleProject(): Project {
   const sTake = S(z1, 'process-model', 'An attacker takes over a resident\'s cloud account (credential stuffing) and invites themselves as resident', cloud, true, ['Spoofing', 'Elevation of privilege'])
   const sFormer = S(e1, 'process-model', 'A former tenant or ex-partner still has an account and a code, because removal in the app does not remove the code from the control unit', cloud, false, [])
   const sRemote = S(t2, 'other-controller', 'An attacker abuses the technician\'s remote maintenance access (stolen credentials, shared account) to switch the detection off', tech, true, ['Spoofing', 'Elevation of privilege', 'Tampering'])
-  S(h1, 'process-model', 'The cloud service shows the event log to all accounts ever invited, not only to the current ones', cloud, false, ['Information disclosure'])
+  const sLog = S(e1, 'feedback', 'The cloud service shows the event log to all accounts ever invited, not only to the current ones', fbShare, false, ['Information disclosure'])
   const sUpd = S(p3, 'other-controller', 'The mobile data connection drops half way through an over-the-air update, and the unit boots a broken image', tech)
   S(v3, 'feedback', 'The control unit is offline (mobile data outage, jammer) when the cloud service sends a revocation, and no retry is made', cloud, true, ['Denial of service'])
   S(t3, 'process-model', 'The technician is called away before the end of the visit and believes the unit leaves service mode on its own', tech)
@@ -300,7 +298,7 @@ export function alarmExampleProject(): Project {
     [z3, 'control-algorithm', 'The cloud service ties the authorisation to the account, not to the invitation, so it does not lapse', cloud],
     [v1, 'control-algorithm', 'The cloud service marks the user as removed but only revokes the code on the next status upload', cloud],
     [v2, 'process-model', 'The cloud service confuses two users with the same name and revokes the wrong one', cloud],
-    [h2, 'controller-failure', 'The app has no push notifications because the cloud push certificate has expired', cloud],
+    [n1, 'feedback', 'The app has no push notifications because the cloud push certificate has expired', fbShare],
     [t1, 'process-model', 'The technician is told by phone that the owner requested a service visit, and starts service mode remotely for an unrelated site', tech],
     [t4, 'process-model', 'The technician believes service mode ends on its own after an hour', tech],
     [t5, 'process-model', 'The technician sees the "ready" light and believes the update has finished', tech],
@@ -316,7 +314,7 @@ export function alarmExampleProject(): Project {
   SC(caRemove, [H5], 'receiver', 'The cloud service marks the account removed but a cached session token stays valid for 30 days', caRemove)
   SC(caAuth, [H5], 'controlled-process', 'The control unit accepts the code of a user that exists in its table but is not known to the cloud service any more', caAuth)
   SC(caRevoke, [H5], 'receiver', 'The control unit applies the revocation to the list, but a code stored in the keypad remains valid', caRevoke)
-  SC(caShare, [H4], 'delivery', 'A push notification with status details appears on the lock screen of a lost phone', caShare, false, ['Information disclosure'])
+  S(e1, 'feedback', 'A push notification with status details appears on the lock screen of a lost phone', fbShare, false, ['Information disclosure'])
   SC(caService, [H13], 'receiver', 'The control unit enters service mode without telling the app, so the residents do not see that detection is off', caService)
   SC(caEndService, [H13], 'delivery', 'The end-of-service command from the maintenance tool is lost when the technician walks out of range', caEndService)
   SC(caUpdate, [H11], 'actuator', 'The flash memory of the unit wears out and the new image is corrupt', caUpdate)
@@ -336,7 +334,7 @@ export function alarmExampleProject(): Project {
   R('Removing a user shall revoke their code in the control unit, confirmed by the unit; the app shall show users whose revocation is pending', sFormer)
   R('Remote maintenance shall need a resident\'s approval for each session (time-limited, shown in the app), with individual technician accounts and a log of every session', sRemote)
   R('The control unit shall not enter service mode remotely while armed and shall keep alerting residents while in service mode, and shall return to disarmed after a maximum of 8 hours', t2)
-  R('The cloud service shall show the status and the event log only to users with a current authorisation', h1)
+  R('The cloud service shall show the status and the event log only to users with a current authorisation', sLog)
   R('Updates shall be signed, installed into a second slot, and activated only after a successful self-test; the previous image stays as fallback', sUpd)
   R('The control unit shall report loss of connection to the cloud service to the residents and shall use a second path (SMS or a second network) for alerts', c2)
   R('The siren shall have its own tamper switch and battery, so cutting its wire or the mains sounds it', c1)
@@ -348,7 +346,7 @@ export function alarmExampleProject(): Project {
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
-  void [opWarn, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caShare, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, h1, h2, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
+  void [opWarn, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>
