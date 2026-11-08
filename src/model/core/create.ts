@@ -3,7 +3,7 @@ import type { Base, Id, ItemOf, Kind, Patch, Project, RelEnd, TypeSpec } from '.
 /** A value type with its defaults: an enum without states; `over` overrides. */
 export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, symbolicType: '', ...over })
 
-export const newId = (): Id =>
+const newId = (): Id =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
 
 /** The ends of a binary relationship (roles default to the entity titles). */
@@ -16,7 +16,7 @@ export const emptyProject = (): Project => ({
 })
 
 /** Generic range types every new analysis starts with; editable and deletable like any other. */
-export const DEFAULT_RANGE_TYPES: NonNullable<Project['rangeTypes']> = {
+const DEFAULT_RANGE_TYPES: NonNullable<Project['rangeTypes']> = {
   Percentage: { min: 0, max: 100, unit: '%' },
   Temperature: { min: -50, max: 150, unit: '°C' },
   Length: { min: 0, max: 100, unit: 'm' },

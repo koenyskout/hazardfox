@@ -112,7 +112,7 @@ function build(prefix: Binding[], alt: Expr[]): Expr {
 }
 
 /** Values a refined variable can take: those its rules give. */
-export const ruleValues = (v: Variable) => [...new Set([...rulesOf(v).map((r) => r.state), otherwiseOf(v)].filter(Boolean))]
+const ruleValues = (v: Variable) => [...new Set([...rulesOf(v).map((r) => r.state), otherwiseOf(v)].filter(Boolean))]
 
 /** The contexts over v's parts in which v satisfies c (rules are tried in order, so earlier rules for other values must not hold). Null if v has no rules. */
 export function expand(p: Project, v: Variable, c: Comparison, max = 64): Expr[] | null {

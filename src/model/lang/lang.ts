@@ -34,7 +34,7 @@ export const isTime = (unit: string | null): boolean => !!unit && (TIME_UNITS as
 const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTime(a) && isTime(b))
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 /** Whether a value of type `from` may stand where `to` is expected. */
-export function assignable(p: Project, from: Ty, to: Ty): boolean {
+function assignable(p: Project, from: Ty, to: Ty): boolean {
   if (from.t === 'any' || to.t === 'any') return true
   if (from.t !== to.t) return false
   switch (from.t) {
@@ -45,7 +45,7 @@ export function assignable(p: Project, from: Ty, to: Ty): boolean {
     default: return true
   }
 }
-export function tyName(t: Ty): string {
+function tyName(t: Ty): string {
   switch (t.t) {
     case 'any': return 'anything'
     case 'bool': return 'true / false'
@@ -59,7 +59,7 @@ export function tyName(t: Ty): string {
 
 export * from '../core/expr'
 export type { CmpOp, EventId, Expr, Fn, Quant } from '../core/types'
-export { CMP_OPS, FNS, QUANTS } from '../core/types'
+export { FNS } from '../core/types'
 
 // ---- typing
 
@@ -739,7 +739,7 @@ export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name:
 export const KW_OPEN = '\uE000', KW_CLOSE = '\uE001'
 export const plainKw = (t: string) => t.replace(/[\uE000\uE001]/g, '')
 let K = (w: string) => w
-export function binderText(binders: { name: string; entity: Id<'entity'> }[], name: (id: Id) => string): string {
+function binderText(binders: { name: string; entity: Id<'entity'> }[], name: (id: Id) => string): string {
   const out: string[] = []
   for (let k = 0; k < binders.length; k++) {
     const names = [binders[k].name]

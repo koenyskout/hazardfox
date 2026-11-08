@@ -2,7 +2,7 @@ import { predicateOf } from '../../formal/formal'
 import { relEnds } from '../../core/create'
 import { createItem, updateItem } from '../../core/ops'
 import type { Id, Patch, Project } from '../../core/types'
-import { and, between, cmp as cmpE, gt, is, isNot, lt, not, num, oneOf, or, quant, variable, type CmpOp, type Expr, type Quant } from '../../lang/lang'
+import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable, type CmpOp, type Expr, type Quant } from '../../lang/lang'
 
 /**
  * Formalization experiments for the hazard-only Handbook examples (hb-nuclear, hb-aircraft, hb-radiation, hb-military, hb-automotive):
@@ -34,14 +34,12 @@ class Ctx {
 }
 type Decl = [name: string, entity: Id<'entity'>, q?: Quant]
 
-export { is, isNot }
-export const isIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => oneOf(variable(v, ...at), ...set)
-export const notIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => not(isIn(v, set, ...at))
-export const above = (v: Id<'variable'>, n: number, ...at: string[]): Expr => gt(variable(v, ...at), num(n))
-export const below = (v: Id<'variable'>, n: number, ...at: string[]): Expr => lt(variable(v, ...at), num(n))
-export const outside = (v: Id<'variable'>, lo: number, hi: number, ...at: string[]): Expr => not(between(variable(v, ...at), num(lo), num(hi)))
+const isIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => oneOf(variable(v, ...at), ...set)
+const notIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => not(isIn(v, set, ...at))
+const above = (v: Id<'variable'>, n: number, ...at: string[]): Expr => gt(variable(v, ...at), num(n))
+const outside = (v: Id<'variable'>, lo: number, hi: number, ...at: string[]): Expr => not(between(variable(v, ...at), num(lo), num(hi)))
 /** `variable op other`, both read at the instances `at` (same names for both). */
-export const cmp = (v: Id<'variable'>, op: CmpOp, other: Id<'variable'>, ...at: string[]): Expr => cmpE(op, variable(v, ...at), variable(other, ...at))
+const cmp = (v: Id<'variable'>, op: CmpOp, other: Id<'variable'>, ...at: string[]): Expr => cmpE(op, variable(v, ...at), variable(other, ...at))
 
 const REGIONS = ['head', 'neck', 'thorax', 'abdomen', 'pelvis', 'limbs']
 

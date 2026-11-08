@@ -193,7 +193,7 @@ const structLeaves = (p: Project, type: string, prefix = '', seen: string[] = []
 }
 
 /** Bring every struct instance in line with its type: update, add and remove field variables; instances of a deleted type are unlinked (variables stay). */
-export function syncStructs(p: Project): Project {
+function syncStructs(p: Project): Project {
   const inst = new Map<string, Variable[]>()
   for (const it of Object.values(p.items)) if (it.kind === 'variable' && isWorld(it) && it.struct) inst.set(it.struct.id, [...(inst.get(it.struct.id) ?? []), it])
   let q = p

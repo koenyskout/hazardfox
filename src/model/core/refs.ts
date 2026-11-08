@@ -10,21 +10,21 @@ type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ?
 type Registry<V> = { [K in Kind]?: readonly Fields<K, V>[] }
 
 /** Required single references: if the target disappears, the item is deleted too (besides the entities at the ends of a relationship). */
-export const REQUIRED_REFS: Registry<Id> = {
+const REQUIRED_REFS: Registry<Id> = {
   ca: ['from', 'to'],
   feedback: ['from', 'to'],
   information: ['from', 'to'],
   uca: ['ca'],
 }
 /** Optional single references: cleared when the target disappears. */
-export const OPTIONAL_REFS: Registry<Id | null> = {
+const OPTIONAL_REFS: Registry<Id | null> = {
   variable: ['about'],
   ca: ['operation'],
   uca: ['refines'],
   scenario: ['uca', 'ca', 'element'],
 }
 /** List references: entries are removed when the target disappears. */
-export const LIST_REFS: Registry<Id[]> = {
+const LIST_REFS: Registry<Id[]> = {
   hazard: ['lossLinks', 'lossExclude', 'variables'],
   constraint: ['hazards'],
   requirement: ['sources'],
@@ -35,7 +35,7 @@ export const LIST_REFS: Registry<Id[]> = {
   scenario: ['hazards'],
 }
 /** Free-text fields (besides description and notes) that may contain `@[id]` mentions. */
-export const TEXT_FIELDS: Registry<string> = {
+const TEXT_FIELDS: Registry<string> = {
   variable: ['definition'],
   uca: ['context', 'override', 'constraint'],
   scenario: ['threat'],
@@ -48,13 +48,13 @@ export const listRefs = (kind: Kind): readonly string[] => LIST_REFS[kind] ?? []
 export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(TEXT_FIELDS[kind] ?? [])]
 
 /** Dynamic field access by a registry field name; the only untyped view on items. */
-export const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
+const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
 export const setField = (it: Item, f: string, v: unknown) => {
   ;(it as unknown as Record<string, unknown>)[f] = v
 }
 export const getList = (it: Item, f: string) => (getField(it, f) as Id[] | undefined) ?? []
 
-export { mention, mentions, splitMentions, replaceMentions } from './mention'
+export { mention, mentions, replaceMentions } from './mention'
 
 /** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 /** The UCA a type 'uca' scenario explains. */
@@ -83,7 +83,7 @@ export function refsOf(it: Item): Id[] {
 }
 
 /** Variables, control actions and feedback a trace mentions. */
-export const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...laneKeys(s.values), ...s.events.map((e) => laneOf(e.on))])])].flatMap((k) => { const w = laneText(k); return w !== null ? mentions(w) : [laneParts(k).id] })
+const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...laneKeys(s.values), ...s.events.map((e) => laneOf(e.on))])])].flatMap((k) => { const w = laneText(k); return w !== null ? mentions(w) : [laneParts(k).id] })
 
 /** Items that refer to `id` (via parent, refs or mentions). */
 export function incoming(p: Project, id: Id): Item[] {

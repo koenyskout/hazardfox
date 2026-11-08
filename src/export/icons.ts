@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../ui/common/Icon'
 export const iconMark = (name: string) => `\uE000${name}\uE001`
 export const ICON_RE = /\uE000([a-z-]+)\uE001/g
 export const stripIcons = (s: string) => s.replace(ICON_RE, '')
-export const ICON_COLOR: Record<string, string> = { 'layer-domain': '#2a9d5c', 'layer-computed': '#2a9d5c', 'layer-signal': '#b7791f', 'layer-belief': '#3d6fb6', 'layer-internal': '#7d5ba6' }
+const ICON_COLOR: Record<string, string> = { 'layer-domain': '#2a9d5c', 'layer-computed': '#2a9d5c', 'layer-signal': '#b7791f', 'layer-belief': '#3d6fb6', 'layer-internal': '#7d5ba6' }
 export const ICON_NAMES = Object.keys(ICON_COLOR)
 
 /** A standalone SVG of an icon in its colour (size in px). */

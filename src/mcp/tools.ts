@@ -343,7 +343,7 @@ export const TOOLS = [
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n+/g, '<br>')
 
-export function markdownReport(p: Project, sections?: string[]): string {
+function markdownReport(p: Project, sections?: string[]): string {
   const o = defaultOptions()
   if (sections) o.sections = sections as typeof o.sections
   const out = [`# ${p.meta.name}`, p.meta.description]

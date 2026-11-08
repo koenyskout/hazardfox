@@ -1,4 +1,4 @@
-import { children, mapChildren, unfold, type EventId, type Expr, type Quant } from './lang'
+import { children, unfold, type EventId, type Expr, type Quant } from './lang'
 import type { Comparison, ConditionOp, Id, Lane, Project, TimeBound } from '../core/types'
 import { laneAt } from '../core/variables'
 
@@ -108,4 +108,3 @@ export function varsOf(e: Expr | null, p?: Project): Id<'variable'>[] {
   if (e) go(p ? unfold(p, e) : e)
   return [...new Set(out)]
 }
-export { mapChildren }

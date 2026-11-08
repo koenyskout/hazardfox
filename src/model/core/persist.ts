@@ -31,7 +31,7 @@ async function kv<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
 
 interface Autosave { text: string; fileName: string | null; at: number }
 
-export const autosave = (p: Project, fileName: string | null) =>
+const autosave = (p: Project, fileName: string | null) =>
   kv('readwrite', (s) => s.put({ text: serialize(p), fileName, at: Date.now() } satisfies Autosave, 'autosave')).catch(() => {})
 
 export async function restoreAutosave(): Promise<{ project: Project; fileName: string | null } | null> {

@@ -17,7 +17,7 @@ export function valueAt(t: Trace, i: number, id: Lane): { value: string | undefi
 }
 
 /** All variable values at step i. */
-export function stateAt(t: Trace, i: number): Record<Lane, string> {
+function stateAt(t: Trace, i: number): Record<Lane, string> {
   const out: Record<Lane, string> = {}
   for (const s of t.steps.slice(0, i + 1)) Object.assign(out, s.values)
   return out
@@ -118,7 +118,7 @@ export function settle(p: Project, raw: Record<Id, string>): Record<Id, string> 
 }
 
 /** The value a variable's defined expression gives (undefined while a needed value is unknown). */
-export function computedValue(p: Project, v: Variable, get: (id: Id) => string | undefined): string | undefined {
+function computedValue(p: Project, v: Variable, get: (id: Id) => string | undefined): string | undefined {
   const e = computedOf(v)
   if (!e) return undefined
   const x = evalExpr({ p }, e, envOf(p, get), {}, v.type === 'range' ? v.unit.trim() : null)
@@ -127,7 +127,7 @@ export function computedValue(p: Project, v: Variable, get: (id: Id) => string |
 
 const sameArgs = (a?: Record<string, string>, b?: Record<string, string>) => !a || !b || Object.keys(a).every((k) => !(k in b) || a[k] === b[k])
 /** When the effects of operation occurrences apply, per step: an instantaneous one (or any, when step times are not all numeric) at its own step; one with a `duration` at the first step at or after start + duration, or as `interrupt` at the step of a matching `interrupted` event. */
-export function schedule(p: Project, t: Trace): { e: TraceEvent; phase: 'post' | 'interrupt' }[][] {
+function schedule(p: Project, t: Trace): { e: TraceEvent; phase: 'post' | 'interrupt' }[][] {
   const times = t.steps.map((s) => parseTime(s.t))
   const timed = times.length > 0 && times.every((x) => x !== null)
   const pend: { e: TraceEvent; due: number }[] = []
@@ -227,7 +227,7 @@ export function contextHolds(p: Project, u: Uca, state: Record<Id, string>, cloc
   return h === undefined ? true : h
 }
 
-export const NEGATE: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
+const NEGATE: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 
 /** A value that satisfies the condition (or, with `negate`, one that does not). */
 export function pickValue(v: Variable, c: Comparison, negate = false): string {
@@ -262,10 +262,10 @@ export function pickValue(v: Variable, c: Comparison, negate = false): string {
 }
 
 /** A neutral starting value. */
-export const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === 'symbolic' ? 'x1' : String(v.min ?? 0)))
+const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === 'symbolic' ? 'x1' : String(v.min ?? 0)))
 
 /** Index of the step where the trace's control action is sent / withheld (first event on it). */
-export function actionStep(t: Trace, ca: Id | null): number {
+function actionStep(t: Trace, ca: Id | null): number {
   return ca ? t.steps.findIndex((s) => s.events.some((e) => e.on === ca)) : -1
 }
 

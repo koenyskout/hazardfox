@@ -28,7 +28,7 @@ import { ItemCard, summary } from '../tables/ItemCard'
 type SerializedMention = Spread<{ id: Id }, SerializedLexicalNode>
 
 /** Inline, atomic reference to an item, shown as a live chip. */
-export class MentionNode extends DecoratorNode<JSX.Element> {
+class MentionNode extends DecoratorNode<JSX.Element> {
   __id: Id
   static getType() { return 'mention' }
   static clone(n: MentionNode) { return new MentionNode(n.__id, n.__key) }
@@ -45,7 +45,7 @@ function Pill({ id, nodeKey }: { id: Id; nodeKey: NodeKey }) {
   const [selected] = useLexicalNodeSelection(nodeKey)
   return <span className={selected ? 'mention-sel' : ''}><Ref id={id} /></span>
 }
-export const $createMention = (id: Id) => $applyNodeReplacement(new MentionNode(id))
+const $createMention = (id: Id) => $applyNodeReplacement(new MentionNode(id))
 const $isMention = (n: LexicalNode | null | undefined): n is MentionNode => n instanceof MentionNode
 
 function $load(value: string) {

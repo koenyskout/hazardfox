@@ -8,7 +8,7 @@ export type SmtResult =
   | { status: 'unknown'; reason: string }
 
 /** z3 cannot start without cross-origin isolation (SharedArrayBuffer): the page must be served with COOP/COEP headers, or through `public/coi-serviceworker.js`. */
-export class SolverUnavailable extends Error {}
+class SolverUnavailable extends Error {}
 
 const loadScript = (src: string) => new Promise<void>((res, rej) => {
   const s = document.createElement('script')

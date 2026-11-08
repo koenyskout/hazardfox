@@ -18,7 +18,7 @@ import { Icon, type IconName } from '../common/Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
 
 const SEV_ICON: Record<Severity, IconName> = { error: 'error', warning: 'warn', info: 'info' }
-export const SevIcon = ({ s, size }: { s: Severity; size?: number }) => <span className={'sev-ico sev-' + s} title={s}><Icon name={SEV_ICON[s]} size={size} /></span>
+const SevIcon = ({ s, size }: { s: Severity; size?: number }) => <span className={'sev-ico sev-' + s} title={s}><Icon name={SEV_ICON[s]} size={size} /></span>
 
 interface Finding {
   severity: Severity

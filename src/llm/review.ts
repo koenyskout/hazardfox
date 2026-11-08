@@ -165,7 +165,7 @@ export const CHECKS: Partial<Record<Kind, Check[]>> = {
 }
 
 /** One-line, label-resolved description of an item and its links, for the model to read. */
-export function describe(p: Project, L: Record<Id, string>, it: Item): string {
+function describe(p: Project, L: Record<Id, string>, it: Item): string {
   const T = (s: string) => renderText(L, s).replace(/\s+/g, ' ').trim()
   const lab = (ids: Id[]) => ids.map((i) => `${L[i]} ${p.items[i]?.title ?? ''}`.trim()).join('; ') || 'none'
   const head = `${L[it.id]}: ${it.title}${it.description ? ' – ' + T(it.description) : ''}`
@@ -196,7 +196,7 @@ export interface ItemReview { checks: CheckResult[]; verdict: Verdict }
 /** `p` is the probability that the mistake is present: at or above FAIL it is reported, at or below PASS the item is fine, in between the model is unsure. */
 export const PASS = 0.4
 export const FAIL = 0.7
-export const verdictOf = (p: number): Verdict => (p <= PASS ? 'pass' : p >= FAIL ? 'fail' : 'unsure')
+const verdictOf = (p: number): Verdict => (p <= PASS ? 'pass' : p >= FAIL ? 'fail' : 'unsure')
 
 export const checksFor = (kind: Kind, it: Item) => (CHECKS[kind] ?? []).filter((x) => !x.applies || x.applies(it))
 

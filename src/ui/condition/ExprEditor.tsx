@@ -102,7 +102,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar }: { 
   )
 }
 
-export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
+function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
   const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)

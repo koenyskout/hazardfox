@@ -33,7 +33,7 @@ function group(p: Project, labels: Labels, ids: Iterable<Id>): [Kind, Id[]][] {
   return [...by].map(([k, v]) => [k, v.sort(byLabel(labels))] as [Kind, Id[]])
 }
 
-export function ChipLink({ id, p, labels, go }: { id: Id } & Ctx) {
+function ChipLink({ id, p, labels, go }: { id: Id } & Ctx) {
   const it = p.items[id]
   if (!it) return <span className="chip dead">{DELETED}</span>
   return (

@@ -16,7 +16,7 @@ export function CheckHelp({ check }: { check: Check }) {
 }
 
 /** Criteria, best practice and Handbook examples for one kind of artifact (all derived from the checks the review uses). */
-export function CriteriaPanel({ kind }: { kind: Kind }) {
+function CriteriaPanel({ kind }: { kind: Kind }) {
   const primer = (PRIMERS[kind] ?? '').split('\n')
   const examples = EXAMPLES.filter((e) => e.kind === kind)
   const label = (id: string) => (CHECKS[kind] ?? []).find((c) => c.id === id)?.label

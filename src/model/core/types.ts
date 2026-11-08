@@ -347,7 +347,6 @@ export type Cause = (typeof CAUSES)[ScenarioType][number]['value']
 export const CAUSE_LABELS = Object.fromEntries(
   Object.values(CAUSES).flat().map((c) => [c.value, c.label]),
 ) as Record<Cause, string>
-export const isCauseOf = (t: ScenarioType, c: string): c is Cause => CAUSES[t].some((x) => x.value === c)
 /** What happens to a control action or feedback in a trace step. */
 export const TRACE_EVENTS = ['occurs', 'absent', 'lost', 'interrupted'] as const
 export type TraceEventKind = (typeof TRACE_EVENTS)[number]
@@ -423,7 +422,7 @@ export const KIND_NAMES: Record<Kind, string> = {
   scenario: 'Loss scenario',
 }
 /** Plural of a noun phrase ("Loss" → "Losses", "Entity" → "Entities", uncountable "Feedback" stays). */
-export const pluralOf = (noun: string): string =>
+const pluralOf = (noun: string): string =>
   /^(feedback|information)$/i.test(noun) ? noun : /(s|x|ch|sh)$/i.test(noun) ? noun + 'es' : /[^aeiou]y$/i.test(noun) ? noun.slice(0, -1) + 'ies' : noun + 's'
 /** "1 loss", "3 losses". */
 export const count = (n: number, noun: string): string => `${n} ${n === 1 ? noun : pluralOf(noun)}`
@@ -456,7 +455,7 @@ export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
 export type CmpOp = (typeof CMP_OPS)[number]
 export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor'] as const
 export type Fn = (typeof FNS)[number]
-export const QUANTS = ['some', 'all', 'none'] as const
+const QUANTS = ['some', 'all', 'none'] as const
 export type Quant = (typeof QUANTS)[number]
 export type EventId = Id<'ca' | 'feedback' | 'operation'>
 

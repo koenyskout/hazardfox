@@ -1,4 +1,4 @@
-import { OP_LABELS, comparisonError, describeStates, isRangeOp, isSetOp, opsFor } from './variables'
+import { OP_LABELS, comparisonError, describeStates, isRangeOp, isSetOp } from './variables'
 import type { ArgCondition, ControlAction, Param, Project, Uca, Variable } from './types'
 
 /** The parameter as a variable-like value (named range / enum types applied), to reuse the condition helpers. */
@@ -9,7 +9,6 @@ export function paramVar(p: Project, pa: Param): Variable {
 }
 
 export const paramOf = (ca: ControlAction | undefined, name: string): Param | undefined => ca?.params.find((x) => x.name === name)
-export const argOps = (p: Project, pa: Param | undefined) => opsFor(pa && paramVar(p, pa))
 
 /** Problem with an argument condition for the action's parameters, or null. */
 export function argError(p: Project, ca: ControlAction | undefined, a: ArgCondition): string | null {
@@ -18,7 +17,7 @@ export function argError(p: Project, ca: ControlAction | undefined, a: ArgCondit
   return comparisonError(paramVar(p, pa), { op: a.op, state: a.state, to: a.to, set: a.set })
 }
 
-export function argText(p: Project, ca: ControlAction | undefined, a: ArgCondition): string {
+function argText(p: Project, ca: ControlAction | undefined, a: ArgCondition): string {
   const pa = paramOf(ca, a.param)
   const u = pa && paramVar(p, pa).type === 'range' && paramVar(p, pa).unit ? ' ' + paramVar(p, pa).unit : ''
   if (isSetOp(a.op)) return `${a.param} ${OP_LABELS[a.op]} {${(a.set ?? []).join(', ')}}`

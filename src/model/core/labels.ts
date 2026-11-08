@@ -2,7 +2,7 @@ import { plainRich } from './richtext'
 import { children, flatten, itemsOfKind, TREE_KINDS } from './tree'
 import type { Id, Kind, Labels, Project, RelEnd, Relationship, Variable } from './types'
 
-export const PREFIX: Record<Kind, string> = {
+const PREFIX: Record<Kind, string> = {
   loss: 'L',
   hazard: 'H',
   constraint: 'SC',
@@ -134,7 +134,6 @@ export const DELETED = '⟨deleted⟩'
 /** Render text, replacing `@[id]` with the live label (or a visible dangling marker). */
 export const renderText = (labels: Labels, text: string) => plainRich(text, (id) => labels[id] ?? DELETED)
 
-export const labelOf = (labels: Labels, id: Id | null | undefined) => (id && labels[id]) || '—'
 
 /** Natural label order (H-2 before H-10). */
 export const compareLabels = (a = '', b = '') => a.localeCompare(b, undefined, { numeric: true })

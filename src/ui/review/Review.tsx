@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { computeLabels } from '../../model/core/labels'
 import { itemsOfKind } from '../../model/core/tree'
 import { KIND_NAMES, KIND_PLURALS, count, type Id, type Kind, type Item } from '../../model/core/types'
-import { chat, decide, defaultLlm, listDecisionModels, loadLlm, saveLlm, type LlmSettings } from '../../llm/ollama'
+import { chat, decide, listDecisionModels, loadLlm, saveLlm, type LlmSettings } from '../../llm/ollama'
 import { CHECKS, FAIL, PASS, REVIEW_KINDS, WRITER_SYSTEM, canSuggest, cleanSuggestion, decisionRequest, suggestionPrompt, summarise, withTitle, type CheckResult, type ItemReview, type Verdict } from '../../llm/review'
 import { aiFindings, aiIssues, freshReview, reviewProgress, saveReview, getAuto, reviewStale, setAutoEnabled, subscribe } from '../../llm/auto'
 import { updateItem } from '../../model/core/ops'
@@ -99,7 +99,7 @@ function ItemResult({ id, label, title, result }: { id: Id; label: string; title
 const MAX_TRIES = 3
 
 /** Asks the decision model the checks for each item (one request per item) and shows the probabilities. */
-export function ReviewRunner({ kind, ids, settings }: { kind: Kind; ids: Id[]; settings: LlmSettings }) {
+function ReviewRunner({ kind, ids, settings }: { kind: Kind; ids: Id[]; settings: LlmSettings }) {
   const p = useProject()
   const [results, setResults] = useState<Record<Id, Result>>({})
   const [busy, setBusy] = useState(false)
@@ -213,7 +213,6 @@ export function ReviewView({ embedded }: { embedded?: boolean }) {
   )
 }
 
-export { defaultLlm }
 
 const useAuto = () => useSyncExternalStore(subscribe, getAuto, getAuto)
 

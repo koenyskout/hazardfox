@@ -287,7 +287,7 @@ function Owner({ v }: { v: Variable }) {
   return o ? <small className="muted">{o.title}</small> : null
 }
 
-export function ScenarioPlayer({ s }: { s: Scenario }) {
+function ScenarioPlayer({ s }: { s: Scenario }) {
   const p = useProject()
   const labels = useLabels()
   const d0 = useDrawn(p)

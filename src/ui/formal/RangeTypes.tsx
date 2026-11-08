@@ -16,7 +16,7 @@ const usersOf = (items: ReturnType<typeof useProject>['items'], by: 'rangeType' 
 const show = (t: RangeType) => describeStates({ type: 'range', states: [], rules: [], ...t } as unknown as Variable)
 
 /** Popup to create (`name` null) or edit a named range type. `then` gets the saved name. */
-export function RangeTypeDialog({ name, init, onClose, then }: { name: string | null; init?: RangeType; onClose: () => void; then?: (name: string) => void }) {
+function RangeTypeDialog({ name, init, onClose, then }: { name: string | null; init?: RangeType; onClose: () => void; then?: (name: string) => void }) {
   const p = useProject()
   const [n, setN] = useState(name ?? '')
   const [t, setT] = useState<RangeType>((name && p.rangeTypes?.[name]) || init || { min: null, max: null, unit: '' })
@@ -52,7 +52,7 @@ export const VariableRangeDialog = ({ v, onClose }: { v: Variable; onClose: () =
   <RangeDialog title={`Numeric range of ${v.title || 'variable'}`} value={v} onClose={onClose} onApply={(patch) => commit((q) => updateItem(q, v.id, patch))} />
 
 /** Popup to choose a range type (existing or new) or give custom bounds, for a variable or parameter. */
-export function RangeDialog({ title, value, onClose, onApply }: { title: string; value: { rangeType: string; min: number | null; max: number | null; unit: string }; onClose: () => void; onApply: (patch: { rangeType: string; min?: number | null; max?: number | null; unit?: string }) => void }) {
+function RangeDialog({ title, value, onClose, onApply }: { title: string; value: { rangeType: string; min: number | null; max: number | null; unit: string }; onClose: () => void; onApply: (patch: { rangeType: string; min?: number | null; max?: number | null; unit?: string }) => void }) {
   const p = useProject()
   const [type, setType] = useState(value.rangeType)
   const [t, setT] = useState<RangeType>({ min: value.min, max: value.max, unit: value.unit })
@@ -284,7 +284,7 @@ type PropKey = (typeof PROPS)[number]['key']
 /** What each property implies (shown nested in the detailed list). */
 const PROP_TREE: unknown[][] = [['ordered', ['monotonic'], ['sequential']], ['unique']]
 /** The properties of a symbolic type as checkboxes (`detailed`: nested by implication, each with an explanation); monotonic / sequential imply ordered. */
-export function SymbolicProps({ t, onChange, detailed }: { t: SymbolicType; onChange: (t: SymbolicType) => void; detailed?: boolean }) {
+function SymbolicProps({ t, onChange, detailed }: { t: SymbolicType; onChange: (t: SymbolicType) => void; detailed?: boolean }) {
   const n = normSym(t)
   const forced = (k: string) => (k === 'ordered' && (n.monotonic || n.sequential))
   const row = (key: PropKey, kids: unknown[] = []): ReactNode => {
@@ -310,7 +310,7 @@ export function SymbolicProps({ t, onChange, detailed }: { t: SymbolicType; onCh
 
 /** Popup to create a named symbolic (opaque) type. `then` gets the saved name. */
 /** Popup to create a named symbolic (opaque) type, or with `edit` (a type's name) to rename it and change its properties. */
-export function SymbolicTypeDialog({ init, edit, onClose, then }: { init?: SymbolicType; edit?: string; onClose: () => void; then?: (name: string) => void }) {
+function SymbolicTypeDialog({ init, edit, onClose, then }: { init?: SymbolicType; edit?: string; onClose: () => void; then?: (name: string) => void }) {
   const p = useProject()
   const [n, setN] = useState(edit ?? '')
   const [t, setT] = useState<SymbolicType>(init ?? (edit ? p.symbolicTypes?.[edit] : undefined) ?? SYMBOLIC_DEFAULT)

@@ -2,7 +2,7 @@ import { itemsOfKind } from '../core/tree'
 import { requiredAtoms } from '../lang/atoms'
 import { consistent } from './refinement'
 import { paramSummary } from '../core/params'
-import { check, evalExpr, printExpr, laneFor, secs, tyOfSpec, walk, type Ctx, type Expr, type Env } from '../lang/lang'
+import { check, evalExpr, laneFor, secs, tyOfSpec, walk, type Ctx, type Expr, type Env } from '../lang/lang'
 import { laneParts, manyEntity } from '../core/variables'
 import { generalisations, isA, predicateOf } from './formal'
 import type { Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
@@ -111,7 +111,7 @@ export function inFootprint(p: Project, o: Op, args: Record<string, string> | un
   })
 }
 /** The instance names an occurrence binds (parameter name → instance, from the event's args). */
-export const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(o.params.filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
+const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(o.params.filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
 
 /** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
 export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
@@ -156,13 +156,6 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
   return { assigned, failed, choices }
 }
 
-/** Pre as text, empty when always possible. */
-export const preText = (o: Op, name: (id: Id) => string): string => (o.pre ? printExpr(o.pre, name) : '')
-
-/** Post as text, one row per line. */
-export const postText = (o: Op, name: (id: Id) => string): string => o.post.map((r) => printExpr(r, name)).join('; ')
-
-/** Why a `via` parameter cannot be resolved (null when it can): the relationship must connect the other parameter's entity with this one's, with at most one instance at the found end. */
 export function viaError(p: Project, o: Op, x: OpParam): string | null {
   const via = x.via
   if (!via) return null
