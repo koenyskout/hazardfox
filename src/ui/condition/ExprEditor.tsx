@@ -1,29 +1,25 @@
-import { DomainSvg } from '../diagram/DomainSvg'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Select } from '../common/Select'
-import { Modal } from '../common/Modal'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { ChipLabel, Icon } from '../common/Icon'
-import { ItemHover, Ref } from '../common/Ref'
+import { ItemHover } from '../common/Ref'
 import { RichText, TextInput } from '../common/Fields'
 import { useLabels, useProject } from '../common/hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
 import { isA, isPredicate } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
-import { manyEndsOf, manyEntity } from '../../model/core/variables'
-import { assignment, opCtx, postDiags } from '../../model/formal/operations'
-import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
+import { manyEntity } from '../../model/core/variables'
+import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
 import { highlight, complete, type Completion } from '../../model/lang/textsyntax'
-import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
-import { interruptSolver } from '../../model/solver/smtSolve'
-import { simplify, HOLE, val, at, children, eq, ite, num, primed, variable, quant, replaceAt, walk } from '../../model/core/expr'
-import { elideAt, isUnchanged, namesOf, formatExpr, parseExpr, printExpr } from '../../model/lang/text'
+import { simplify, HOLE, val, at, children, eq, num, quant, replaceAt, walk } from '../../model/core/expr'
+import { FeasibilityCheck } from './Feasibility'
+import { elideAt, namesOf, formatExpr, parseExpr, printExpr } from '../../model/lang/text'
 import { isTime, ANY, BOOL, check, checkError, fills, opsFor, scopeAt, slotType, typeOf, type Candidate, type Ctx, type Ty } from '../../model/lang/typing'
 import { type CmpOp, type Expr, type Fn } from '../../model/core/types'
 
 type Q = Extract<Expr, { k: 'quant' }>
-type Edit = (path: number[], to: Expr) => void
-interface Env { /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
+export type Edit = (path: number[], to: Expr) => void
+export interface Env { /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
 
 const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for' }
 
@@ -39,7 +35,7 @@ function VarPill({ v, vars, owned }: { v: Variable; vars: Variable[]; /** the ow
 }
 const EntityPill = ({ e }: { e: Item }) => <span className="chip k-entity"><ChipLabel it={e} label={e.title} /></span>
 /** Variables for the picker, listed under their owner. */
-function varOpts(p: Project, labels: ReturnType<typeof useLabels>, vars: Variable[], all: Variable[], value: (v: Variable) => string): COpt[] {
+export function varOpts(p: Project, labels: ReturnType<typeof useLabels>, vars: Variable[], all: Variable[], value: (v: Variable) => string): COpt[] {
   const owner = (v: Variable) => (v.parent && p.items[v.parent] ? p.items[v.parent] : null)
   const key = (v: Variable) => owner(v)?.id ?? ''
   const order = [...new Set(vars.map(key))]
@@ -106,7 +102,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar }: { 
   )
 }
 
-function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
+export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
   const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)
@@ -462,7 +458,7 @@ function SinceRow({ env, x, path, remove }: { env: Env; x: Extract<Expr, { k: 'c
 /** A slot of type `ty`: filled by one of the candidates that fit (variables, constants, instance names, functions). */
 type OperandProps = { env: Env; x: Expr; path: number[]; ty: Ty }
 /** A slot; in a postcondition a variable carries a before/after switch (after = the new value, primed). */
-function Operand(props: OperandProps) {
+export function Operand(props: OperandProps) {
   const { env, x, path } = props
   const inner = <OperandBase {...props} />
   if (x.k !== 'var' || !env.newOk?.(path)) return inner
@@ -569,256 +565,4 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     )
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
-}
-
-// ---- operation postcondition
-
-/** The postcondition of an operation as rows: "set [variable] to [value]", "[variable] stays unchanged", or a text row (conditions, constraints). Rows run top to bottom. */
-export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'operation'>; rows?: Expr[]; onChange: (post: Expr[]) => void }) {
-  const p = useProject()
-  const labels = useLabels()
-  const ctx = useMemo(() => opCtx(p, op), [p, op])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
-  const diags = postDiags(p, op, rows)
-  const [texts, setTexts] = useState<Set<number>>(new Set())
-  const [mode, setMode] = useState<'rows' | 'text'>('rows')
-  const setRow = (i: number, x: Expr) => onChange(rows.map((r, j) => (j === i ? x : r)))
-  const move = (i: number, d: number) => { const r = [...rows]; const [x] = r.splice(i, 1); r.splice(i + d, 0, x); onChange(r) }
-  /** Instance names of the operation's parameters for the many-ends of a variable. */
-  const namesFor = (v: Variable) => manyEndsOf(p, v).map((e) => op.params.find((q) => q.entity && !q.data && q.name && isA(p, q.entity as Id<'entity'>, e.entity))?.name ?? '')
-  const assign = (id: Id<'variable'>): Expr => { const n = namesFor(p.items[id] as Variable); return eq(primed(id, ...(n.some(Boolean) ? n : [])), HOLE) }
-  const opts = (value: (v: Variable) => string) => varOpts(p, labels, vars, vars, value)
-  const frame = op.params.filter((x) => x.entity && !x.data && x.name)
-  return (
-    <div className="rule post-editor">
-      <div className="tx-tabs">
-        <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
-        <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the rows as text">Text</button>
-      </div>
-      <p className="muted">{mode === 'rows'
-        ? <>Each row sets one variable. A variable on the right has its <span className="ov-old">old</span> value (before the operation); switch it to <span className="ov-new">new</span> to use the value set by a row above.</>
-        : <>One row per line: <code>x′ = …</code> sets x. A plain <code>x</code> is its old value, <code>x′</code> its new one (only after a row that sets it). <code>UNCHANGED x</code> keeps it.</>}</p>
-      {rows.length === 0 && <div className="muted post-empty">No rows: the operation says nothing about the state.</div>}
-      {rows.map((row, i) => {
-        const asg = assignment(row)
-        const same = isUnchanged(row)
-        const errs = diags.filter((d) => d.row === i && d.level === 'error')
-        const env: Env = {
-          p, root: row, ctx, vars,
-          edit: (path, to) => {
-            if (same && path.length === 1 && to.k === 'var') return setRow(i, eq({ ...to, next: true }, { ...to, next: undefined }))
-            const x = path.length === 1 && path[0] === 0 && asg && to.k === 'var' ? { ...to, next: true } : to
-            setRow(i, path.length ? replaceAt(row, path, x) : x)
-          },
-          wrap: () => {}, remove: () => {},
-          newOk: (path) => {
-            if (!asg || same || (path.length === 1 && path[0] === 0)) return false
-            let x: Expr | undefined = row
-            for (const i of path) { if (!x) return false; x = children(x)[i] }
-            return true
-          },
-        }
-        const asText = mode === 'text' || (!asg && row.k !== 'hole') || texts.has(i)
-        const body = row.k === 'hole' && mode === 'rows' && !texts.has(i)
-          ? <Cascade className="cond-var" groups={[{ key: 'var', label: 'Variable', options: opts((v) => v.id) }]} onPick={(v) => setRow(i, assign(v as Id<'variable'>))} display={<span className="muted">variable to set…</span>} />
-          : same && !texts.has(i)
-            ? <><Operand env={env} x={(row as Extract<Expr, { k: 'cmp' }>).r} path={[0]} ty={ANY} /><span className="cond-word">stays unchanged</span><button type="button" className="hold-btn" onClick={() => setRow(i, eq((row as Extract<Expr, { k: 'cmp' }>).l, HOLE))}>set a value…</button></>
-            : asg && !asText
-              ? <>
-                  <span className="cond-word">set</span>
-                  <Operand env={env} x={asg.l} path={[0]} ty={ANY} />
-                  <span className="cond-word">to</span>
-                  <Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} />
-                  {asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
-                </>
-              : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
-        return (
-          <div key={i} className="post-row">
-            <span className="post-n">{i + 1}</span>
-            <div className="post-body">{body}</div>
-            <button type="button" className="x" title="Move up" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button type="button" className="x" title="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>↓</button>
-            <button type="button" className="x" title="Remove" onClick={() => onChange(rows.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button>
-            {errs.map((d, k) => <div key={k} className="cond-err">{d.msg}</div>)}
-          </div>
-        )
-      })}
-      <div className="rule-add">
-        <Cascade className="decl-add" groups={[{ key: 'var', label: 'Set a variable', options: opts((v) => v.id) }, { key: 'o', label: 'Other', options: [{ value: '\0text', text: 'constraint in text', node: <>a constraint in text…</> }] }]} onPick={(v) => { if (v === '\0text') { setTexts((t) => new Set(t).add(rows.length)); onChange([...rows, HOLE]) } else onChange([...rows, assign(v as Id<'variable'>)]) }} display={<><Icon name="plus" size={12} /> row</>} />
-      </div>
-      {rows.length > 0 && frame.length > 0 && <p className="muted post-frame">All other variables of {frame.map((x, i) => <span key={i}>{i > 0 && ', '}<b>{x.name}</b></span>)} stay unchanged.</p>}
-      <OperationCheck op={op} rows={rows} />
-    </div>
-  )
-}
-
-// ---- defined value of a variable
-
-/** The value a world variable has in every state, as one expression over other world variables: "x = [value]", with if…then…else and a text form. */
-export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null; onChange: (e: Expr | null) => void }) {
-  const p = useProject()
-  const ctx = useMemo<Ctx>(() => ({ p }), [p])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((w) => w.layer === 'domain' && w.id !== v.id), [p, v.id])
-  const [text, setText] = useState(false)
-  const row = eq(variable(v.id as Id<'variable'>), e ?? HOLE)
-  const diags = e ? check(ctx, row).filter((d) => d.level === 'error') : []
-  const set = (x: Expr) => onChange(x.k === 'cmp' ? x.r : null)
-  const env: Env = { p, root: row, ctx, vars, edit: (path, to) => set(path.length ? replaceAt(row, path, to) : to), wrap: () => {}, remove: () => {} }
-  const name = variableName(p, v)
-  return (
-    <div className="rule post-editor">
-      <div className="tx-tabs">
-        <button type="button" className={text ? '' : 'on'} onClick={() => setText(false)}>Value</button>
-        <button type="button" className={text ? 'on' : ''} onClick={() => setText(true)} title="Edit as text">Text</button>
-      </div>
-      <div className="post-row">
-        <div className="post-body">
-          {text
-            ? <TextEdit e={row} ctx={ctx} onChange={set} brief />
-            : <>
-                <span className="cond-word">{name} =</span>
-                <Operand env={env} x={e ?? HOLE} path={[1]} ty={slotType(ctx, row, [1])} />
-                {e && e.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => onChange(ite(HOLE, e, HOLE))}>if…then…else</button>}
-              </>}
-        </div>
-        {e && <button type="button" className="x" title="Remove" onClick={() => onChange(null)}><Icon name="x" size={12} /></button>}
-      </div>
-      {diags.map((d, k) => <div key={k} className="cond-err">{d.msg}</div>)}
-    </div>
-  )
-}
-
-interface AutoCheck<R> { auto: boolean; toggle: () => void; busy: boolean; run: () => void; interrupt: () => void; done: R | null; fresh: boolean; state: string }
-/** Runs an async solver check when `key` changes (after a pause), unless switched off; can be stopped. The last result is kept (greyed out) while it is stale. */
-function useAutoCheck<R extends { status: string }>(key: string, check: (stopped: () => boolean) => Promise<R>): AutoCheck<R> {
-  const [res, setRes] = useState<{ key: string; r: R } | null>(null)
-  const [auto, setAuto] = useState(() => { try { return localStorage.getItem('hazardfox.autocheck') !== '0' } catch { return true } })
-  const [busy, setBusy] = useState(false)
-  const stop = useRef(false)
-  const fn = useRef(check)
-  fn.current = check
-  const run = async () => {
-    stop.current = false
-    setBusy(true)
-    const r = await fn.current(() => stop.current).catch((x) => ({ status: 'unknown', reason: (x as Error).message }) as unknown as R)
-    setBusy(false)
-    if (!stop.current) setRes({ key, r })
-  }
-  const interrupt = () => { stop.current = true; interruptSolver(); setBusy(false) }
-  const toggle = () => setAuto((v) => { try { localStorage.setItem('hazardfox.autocheck', v ? '0' : '1') } catch { /* ignore */ } if (v) interrupt(); return !v })
-  useEffect(() => {
-    if (!auto) return
-    const t = setTimeout(run, 350)
-    return () => { clearTimeout(t); if (busy) interrupt() }
-  }, [key, auto]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fresh = res?.key === key
-  const done = res?.r ?? null
-  return { auto, toggle, busy, run, interrupt, done, fresh, state: busy ? 'busy' : !auto && !fresh ? 'off' : !done ? 'busy' : done.status }
-}
-
-/** The status bar pinned to the bottom of an editor dialog: icon, headline, one line, and the buttons. */
-function CheckBar<R extends { status: string }>({ c, what, sat, never, onOpen }: { c: AutoCheck<R>; what: string; sat: string; never: string; onOpen: () => void }) {
-  const { busy, auto, done, fresh, state } = c
-  const stale = !fresh && !!done
-  return (
-    <div className={'feasible ' + state + (stale ? ' stale' : '')}>
-      <span className="feasible-icon"><Icon name={state === 'sat' ? 'check' : state === 'never' ? 'x' : 'search'} size={14} /></span>
-      <div className="feasible-text">
-        <b>{busy || !done ? `Checking whether ${what}…` : state === 'off' ? 'Automatic check is off' : done.status === 'sat' ? sat : done.status === 'never' ? never : 'Not decided'}</b>
-        <span>{busy ? 'Asking the solver, given the domain laws (gives up after a few seconds).' : state === 'off' ? `Check whether ${what}, given the domain laws.` : !done ? 'Asking the solver, given the domain laws.' : done.status === 'unknown' ? (done as unknown as { reason: string }).reason : ''}</span>
-      </div>
-      {busy && <button type="button" onClick={c.interrupt}>Stop</button>}
-      {!busy && !auto && !fresh && <button type="button" onClick={c.run}>Check now</button>}
-      {!busy && fresh && done?.status === 'sat' && <button type="button" onClick={onOpen}>Show an example</button>}
-      {!busy && fresh && done?.status === 'never' && <button type="button" onClick={onOpen}>Why not?</button>}
-      <label className="feasible-auto" title="Check automatically while editing"><input type="checkbox" checked={auto} onChange={c.toggle} />Auto</label>
-    </div>
-  )
-}
-
-/** Lists the parts of a conflict: laws as links, the rest tagged with where they come from. */
-function WhyCore({ core }: { core: { text: string; law?: Id<'assumption'>; from?: string }[] }) {
-  const labels = useLabels()
-  return core.length ? (
-    <ul className="why-core">
-      {core.map((c, i) => (
-        <li key={i} className={c.law ? 'law' : 'cond'}>
-          <span className="why-tag">{c.law ? <Ref id={c.law} /> : c.from === 'pre' ? 'Precondition' : c.from === 'post' ? 'Postcondition' : 'This condition'}</span>
-          <span>{renderText(labels, c.text)}</span>
-        </li>
-      ))}
-    </ul>
-  ) : <p className="muted">It contradicts itself or the domain rules (the smallest conflicting set was too large to isolate).</p>
-}
-
-/** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
-function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
-  const [open, setOpen] = useState(false)
-  const c = useAutoCheck<Feasibility>(JSON.stringify(e), (stopped) => checkCondition(ctx.p, e, ctx, stopped))
-  const sat = c.done?.status === 'sat' ? c.done : null, never = c.done?.status === 'never' ? c.done : null
-  return (
-    <>
-      <CheckBar c={c} what="this can happen" sat="This situation can occur" never="This situation can never occur" onOpen={() => setOpen(true)} />
-      {sat && c.fresh && open && (
-        <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
-          <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions.</p>
-          <div className="feasible-dia">{sat.diagram.boxes.length ? <DomainSvg layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
-        </Modal>
-      )}
-      {never && c.fresh && open && (
-        <Modal title="Why this can never hold" wide stacked onClose={() => setOpen(false)}>
-          <EscapeFirst onEscape={() => setOpen(false)} />
-          <p>No state satisfies this condition together with the domain laws{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
-          <WhyCore core={never.core} />
-          {never.core.length > 0 && !never.core.some((x) => x.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
-          {never.core.some((x) => x.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
-        </Modal>
-      )}
-    </>
-  )
-}
-
-/** Status bar of an operation's dialogs: can it be carried out (precondition, postcondition and laws together), with the state before and after as diagrams. `rows` replaces the postcondition (the interrupted outcome). */
-export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: Expr[] }) {
-  const p = useProject()
-  const [open, setOpen] = useState(false)
-  const o = useMemo(() => (rows ? { ...op, post: rows } : op), [op, rows])
-  const c = useAutoCheck<OpFeasibility>(JSON.stringify([o.pre, o.post, o.params, o.interrupt]), (stopped) => checkOperation(p, o, stopped))
-  const sat = c.done?.status === 'sat' ? c.done : null, never = c.done?.status === 'never' ? c.done : null
-  if (!o.pre && !o.post.length) return null
-  return (
-    <>
-      <CheckBar c={c} what="this operation can be carried out" sat="This operation can be carried out" never="This operation can never be carried out" onOpen={() => setOpen(true)} />
-      {sat && c.fresh && open && (
-        <Modal title={`${op.title || 'Operation'}: before and after`} huge stacked onClose={() => setOpen(false)}>
-          <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
-          <div className="op-states">
-            <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DomainSvg layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
-            <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DomainSvg layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
-          </div>
-          <ul className="op-changes">{sat.changes.length ? sat.changes.map((x, i) => <li key={i}>{x}</li>) : <li className="muted">No visible change.</li>}</ul>
-        </Modal>
-      )}
-      {never && c.fresh && open && (
-        <Modal title="Why this operation can never be carried out" wide stacked onClose={() => setOpen(false)}>
-          <EscapeFirst onEscape={() => setOpen(false)} />
-          <p>No state allows it{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
-          <WhyCore core={never.core} />
-          <p className="muted">A precondition says when the operation is possible, a postcondition what it does; both must fit the laws of the domain, before and after.</p>
-        </Modal>
-      )}
-    </>
-  )
-}
-
-/** Closes only the topmost dialog on Escape (the dialog below listens on the window too). */
-function EscapeFirst({ onEscape }: { onEscape: () => void }) {
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onEscape() } }
-    window.addEventListener('keydown', h, true)
-    return () => window.removeEventListener('keydown', h, true)
-  }, [onEscape])
-  return null
 }

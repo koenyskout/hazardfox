@@ -1,0 +1,149 @@
+import { DomainSvg } from '../diagram/DomainSvg'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Modal } from '../common/Modal'
+import { Icon } from '../common/Icon'
+import { Ref } from '../common/Ref'
+import { useLabels, useProject } from '../common/hooks'
+import { renderText } from '../../model/core/labels'
+import { type Id, type ItemOf } from '../../model/core/types'
+import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
+import { interruptSolver } from '../../model/solver/smtSolve'
+import { type Ctx } from '../../model/lang/typing'
+import { type Expr } from '../../model/core/types'
+
+
+
+interface AutoCheck<R> { auto: boolean; toggle: () => void; busy: boolean; run: () => void; interrupt: () => void; done: R | null; fresh: boolean; state: string }
+/** Runs an async solver check when `key` changes (after a pause), unless switched off; can be stopped. The last result is kept (greyed out) while it is stale. */
+function useAutoCheck<R extends { status: string }>(key: string, check: (stopped: () => boolean) => Promise<R>): AutoCheck<R> {
+  const [res, setRes] = useState<{ key: string; r: R } | null>(null)
+  const [auto, setAuto] = useState(() => { try { return localStorage.getItem('hazardfox.autocheck') !== '0' } catch { return true } })
+  const [busy, setBusy] = useState(false)
+  const stop = useRef(false)
+  const fn = useRef(check)
+  fn.current = check
+  const run = async () => {
+    stop.current = false
+    setBusy(true)
+    const r = await fn.current(() => stop.current).catch((x) => ({ status: 'unknown', reason: (x as Error).message }) as unknown as R)
+    setBusy(false)
+    if (!stop.current) setRes({ key, r })
+  }
+  const interrupt = () => { stop.current = true; interruptSolver(); setBusy(false) }
+  const toggle = () => setAuto((v) => { try { localStorage.setItem('hazardfox.autocheck', v ? '0' : '1') } catch { /* ignore */ } if (v) interrupt(); return !v })
+  useEffect(() => {
+    if (!auto) return
+    const t = setTimeout(run, 350)
+    return () => { clearTimeout(t); if (busy) interrupt() }
+  }, [key, auto]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = res?.key === key
+  const done = res?.r ?? null
+  return { auto, toggle, busy, run, interrupt, done, fresh, state: busy ? 'busy' : !auto && !fresh ? 'off' : !done ? 'busy' : done.status }
+}
+
+/** The status bar pinned to the bottom of an editor dialog: icon, headline, one line, and the buttons. */
+function CheckBar<R extends { status: string }>({ c, what, sat, never, onOpen }: { c: AutoCheck<R>; what: string; sat: string; never: string; onOpen: () => void }) {
+  const { busy, auto, done, fresh, state } = c
+  const stale = !fresh && !!done
+  return (
+    <div className={'feasible ' + state + (stale ? ' stale' : '')}>
+      <span className="feasible-icon"><Icon name={state === 'sat' ? 'check' : state === 'never' ? 'x' : 'search'} size={14} /></span>
+      <div className="feasible-text">
+        <b>{busy || !done ? `Checking whether ${what}…` : state === 'off' ? 'Automatic check is off' : done.status === 'sat' ? sat : done.status === 'never' ? never : 'Not decided'}</b>
+        <span>{busy ? 'Asking the solver, given the domain laws (gives up after a few seconds).' : state === 'off' ? `Check whether ${what}, given the domain laws.` : !done ? 'Asking the solver, given the domain laws.' : done.status === 'unknown' ? (done as unknown as { reason: string }).reason : ''}</span>
+      </div>
+      {busy && <button type="button" onClick={c.interrupt}>Stop</button>}
+      {!busy && !auto && !fresh && <button type="button" onClick={c.run}>Check now</button>}
+      {!busy && fresh && done?.status === 'sat' && <button type="button" onClick={onOpen}>Show an example</button>}
+      {!busy && fresh && done?.status === 'never' && <button type="button" onClick={onOpen}>Why not?</button>}
+      <label className="feasible-auto" title="Check automatically while editing"><input type="checkbox" checked={auto} onChange={c.toggle} />Auto</label>
+    </div>
+  )
+}
+
+/** Lists the parts of a conflict: laws as links, the rest tagged with where they come from. */
+function WhyCore({ core }: { core: { text: string; law?: Id<'assumption'>; from?: string }[] }) {
+  const labels = useLabels()
+  return core.length ? (
+    <ul className="why-core">
+      {core.map((c, i) => (
+        <li key={i} className={c.law ? 'law' : 'cond'}>
+          <span className="why-tag">{c.law ? <Ref id={c.law} /> : c.from === 'pre' ? 'Precondition' : c.from === 'post' ? 'Postcondition' : 'This condition'}</span>
+          <span>{renderText(labels, c.text)}</span>
+        </li>
+      ))}
+    </ul>
+  ) : <p className="muted">It contradicts itself or the domain rules (the smallest conflicting set was too large to isolate).</p>
+}
+
+/** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
+export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
+  const [open, setOpen] = useState(false)
+  const c = useAutoCheck<Feasibility>(JSON.stringify(e), (stopped) => checkCondition(ctx.p, e, ctx, stopped))
+  const sat = c.done?.status === 'sat' ? c.done : null, never = c.done?.status === 'never' ? c.done : null
+  return (
+    <>
+      <CheckBar c={c} what="this can happen" sat="This situation can occur" never="This situation can never occur" onOpen={() => setOpen(true)} />
+      {sat && c.fresh && open && (
+        <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions.</p>
+          <div className="feasible-dia">{sat.diagram.boxes.length ? <DomainSvg layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
+        </Modal>
+      )}
+      {never && c.fresh && open && (
+        <Modal title="Why this can never hold" wide stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p>No state satisfies this condition together with the domain laws{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
+          <WhyCore core={never.core} />
+          {never.core.length > 0 && !never.core.some((x) => x.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
+          {never.core.some((x) => x.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** Status bar of an operation's dialogs: can it be carried out (precondition, postcondition and laws together), with the state before and after as diagrams. `rows` replaces the postcondition (the interrupted outcome). */
+export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: Expr[] }) {
+  const p = useProject()
+  const [open, setOpen] = useState(false)
+  const o = useMemo(() => (rows ? { ...op, post: rows } : op), [op, rows])
+  const c = useAutoCheck<OpFeasibility>(JSON.stringify([o.pre, o.post, o.params, o.interrupt]), (stopped) => checkOperation(p, o, stopped))
+  const sat = c.done?.status === 'sat' ? c.done : null, never = c.done?.status === 'never' ? c.done : null
+  if (!o.pre && !o.post.length) return null
+  return (
+    <>
+      <CheckBar c={c} what="this operation can be carried out" sat="This operation can be carried out" never="This operation can never be carried out" onOpen={() => setOpen(true)} />
+      {sat && c.fresh && open && (
+        <Modal title={`${op.title || 'Operation'}: before and after`} huge stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
+          <div className="op-states">
+            <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DomainSvg layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
+            <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DomainSvg layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
+          </div>
+          <ul className="op-changes">{sat.changes.length ? sat.changes.map((x, i) => <li key={i}>{x}</li>) : <li className="muted">No visible change.</li>}</ul>
+        </Modal>
+      )}
+      {never && c.fresh && open && (
+        <Modal title="Why this operation can never be carried out" wide stacked onClose={() => setOpen(false)}>
+          <EscapeFirst onEscape={() => setOpen(false)} />
+          <p>No state allows it{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
+          <WhyCore core={never.core} />
+          <p className="muted">A precondition says when the operation is possible, a postcondition what it does; both must fit the laws of the domain, before and after.</p>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+/** Closes only the topmost dialog on Escape (the dialog below listens on the window too). */
+function EscapeFirst({ onEscape }: { onEscape: () => void }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onEscape() } }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [onEscape])
+  return null
+}
