@@ -6,6 +6,7 @@ import { itemsOfKind } from '../model/tree'
 import type { Kind, Project } from '../model/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
+import { KW_OPEN, KW_CLOSE } from '../model/lang'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
@@ -138,7 +139,10 @@ function linked(text: string, brk: number): Child[] {
 }
 
 /** Columns holding formal conditions: monospace, indentation kept. */
-const FORMAL = new Set(['Formal condition', 'Formal context', 'Precondition', 'Postcondition', 'Computed from'])
+const FORMAL = new Set(['Formal condition', 'Formal context', 'Precondition', 'Postcondition', 'Computed from', 'Holds when'])
+
+/** A formal line as runs: monospace, keywords (marked by `KW_OPEN`/`KW_CLOSE`) bold. */
+const formalRuns = (line: string, br: number): Child[] => line.split(new RegExp(`(${KW_OPEN}[^${KW_CLOSE}]*${KW_CLOSE})`)).filter((t) => t).map((t, i) => t[0] === KW_OPEN ? ch(t.slice(1, -1), 'FormalKw', i ? {} : { break: br }) : ch(t, 'Formal', i ? {} : { break: br }))
 
 /** Value of one field as runs: flags and ratings coloured, tags as chips, references linked, lines joined by breaks. */
 function valueRuns(col: string, text: string): Child[] {
@@ -147,10 +151,7 @@ function valueRuns(col: string, text: string): Child[] {
     if (col === 'Tags') return line.split(', ').flatMap((t, i) => [...(i ? [ch('  ')] : []), ch(` ${t} `, 'Tag', i ? {} : { break: br })])
     if (col === 'Security' || col === 'Adversarial') return [ch(line === 'yes' ? '● yes' : line, 'Flag', { break: br })]
     if (col === 'Risk') return [ch(line, Number(line) >= 15 ? 'RiskHigh' : Number(line) >= 8 ? 'RiskMedium' : 'RiskLow', { break: br })]
-    if (FORMAL.has(col)) {
-      const m = /^(\s*)((?:and|or|not|some|all|no|if|then|else)\b)?(.*)$/.exec(line)!
-      return [ch(m[1], 'Formal', { break: br }), ...(m[2] ? [ch(m[2], 'FormalKw')] : []), ch(m[3], 'Formal')]
-    }
+    if (FORMAL.has(col)) return formalRuns(line, br)
     return [...(br ? [ch('', undefined, { break: br })] : []), ...withIcons(line, (t) => linked(t, 0))]
   })
 }

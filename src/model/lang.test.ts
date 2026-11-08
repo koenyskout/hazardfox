@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from './create'
 import { createItem, defineSymbolicType, updateItem } from './ops'
-import { primed, elideAt, inferAt, iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, implies, unfold, nameRef } from './lang'
+import { primed, elideAt, inferAt, iff, and, between, check, checkError, cmp, eq, every, fills, ge, heldFor, holds, inWords, is, isNot, lt, num, oneOf, opsFor, or, not, parseExpr, printExpr, prev, some, succ, tyOfSpec, typeOf, val, variable, add, mul, div, count, since, type Ctx, type Env, type Expr, slotType, mapRefs, refsOf, formatExpr, plainKw, implies, unfold, nameRef } from './lang'
 import type { Id, Project } from './types'
 
 const setup = () => {
@@ -292,6 +292,6 @@ describe('named conditions (definitions)', () => {
 describe('formatExpr words (report)', () => {
   const t = (s: string): Expr => ({ k: 'text', text: s })
   it('first clause indented, no symbols, or as first clause of and', () => {
-    expect(formatExpr(and(or(t('a'), t('b')), t('c')), undefined, undefined, true)).toBe('       text("a")\n    or text("b")\nand text("c")')
+    expect(plainKw(formatExpr(and(or(t('a'), t('b')), t('c')), undefined, undefined, true))).toBe('       text("a")\n    or text("b")\nand text("c")')
   })
 })

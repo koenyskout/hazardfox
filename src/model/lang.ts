@@ -929,12 +929,16 @@ export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name:
   return { binders, body }
 }
 /** `a, b in X, c in Y`: consecutive binders of one entity share their `in`. */
+/** Report text marks keywords with these characters (`words` mode of `formatExpr`); renderers make them bold, `plainKw` strips them. */
+export const KW_OPEN = '\uE000', KW_CLOSE = '\uE001'
+export const plainKw = (t: string) => t.replace(/[\uE000\uE001]/g, '')
+let K = (w: string) => w
 export function binderText(binders: { name: string; entity: Id<'entity'> }[], name: (id: Id) => string): string {
   const out: string[] = []
   for (let k = 0; k < binders.length; k++) {
     const names = [binders[k].name]
     while (binders[k + 1]?.entity === binders[k].entity) names.push(binders[++k].name)
-    out.push(`${names.join(', ')} in ${name(binders[k].entity)}`)
+    out.push(`${names.join(', ')} ${K('in')} ${name(binders[k].entity)}`)
   }
   return out.join(', ')
 }
@@ -944,24 +948,29 @@ export function binderText(binders: { name: string; entity: Id<'entity'> }[], na
 export type Reader = (id: Id, at: string[], next: boolean) => string | null
 /** `words`: report style, and / or written out and the first clause indented as if its word stood there (no symbols; not parseable). */
 export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: Reader, words = false): string {
+  const saved = K
+  if (words) K = (w) => KW_OPEN + w + KW_CLOSE
+  try { return formatBlock(e, name, read, words) } finally { K = saved }
+}
+function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined, words: boolean): string {
   const fmt = (x: Expr): string[] => {
     if ((x.k === 'and' || x.k === 'or') && x.of.length === 1) return fmt(x.of[0])
     if ((x.k === 'and' || x.k === 'or') && x.of.length >= 2) {
-      const b = words ? x.k : x.k === 'and' ? '∧' : '∨'
+      const b = words ? x.k : x.k === 'and' ? '∧' : '∨', kb = words ? K(b) : b
       const flat = (xs: Expr[]): Expr[] => xs.flatMap((m) => (m.k === x.k ? flat(m.of) : [m]))
-      if (words) return flat(x.of).flatMap((m, i) => { const w = i ? b + ' ' : ' '.repeat(b.length + 1), l = fmt(m); return [w + l[0], ...l.slice(1).map((r) => ' '.repeat(b.length + 1) + r)] })
+      if (words) return flat(x.of).flatMap((m, i) => { const w = i ? kb + ' ' : ' '.repeat(b.length + 1), l = fmt(m); return [w + l[0], ...l.slice(1).map((r) => ' '.repeat(b.length + 1) + r)] })
       return flat(x.of).flatMap((m) => { const l = fmt(m); return [b + ' ' + l[0], ...l.slice(1).map((r) => '  ' + r)] })
     }
     if (x.k === 'quant') {
       const c = quantChain(x)
-      const head = `${x.q === 'none' ? 'no' : x.q} ${binderText(c.binders, name)}:`, body = fmt(c.body)
+      const head = `${K(x.q === 'none' ? 'no' : x.q)} ${binderText(c.binders, name)}:`, body = fmt(c.body)
       return body.length === 1 ? [head + ' ' + body[0]] : [head, ...body.map((r) => '  ' + r)]
     }
     if (x.k === 'not' && (x.e.k === 'quant' || ((x.e.k === 'and' || x.e.k === 'or') && x.e.of.length >= 2))) {
       const l = fmt(x.e)
-      return x.e.k === 'quant' ? ['not ' + l[0], ...l.slice(1)] : ['not', ...l.map((r) => '  ' + r)]
+      return x.e.k === 'quant' ? [K('not') + ' ' + l[0], ...l.slice(1)] : [K('not'), ...l.map((r) => '  ' + r)]
     }
-    return [printExpr(x, name, 0, true, true, read)]
+    return [printExpr(x, name, 0, true, !words, read)]
   }
   return fmt(e).join('\n')
 }
@@ -991,23 +1000,23 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       }
       return `${e.fn}(${e.args.map((x) => sub(x, 0)).join(', ')})`
     case 'cmp':
-      if (isUnchanged(e)) return `UNCHANGED ${sub(e.r, 5)}`
+      if (isUnchanged(e)) return `${K('UNCHANGED')} ${sub(e.r, 5)}`
       if (read && e.l.k === 'var' && e.r.k === 'const' && (e.op === '=' || e.op === '≠') && (e.r.v === 'true' || e.r.v === 'false')) {
         const t = read(e.l.id, e.l.at ?? [], !!e.l.next)
-        if (t) return (e.r.v === 'true') === (e.op === '=') ? t : `not ${t}`
+        if (t) return (e.r.v === 'true') === (e.op === '=') ? t : `${K('not')} ${t}`
       }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
-    case 'ite': s = `if ${sub(e.c, 1)} then ${sub(e.a, 1)} else ${sub(e.b, 1)}`; break
-    case 'imp': s = `if ${sub(e.a, 1)} then ${sub(e.b, 1)}`; break
-    case 'iff': s = `${sub(e.a, 1)} iff ${sub(e.b, 1)}`; break
-    case 'between': s = `${sub(e.e, 5)} between ${sub(e.lo, 5)} and ${sub(e.hi, 5)}`; break
-    case 'in': s = `${sub(e.e, 5)} in {${e.set.map((x) => sub(x, 5)).join(', ')}}`; break
-    case 'not': s = `not ${sub(e.e, 4)}`; break
-    case 'and': s = e.of.length ? e.of.map((x, i) => sub(x, 3, i === e.of.length - 1)).join(uni ? ' ∧ ' : ' and ') : 'true'; break
-    case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ' or ') : 'false'; break
+    case 'ite': s = `${K('if')} ${sub(e.c, 1)} ${K('then')} ${sub(e.a, 1)} ${K('else')} ${sub(e.b, 1)}`; break
+    case 'imp': s = `${K('if')} ${sub(e.a, 1)} ${K('then')} ${sub(e.b, 1)}`; break
+    case 'iff': s = `${sub(e.a, 1)} ${K('iff')} ${sub(e.b, 1)}`; break
+    case 'between': s = `${sub(e.e, 5)} ${K('between')} ${sub(e.lo, 5)} ${K('and')} ${sub(e.hi, 5)}`; break
+    case 'in': s = `${sub(e.e, 5)} ${K('in')} {${e.set.map((x) => sub(x, 5)).join(', ')}}`; break
+    case 'not': s = `${K('not')} ${sub(e.e, 4)}`; break
+    case 'and': s = e.of.length ? e.of.map((x, i) => sub(x, 3, i === e.of.length - 1)).join(uni ? ' ∧ ' : ` ${K('and')} `) : 'true'; break
+    case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ` ${K('or')} `) : 'false'; break
     case 'call': s = `${name(e.def)}(${e.args.join(', ')})`; break
-    case 'count': s = `count(${e.name} in ${name(e.entity)}: ${sub(e.body, 0)})`; break
-    case 'quant': { const c = quantChain(e); s = `${e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no'} ${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
+    case 'count': s = `count(${e.name} ${K('in')} ${name(e.entity)}: ${sub(e.body, 0)})`; break
+    case 'quant': { const c = quantChain(e); s = `${K(e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no')} ${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
   }
   const pr = precOf(e)
   return pr < parent || ((e.k === 'ite' || e.k === 'imp') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
