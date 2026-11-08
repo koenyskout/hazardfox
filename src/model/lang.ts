@@ -942,12 +942,14 @@ export function binderText(binders: { name: string; entity: Id<'entity'> }[], na
 /** Text as a TLA+ style block: and / or as aligned /\\ and \\/ lists, a quantifier's body indented under it. Parses back with `parseExpr`. */
 /** Reads a relationship predicate over instance names as a sentence (`s fulfils o`); null for anything else. */
 export type Reader = (id: Id, at: string[], next: boolean) => string | null
-export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: Reader): string {
+/** `words`: report style, and / or written out and the first clause indented as if its word stood there (no symbols; not parseable). */
+export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: Reader, words = false): string {
   const fmt = (x: Expr): string[] => {
     if ((x.k === 'and' || x.k === 'or') && x.of.length === 1) return fmt(x.of[0])
     if ((x.k === 'and' || x.k === 'or') && x.of.length >= 2) {
-      const b = x.k === 'and' ? '∧' : '∨'
+      const b = words ? x.k : x.k === 'and' ? '∧' : '∨'
       const flat = (xs: Expr[]): Expr[] => xs.flatMap((m) => (m.k === x.k ? flat(m.of) : [m]))
+      if (words) return flat(x.of).flatMap((m, i) => { const w = i ? b + ' ' : ' '.repeat(b.length + 1), l = fmt(m); return [w + l[0], ...l.slice(1).map((r) => ' '.repeat(b.length + 1) + r)] })
       return flat(x.of).flatMap((m) => { const l = fmt(m); return [b + ' ' + l[0], ...l.slice(1).map((r) => '  ' + r)] })
     }
     if (x.k === 'quant') {

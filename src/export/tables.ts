@@ -56,7 +56,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
   const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
   /** A formal condition as the rule editor shows it: TLA+-style block, items by title. */
   const read: Reader = (id, at, next) => { const v = p.items[id]; const r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null; return r?.kind === 'relationship' && v && isPredicate(p, v as Variable) ? readRel(r, r.ends.map((_, i) => at[i] || '?')) + (next ? "'" : '') : null }
-  const F = (e: Expr | null | undefined, scope?: Record<string, Id<'entity'>>) => (e ? formatExpr(elideAt(p, e, scope), (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read) : '')
+  const F = (e: Expr | null | undefined, scope?: Record<string, Id<'entity'>>) => (e ? formatExpr(elideAt(p, e, scope), (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read, true) : '')
   const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
   const common = (it: Item) => [L[it.id], it.title, T(it.description)]
   const tail = (it: Item) => [it.status, it.tags.join(', '), T(it.notes)]

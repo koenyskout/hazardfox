@@ -288,3 +288,10 @@ describe('named conditions (definitions)', () => {
     expect(refsOf(e)).toContain(s.d)
   })
 })
+
+describe('formatExpr words (report)', () => {
+  const t = (s: string): Expr => ({ k: 'text', text: s })
+  it('first clause indented, no symbols, or as first clause of and', () => {
+    expect(formatExpr(and(or(t('a'), t('b')), t('c')), undefined, undefined, true)).toBe('       text("a")\n    or text("b")\nand text("c")')
+  })
+})

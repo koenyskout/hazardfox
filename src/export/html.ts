@@ -63,10 +63,12 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     return ico(defs(out + esc(line.slice(last))))
   }).join('<br>')
 
+  const FORMAL = new Set(['Formal condition', 'Formal context', 'Precondition', 'Postcondition', 'Computed from'])
   const value = (col: string, v: string) => {
     if (col === 'Tags') return v.split(', ').map((t) => `<span class="tag">${esc(t)}</span>`).join(' ')
     if (col === 'Security' || col === 'Adversarial') return `<span class="flag">● ${esc(v)}</span>`
     if (col === 'Risk') return `<span class="risk r${Number(v) >= 15 ? 'h' : Number(v) >= 8 ? 'm' : 'l'}">${esc(v)}</span>`
+    if (FORMAL.has(col)) return v.split('\n').map((line) => { const m = /^(\s*)((?:and|or|not|some|all|no|if|then|else)\b)?(.*)$/.exec(line)!; return `<span class="fm">${m[1].replace(/ /g, '&nbsp;')}${m[2] ? `<b>${m[2]}</b>` : ''}${linked(m[3])}</span>` }).join('<br>')
     return linked(v)
   }
 
@@ -172,7 +174,7 @@ main{flex:1;min-width:0;max-width:1000px;padding:0 36px 80px;margin:0 auto}
 .card{background:var(--card);border-left:5px solid #C9D1DB;border-radius:0 8px 8px 0;padding:10px 16px 8px;margin:0 0 12px;scroll-margin-top:12px;break-inside:avoid}
 .card.s-draft{border-color:var(--draft)}.card.s-review{border-color:var(--review)}.card.s-approved{border-color:var(--approved)}
 .card:target{animation:flash 2.4s ease-out}@keyframes flash{0%,30%{background:var(--soft);box-shadow:0 0 0 3px var(--orange)}100%{box-shadow:0 0 0 0 transparent}}
-.card header{display:flex;gap:10px;align-items:baseline}.card h3{margin:0;font-size:16px;color:var(--navy);flex:1}.id{color:var(--orange);font-weight:700;white-space:nowrap}
+.fm{font-family:ui-monospace,Menlo,monospace;font-size:12px}.card header{display:flex;gap:10px;align-items:baseline}.card h3{margin:0;font-size:16px;color:var(--navy);flex:1}.id{color:var(--orange);font-weight:700;white-space:nowrap}
 .status{font-size:12px;font-weight:700}.s-draft .status{color:var(--draft)}.s-review .status{color:var(--review)}.s-approved .status{color:var(--approved)}.status::before{content:"● "}
 dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:2px 0}dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}dd{margin:0}
 .vi{display:inline-flex;vertical-align:-2px;margin-right:4px}.card header .vi{align-self:center;margin:0}.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}

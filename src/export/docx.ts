@@ -86,6 +86,7 @@ const STYLES = {
     chr('RiskMedium', 'Risk Medium', { bold: true, color: 'B7791F' }),
     chr('RiskLow', 'Risk Low', { bold: true, color: '2A9D5C' }),
     chr('Formal', 'Formal', { font: 'Courier New', size: 16 }),
+    chr('FormalKw', 'Formal Keyword', { font: 'Courier New', size: 16, bold: true }),
     chr('Warning', 'Warning', { color: 'B7791F' }),
     chr('StepTime', 'Step Time', { bold: true, color: ORANGE }),
     ...Object.entries(STATUS).map(([k, color]) => chr('Status' + cap(k), 'Status ' + cap(k), { size: 16, bold: true, color })),
@@ -146,7 +147,10 @@ function valueRuns(col: string, text: string): Child[] {
     if (col === 'Tags') return line.split(', ').flatMap((t, i) => [...(i ? [ch('  ')] : []), ch(` ${t} `, 'Tag', i ? {} : { break: br })])
     if (col === 'Security' || col === 'Adversarial') return [ch(line === 'yes' ? '● yes' : line, 'Flag', { break: br })]
     if (col === 'Risk') return [ch(line, Number(line) >= 15 ? 'RiskHigh' : Number(line) >= 8 ? 'RiskMedium' : 'RiskLow', { break: br })]
-    if (FORMAL.has(col)) return [ch(line, 'Formal', { break: br })]
+    if (FORMAL.has(col)) {
+      const m = /^(\s*)((?:and|or|not|some|all|no|if|then|else)\b)?(.*)$/.exec(line)!
+      return [ch(m[1], 'Formal', { break: br }), ...(m[2] ? [ch(m[2], 'FormalKw')] : []), ch(m[3], 'Formal')]
+    }
     return [...(br ? [ch('', undefined, { break: br })] : []), ...withIcons(line, (t) => linked(t, 0))]
   })
 }
