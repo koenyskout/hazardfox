@@ -372,7 +372,7 @@ export function alarmExampleProject(): Project {
       const notes = TRACE_NOTES.find(([k]) => s.title.startsWith(k))?.[1]
       if (notes) draft.steps.forEach((st, i) => {
         const ctx = s.scenarioType === 'uca' && i === 1 ? say(q, (items[s.uca] as { when: Expr | null }).when) : ''
-        st.note = [notes[i], ctx && `The grid now shows: ${ctx}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
+        st.note = [notes[i], ctx && `${ctx[0].toUpperCase()}${ctx.slice(1)}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
       })
       const fix = TRACE_VALUES.find(([k]) => s.title.startsWith(k))?.[1]
       if (fix && draft.lanes.length === fix.length) draft.steps.forEach((st, i) => { st.values = Object.fromEntries(draft.lanes.map((l, j) => [l, fix[j][i]])) })
