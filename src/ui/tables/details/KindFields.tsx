@@ -23,7 +23,7 @@ import { Fragment } from 'react'
 import { ChoicePicker } from '../../common/Picker'
 import { Field, RefList, RichText, SingleRef, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { CardSelect, EditPopup, LAYER_HINTS, ROLE_LABELS, Rating, Set } from './shared'
+import { CardSelect, EditPopup, LAYER_HINTS, ROLE_LABELS, Rating, SetPatch } from './shared'
 import { ContextSummary, HazardCondition, UcaRefinement } from './Conditions'
 import { ArgsSummary, DefBodySummary, DefParamsSummary, OpParamsSummary, ParamsSummary, PostSummary, PreSummary, PromoteDefinition } from './Params'
 import { EnumTypePicker, OwnedVars, RangeFields, RulesSummary, VariableLinks } from './Variables'
@@ -31,7 +31,7 @@ import { EnumTypePicker, OwnedVars, RangeFields, RulesSummary, VariableLinks } f
 /** Leaf hazards, plus any non-leaf ones still linked (so they can be removed). */
 const leafHazards = (p: Project, linked: Id[]) => itemsOfKind(p, 'hazard').filter((h) => isLeaf(p, h.id) || linked.includes(h.id))
 
-export function KindFields({ it, set }: { it: Item; set: Set }) {
+export function KindFields({ it, set }: { it: Item; set: SetPatch }) {
   switch (it.kind) {
     case 'hazard': return <HazardFields it={it} set={set} />
     case 'constraint': return <ConstraintFields it={it} set={set} />
@@ -53,7 +53,7 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
   }
 }
 
-function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: Set }) {
+function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
   const p = useProject()
   const inh = inheritedLosses(p, it.id)
   const eff = effectiveLosses(p, it.id)
@@ -86,7 +86,7 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: Set }) {
   )
 }
 
-function ConstraintFields({ it, set }: { it: ItemOf<'constraint'>; set: Set }) {
+function ConstraintFields({ it, set }: { it: ItemOf<'constraint'>; set: SetPatch }) {
   const p = useProject()
   return (
     <Field label="Prevents hazards (leaf hazards)">
@@ -95,7 +95,7 @@ function ConstraintFields({ it, set }: { it: ItemOf<'constraint'>; set: Set }) {
   )
 }
 
-function RequirementFields({ it, set }: { it: ItemOf<'requirement'>; set: Set }) {
+function RequirementFields({ it, set }: { it: ItemOf<'requirement'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -109,7 +109,7 @@ function RequirementFields({ it, set }: { it: ItemOf<'requirement'>; set: Set })
   )
 }
 
-function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: Set }) {
+function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -133,7 +133,7 @@ function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: Set }) {
   )
 }
 
-function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: Set }) {
+function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -163,7 +163,7 @@ function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: Set }) {
   )
 }
 
-function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
+function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -192,7 +192,7 @@ function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
   )
 }
 
-function DefinitionFields({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
+function DefinitionFields({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -209,7 +209,7 @@ function DefinitionFields({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
   )
 }
 
-function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: Set }) {
+function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) {
   const p = useProject()
   const ownerKind = VARIABLE_OWNER[it.layer][0]
   const owners = ownerKind === 'node' ? itemsOfKind(p, 'node').filter((n) => n.role === 'controller') : ownerKind === 'entity' ? [...itemsOfKind(p, 'entity'), ...itemsOfKind(p, 'relationship')] : ownerKind === 'feedback' ? [...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information')] : itemsOfKind(p, ownerKind)
@@ -265,7 +265,7 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: Set }) {
   )
 }
 
-function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: Set }) {
+function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: SetPatch }) {
   const p = useProject()
   const setEnd = (i: number, patch: Partial<RelEnd>) => set({ ends: it.ends.map((e, j) => (j === i ? { ...e, ...patch } : e)) })
   return (
@@ -297,7 +297,7 @@ function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: Set 
   )
 }
 
-function NodeFields({ it, set }: { it: ItemOf<'node'>; set: Set }) {
+function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
@@ -321,7 +321,7 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: Set }) {
   )
 }
 
-function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>; set: Set }) {
+function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
   const nodes = itemsOfKind(p, 'node')
@@ -387,7 +387,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
   )
 }
 
-function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
+function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
   return (
@@ -412,7 +412,7 @@ function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
   )
 }
 
-function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: Set }) {
+function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>

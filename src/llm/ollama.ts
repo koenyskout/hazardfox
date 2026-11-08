@@ -1,7 +1,7 @@
 export interface LlmSettings { endpoint: string; model: string; writer: string }
 
 const KEY = 'hazardfox.decision'
-export const defaultLlm = (): LlmSettings => ({ endpoint: 'http://localhost:11434', model: 'd1', writer: 'lfm3:latest' })
+const defaultLlm = (): LlmSettings => ({ endpoint: 'http://localhost:11434', model: 'd1', writer: 'lfm3:latest' })
 
 export function loadLlm(): LlmSettings {
   try {

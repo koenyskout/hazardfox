@@ -14,9 +14,9 @@ import { Modal } from '../../common/Modal'
 import { useState } from 'react'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { Set } from './shared'
+import { SetPatch } from './shared'
 
-export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
+export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
   const [open, setOpen] = useState(false)
@@ -43,7 +43,7 @@ export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
   )
 }
 
-export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: Set }) {
+export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
   const p = useProject()
   const [open, setOpen] = useState(false)
   const lines = say(p, it.when) ? [say(p, it.when)] : []
@@ -61,7 +61,7 @@ export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: Set })
   )
 }
 
-function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard'>; set: Set; vars?: ItemOf<'variable'>[] }) {
+function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard'>; set: SetPatch; vars?: ItemOf<'variable'>[] }) {
   const p = useProject()
   const ca = it.kind === 'uca' ? p.items[it.ca] : undefined
   // The context is actual state: world variables and the controller's own internal state, not beliefs or signals.
@@ -83,7 +83,7 @@ function atomPaths(e: Expr | null, path: number[] = []): number[][] {
 const atomPath = (e: Expr | null, i: number) => atomPaths(e)[i] ?? []
 
 /** UCAs refined from this one (and the one it refines), with a button per context condition whose variable has rules. */
-export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: Set }) {
+export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
   const kids = itemsOfKind(p, 'uca').filter((u) => u.refines === it.id)
   const refinable = requiredAtoms(it.when, {}, p).flatMap((a, i) => (a.lit?.kind === 'value' ? [[a.lit, i] as const] : [])).filter(([l]) => { const v = p.items[l.id]; return v?.kind === 'variable' && rulesOf(v).length > 0 })

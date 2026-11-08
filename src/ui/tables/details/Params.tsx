@@ -20,7 +20,7 @@ import { commit, select, toggled, useLabels, useProject } from '../../common/hoo
 import { Icon } from '../../../render/Icon'
 import { useMemo, useState } from 'react'
 import { SingleRef } from '../../common/Fields'
-import { BLANK_PARAM, EditPopup, ParamRow, Set } from './shared'
+import { BLANK_PARAM, EditPopup, ParamRow, SetPatch } from './shared'
 
 export function ParamsSummary({ params, onChange }: { params: Param[]; onChange: (p: Param[]) => void }) {
   const p = useProject()
@@ -79,7 +79,7 @@ function ArgsEditor({ ca, args, onChange }: { ca: ItemOf<'ca'>; args: ArgConditi
 }
 
 /** Parameters of an operation (name and entity / relationship), edited in a dialog. */
-export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; set: Set }) {
+export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; set: SetPatch }) {
   const types = [...itemsOfKind(p, 'entity'), ...itemsOfKind(p, 'relationship')]
   const upd = (i: number, patch: Partial<OpParam>) => set({ params: it.params.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
   return (
@@ -121,7 +121,7 @@ export function PromoteDefinition({ it }: { it: ItemOf<'definition'> }) {
   )
 }
 
-export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
+export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
   const types = itemsOfKind(p, 'entity')
   const upd = (i: number, patch: Partial<DefParam>) => set({ params: it.params.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
@@ -142,7 +142,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
   )
 }
 
-export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
+export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
   const ctx = useMemo<Ctx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
   const vars = useMemo(() => worldVariables(p), [p])
@@ -154,7 +154,7 @@ export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: Set
 }
 
 /** Precondition of an operation, edited in a dialog: any true / false condition over the old state and the parameters. */
-export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
+export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => preCtx(p, it), [p, it])
@@ -168,7 +168,7 @@ export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
 }
 
 /** Postcondition of an operation, edited in a dialog (`PostEditor`). */
-export function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation'>; set: Set; field?: 'post' | 'interrupt' }) {
+export function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation'>; set: SetPatch; field?: 'post' | 'interrupt' }) {
   const p = useProject()
   const labels = useLabels()
   const what = field === 'post' ? 'Postcondition' : 'Interrupted outcome'

@@ -9,7 +9,7 @@ import type { View } from '../../../model/core/store'
 /** Kinds that may be selected in a view although they belong to another one. */
 export const SHOWN_ALSO: Partial<Record<View, Kind[]>> = { ucas: ['ca'], scenarios: ['uca', 'ca'], structure: ['variable'], domain: ['node'] }
 
-export type Set = (patch: Patch, key?: string) => void
+export type SetPatch = (patch: Patch, key?: string) => void
 
 /** Multiplicity of one relationship end: predefined values, plus whatever an older file holds. */
 export const CardSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (

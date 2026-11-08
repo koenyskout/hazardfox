@@ -22,9 +22,9 @@ import { useState, type ReactNode } from 'react'
 import { Picker } from '../../common/Picker'
 import { Field, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { Set } from './shared'
+import { SetPatch } from './shared'
 
-export function RulesSummary({ it, set }: { it: Variable; set: Set }) {
+export function RulesSummary({ it, set }: { it: Variable; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
   const [open, setOpen] = useState(false)
@@ -60,7 +60,7 @@ export function RulesSummary({ it, set }: { it: Variable; set: Set }) {
 }
 
 /** Refinement: the variable's value as a function of lower-level world variables; rules are tried in order. */
-function RulesEditor({ it, set }: { it: Variable; set: Set }) {
+function RulesEditor({ it, set }: { it: Variable; set: SetPatch }) {
   const p = useProject()
   const vars = worldVariables(p).filter((v) => v.id !== it.id)
   const values = valuesOf(it)

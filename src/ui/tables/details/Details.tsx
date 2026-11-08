@@ -13,7 +13,7 @@ import { ReviewItem } from '../../review/Review'
 import { Field, RichText, Tags, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { VIEW_OF } from '../../common/viewOf'
-import { SHOWN_ALSO, Set } from './shared'
+import { SHOWN_ALSO, SetPatch } from './shared'
 import { KindFields } from './KindFields'
 
 export function Details() {
@@ -50,7 +50,7 @@ function DetailsForm({ it, popup }: { it: Item; popup?: boolean }) {
   const idLabels = useIds()
   const closeEditor = useStore((s) => s.closeEditor)
   const [deleting, setDeleting] = useState(false)
-  const set: Set = (patch, key) => commit((q) => updateItem(q, it.id, patch), key ? `${it.id}:${key}` : undefined)
+  const set: SetPatch = (patch, key) => commit((q) => updateItem(q, it.id, patch), key ? `${it.id}:${key}` : undefined)
   const text = (f: 'title' | 'description' | 'notes') => (v: string) => set({ [f]: v }, f)
   const used = incoming(p, it.id).filter((o) => o.parent !== it.id)
 
