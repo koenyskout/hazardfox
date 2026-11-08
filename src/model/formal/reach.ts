@@ -1,7 +1,7 @@
 import { isA } from '../core/relations'
 import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
-import type { Expr } from '../lang/lang'
+import type { Expr } from '../core/types'
 import { envOf, getter, settle, traceState, whenHolds } from './traces'
 import { laneParts, manyEntity } from '../core/variables'
 import type { Id, Lane, Project, Trace, TraceEvent } from '../core/types'

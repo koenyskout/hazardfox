@@ -1,6 +1,6 @@
 import { useLabels, useProject } from '../common/hooks'
 import { renderText } from '../../model/core/labels'
-import type { Expr } from '../../model/lang/lang'
+import type { Expr } from '../../model/core/types'
 import { say } from '../../model/lang/say'
 import { QUANT_LABELS } from '../../model/core/types'
 

@@ -17,7 +17,9 @@ import { highlight, complete, type Completion } from '../../model/lang/textsynta
 import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
 import { interruptSolver } from '../../model/solver/smtSolve'
 import { simplify, HOLE, val, at, children, eq, ite, num, primed, variable, quant, replaceAt, walk } from '../../model/core/expr'
-import { elideAt, isTime, ANY, BOOL, check, checkError, fills, isUnchanged, namesOf, opsFor, formatExpr, parseExpr, printExpr, scopeAt, slotType, typeOf, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../../model/lang/lang'
+import { elideAt, isUnchanged, namesOf, formatExpr, parseExpr, printExpr } from '../../model/lang/text'
+import { isTime, ANY, BOOL, check, checkError, fills, opsFor, scopeAt, slotType, typeOf, type Candidate, type Ctx, type Ty } from '../../model/lang/typing'
+import { type CmpOp, type Expr, type Fn } from '../../model/core/types'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void

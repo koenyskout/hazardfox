@@ -7,7 +7,7 @@ import { deleteItems } from '../core/ops'
 import { refsOf } from '../core/refs'
 import { boundSeconds, parseTime, laneOf } from '../core/variables'
 import { cmp, ge, lt, heldFor, is, num, since } from '../core/expr'
-import { type Expr } from '../lang/lang'
+import { type Expr } from '../core/types'
 import type { Id, Scenario, Trace, Uca } from '../core/types'
 
 function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {

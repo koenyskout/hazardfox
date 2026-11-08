@@ -1,5 +1,6 @@
 import { endName, readRel, shortName } from '../core/labels'
-import { quantChain, type Expr } from './lang'
+import { quantChain } from './text'
+import { type Expr } from '../core/types'
 import { mention } from '../core/mention'
 import { OP_LABELS, timeText } from '../core/variables'
 import { QUANT_LABELS } from '../core/types'

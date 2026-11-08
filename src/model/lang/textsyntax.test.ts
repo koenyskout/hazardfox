@@ -25,7 +25,7 @@ describe('text syntax', () => {
   })
 })
 
-import { parseExpr, printExpr } from './lang'
+import { parseExpr, printExpr } from './text'
 import { num, cmp } from '../core/expr'
 describe('incomplete amounts', () => {
   it('print and parse back an empty time amount', () => {
@@ -36,7 +36,8 @@ describe('incomplete amounts', () => {
   })
 })
 
-import { formatExpr, namesOf, type Expr } from './lang'
+import { formatExpr, namesOf } from './text'
+import { type Expr } from '../core/types'
 import { and, or } from '../core/expr'
 describe('TLA+ block format', () => {
   it('round-trips nested lists and quantifiers', () => {

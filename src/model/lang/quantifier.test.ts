@@ -3,7 +3,7 @@ import { emptyProject, relEnds } from '../core/create'
 import { deleteItems } from '../core/ops'
 import { createItem, updateItem } from '../core/ops'
 import { and, every, gt, inWords, is, none, some, val, variable } from '../core/expr'
-import { type Expr } from './lang'
+import { type Expr } from '../core/types'
 import { addSignal, updatedBy, updates } from '../formal/formal'
 import { beliefsAbout, signalsOf } from '../core/relations'
 import { say } from './say'
@@ -227,7 +227,7 @@ describe('closed-world instances of a trace', () => {
 
 describe('nested quantifiers read as one', () => {
   it('prints and parses a, b in X and a in X, b in Y', async () => {
-    const { formatExpr, parseExpr, printExpr } = await import('./lang')
+    const { formatExpr, parseExpr, printExpr } = await import('./text')
     const s = setup()
     const same = some('a', s.train, some('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
     const mixed = some('a', s.train, some('s', s.station, is(predOf(s, s.rel), 'true', '', 'a', 's')))

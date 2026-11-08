@@ -6,7 +6,8 @@ import { itemsOfKind } from '../model/core/tree'
 import type { Kind, Project } from '../model/core/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
-import { KW_OPEN, KW_CLOSE } from '../model/lang/lang'
+import { KW_OPEN } from '../model/lang/text'
+import { KW_CLOSE } from '../model/lang/text'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.

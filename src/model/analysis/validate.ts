@@ -12,7 +12,8 @@ import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project,
 import { guideApplies } from './uca'
 import { endName, readingValid } from '../core/labels'
 import { varsOf } from '../lang/atoms'
-import { check, type Expr } from '../lang/lang'
+import { check } from '../lang/typing'
+import { type Expr } from '../core/types'
 import { eq, refsOf as refsOf2, variable } from '../core/expr'
 import { laneParts, parseTime, valuesOf } from '../core/variables'
 

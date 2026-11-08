@@ -6,7 +6,7 @@ import { itemsOfKind } from '../../core/tree'
 import { mention } from '../../core/mention'
 import { varsOf } from '../../lang/atoms'
 import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../core/expr'
-import { type CmpOp, type Expr } from '../../lang/lang'
+import { type CmpOp, type Expr } from '../../core/types'
 import type { Id, Patch, Project } from '../../core/types'
 
 /**

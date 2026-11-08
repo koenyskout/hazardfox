@@ -6,7 +6,8 @@ import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
 import type { Id, Item, ItemOf, Project, Variable } from '../../core/types'
 import { and, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val } from '../../core/expr'
-import { check, type Expr } from '../../lang/lang'
+import { check } from '../../lang/typing'
+import { type Expr } from '../../core/types'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with

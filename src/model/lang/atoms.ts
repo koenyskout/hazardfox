@@ -1,5 +1,5 @@
 import { children, unfold } from '../core/expr'
-import { type EventId, type Expr, type Quant } from './lang'
+import { type EventId, type Expr, type Quant } from '../core/types'
 import type { Comparison, ConditionOp, Id, Lane, Project, TimeBound } from '../core/types'
 import { laneAt } from '../core/variables'
 

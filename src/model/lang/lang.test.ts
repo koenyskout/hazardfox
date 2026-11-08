@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../core/create'
 import { createItem, defineSymbolicType, updateItem } from '../core/ops'
 import { primed, iff, and, between, cmp, eq, every, ge, heldFor, inWords, is, isNot, lt, num, oneOf, or, not, prev, some, succ, val, variable, add, mul, div, count, since, mapRefs, refsOf, implies, unfold, nameRef } from '../core/expr'
-import { elideAt, inferAt, check, checkError, fills, holds, opsFor, parseExpr, printExpr, tyOfSpec, typeOf, type Ctx, type Env, type Expr, slotType, formatExpr, plainKw } from './lang'
+import { elideAt, inferAt, parseExpr, printExpr, formatExpr, plainKw } from './text'
+import { check, checkError, fills, opsFor, tyOfSpec, typeOf, type Ctx, slotType } from './typing'
+import { holds, type Env } from './eval'
+import { type Expr } from '../core/types'
 import type { Id, Project } from '../core/types'
 
 const setup = () => {

@@ -5,7 +5,7 @@ import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
 import { typeSpec } from '../../core/create'
 import { and, div, eq, is, lt, gt, mul, num, or, param, primed, some, val, variable } from '../../core/expr'
-import { type Expr } from '../../lang/lang'
+import { type Expr } from '../../core/types'
 import type { Entity, Hazard, Id, ItemOf, Patch, Project, Uca, Variable } from '../../core/types'
 
 /**

@@ -3,7 +3,7 @@ import { DOM, elk, type DomainBox, type DomainEdge, type DomainLayout } from './
 import { isPredicate } from '../core/relations'
 import { endName } from '../core/labels'
 import type { Id, Project, Variable } from '../core/types'
-import { ownerEnds } from '../lang/lang'
+import { ownerEnds } from '../lang/typing'
 
 /** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
 const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id
