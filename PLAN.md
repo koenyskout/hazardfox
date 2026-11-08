@@ -41,7 +41,7 @@ pretty-printed JSON file (File System Access API, IndexedDB autosave as safety n
 7. ✅ Excel + Word export.
 8. ◐ Polish: browser verification (partly done), README ✅, bundle splitting (open).
 9. ✅ Scenario types (UCA-based and control-action-based), icon buttons + clearer delete dialog, Losses first,
-   Ollama AI review (`llm/`, `ui/Review.tsx`).
+   Ollama AI review (`llm/`, `ui/review/Review.tsx`).
 10. ✅ Formal variable layers, variable map, scenario traces with witness/diagnosis checks and animation (branch `formal-variables`).
 
 ## Open items / defaults

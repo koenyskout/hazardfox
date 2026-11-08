@@ -1,6 +1,6 @@
 # Formalizing the Handbook hazard examples
 
-Code: `src/model/formalize/hazards.ts` (`formalizeHazardExample(id, project)`), test: `hazards.test.ts` (validate has no findings at all, conditions complete and value-checked, serialize round trip). Instance names (`ac1`, ...) come from `nameAllInstances`/explicit names.
+Code: `src/model/examples/formalize/hazards.ts` (`formalizeHazardExample(id, project)`), test: `hazards.test.ts` (validate has no findings at all, conditions complete and value-checked, serialize round trip). Instance names (`ac1`, ...) come from `nameAllInstances`/explicit names.
 
 Rules of thumb used: one `many` entity per kind of thing of which several matter; relationships (with their predicate) for "x near/over/in y"; relationship variables (`distance`, `required separation`) compared with each other via `other` + `oSame`/`oSame2`; a **refined world variable** (`rules` with `anyOf`) when the Handbook hazard is a disjunction (AND-only `conditions` otherwise cannot say "or"); abstract enum variables (`control = lost`) where the hazard names a state we cannot decompose. Parent hazards (Radiation H1 "Wrong dose ...") are left without conditions: they are the OR of their four sub-hazards.
 
