@@ -441,7 +441,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
   if (op && delivered) {
     // Explicit actuation: the command arrives; whether the actuator answers with the operation is what the scenario varies.
     if (s.cause === 'controlled-process' || s.cause === 'environment') result.events = [{ on: op.id, what: 'occurs' }]
-    else result.note = `The command arrives but the actuator does not answer it with ${mention(op.id)}; the process does not change, yet the controller assumes it did.`
+    else { result.events = [{ on: op.id, what: 'absent' }]; result.note = `The command arrives but the actuator does not answer it with ${mention(op.id)}; the process does not change, yet the controller assumes it did.` }
   }
   return { lanes, steps: [init, send, result] }
 }

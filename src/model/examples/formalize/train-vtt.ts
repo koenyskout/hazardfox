@@ -96,11 +96,12 @@ function train(p0: Project): Project {
   // The hand-written traces send the command; the actuator answers with the effect on the next step (except in actuator-failure scenarios).
   for (const s of itemsOfKind(b.p, 'scenario')) {
     const t = s.trace
-    if (!t || (s.scenarioType === 'ca' && s.cause === 'actuator')) continue
+    if (!t) continue
+    const failed = s.scenarioType === 'ca' && s.cause === 'actuator'
     const steps = t.steps.map((x) => ({ ...x, events: [...x.events] }))
     steps.forEach((x, i) => x.events.forEach((e) => {
       const c = b.p.items[e.on]
-      if (c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && i + 1 < steps.length && !steps[i + 1].events.some((y) => y.on === c.operation)) steps[i + 1].events.push({ on: c.operation, what: 'occurs' })
+      if (c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && i + 1 < steps.length && !steps[i + 1].events.some((y) => y.on === c.operation)) steps[i + 1].events.push({ on: c.operation, what: failed ? 'absent' : 'occurs' })
     }))
     const step = named(itemsOfKind(b.p, 'operation'), 'Person steps into doorway')
     if (step && steps.some((x) => x.events.some((e) => e.on === opClose || (b.p.items[e.on] as ItemOf<'ca'>).operation === opClose)) && steps[1] && !steps[1].events.some((y) => y.on === step.id)) steps[1].events.push({ on: step.id, what: 'occurs' })

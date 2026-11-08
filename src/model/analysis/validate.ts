@@ -272,7 +272,7 @@ export function validate(p: Project): Issue[] {
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const un = unexplained(p, s.trace)[0]
       if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane as Lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane as Lane).id])
-      const ai = actuationIssues(p, s.trace).find((x) => x.kind !== 'none' || !(s.scenarioType === 'ca' && s.cause === 'actuator'))
+      const ai = actuationIssues(p, s.trace)[0]
       if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
       const sv = symbolViolations(p, s.trace)[0]
       if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])

@@ -220,9 +220,10 @@ describe('refinement', () => {
     p = r.project
     const t = draftTrace(p, p.items[r.id] as Scenario)
     expect(t.steps[1].events).toEqual([{ on: ca, what: 'occurs' }])
-    expect(t.steps[2].events).toEqual([])
+    expect(t.steps[2].events).toEqual([{ on: op.id, what: 'absent' }])
     p = updateItem(p, r.id, { trace: t })
-    expect(actuationIssues(p, t).map((i) => i.kind)).toEqual(['none'])
+    expect(actuationIssues(p, t)).toEqual([])
+    expect(actuationIssues(p, { ...t, steps: [t.steps[0], t.steps[1], { ...t.steps[2], events: [] }, { ...t.steps[2], events: [] }] }).map((i) => i.kind)).toEqual(['none'])
     p = updateItem(p, r.id, { cause: 'environment' })
     expect(draftTrace(p, p.items[r.id] as Scenario).steps[2].events).toEqual([{ on: op.id, what: 'occurs' }])
   })
