@@ -1,4 +1,4 @@
-import { children, unfold } from '../core/expr'
+import { children, renameName, unfold } from '../core/expr'
 import { type EventId, type Expr, type Quant } from '../core/types'
 import type { Comparison, ConditionOp, Id, Lane, Project, TimeBound } from '../core/types'
 import { laneAt } from '../core/variables'
@@ -79,14 +79,36 @@ export function litExpr(l: Lit): Expr {
 
 /** The conditions an expression requires (its conjuncts; quantifiers are looked through, of an `or` only the first alternative counts; a negated conjunction requires nothing). */
 export function requiredAtoms(e: Expr | null, binders: Record<string, Binder> = {}, p?: Project): Atom[] {
+  return atomsOf(e, binders, p, new Map())
+}
+
+/** `used`: binder names met so far with their quantifier; a sibling quantifier of another kind reusing a name gets a name of its own (otherwise "some p: A(p)" and "none p: B(p)" would share the lanes of `p`). */
+function atomsOf(e: Expr | null, binders: Record<string, Binder>, p: Project | undefined, used: Map<string, string>): Atom[] {
+  const requiredAtoms = (x: Expr | null, b: Record<string, Binder>, pp?: Project) => atomsOf(x, b, pp, used)
   if (!e) return []
   switch (e.k) {
     case 'call': { const u = p ? unfold(p, e, Object.keys(binders)) : e; return u.k === 'call' ? [{ e, lit: null, binders }] : requiredAtoms(u, binders, p) }
     case 'and': return e.of.flatMap((x) => requiredAtoms(x, binders, p))
     case 'or': return e.of.length ? requiredAtoms(e.of[0], binders, p) : []
-    case 'quant': return requiredAtoms(e.body, { ...binders, [e.name]: { q: e.q, entity: e.entity } }, p)
+    case 'quant': {
+      let name = e.name
+      for (let k = 2; used.has(name) && used.get(name) !== e.q + e.entity; k++) name = `${e.name}${k}`
+      used.set(name, e.q + e.entity)
+      return requiredAtoms(name === e.name ? e.body : renameName(e.body, e.name, name), { ...binders, [name]: { q: e.q, entity: e.entity } }, p)
+    }
     case 'hole': return []
-    case 'not': { const x = e.e; return x.k === 'and' || x.k === 'or' || x.k === 'not' || x.k === 'quant' ? [] : [{ e, ...litOf(e), binders }] }
+    case 'not': {
+      // negation pushed inward, so "not (A and B)", "not some …", "not Named(x)" still give the atoms that make them hold
+      const x = e.e, neg = (y: Expr): Expr => ({ k: 'not', e: y })
+      switch (x.k) {
+        case 'not': return requiredAtoms(x.e, binders, p)
+        case 'and': return requiredAtoms({ k: 'or', of: x.of.map(neg) }, binders, p)
+        case 'or': return requiredAtoms({ k: 'and', of: x.of.map(neg) }, binders, p)
+        case 'quant': return requiredAtoms(x.q === 'some' ? { ...x, q: 'none' } : x.q === 'none' ? { ...x, q: 'some' } : { ...x, q: 'some', body: neg(x.body) }, binders, p)
+        case 'call': { const u = p ? unfold(p, x, Object.keys(binders)) : x; return u.k === 'call' ? [] : requiredAtoms(neg(u), binders, p) }
+        default: return [{ e, ...litOf(e), binders }]
+      }
+    }
     default: return [{ e, ...litOf(e), binders }]
   }
 }
