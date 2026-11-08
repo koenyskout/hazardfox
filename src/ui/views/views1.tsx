@@ -8,6 +8,7 @@ import { effectiveLosses } from '../../model/core/derived'
 import { describeStates } from '../../model/core/variables'
 import { say } from '../../model/lang/say'
 import { byLabel, renderText } from '../../model/core/labels'
+import { Icon } from '../../render/Icon'
 import { updateItem, updateMeta } from '../../model/core/ops'
 import { scenarioTarget } from '../../model/core/refs'
 import { itemsOfKind } from '../../model/core/tree'
@@ -94,11 +95,11 @@ export function Domain() {
     <div className="page full">
       <div className="tabs">
         <button className={tab === 'diagram' ? 'on' : ''} onClick={() => setTab('diagram')}>Diagram</button>
-        <button className={tab === 'entity' ? 'on' : ''} onClick={() => setTab('entity')}>Entities <i>{itemsOfKind(p, 'entity').length}</i></button>
-        <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}>Relationships <i>{itemsOfKind(p, 'relationship').length}</i></button>
-        <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}>World variables <i>{vars.length}</i></button>
-        <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
-        <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: a condition you give a name so you can reuse it in other conditions">Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
+        <button className={tab === 'entity' ? 'on' : ''} onClick={() => setTab('entity')}><span className="layer-ico l-entity"><Icon name="entity" size={13} /></span>Entities <i>{itemsOfKind(p, 'entity').length}</i></button>
+        <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}><span className="layer-ico l-relationship"><Icon name="relationship" size={13} /></span>Relationships <i>{itemsOfKind(p, 'relationship').length}</i></button>
+        <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}><span className="layer-ico l-domain"><Icon name="layer-domain" size={13} /></span>World variables <i>{vars.length}</i></button>
+        <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}><span className="layer-ico l-operation"><Icon name="operation" size={13} /></span>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
+        <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: a condition you give a name so you can reuse it in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
         <button className={tab === 'types' ? 'on' : ''} onClick={() => setTab('types')}>Types <i>{Object.keys(p.rangeTypes ?? {}).length + Object.keys(p.enumTypes ?? {}).length + Object.keys(p.structTypes ?? {}).length}</i></button>
       </div>
       {tab === 'diagram' && <DomainDiagram />}
