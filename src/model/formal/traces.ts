@@ -471,6 +471,7 @@ export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | 
         if (c) { const l = timed ? parseTime(c.latency) : null; pend.push({ step: i, ca: c.id, due: l ? times[i]! + l : null }) }
       }
       for (const e of s.events) {
+        if (e.on === o.id && e.what === 'absent') { pend.shift(); continue }
         if (!isOccurrence(p, e, o.id)) continue
         const c = pend.shift()
         if (!c) { if (!o.spontaneous) out.push({ step: i, ca: null, op: o.id, kind: 'uncommanded' }) }

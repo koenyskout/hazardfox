@@ -417,6 +417,8 @@ describe('quantified assignments', () => {
       expect(actuationIssues(p, tr([['0'], ['100 ms', ca], ['500 ms', op]])).map((i) => i.kind)).toEqual(['late'])
       expect(actuationIssues(p, tr([['0'], ['100 ms', op]])).map((i) => i.kind)).toEqual(['uncommanded'])
       expect(actuationIssues(p, tr([['0'], ['100 ms', ca]])).length).toBe(0)
+      const absent: Trace = { lanes: [], steps: [{ t: '0', note: '', values: {}, events: [] }, { t: '1', note: '', values: {}, events: [{ on: ca, what: 'occurs' }] }, { t: '2', note: '', values: {}, events: [{ on: op, what: 'absent' }] }, { t: '3', note: '', values: {}, events: [] }] }
+      expect(actuationIssues(p, absent).length).toBe(0)
     })
     it('leave ideal control actions and spontaneous operations alone', () => {
       const x = setup()
