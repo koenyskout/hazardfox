@@ -1,5 +1,5 @@
 import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../model/core/derived'
-import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, variableName } from '../model/core/labels'
+import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, shortName, variableName } from '../model/core/labels'
 import { inheritedOperations, opCtx, operationsOf } from '../model/formal/operations'
 import { mismatches, traceState, witness } from '../model/formal/traces'
 import { laneParts, laneText } from '../model/core/variables'
@@ -183,7 +183,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }
       const g = Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer))
       const owner = g >= 2 && v.parent ? name(v.parent as Id) : ''
-      return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
+      return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${(owner ? shortName(p, v) : variableName(p, v)) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
     const lanes = [...new Set(states.flatMap((st) => Object.keys(st).filter((k) => st[k] !== '')))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
     const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.id as string)))
