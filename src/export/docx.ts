@@ -7,7 +7,7 @@ import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
 import { KW_OPEN } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
-import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
+import { buildTables, chapters, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
 // All formatting lives in the named styles below (STYLES); the builders only reference style ids.
@@ -258,13 +258,14 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   const date = new Date().toISOString().slice(0, 10)
   const kids: (Paragraph | Table)[] = []
 
-  const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const imgs = new Map<string, Awaited<ReturnType<typeof structureSvg>>>()
   const present = [] as (readonly [string, string])[]
-  for (const [key, title] of sections) {
-    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : key === 'domain' ? await domainSvg(p).catch(() => null) : null
+  const chaps = new Map<string, Tbl[]>()
+  for (const { key, title, img: want, tables: ts } of chapters(tables, o)) {
+    const img = want === 'structure' ? await structureSvg(p).catch(() => null) : want === 'domain' ? await domainSvg(p).catch(() => null) : null
     if (img) imgs.set(key, img)
-    if (tables.some((t) => t.section === key) || img) present.push([key, title])
+    chaps.set(key, ts)
+    if (ts.length || img) present.push([key, title])
   }
 
   // cover
@@ -285,7 +286,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
 
   let n = 0
   for (const [key, title] of present) {
-    const ts = tables.filter((t) => t.section === key)
+    const ts = chaps.get(key) ?? []
     const img = imgs.get(key)
     kids.push(H1(key, ++n, title))
     if (img) {

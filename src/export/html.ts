@@ -3,7 +3,7 @@ import { ICON_RE, iconSvg, stripIcons } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
 import { KW_OPEN, plainKw } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
-import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
+import { buildTables, chapters, type ExportOptions, type Table as Tbl } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine
 // without JavaScript; the script adds search, status filter, hover cards on references, diagram zoom.
@@ -97,13 +97,11 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
 
   const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c, k) => `<td>${linked(t.group && !k && i && c === t.rows[i - 1][0] ? '' : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 
-  const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const nav: string[] = []
   const main: string[] = []
   let n = 0
-  for (const [key, title] of sections) {
-    const ts = tables.filter((t) => t.section === key)
-    const img = key === 'structure' ? await structureSvg(p).catch(() => null) : key === 'domain' ? await domainSvg(p).catch(() => null) : null
+  for (const { key, title, img: want, tables: ts } of chapters(tables, o)) {
+    const img = want === 'structure' ? await structureSvg(p).catch(() => null) : want === 'domain' ? await domainSvg(p).catch(() => null) : null
     if (!ts.length && !img) continue
     n++
     const sub: string[] = []

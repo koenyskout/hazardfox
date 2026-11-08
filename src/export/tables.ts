@@ -15,8 +15,8 @@ import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type 
 
 export const SECTIONS = [
   ['summary', 'Summary'],
-  ['step1', 'Losses, hazards, system constraints'],
   ['domain', 'Domain model'],
+  ['step1', 'Losses, hazards, system constraints'],
   ['structure', 'Control structure'],
   ['ucas', 'Unsafe control actions'],
   ['scenarios', 'Loss scenarios'],
@@ -25,6 +25,19 @@ export const SECTIONS = [
   ['trace', 'Traceability'],
 ] as const
 export type SectionKey = (typeof SECTIONS)[number][0]
+export interface Chapter { key: string; title: string; img?: 'domain' | 'structure'; tables: Table[] }
+/** Report order: the two diagrams sit in their narrative place; the domain and structure element tables form a catalog at the end. */
+export function chapters(tables: Table[], o: ExportOptions): Chapter[] {
+  const on = (k: string) => o.sections.includes(k as SectionKey)
+  const out: Chapter[] = []
+  for (const [key, title] of SECTIONS) {
+    if (key === 'summary' || !on(key)) continue
+    out.push(key === 'domain' || key === 'structure' ? { key, title, img: key, tables: [] } : { key, title, tables: tables.filter((t) => t.section === key) })
+  }
+  const cat = tables.filter((t) => (t.section === 'domain' || t.section === 'structure') && on(t.section))
+  if (cat.length) out.push({ key: 'catalog', title: 'Element catalog', tables: cat })
+  return out
+}
 
 export interface ExportOptions {
   sections: SectionKey[]
