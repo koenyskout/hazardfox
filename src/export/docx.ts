@@ -4,7 +4,7 @@ import {
 } from 'docx'
 import type { Project } from '../model/core/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
-import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
+import { ICON_NAMES, ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { KW_OPEN } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
 import { buildTables, chapters, type ExportOptions, type Table as Tbl } from './tables'
@@ -236,7 +236,7 @@ const num2 = (n: number) => String(n).padStart(2, '0')
 const H1 = (key: string, num: number, text: string) => new Paragraph({
   heading: HeadingLevel.HEADING_1, children: [new Bookmark({ id: anchor(key), children: [ch(num2(num) + '  ', 'SectionNumber'), ch(text)] })],
 })
-const H2 = (text: string) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ch(text)] })
+const H2 = (text: string, icon?: string) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ...(icon ? [...iconRun(icon), ch(' ')] : []), ch(text)] })
 
 
 /** Word report following the STPA steps; only selected sections, filtered by status/tag. */
@@ -295,7 +295,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
       kids.push(new Paragraph({ style: 'Figure', children: [new ImageRun({ type: 'png', data: png, transformation: { width: Math.round(img.width * k), height: Math.round(img.height * k) }, altText: key === 'domain' ? { title: 'Domain model', description: 'Class diagram of entities, attributes, operations and relationships', name: 'domain-model' } : { title: 'Control structure', description: 'Hierarchical control structure diagram', name: 'control-structure' } })] }))
     }
     for (const t of ts) {
-      if (ts.length > 1 || key === 'step1') kids.push(H2(t.name))
+      if (ts.length > 1 || key === 'step1') kids.push(H2(t.name, t.section === 'domain' ? TABLE_ICON[t.name] : undefined))
       if (t.matrix) { kids.push(matrixTable(t), gap()); continue }
       if (t.grid) { kids.push(gridTable(t), gap()); continue }
       for (const c of cards(t)) kids.push(...c, gap())

@@ -1,5 +1,5 @@
 import type { Project } from '../model/core/types'
-import { ICON_RE, iconSvg, stripIcons } from './icons'
+import { ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
 import { KW_OPEN, plainKw } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
@@ -95,6 +95,8 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     }).join('')
   }
 
+  const tico = (t: Tbl) => (key0(t) && TABLE_ICON[t.name] ? `<span class="vi">${iconSvg(TABLE_ICON[t.name], 14)}</span>` : '')
+  const key0 = (t: Tbl) => t.section === 'domain'
   const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c, k) => `<td>${linked(t.group && !k && i && c === t.rows[i - 1][0] ? '' : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 
   const nav: string[] = []
@@ -110,9 +112,9 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     for (const t of ts) {
       const id = `${key}-${slug(t.name)}`
       const isCards = !t.grid && t.columns[0] === 'ID' || t.name === 'Scenario traces'
-      if (ts.length > 1 || key === 'step1') sub.push(`<li><a href="#${id}">${esc(t.name)}</a> <small>${t.rows.length}</small></li>`)
+      if (ts.length > 1 || key === 'step1') sub.push(`<li><a href="#${id}">${tico(t)}${esc(t.name)}</a> <small>${t.rows.length}</small></li>`)
       const content = t.name === 'Scenario traces' ? traces(t) : isCards ? t.rows.map((r) => card(t, r)).join('') : matrix(t)
-      html += `<section class="sub" id="${id}">${ts.length > 1 || key === 'step1' ? `<h2>${esc(t.name)} <small>${t.rows.length}</small></h2>` : ''}${content}</section>`
+      html += `<section class="sub" id="${id}">${ts.length > 1 || key === 'step1' ? `<h2>${tico(t)}${esc(t.name)} <small>${t.rows.length}</small></h2>` : ''}${content}</section>`
     }
     nav.push(`<li><a href="#${key}" data-spy="${key}"><b>${String(n).padStart(2, '0')}</b> ${esc(title)}</a>${sub.length ? `<ul>${sub.join('')}</ul>` : ''}</li>`)
     main.push(`<section class="chapter" id="${key}"><h1><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h1>${html}</section>`)

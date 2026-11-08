@@ -34,7 +34,9 @@ export function chapters(tables: Table[], o: ExportOptions): Chapter[] {
     if (key === 'summary' || !on(key)) continue
     out.push(key === 'domain' || key === 'structure' ? { key, title, img: key, tables: [] } : { key, title, tables: tables.filter((t) => t.section === key) })
   }
-  const cat = tables.filter((t) => (t.section === 'domain' || t.section === 'structure') && on(t.section))
+  const order = ['Entities', 'Relationships', 'Variables', 'Signals', 'Beliefs', 'Definitions', 'Operations']
+  const rank = (t: Table) => (t.section === 'domain' ? Math.max(0, order.indexOf(t.name)) : order.length)
+  const cat = tables.filter((t) => (t.section === 'domain' || t.section === 'structure') && on(t.section)).sort((a, b) => rank(a) - rank(b))
   if (cat.length) out.push({ key: 'catalog', title: 'Element catalog', tables: cat })
   return out
 }
