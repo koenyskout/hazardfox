@@ -8,6 +8,9 @@ import { postIssues, traceState } from '../traces'
 import { reach } from '../reach'
 import { generateUcaText } from '../uca'
 import { validate } from '../validate'
+import { canPromoteDefinition, promoteDefinition, updateItem } from '../ops'
+import { computedOf, type ItemOf } from '../types'
+import { refsOf } from '../lang'
 import { say } from '../say'
 import { formalizeTrainVtt, problem } from './train-vtt'
 
@@ -79,5 +82,33 @@ describe('what the formalization adds', () => {
     expect(itemsOfKind(p, 'entity').filter((e) => e.many).map((e) => e.title).sort()).toEqual(['Person', 'Vehicle or object'])
     const tmcs = itemsOfKind(p, 'node').find((n) => n.title === 'Traffic and mission control system')!
     expect(itemsOfKind(p, 'variable').filter((v) => v.layer === 'belief' && v.parent === tmcs.id).length).toBeGreaterThanOrEqual(6)
+  })
+})
+
+describe('promoting a named condition to a variable', () => {
+  it('uses become `variable = true`, the body is computed, nothing else breaks', () => {
+    const p = formalizeTrainVtt('pub-train-door', publishedExampleProject('pub-train-door'))
+    const def = itemsOfKind(p, 'definition').find((d) => d.title === 'unsafe for opening')!
+    const train = itemsOfKind(p, 'entity').find((e) => e.title === 'Train')!
+    expect(canPromoteDefinition(p, def.id)).toBe(true)
+    const r = promoteDefinition(p, def.id, train.id)!
+    expect(r.project.items[def.id]).toBeUndefined()
+    const v = r.project.items[r.id] as ItemOf<'variable'>
+    expect(v.title).toBe('unsafe for opening')
+    expect(v.parent).toBe(train.id)
+    expect(computedOf(v)).toEqual(def.body)
+    const h2 = itemsOfKind(r.project, 'hazard').find((h) => h.title.startsWith('Doors open when the train is moving'))!
+    expect(refsOf(h2.when!)).toContain(r.id)
+    expect(refsOf(h2.when!)).not.toContain(def.id)
+    expect(validate(r.project).filter((i) => i.severity === 'error')).toEqual(validate(p).filter((i) => i.severity === 'error'))
+  })
+  it('refuses a definition with parameters or one that calls itself', () => {
+    const p = formalizeTrainVtt('pub-vtt-am', publishedExampleProject('pub-vtt-am'))
+    const d = itemsOfKind(p, 'definition')[0]
+    const q = updateItem(p, d.id, { body: { k: 'call', def: d.id, args: [] } })
+    expect(canPromoteDefinition(q, d.id)).toBe(false)
+    const r = updateItem(p, d.id, { params: [{ name: 'x', entity: itemsOfKind(p, 'entity')[0].id }] })
+    expect(canPromoteDefinition(r, d.id)).toBe(false)
+    expect(promoteDefinition(r, d.id, itemsOfKind(p, 'entity')[0].id)).toBeNull()
   })
 })

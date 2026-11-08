@@ -4,6 +4,7 @@ import { makeItem, typeSpec } from './create'
 import { effectiveLosses } from './derived'
 import { cascadeSet, getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
 import { children, descendants, groupKey, isTreeKind, ownerKinds, parentKinds, siblings } from './tree'
+import { is, mapChildren, refsOf, type Expr } from './lang'
 import { isWorld, structOf } from './types'
 import type { EnumType, Id, Item, ItemOf, Kind, Patch, Project, RangeType, StructField, SymbolicType, StructType, ScenarioType, Variable, WorldVariable } from './types'
 
@@ -249,6 +250,40 @@ export function deleteItems(p: Project, ids: Id[], opts: { promote?: boolean } =
     for (const it of Object.values(d.items)) for (const id of dead) rewriteRefs(it, id, null)
     renormalize(d)
   })
+}
+
+/** Can the named condition become a variable? It needs a body, no parameters (a variable has no instance parameters) and no way back to itself. */
+export function canPromoteDefinition(p: Project, id: Id): boolean {
+  const d = p.items[id]
+  if (d?.kind !== 'definition' || !d.body || d.params.length) return false
+  const seen = new Set<Id>(), todo: Id[] = refsOf(d.body)
+  while (todo.length) {
+    const x = todo.pop()!
+    if (x === id) return false
+    const o = p.items[x]
+    if (o?.kind === 'definition' && o.body && !seen.has(x)) { seen.add(x); todo.push(...refsOf(o.body)) }
+  }
+  return true
+}
+
+/** A parameterless named condition becomes a boolean world variable of `owner` (entity or relationship) computed from the same body; every use `Title()` reads `variable = true` and the definition goes. Null when it cannot (`canPromoteDefinition`). */
+export function promoteDefinition(p: Project, id: Id, owner: Id<'entity' | 'relationship'>): { project: Project; id: Id<'variable'> } | null {
+  const d = p.items[id]
+  if (d?.kind !== 'definition' || !d.body || !canPromoteDefinition(p, id) || !['entity', 'relationship'].includes(p.items[owner]?.kind)) return null
+  const made = createItem(p, 'variable', { title: d.title, parent: owner, type: 'boolean', definition: d.description, computed: d.body })
+  const v = made.id
+  const sw = (e: Expr): Expr => { const m = mapChildren(e, sw); return m.k === 'call' && m.def === id ? is(v, 'true') : m }
+  const swn = (e: Expr | null) => e && sw(e)
+  const project = produce(made.project, (q) => {
+    for (const it of Object.values(q.items)) {
+      if (it.kind === 'uca' || it.kind === 'hazard') it.when = swn(it.when)
+      else if (it.kind === 'assumption') it.when = swn(it.when)
+      else if (it.kind === 'definition') it.body = swn(it.body)
+      else if (it.kind === 'operation') { it.pre = swn(it.pre); it.post = it.post.map(sw); it.interrupt = it.interrupt.map(sw) }
+      else if (it.kind === 'variable' && it.layer === 'domain') { it.rules = it.rules.map((r) => ({ ...r, when: sw(r.when) })); it.computed = swn(it.computed) }
+    }
+  })
+  return { project: deleteItems(project, [id]), id: v }
 }
 
 export function moveItem(p: Project, id: Id, parent: Id | null, index: number): Project {

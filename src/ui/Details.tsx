@@ -4,7 +4,7 @@ import { WhenView } from './WhenView'
 import { ComputedEditor, ConditionEditor, OperationCheck, PostEditor } from './ExprEditor'
 import { requiredAtoms } from '../model/atoms'
 import { say } from '../model/say'
-import { HOLE, elideAt, printExpr, renameName, usesNames, type Ctx, type Expr } from '../model/lang'
+import { HOLE, elideAt, printExpr, refsOf, renameName, usesNames, type Ctx, type Expr } from '../model/lang'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../model/labels'
 import { affectable, attributesOf, generalisations, isA, addBelief, addSignal, beliefsAbout, beliefsOf, controlledBy, predicateOf, refinedBy, signalsOf, setLayer, updatedBy, updates, variablesIn } from '../model/formal'
 import { VARIABLE_OWNER } from '../model/tree'
@@ -15,7 +15,7 @@ import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, values
 import { typeSpec } from '../model/create'
 import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type DefParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf, ASSUMPTION_ROLES, type AssumptionRole } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
-import { updateItem, setScenarioType } from '../model/ops'
+import { updateItem, setScenarioType, canPromoteDefinition, promoteDefinition } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
 import { ApplyStruct, EnumTypeDialog, RangeTypeDialog, SymbolicPicker, SymbolicTypeDialog, VariableRangeDialog } from './RangeTypes'
 import { generateUcaText } from '../model/uca'
@@ -24,7 +24,7 @@ import { itemsOfKind, isLeaf } from '../model/tree'
 import { incoming, mention } from '../model/refs'
 import { useStore } from '../model/store'
 import { askText } from './dialogs'
-import { addItemInDialog, commit, toggled, useIds, useLabels, useProject } from './hooks'
+import { addItemInDialog, commit, select, toggled, useIds, useLabels, useProject } from './hooks'
 import { ChipLabel, Icon, LayerIcon, StatusIcon } from './Icon'
 import { DeleteDialog } from './TreeTable'
 import { Modal } from './Modal'
@@ -251,6 +251,7 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field single label="Holds when" hint="A true / false condition over the parameters, using the same building blocks as any condition. Wherever it is used, it reads as ‘name(arguments)’ and means exactly this.">
             <DefBodySummary it={it} set={set} />
           </Field>
+          {canPromoteDefinition(p, it.id) && <Field single label="As a variable (belongs to)" hint="A condition is only shorthand. Make it a variable (computed from this condition) when something should sense or believe it, or when a trace should show it. Every use then reads ‘variable = true’."><PromoteDefinition it={it} /></Field>}
         </>
       )
     case 'variable': {
@@ -924,6 +925,20 @@ function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operation'>; 
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
       </div>
     </EditPopup>
+  )
+}
+
+function PromoteDefinition({ it }: { it: ItemOf<'definition'> }) {
+  const p = useProject()
+  const owners = [...itemsOfKind(p, 'entity'), ...itemsOfKind(p, 'relationship')]
+  const first = it.body ? refsOf(it.body).map((x) => p.items[x]).find((x) => x?.kind === 'variable')?.parent : null
+  const [owner, setOwner] = useState<Id | null>(null)
+  const chosen = owner ?? first ?? owners[0]?.id ?? null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+      <SingleRef value={chosen} options={owners} onChange={setOwner} />
+      <button disabled={!chosen} onClick={() => { const r = chosen && promoteDefinition(p, it.id, chosen as Id<'entity'>); if (r) { commit(() => r.project); select(r.id) } }}>Make variable</button>
+    </div>
   )
 }
 
