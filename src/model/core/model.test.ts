@@ -209,7 +209,8 @@ describe('control action duration', () => {
 describe('variable types and conditions', () => {
   it('compares a variable with another variable', async () => {
     const { say } = await import('../lang/say')
-    const { holds, gt, variable, check } = await import('../lang/lang')
+    const { holds, check } = await import('../lang/lang')
+    const { gt, variable } = await import('./expr')
     const { makeItem } = await import('./create')
     let q = emptyProject()
     const mk = (title: string) => { const r = createItem(q, 'variable', { ...makeItem('variable'), type: 'range' as const, title, unit: 'ml' }); q = r.project; return r.id }
@@ -227,7 +228,8 @@ describe('variable types and conditions', () => {
   })
   it('describes states, validates conditions per type', async () => {
     const { describeStates, opsFor } = await import('./variables')
-    const { checkError, gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../lang/lang')
+    const { checkError } = await import('../lang/lang')
+    const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('./expr')
     const { say } = await import('../lang/say')
     const { makeItem } = await import('./create')
     const range = { ...makeItem('variable'), type: 'range' as const, unit: '%', min: 0, max: 100 }

@@ -1,10 +1,12 @@
-import { addBelief, predicateOf } from '../../formal/formal'
+import { addBelief } from '../../formal/formal'
+import { predicateOf } from '../../core/relations'
 import { relEnds, typeSpec } from '../../core/create'
 import { createItem, defineRangeType, updateItem } from '../../core/ops'
 import { itemsOfKind } from '../../core/tree'
-import { mention } from '../../core/refs'
+import { mention } from '../../core/mention'
 import { varsOf } from '../../lang/atoms'
-import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable, type CmpOp, type Expr } from '../../lang/lang'
+import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../core/expr'
+import { type CmpOp, type Expr } from '../../lang/lang'
 import type { Id, Patch, Project } from '../../core/types'
 
 /**

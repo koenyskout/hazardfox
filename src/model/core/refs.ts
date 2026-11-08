@@ -54,7 +54,6 @@ export const setField = (it: Item, f: string, v: unknown) => {
 }
 export const getList = (it: Item, f: string) => (getField(it, f) as Id[] | undefined) ?? []
 
-export { mention, mentions, replaceMentions } from './mention'
 
 /** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 /** The UCA a type 'uca' scenario explains. */

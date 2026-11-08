@@ -1,4 +1,5 @@
-import { FNS, namesOf } from './lang'
+import { FNS } from '../core/types'
+import { namesOf } from './lang'
 import { TIME_UNITS, type Id, type Project, type Variable } from '../core/types'
 
 /** Syntax colouring and completion for the condition text editor. Tolerant: never throws, whatever the text. */

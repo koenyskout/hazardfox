@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
 import { checkCondition, checkOperation } from '../solver/smtIssues'
-import { and, not } from './lang'
+import { and, not } from '../core/expr'
 import { itemsOfKind } from '../core/tree'
 
 describe('checkCondition', () => {

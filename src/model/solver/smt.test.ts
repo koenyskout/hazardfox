@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { and, eq, every, ge, is, isNot, le, num, or, some, val, variable, inWords, not, between, gt, lt, cmp, add } from '../lang/lang'
+import { and, eq, every, ge, is, isNot, le, num, or, some, val, variable, inWords, not, between, gt, lt, cmp, add } from '../core/expr'
 import { satisfiable } from './smtSolve'
 import { lower } from './smt'
 
@@ -174,7 +174,7 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
 }, 60000)
 
 it('op-hazard suggests a guard that the solver confirms', async () => {
-  const { primed } = await import('../lang/lang')
+  const { primed } = await import('../core/expr')
   const b = projectBuilder()
   const e = b.add('entity', { title: 'Pump' })
   const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
@@ -190,7 +190,7 @@ it('op-hazard suggests a guard that the solver confirms', async () => {
 })
 
 it('op-hazard: an operation on a named instance can break a hazard quantified over its entity', async () => {
-  const { primed } = await import('../lang/lang')
+  const { primed } = await import('../core/expr')
   const b = projectBuilder()
   const e = b.add('entity', { title: 'Order', many: true })
   const paid = b.add('variable', { layer: 'domain', parent: e, title: 'paid', type: 'boolean' })
@@ -207,7 +207,7 @@ it('e-shop example: the solver finds gaps, and no UCA contexts overlap', async (
 
 describe('domain laws and initial condition', () => {
   async function pump() {
-    const { primed } = await import('../lang/lang')
+    const { primed } = await import('../core/expr')
     const b = projectBuilder()
     const e = b.add('entity', { title: 'Pump' })
     const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })

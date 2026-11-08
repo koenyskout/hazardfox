@@ -13,7 +13,7 @@ import { formalizeTrainVtt } from './formalize/train-vtt'
 import { updateItem } from '../core/ops'
 import { itemsOfKind } from '../core/tree'
 import { varsOf } from '../lang/atoms'
-import { and, not } from '../lang/lang'
+import { and, not } from '../core/expr'
 import type { Project } from '../core/types'
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { emptyProject, relEnds } from '../core/create'
 import { deleteItems } from '../core/ops'
 import { createItem, updateItem } from '../core/ops'
-import { and, every, gt, inWords, is, none, some, val, variable, type Expr } from './lang'
-import { addSignal, beliefsAbout, signalsOf, updatedBy, updates } from '../formal/formal'
+import { and, every, gt, inWords, is, none, some, val, variable } from '../core/expr'
+import { type Expr } from './lang'
+import { addSignal, updatedBy, updates } from '../formal/formal'
+import { beliefsAbout, signalsOf } from '../core/relations'
 import { say } from './say'
 import { varsOf } from './atoms'
 import { deserialize, serialize } from '../core/serialize'
@@ -12,7 +14,8 @@ import { generateUcaText } from '../analysis/uca'
 import { computeLabels } from '../core/labels'
 import { validate } from '../analysis/validate'
 import { isMany } from '../core/variables'
-import { mention, refsOf } from '../core/refs'
+import { mention } from '../core/mention'
+import { refsOf } from '../core/refs'
 import type { Id, Project, Scenario } from '../core/types'
 
 function setup() {
@@ -242,7 +245,7 @@ describe('nested quantifiers read as one', () => {
 
 describe('simplify', () => {
   it('drops one-member and/or, flattens nesting and double negation', async () => {
-    const { simplify } = await import('./lang')
+    const { simplify } = await import('../core/expr')
     const a: Expr = { k: 'text', text: 'a' }, b: Expr = { k: 'text', text: 'b' }, c: Expr = { k: 'text', text: 'c' }
     expect(simplify({ k: 'and', of: [a] })).toEqual(a)
     expect(simplify({ k: 'and', of: [{ k: 'and', of: [a, b] }, c] })).toEqual({ k: 'and', of: [a, b, c] })

@@ -3,7 +3,8 @@ import { ChipLabel } from './Icon'
 import { byLabel, renderText } from '../../model/core/labels'
 import { useStore } from '../../model/core/store'
 import { KIND_NAMES } from '../../model/core/types'
-import { ItemHover, VIEW_OF } from './Fields'
+import { ItemHover } from './Ref'
+import { VIEW_OF } from './viewOf'
 import { useIds, useLabels, useProject } from './hooks'
 
 export function Palette() {

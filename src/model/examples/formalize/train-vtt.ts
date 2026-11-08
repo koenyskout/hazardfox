@@ -1,10 +1,12 @@
 import { relEnds } from '../../core/create'
-import { addSignal, predicateOf } from '../../formal/formal'
+import { addSignal } from '../../formal/formal'
+import { predicateOf } from '../../core/relations'
 import { createItem, updateItem } from '../../core/ops'
 import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
 import type { Id, Item, ItemOf, Project, Variable } from '../../core/types'
-import { and, check, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../../lang/lang'
+import { and, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val } from '../../core/expr'
+import { check, type Expr } from '../../lang/lang'
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with

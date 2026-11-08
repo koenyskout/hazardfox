@@ -2,9 +2,10 @@ import { itemsOfKind } from '../core/tree'
 import { requiredAtoms } from '../lang/atoms'
 import { consistent } from './refinement'
 import { paramSummary } from '../core/params'
-import { check, evalExpr, laneFor, secs, tyOfSpec, walk, type Ctx, type Expr, type Env } from '../lang/lang'
+import { check, evalExpr, laneFor, secs, tyOfSpec, type Ctx, type Expr, type Env } from '../lang/lang'
+import { walk } from '../core/expr'
 import { laneParts, manyEntity } from '../core/variables'
-import { generalisations, isA, predicateOf } from './formal'
+import { generalisations, isA, predicateOf } from '../core/relations'
 import type { Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
 
 /** Operations with a parameter of this entity or relationship, in order. */

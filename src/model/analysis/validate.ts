@@ -1,8 +1,10 @@
 import { computeLabels } from '../core/labels'
 import { effectiveLosses } from '../core/derived'
 import { argError } from '../core/params'
-import { mentions, refsOf, scenarioTarget, ucaOf } from '../core/refs'
-import { affectable, beliefsAbout, beliefsOf, isPredicate, partsOf, updatedBy, updates } from '../formal/formal'
+import { mentions } from '../core/mention'
+import { refsOf, scenarioTarget, ucaOf } from '../core/refs'
+import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
+import { partsOf, updatedBy, updates } from '../formal/formal'
 import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
 import { diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
@@ -10,7 +12,8 @@ import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project,
 import { guideApplies } from './uca'
 import { endName, readingValid } from '../core/labels'
 import { varsOf } from '../lang/atoms'
-import { check, eq, refsOf as refsOf2, variable, type Expr } from '../lang/lang'
+import { check, type Expr } from '../lang/lang'
+import { eq, refsOf as refsOf2, variable } from '../core/expr'
 import { laneParts, parseTime, valuesOf } from '../core/variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const

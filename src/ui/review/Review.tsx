@@ -9,7 +9,7 @@ import { aiFindings, aiIssues, freshReview, reviewProgress, saveReview, getAuto,
 import { updateItem } from '../../model/core/ops'
 import { commit, useLabels, useProject } from '../common/hooks'
 import { Icon } from '../common/Icon'
-import { ItemHover } from '../common/Fields'
+import { ItemHover } from '../common/Ref'
 import { CheckHelp, CriteriaButton } from './Criteria'
 import { useMemo } from 'react'
 

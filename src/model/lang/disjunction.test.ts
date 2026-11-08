@@ -10,7 +10,7 @@ import { say } from './say'
 import { varsOf } from './atoms'
 import type { Scenario, Uca } from '../core/types'
 import { laneOf } from '../core/variables'
-import { and, gt, is, lt, or, val, variable } from './lang'
+import { and, gt, is, lt, or, val, variable } from '../core/expr'
 
 function setup() {
   const b = projectBuilder()

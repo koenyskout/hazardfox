@@ -4,10 +4,11 @@ import { Select } from '../common/Select'
 import { Modal } from '../common/Modal'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { ChipLabel, Icon } from '../common/Icon'
-import { ItemHover, Ref, RichText, TextInput } from '../common/Fields'
+import { ItemHover, Ref } from '../common/Ref'
+import { RichText, TextInput } from '../common/Fields'
 import { useLabels, useProject } from '../common/hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
-import { isA, isPredicate } from '../../model/formal/formal'
+import { isA, isPredicate } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { manyEndsOf, manyEntity } from '../../model/core/variables'
 import { assignment, opCtx, postDiags } from '../../model/formal/operations'
@@ -15,7 +16,8 @@ import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf,
 import { highlight, complete, type Completion } from '../../model/lang/textsyntax'
 import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
 import { interruptSolver } from '../../model/solver/smtSolve'
-import { simplify, elideAt, isTime, ANY, BOOL, HOLE, val, at, check, checkError, children, eq, fills, isUnchanged, ite, namesOf, num, opsFor, primed, variable, formatExpr, parseExpr, printExpr, quant, replaceAt, scopeAt, slotType, typeOf, walk, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../../model/lang/lang'
+import { simplify, HOLE, val, at, children, eq, ite, num, primed, variable, quant, replaceAt, walk } from '../../model/core/expr'
+import { elideAt, isTime, ANY, BOOL, check, checkError, fills, isUnchanged, namesOf, opsFor, formatExpr, parseExpr, printExpr, scopeAt, slotType, typeOf, type Candidate, type CmpOp, type Ctx, type Expr, type Fn, type Ty } from '../../model/lang/lang'
 
 type Q = Extract<Expr, { k: 'quant' }>
 type Edit = (path: number[], to: Expr) => void

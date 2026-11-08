@@ -19,7 +19,7 @@ import { Modal } from '../common/Modal'
 import { askText, showNotice } from '../common/dialogs'
 import { ReviewDot } from '../review/Review'
 import { ChipLabel, Icon, StatusIcon } from '../common/Icon'
-import { ItemHover } from '../common/Fields'
+import { ItemHover } from '../common/Ref'
 
 type Dialog = null | { type: 'split'; id: Id } | { type: 'delete'; ids: Id[] }
 

@@ -25,7 +25,8 @@ describe('text syntax', () => {
   })
 })
 
-import { parseExpr, printExpr, num, cmp } from './lang'
+import { parseExpr, printExpr } from './lang'
+import { num, cmp } from '../core/expr'
 describe('incomplete amounts', () => {
   it('print and parse back an empty time amount', () => {
     const e = cmp('≥', { k: 'app', fn: 'heldFor', args: [{ k: 'text', text: 'x' }] }, num('', 's'))
@@ -35,7 +36,8 @@ describe('incomplete amounts', () => {
   })
 })
 
-import { formatExpr, and, or, namesOf, type Expr } from './lang'
+import { formatExpr, namesOf, type Expr } from './lang'
+import { and, or } from '../core/expr'
 describe('TLA+ block format', () => {
   it('round-trips nested lists and quantifiers', () => {
     const p = crossingExampleProject()

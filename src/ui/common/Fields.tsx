@@ -5,9 +5,7 @@ import { useLabels, useProject } from './hooks'
 import { Picker } from './Picker'
 import { RichEditor } from './RichEditor'
 import { ItemHover, Ref } from './Ref'
-import { VIEW_OF } from './viewOf'
 
-export { ItemHover, Ref, VIEW_OF }
 
 /** A `<label>` would forward clicks and :hover to the first button inside (pickers, chips, editor toolbar), so only fields with a single input (`single`) use one. */
 export function Field(props: { label: string; children: ReactNode; hint?: string; single?: boolean }) {

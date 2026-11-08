@@ -8,7 +8,6 @@ import { itemsOfKind } from '../core/tree'
 import { aboutOf, computedOf, rulesOf } from '../core/types'
 import type { Expr, Id, Project, Rule, Variable, VariableLayer, WorldVariable } from '../core/types'
 
-export * from '../core/relations'
 
 /** Refinement and the update relations between variable layers, and the operations that add or convert them. */
 

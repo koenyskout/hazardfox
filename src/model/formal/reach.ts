@@ -1,4 +1,4 @@
-import { isA } from './formal'
+import { isA } from '../core/relations'
 import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
 import type { Expr } from '../lang/lang'

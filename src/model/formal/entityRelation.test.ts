@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { attributesOf, generalisations, isA, sameInstance } from './formal'
+import { attributesOf, generalisations, isA, sameInstance } from '../core/relations'
 import { inheritedOperations } from './operations'
 import { isMany } from '../core/variables'
 import { endName, relName } from '../core/labels'

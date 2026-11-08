@@ -4,7 +4,7 @@ import { loadExample } from './examples'
 import { itemsOfKind } from '../core/tree'
 import { printExpr } from '../lang/lang'
 import { computeLabels, displayLabels, renderText } from '../core/labels'
-import { mention } from '../core/refs'
+import { mention } from '../core/mention'
 import { computedOf } from '../core/types'
 
 /** Opt-in audit (`AUDIT=1 npx vitest run src/model/audit.test.ts`): lists every formal statement that the solver treats as a fact

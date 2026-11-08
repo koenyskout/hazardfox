@@ -3,7 +3,8 @@ import { relEnds, typeSpec } from '../../core/create'
 import { itemsOfKind } from '../../core/tree'
 import { createItem, defineRangeType, updateItem } from '../../core/ops'
 import { varsOf } from '../../lang/atoms'
-import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable, type CmpOp, type Expr } from '../../lang/lang'
+import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../core/expr'
+import { type CmpOp, type Expr } from '../../lang/lang'
 import type { Id, Kind, Patch, Project } from '../../core/types'
 
 /**

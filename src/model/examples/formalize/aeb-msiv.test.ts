@@ -9,7 +9,7 @@ import { say } from '../../lang/say'
 import { varsOf } from '../../lang/atoms'
 import { problem } from './train-vtt'
 import { deserialize, serialize } from '../../core/serialize'
-import { beliefsAbout } from '../../formal/formal'
+import { beliefsAbout } from '../../core/relations'
 import type { Project } from '../../core/types'
 
 const IDS = ['pub-aeb', 'pub-thomas-msiv'] as const

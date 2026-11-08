@@ -57,9 +57,7 @@ function tyName(t: Ty): string {
   }
 }
 
-export * from '../core/expr'
 export type { CmpOp, EventId, Expr, Fn, Quant } from '../core/types'
-export { FNS } from '../core/types'
 
 // ---- typing
 

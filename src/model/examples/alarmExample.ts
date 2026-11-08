@@ -1,9 +1,11 @@
 import { projectBuilder } from './build'
-import { addBelief, addSignal, predicateOf } from '../formal/formal'
+import { addBelief, addSignal } from '../formal/formal'
+import { predicateOf } from '../core/relations'
 import { defineEnumType, defineRangeType } from '../core/ops'
 import type { Id, Project } from '../core/types'
 import { relEnds, typeSpec } from '../core/create'
-import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable, type Expr } from '../lang/lang'
+import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../core/expr'
+import { type Expr } from '../lang/lang'
 
 /**
  * Burglary alarm for a house, managed by residents (keypad or mobile app) and a maintenance technician. The domain model only describes the

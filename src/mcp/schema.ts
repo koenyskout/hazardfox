@@ -1,6 +1,7 @@
 import { makeItem } from '../model/core/create'
 import { computeLabels, DELETED } from '../model/core/labels'
-import { listRefs, mention, optionalRefs, replaceMentions, requiredRefs, singleRefs, textFields } from '../model/core/refs'
+import { listRefs, optionalRefs, requiredRefs, singleRefs, textFields } from '../model/core/refs'
+import { mention, replaceMentions } from '../model/core/mention'
 import { parentKinds } from '../model/core/tree'
 import { checkError, parseExpr, printExpr, type Expr } from '../model/lang/lang'
 import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'

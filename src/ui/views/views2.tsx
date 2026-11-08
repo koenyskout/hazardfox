@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { hazardScope, hazardTrace } from '../../model/core/derived'
 import { flatten, itemsOfKind } from '../../model/core/tree'
-import { Ref } from '../common/Fields'
+import { Ref } from '../common/Ref'
 import { byLabel } from '../../model/core/labels'
 import { useLabels, useProject } from '../common/hooks'
 

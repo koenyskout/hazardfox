@@ -1,9 +1,11 @@
 import { createItem, defineRangeType, updateItem } from '../../core/ops'
-import { addBelief, addSignal, beliefsAbout } from '../../formal/formal'
+import { addBelief, addSignal } from '../../formal/formal'
+import { beliefsAbout } from '../../core/relations'
 import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
 import { typeSpec } from '../../core/create'
-import { and, div, eq, is, lt, gt, mul, num, or, param, primed, some, val, variable, type Expr } from '../../lang/lang'
+import { and, div, eq, is, lt, gt, mul, num, or, param, primed, some, val, variable } from '../../core/expr'
+import { type Expr } from '../../lang/lang'
 import type { Entity, Hazard, Id, ItemOf, Patch, Project, Uca, Variable } from '../../core/types'
 
 /**

@@ -1,8 +1,9 @@
-import { predicateOf } from '../../formal/formal'
+import { predicateOf } from '../../core/relations'
 import { relEnds } from '../../core/create'
 import { createItem, updateItem } from '../../core/ops'
 import type { Id, Patch, Project } from '../../core/types'
-import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable, type CmpOp, type Expr, type Quant } from '../../lang/lang'
+import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../core/expr'
+import { type CmpOp, type Expr, type Quant } from '../../lang/lang'
 
 /**
  * Formalization experiments for the hazard-only Handbook examples (hb-nuclear, hb-aircraft, hb-radiation, hb-military, hb-automotive):
