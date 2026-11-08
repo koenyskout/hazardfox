@@ -1,3 +1,4 @@
+import { SCENARIO_NOTES } from './alarmScenarioNotes'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
 import { predicateOf } from '../../core/relations'
@@ -356,6 +357,11 @@ export function alarmExampleProject(): Project {
       const pred = v.layer === 'domain' && items[v.parent]?.kind === 'relationship'
       const definition = pred ? String(items[v.parent].description ?? '') : ''
       if (definition) items[v.id] = { ...v, definition }
+    }
+    for (const s of Object.values(items)) {
+      if (s.kind !== 'scenario' || s.description) continue
+      const note = SCENARIO_NOTES.find(([k]) => s.title.startsWith(k))
+      if (note) items[s.id] = { ...s, description: note[1] }
     }
     return { ...p, items } as Project
   })
