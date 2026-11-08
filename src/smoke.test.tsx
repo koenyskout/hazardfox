@@ -14,8 +14,8 @@ import { deserialize, serialize } from './model/core/serialize'
 import { useStore, type View } from './model/core/store'
 import { validate } from './model/analysis/validate'
 import { itemsOfKind } from './model/core/tree'
-import { TraceEditor } from './ui/Trace'
-import { VariableMap } from './ui/VariableMap'
+import { TraceEditor } from './ui/formal/Trace'
+import { VariableMap } from './ui/formal/VariableMap'
 
 const VIEWS: View[] = ['welcome', 'overview', 'step1', 'domain', 'structure', 'ucas', 'scenarios', 'requirements', 'trace', 'validation', 'review']
 

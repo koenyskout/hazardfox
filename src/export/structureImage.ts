@@ -4,8 +4,8 @@ import { layoutDomain, nudgeDomain } from '../model/diagram/domainLayout'
 import { computeLabels, displayLabels } from '../model/core/labels'
 import { applyOverrides, layoutStructure } from '../model/diagram/structure'
 import type { Project } from '../model/core/types'
-import { DomainSvg } from '../ui/DomainSvg'
-import { StructureSvg } from '../ui/StructureSvg'
+import { DomainSvg } from '../ui/diagram/DomainSvg'
+import { StructureSvg } from '../ui/diagram/StructureSvg'
 
 export interface StructureImage { svg: string; width: number; height: number }
 

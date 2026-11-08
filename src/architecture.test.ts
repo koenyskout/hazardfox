@@ -49,22 +49,30 @@ describe('architecture', () => {
     expect(bad).toEqual([])
   })
 
-  it('model has no import cycles', () => {
+  const noCycles = (scope: string[], prefix: string) => {
     const state = new Map<string, number>()
     const cycles: string[] = []
     const dfs = (f: string, stack: string[]) => {
       state.set(f, 1)
       stack.push(f)
       for (const t of edges(f)) {
-        if (!rel(t).startsWith('model/')) continue
+        if (!rel(t).startsWith(prefix)) continue
         if (state.get(t) === 1) cycles.push([...stack.slice(stack.indexOf(t)), t].map(rel).join(' > '))
         else if (!state.has(t)) dfs(t, stack)
       }
       stack.pop()
       state.set(f, 2)
     }
-    for (const f of model) if (!state.has(f)) dfs(f, [])
-    expect(cycles).toEqual([])
+    for (const f of scope) if (!state.has(f)) dfs(f, [])
+    return cycles
+  }
+
+  it('model has no import cycles', () => expect(noCycles(model, 'model/')).toEqual([]))
+
+  it('ui has no import cycles and every file sits in a subfolder', () => {
+    const ui = files.filter((f) => rel(f).startsWith('ui/'))
+    expect(ui.filter((f) => rel(f).split('/').length < 3).map(rel)).toEqual([])
+    expect(noCycles(ui, 'ui/')).toEqual([])
   })
 
   it('the UI-free layers do not import ui', () => {

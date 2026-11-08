@@ -1,5 +1,5 @@
-import { Icon } from './ui/Icon'
-import { Select } from './ui/Select'
+import { Icon } from './ui/common/Icon'
+import { Select } from './ui/common/Select'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { fsAccess, openProject, saveProject } from './model/core/persist'
 import { newProject } from './model/core/create'
@@ -8,18 +8,18 @@ import { validate } from './model/analysis/validate'
 import { loadExample } from './model/examples/examples'
 import { HANDBOOK_EXAMPLES } from './model/examples/handbookExamples'
 import { PUBLISHED_EXAMPLES } from './model/examples/publishedExamples'
-import { Details, EditDialog } from './ui/Details'
-import { DialogHost, askConfirm } from './ui/dialogs'
-import { useProject } from './ui/hooks'
-import { Palette } from './ui/Palette'
-import { Structure } from './ui/Structure'
-import { Domain, Overview, Requirements, Scenarios, Step1, Ucas } from './ui/views1'
-import { Trace } from './ui/views2'
-import { Validation } from './ui/Validation'
-import { Welcome } from './ui/Welcome'
+import { Details, EditDialog } from './ui/tables/Details'
+import { DialogHost, askConfirm } from './ui/common/dialogs'
+import { useProject } from './ui/common/hooks'
+import { Palette } from './ui/common/Palette'
+import { Structure } from './ui/diagram/Structure'
+import { Domain, Overview, Requirements, Scenarios, Step1, Ucas } from './ui/views/views1'
+import { Trace } from './ui/views/views2'
+import { Validation } from './ui/review/Validation'
+import { Welcome } from './ui/views/Welcome'
 
-import { AutoReviewToggle, useAiIssues, useAutoReview } from './ui/Review'
-const ExportView = lazy(() => import('./ui/ExportView').then((m) => ({ default: m.ExportView })))
+import { AutoReviewToggle, useAiIssues, useAutoReview } from './ui/review/Review'
+const ExportView = lazy(() => import('./ui/views/ExportView').then((m) => ({ default: m.ExportView })))
 
 const NAV: [View, string, string][] = [
   ['welcome', 'Welcome', '🦊'],

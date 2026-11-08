@@ -14,6 +14,9 @@ Read `PLAN.md` for goals, decisions and milestone status.
 - `npm run build` – typecheck + production build (~2 MB, mostly ELK)
 
 ## Architecture (src/)
+Folders are layers; `src/architecture.test.ts` enforces them (model folders import only downwards, no import cycles in model/ or ui/, mcp/llm/model never import ui, every ui file is in a subfolder). Tests sit next to their subject. File names below are given without folder; find them by name.
+- `model/core` (types, create, ops, refs, labels, derived, variables, store, persist, serialize, relations, expr, mention, richtext, params, tree) < `model/lang` (lang, atoms, say, textsyntax) < `model/formal` (formal, operations, refinement, traces, reach) and `model/diagram` (structure, route, domainLayout, instance) < `model/analysis` (validate, uca) < `model/solver` (smt*) < `model/examples` (build, examples, example, *Example, handbookExamples, publishedExamples, `formalize/`). Facades keep imports stable: `lang.ts` re-exports `expr`, `formal.ts` re-exports `relations`, `refs.ts` re-exports `mention`.
+- `ui/`: `common` (Modal, Select, Picker, Fields, Ref, hooks, dialogs, Icon, RichEditor, Cascade, …), `tables` (TreeTable, FlatTable, Details, ItemCard, Subject), `condition` (ExprEditor, WhenView), `diagram` (Structure*, structView, Domain*), `formal` (VariableMap, Trace, RangeTypes), `review` (Validation, Review, Criteria), `views` (views1, views2, ExportView, Welcome).
 - `model/` – pure, UI-free. `types.ts` (item kinds), `create.ts` (defaults), `ops.ts` (immutable Immer ops: create,
   update, delete+cascade, shift/indent/outdent, group/split/merge), `refs.ts` (typed link-field registry, mention
   helpers, ref rewriting/cascade), `derived.ts` (effective losses, scenario hazards, hazard trace), `labels.ts`

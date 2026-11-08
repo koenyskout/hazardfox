@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { Icon, type IconName } from '../ui/Icon'
+import { Icon, type IconName } from '../ui/common/Icon'
 
 // Variable-layer icons in report text: the tables carry a marker, Word shows a picture, HTML an inline SVG, other outputs nothing.
 export const iconMark = (name: string) => `\uE000${name}\uE001`
