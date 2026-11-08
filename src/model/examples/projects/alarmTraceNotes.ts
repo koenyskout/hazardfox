@@ -70,9 +70,15 @@ export const TRACE_NOTES: [string, [string, string, string]][] = [
   ['The control unit stores delays in the wrong unit', ['The technician sets a delay of 30 seconds.', 'After a firmware change the unit stores the value in minutes.', 'The delay is 30 minutes instead of 30 seconds.']],
 ]
 
-// Values that replace the drafted ones where the draft cannot tell the story: per lane (in the draft's lane order) the value at each step.
-// The siren scenarios: lane 1 = the siren sounds (world), lane 2 = the unit believes it sounds.
-export const TRACE_VALUES: [string, string[][]][] = [
-  ['The siren is damaged', [['false', 'false', 'false'], ['false', 'true', 'true']]],
-  ['The siren is a latching', [['true', 'true', 'true'], ['true', 'false', 'false']]],
+// Authored values that replace the drafted ones where the draft cannot tell the story: per scenario (title prefix) a patch per variable,
+// `<layer>:<variable name>[@instance]`: wor, sig, bel or int; the values are space separated, one per step; "-" keeps the drafted value.
+export const TRACE_PATCH: [string, Record<string, string>][] = [
+  ['The siren is damaged', { 'wor:Loud warning sound': 'false false false', 'bel:Loud warning sound': 'false true true' }],
+  ['The siren is a latching', { 'wor:Loud warning sound': 'true true true', 'bel:Loud warning sound': 'true false false' }],
+  ['The intruder enters through an opening whose contact', { 'wor:Condition (o)': 'intact forced forced', 'sig:Condition (o)': 'intact intact intact', 'bel:Condition (o)': 'intact intact intact' }],
+  ['The unit lost its sensor link', { 'wor:Condition (o)': 'intact forced forced', 'sig:Condition (o)': 'intact forced forced', 'bel:Condition (o)': 'intact intact intact' }],
+  ['The motion detector is blocked', { 'wor:Person is inside House (p)': 'false true true', 'bel:Person is inside House (p)': 'false false false' }],
+  ['A pet or a draught', { 'wor:Person is inside House (p)': 'false false false', 'bel:Person is inside House (p)': 'false true true' }],
+  ['The owner does not think of the babysitter', { 'wor:Person lives in House (p)': 'false false false', 'bel:Person lives in House (p)': 'false false false', 'wor:Person may enter House (p)': 'true false false', 'bel:Person may enter House (p)': 'true true true' }],
+  ['The technician believes service mode ends', { 'bel:Someone inside': 'true true true' }],
 ]

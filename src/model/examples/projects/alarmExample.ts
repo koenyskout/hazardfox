@@ -1,12 +1,14 @@
 import { SCENARIO_NOTES } from './alarmScenarioNotes'
-import { TRACE_NOTES, TRACE_VALUES } from './alarmTraceNotes'
+import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/say'
 import { draftTrace } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
+import { laneParts } from '../../core/variables'
+import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
-import type { Id, Project } from '../../core/types'
+import type { Id, Project, Variable } from '../../core/types'
 import { relEnds, typeSpec } from '../../core/create'
 import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../core/expr'
 import { type Expr } from '../../core/types'
@@ -150,10 +152,11 @@ export function alarmExampleProject(): Project {
   const fbSound = A('feedback', { title: 'Alarm sound heard', from: houseN, to: resident, sensor: 'Ears' })
   const fbAlert = A('feedback', { title: 'Alert', from: acu, to: resident, sensor: 'Push, SMS and keypad display', description: 'Tells the residents of an intrusion: a push message, an SMS and the keypad display.' })
   const fbShare = A('feedback', { title: 'Status & event log', from: cloud, to: resident, sensor: 'Phone app', description: 'Shows an app user the arming state, who is home, the event log and a camera-free house status.' })
+  const fbReady = A('feedback', { title: 'Ready light', from: acu, to: resident, sensor: 'Keypad display', description: 'The keypad shows whether the house can be armed: green when all monitored openings are closed.' })
   const fbSeen = A('feedback', { title: 'Seeing who is home', from: people, to: resident, sensor: 'Eyes' })
   const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
   sig(fbContacts, vPos); sig(fbBreach, vCond); sig(fbMotion, vSomeone)
-  sig(fbView, vPos, vSomeone, vCond); sig(fbStatus, vCond, vSomeone); sig(fbViewT, vPos, vSomeone); sig(fbSound, vLoud); sig(fbSeen, vInside); sig(fbAlert, vCond, vSomeone); sig(fbShare, vSomeone)
+  sig(fbView, vPos, vSomeone, vCond); sig(fbStatus, vCond, vSomeone); sig(fbViewT, vPos, vSomeone); sig(fbSound, vLoud); sig(fbSeen, vInside); sig(fbReady, vPos); sig(fbAlert, vCond, vSomeone); sig(fbShare, vSomeone)
   b.update((p) => addBelief(p, resident, vMay).project)
   b.update((p) => addBelief(p, resident, vLives).project)
   for (const v of [vMay, vLives]) b.update((p) => addBelief(p, cloud, v).project)
@@ -184,7 +187,6 @@ export function alarmExampleProject(): Project {
   const C = (title: string, pre: Expr | null, post: Expr[]) => A('operation', { title, pre, post })
   const opOn = C('Loud warning sound starts', is(vLoud, 'false'), [eq(primed(vLoud), val('true'))])
   const opOff = C('Loud warning sound stops', is(vLoud, 'true'), [eq(primed(vLoud), val('false'))])
-  const opWarn = C('Warn residents', null, [every('r', person, eq(primed(vWarned, 'r'), ite(is(vLives, 'true', 'r'), val('true'), variable(vWarned, 'r'))))])
   b.set(caSound, { operation: opOn }); b.set(caSilence, { operation: opOff })
 
   /* ---- UCAs */
@@ -287,7 +289,7 @@ export function alarmExampleProject(): Project {
     [n2, 'feedback', 'The firmware sends the alert at the start of the entry delay, while the resident is on the way to the keypad', fbAlert],
     [r1, 'process-model', 'The resident believes that the last person leaving arms the alarm, and everybody leaves thinking so', resident],
     [r2, 'process-model', 'The resident believes everyone is leaving, but a child stays in bed', resident],
-    [r3, 'feedback', 'The keypad shows a green "ready" light although a window in a room not visible from the hall is open', fbView],
+    [r3, 'feedback', 'The keypad shows a green "ready" light although a window in a room not visible from the hall is open', fbReady],
     [d1, 'feedback', 'The keypad is dark (battery low) and the app has no connection, so the entering resident cannot disarm in time', acu],
     [d2, 'process-model', 'The resident believes the sound upstairs is a family member, and disarms while a burglar is inside', resident],
     [d4, 'control-algorithm', 'The entry delay is too short for the way from the door to the keypad', acu],
@@ -349,7 +351,7 @@ export function alarmExampleProject(): Project {
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
-  void [opWarn, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
+  void [caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>
@@ -374,8 +376,16 @@ export function alarmExampleProject(): Project {
         const ctx = s.scenarioType === 'uca' && i === 1 ? say(q, (items[s.uca] as { when: Expr | null }).when) : ''
         st.note = [notes[i], ctx && `${ctx[0].toUpperCase()}${ctx.slice(1)}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
       })
-      const fix = TRACE_VALUES.find(([k]) => s.title.startsWith(k))?.[1]
-      if (fix && draft.lanes.length === fix.length) draft.steps.forEach((st, i) => { st.values = Object.fromEntries(draft.lanes.map((l, j) => [l, fix[j][i]])) })
+      const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
+      if (patch) for (const [key, vals] of Object.entries(patch)) {
+        const [layer, name0] = key.split(/:(.*)/), [name, inst] = name0.split('@')
+        const hit = draft.lanes.filter((l) => {
+          const { id, names } = laneParts(l), v = items[id] as Variable | undefined
+          return v?.kind === 'variable' && v.layer.slice(0, 3) === ({ wor: 'dom', sig: 'sig', bel: 'bel', int: 'int' } as Record<string, string>)[layer] && [variableName(q, v), v.title].some((x) => x.replace(/ \(\w+\)$/, '') === name.replace(/ \(\w+\)$/, '')) && (!inst || names.includes(inst))
+        })
+        if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
+        for (const l of hit) vals.split(' ').forEach((x, i) => { if (x !== '-') draft.steps[i].values[l] = x })
+      }
       items[s.id] = { ...s, trace: draft }
     }
     return { ...p, items } as Project
