@@ -1,32 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { ChipLabel, Icon } from './Icon'
-import { DELETED } from '../model/core/labels'
-import { useStore, type View } from '../model/core/store'
-import type { ConditionOp, Id, Item, Kind, Labels } from '../model/core/types'
+import type { ConditionOp, Id, Item, Labels } from '../model/core/types'
 import { useLabels, useProject } from './hooks'
-import { HoverCard } from './HoverCard'
-import { ItemCard } from './ItemCard'
 import { Picker } from './Picker'
 import { RichEditor } from './RichEditor'
+import { ItemHover, Ref } from './Ref'
+import { VIEW_OF } from './viewOf'
 
-export const VIEW_OF: Record<Kind, View> = {
-  loss: 'step1',
-  hazard: 'step1',
-  constraint: 'step1',
-  requirement: 'requirements',
-  assumption: 'overview',
-  entity: 'domain',
-  operation: 'domain',
-  definition: 'domain',
-  relationship: 'domain',
-  variable: 'domain',
-  node: 'structure',
-  ca: 'structure',
-  feedback: 'structure',
-  information: 'structure',
-  uca: 'ucas',
-  scenario: 'scenarios',
-}
+export { ItemHover, Ref, VIEW_OF }
 
 /** A `<label>` would forward clicks and :hover to the first button inside (pickers, chips, editor toolbar), so only fields with a single input (`single`) use one. */
 export function Field(props: { label: string; children: ReactNode; hint?: string; single?: boolean }) {
@@ -86,32 +67,6 @@ export function RangeBar(props: { min: number; max: number; step: number; op: Co
       {dual && <input className="rb-val" type="number" min={min} max={max} step={step} value={props.b} placeholder="–" onChange={(e) => props.onChange(props.a || out(a), e.target.value)} />}
       <span className="rb-lbl" title={`${min} … ${max}`}>{props.unit ?? ''}</span>
     </div>
-  )
-}
-
-/** Shows the item's hover card (title, description, traceability) when hovering the children. */
-export function ItemHover({ id, children }: { id: Id; children: ReactNode }) {
-  const p = useProject()
-  const labels = useLabels()
-  const goto = useStore((s) => s.goto)
-  const it = p.items[id]
-  if (!it) return <>{children}</>
-  return <HoverCard card={() => <ItemCard it={it} p={p} labels={labels} go={(t) => goto(VIEW_OF[p.items[t].kind], t)} />}>{children}</HoverCard>
-}
-
-/** A chip that links to the target item. */
-export function Ref({ id }: { id: Id }) {
-  const p = useProject()
-  const labels = useLabels()
-  const goto = useStore((s) => s.goto)
-  const it = p.items[id]
-  if (!it) return <span className="chip dead">{DELETED}</span>
-  return (
-    <ItemHover id={id}>
-      <a className={'chip k-' + it.kind} href="#" onClick={(e) => { e.preventDefault(); goto(VIEW_OF[it.kind], id) }}>
-        <ChipLabel it={it} label={labels[id]} />
-      </a>
-    </ItemHover>
   )
 }
 

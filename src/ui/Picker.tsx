@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import { generateUcaText } from '../model/analysis/uca'
 import { useStore } from '../model/core/store'
 import { KIND_NAMES, type Id, type Item } from '../model/core/types'
-import { VIEW_OF } from './Fields'
+import { VIEW_OF } from './viewOf'
 import { useIds, useLabels, useProject } from './hooks'
 import { ItemCard, summary } from './ItemCard'
 
