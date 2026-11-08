@@ -64,8 +64,8 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   set(collideV, { definition: 'The aircraft would reach the object if braking stayed as it is.' })
 
   // ---- operations (what the actions do to the world; preconditions say when possible, not when safe) ----------------------
-  const op = (title: string, params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') =>
-    add('operation', { title, params, pre, post, source } as never) as Id<'operation'>
+  const op = (title: string, params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], spontaneous = false) =>
+    add('operation', { title, params, pre, post, spontaneous } as never) as Id<'operation'>
   q = defineRangeType(q, 'Brake force', { min: 0, max: 100, unit: '%' })
   const sys: { name: string; entity: Id }[] = []
   const opArm = op('Arm autobrake', sys, is(setting, 'disarmed'), [oneOf(primed(setting), 'low', 'medium', 'high', 'maximum')])
@@ -73,9 +73,9 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   const opOff = op('Power off BSCU', sys, is(bscu, 'on'), [eq(primed(bscu), val('off'))])
   const opOn = op('Power on BSCU', sys, is(bscu, 'off'), [eq(primed(bscu), val('on'))])
   const opBrake = op('Apply brakes', [{ name: 'force', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: 100, unit: '%', rangeType: 'Brake force' }) }], null, [every('w', wheel, eq(primed(force, 'w'), param('force')))])
-  op('Touch down', [], is(phase, 'approach'), [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], 'environment')
-  op('Reach V1', [], is(v1, 'false'), [eq(primed(v1), val('true'))], 'environment')
-  op('Reach safe taxi speed', [], is(taxiSpeed, 'false'), [eq(primed(taxiSpeed), val('true'))], 'environment')
+  op('Touch down', [], is(phase, 'approach'), [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], true)
+  op('Reach V1', [], is(v1, 'false'), [eq(primed(v1), val('true'))], true)
+  op('Reach safe taxi speed', [], is(taxiSpeed, 'false'), [eq(primed(taxiSpeed), val('true'))], true)
 
   // ---- conditions ---------------------------------------------------------------------------------------------------
   const decel = ['landing roll', 'rejected takeoff', 'taxi']

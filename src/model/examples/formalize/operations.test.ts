@@ -24,8 +24,8 @@ describe.each(cases)('operations of %s', (_id, base, formalize) => {
   const p = formalize(base())
   const ops = itemsOfKind(p, 'operation')
   it('has controller and environment operations with pre/post', () => {
-    expect(ops.filter((o) => o.source === 'controller' && o.post.length).length).toBeGreaterThan(0)
-    expect(ops.filter((o) => o.source === 'environment').length).toBeGreaterThan(0)
+    expect(ops.filter((o) => !o.spontaneous && o.post.length).length).toBeGreaterThan(0)
+    expect(ops.filter((o) => o.spontaneous).length).toBeGreaterThan(0)
   })
   it('are well-typed', () => {
     for (const o of ops) { expect(preDiags(p, o), o.title).toEqual([]); expect(postDiags(p, o), o.title).toEqual([]) }

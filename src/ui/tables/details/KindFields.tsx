@@ -9,7 +9,7 @@ import { addBelief, addSignal, setLayer } from '../../../model/formal/formal'
 import { VARIABLE_OWNER } from '../../../model/core/tree'
 import { guideApplies } from '../../../model/analysis/uca'
 import { inheritedOperations, opSignature, operationsOf, opCtx } from '../../../model/formal/operations'
-import { type RelEnd, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type VariableLayer, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STRIDE, type Cause, type GuideWord, type Id, type Project, type Item, type ItemOf, type NodeRole, type Patch, type RequirementType, type ScenarioType, isWorld, aboutOf, ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/core/types'
+import { type RelEnd, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type VariableLayer, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STRIDE, type Cause, type GuideWord, type Id, type Project, type Item, type ItemOf, type NodeRole, type Patch, type RequirementType, type ScenarioType, isWorld, aboutOf, ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/core/types'
 import { effectiveLosses, inheritedLosses } from '../../../model/core/derived'
 import { updateItem, setScenarioType, promoteBlocker } from '../../../model/core/ops'
 import { ApplyStruct, DataTypeSelect, SymbolicPicker } from '../../formal/RangeTypes'
@@ -167,8 +167,8 @@ function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }
   const p = useProject()
   return (
     <>
-      <Field single label="Source" hint="Who causes it: the controller side (usually carried out by a control action), or the environment (events the analysis does not control, e.g. a person steps into the doorway). In a trace, a change that no operation explains is reported.">
-        <Select value={it.source} onChange={(e) => set({ source: e.target.value as OpSource })}>{OP_SOURCES.map((d) => <option key={d} value={d}>{OP_SOURCE_LABELS[d]}</option>)}</Select>
+      <Field single label="Spontaneous" hint="Whether it may occur without a command: exogenous events (a person steps into the doorway) and actuator faults. Other operations happen only when a control action realizing them is sent; in a trace, a change that neither a command nor a spontaneous operation explains is reported.">
+        <label className="check"><input type="checkbox" checked={it.spontaneous} onChange={(e) => set({ spontaneous: e.target.checked })} /> may occur without a command</label>
       </Field>
       <Field single label="Parameters" hint="What the operation acts on, e.g. gate: Gate. When the operation occurs in a trace, you choose which instance each parameter refers to.">
         <OpParamsSummary p={p} it={it} set={set} />

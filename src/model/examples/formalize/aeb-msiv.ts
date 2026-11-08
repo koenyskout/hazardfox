@@ -29,10 +29,10 @@ const kit = (c: Ctx) => {
   const rng = (owner: Id<'entity' | 'relationship'>, title: string, unit: string, definition = '') => world(owner, title, { type: 'range', min: 0, max: null, unit, definition })
   const set = (id: Id, patch: Patch) => { c.p = updateItem(c.p, id, patch) }
   /** An operation by title (created with its pre/post when missing; an existing one is left as it is). */
-  const operation = (title: string, pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller', params: ItemOf<'operation'>['params'] = []): Id<'operation'> => {
+  const operation = (title: string, pre: Expr | null, post: Expr[], spontaneous = false, params: ItemOf<'operation'>['params'] = []): Id<'operation'> => {
     const have = itemsOfKind(c.p, 'operation').find((o) => o.title === title)
     if (have) return have.id
-    const r = createItem(c.p, 'operation', { title, pre, post, source, params }); c.p = r.project; return r.id
+    const r = createItem(c.p, 'operation', { title, pre, post, spontaneous, params }); c.p = r.project; return r.id
   }
   const hazard = (title: string): Hazard => { const h = itemsOfKind(c.p, 'hazard').find((x) => x.title === title); if (!h) throw new Error('hazard not found: ' + title); return h }
   const node = (title: string) => { const n = itemsOfKind(c.p, 'node').find((x) => x.title.startsWith(title)); if (!n) throw new Error('node not found: ' + title); return n.id }
@@ -98,11 +98,11 @@ function aeb(c: Ctx) {
   const decel = { name: 'decel', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm/s²', rangeType: 'Deceleration' }) }
   c.p = defineRangeType(c.p, 'Deceleration', { min: 0, max: null, unit: 'm/s²' })
   c.p = defineRangeType(c.p, 'Distance', { min: 0, max: null, unit: 'm' })
-  const opBrake = k.operation('Brake', null, [eq(primed(brake), param('decel'))], 'controller', [decel])
+  const opBrake = k.operation('Brake', null, [eq(primed(brake), param('decel'))], false, [decel])
   k.operation('Release brake', gt(variable(brake), num(0)), [eq(primed(brake), num(0))])
-  k.operation('Object closes in', lt(param('to'), variable(dF, 'fmo')), [eq(primed(dF, 'fmo'), param('to'))], 'environment',
+  k.operation('Object closes in', lt(param('to'), variable(dF, 'fmo')), [eq(primed(dF, 'fmo'), param('to'))], true,
     [{ name: 'fmo', entity: fmo }, { name: 'to', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm', rangeType: 'Distance' }) }])
-  k.operation('Prohibited area comes closer', lt(param('to'), variable(dP, 'pa')), [eq(primed(dP, 'pa'), param('to'))], 'environment',
+  k.operation('Prohibited area comes closer', lt(param('to'), variable(dP, 'pa')), [eq(primed(dP, 'pa'), param('to'))], true,
     [{ name: 'pa', entity: pa }, { name: 'to', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm', rangeType: 'Distance' }) }])
   for (const ca of itemsOfKind(c.p, 'ca')) if (!ca.operation) k.set(ca.id, { operation: opBrake })
 
@@ -161,12 +161,12 @@ function msiv(c: Ctx) {
   // operations: closing is possible while open; the failures and their consequences are environment events
   const opClose = k.operation('Close MSIV', is(pos, 'open'), [eq(primed(pos), val('closed'))])
   for (const ca of itemsOfKind(c.p, 'ca')) if (ca.title.startsWith('Close MSIV') && ca.affects.includes(pos) && !ca.operation) k.set(ca.id, { operation: opClose })
-  k.operation('Steam generator tube ruptures', is(sgtr, 'not ruptured'), [eq(primed(sgtr), val('ruptured')), eq(primed(press), val('high'))], 'environment')
-  k.operation('Main steam line leaks', is(sl, 'no leak'), [eq(primed(sl), val('leak'))], 'environment')
-  k.operation('Main feedwater pipe leaks', is(fw, 'no leak'), [eq(primed(fw), val('leak'))], 'environment')
-  k.operation('Radioactive material is released', and(is(sgtr, 'ruptured'), is(pos, 'open')), [eq(primed(rad), val('released outside primary system'))], 'environment')
-  k.operation('Reactor temperature rises', is(temp, 'acceptable'), [eq(primed(temp), val('too high'))], 'environment')
-  k.operation('Equipment exceeds its limits', is(eqOp, 'within limits', 'eq'), [eq(primed(eqOp, 'eq'), val('beyond limits'))], 'environment', [{ name: 'eq', entity: equip }])
+  k.operation('Steam generator tube ruptures', is(sgtr, 'not ruptured'), [eq(primed(sgtr), val('ruptured')), eq(primed(press), val('high'))], true)
+  k.operation('Main steam line leaks', is(sl, 'no leak'), [eq(primed(sl), val('leak'))], true)
+  k.operation('Main feedwater pipe leaks', is(fw, 'no leak'), [eq(primed(fw), val('leak'))], true)
+  k.operation('Radioactive material is released', and(is(sgtr, 'ruptured'), is(pos, 'open')), [eq(primed(rad), val('released outside primary system'))], true)
+  k.operation('Reactor temperature rises', is(temp, 'acceptable'), [eq(primed(temp), val('too high'))], true)
+  k.operation('Equipment exceeds its limits', is(eqOp, 'within limits', 'eq'), [eq(primed(eqOp, 'eq'), val('beyond limits'))], true, [{ name: 'eq', entity: equip }])
   const opN = k.node('Operator')
   for (const w of [leak, secLeak]) k.belief(opN, w)
   // feedback to the operator: process indications and outside information (loose: indications only hint at the leak state)

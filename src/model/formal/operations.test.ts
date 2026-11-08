@@ -7,7 +7,7 @@ import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
 import { validate } from '../analysis/validate'
 import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, num } from '../core/expr'
 import { printExpr, parseExpr, formatExpr } from '../lang/text'
-import type { Trace } from '../core/types'
+import type { ItemOf, Trace } from '../core/types'
 import { laneOf, laneAt } from '../core/variables'
 import { typeSpec, relEnds } from '../core/create'
 import { predicateOf } from '../core/relations'
@@ -252,9 +252,9 @@ describe('unexplained changes', () => {
     expect(unexplained(b.project, withOp).map((x) => x.step)).toEqual([1, 2])
     expect(validate(b.project).some((i) => i.rule === 'trace-unexplained')).toBe(false)
   })
-  it('operations default to the controller side', () => {
+  it('operations are not spontaneous by default', () => {
     const { b, op } = setup()
-    expect((b.project.items[op] as { source: string }).source).toBe('controller')
+    expect((b.project.items[op] as ItemOf<'operation'>).spontaneous).toBe(false)
   })
 })
 
@@ -328,7 +328,7 @@ describe('reachability', () => {
     const e = b.add('entity', { title: 'Pump', many: true })
     const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['off', 'on', 'broken'] })
     const start = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('off')), post: [eq(primed(v, 'p'), val('on'))] })
-    const brk = b.add('operation', { title: 'Break', source: 'environment', params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('on')), post: [oneOf(primed(v, 'p'), 'on', 'broken')] })
+    const brk = b.add('operation', { title: 'Break', spontaneous: true, params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('on')), post: [oneOf(primed(v, 'p'), 'on', 'broken')] })
     return { b, e, v, start, brk }
   }
   it('finds a shortest sequence of operations to a state', () => {

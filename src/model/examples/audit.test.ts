@@ -18,7 +18,7 @@ test.runIf(process.env.AUDIT)('audit facts that may be goals', () => {
     const t = (e: Parameters<typeof printExpr>[0]) => renderText(L, printExpr(e, mention))
     out += `\n## ${id}\n`
     for (const v of itemsOfKind(p, 'variable')) { const c = computedOf(v); if (c) out += `COMPUTED ${v.title}: ${t(c)}\n` }
-    for (const o of itemsOfKind(p, 'operation')) if (o.pre) out += `PRE [${o.source}] ${o.title}: ${t(o.pre)}\n`
+    for (const o of itemsOfKind(p, 'operation')) if (o.pre) out += `PRE [${o.spontaneous ? 'spontaneous' : 'commanded'}] ${o.title}: ${t(o.pre)}\n`
     for (const a of itemsOfKind(p, 'assumption')) if (a.role !== 'note' && a.when) out += `${a.role.toUpperCase()} ${a.title}: ${t(a.when)}\n`
   }
   writeFileSync('audit-goals.txt', out)

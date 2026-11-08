@@ -94,7 +94,7 @@ export function alarmExampleProject(): Project {
 
   // operations of the environment
   const opP = { name: 'opening', entity: opening }, perP = { name: 'person', entity: person }
-  const E = (title: string, params: { name: string; entity: Id<'entity'> }[], pre: Expr | null, post: Expr[]) => A('operation', { title, source: 'environment', params, pre, post })
+  const E = (title: string, params: { name: string; entity: Id<'entity'> }[], pre: Expr | null, post: Expr[]) => A('operation', { title, spontaneous: true, params, pre, post })
   const O = 'opening', P = 'person'
   E('Open opening', [opP], is(vPos, 'closed', O), [eq(primed(vPos, O), val('open'))])
   E('Close opening', [opP], is(vPos, 'open', O), [eq(primed(vPos, O), val('closed'))])

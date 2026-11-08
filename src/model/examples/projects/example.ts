@@ -109,12 +109,12 @@ export function exampleProject(): Project {
   add('operation', { title: 'Raise air alarm', params: [pp[0]], post: [eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
   add('operation', { title: 'Receive order message', params: [pp[0], msgParam], post: [eq(primed(vMsg), param('msg'))] })
   add('operation', { title: 'Install drug library', params: [{ name: 'library', entity: library }], post: [eq(primed(vLib), val('current'))] })
-  add('operation', { title: 'Line becomes occluded', source: 'environment', params: [{ name: 'line', entity: line }], pre: is(vOcc, 'clear'), post: [eq(primed(vOcc), val('occluded'))] })
-  add('operation', { title: 'Line is cleared', source: 'environment', params: [{ name: 'line', entity: line }], pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear'))] })
-  add('operation', { title: 'Air enters line', source: 'environment', params: [{ name: 'line', entity: line }], pre: is(vAir, 'false'), post: [eq(primed(vAir), val('true'))] })
-  add('operation', { title: 'Container runs empty', source: 'environment', params: [{ name: 'container', entity: container }], pre: gt(variable(vVol), num(0)), post: [eq(primed(vVol), num(0))] })
-  add('operation', { title: 'Attacker changes therapy', source: 'environment', params: [pp[0], rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vSrc), val('unauthorised'))] })
-  add('operation', { title: 'Attacker alters drug library', source: 'environment', params: [{ name: 'library', entity: library }], post: [eq(primed(vLib), val('tampered'))] })
+  add('operation', { title: 'Line becomes occluded', spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vOcc, 'clear'), post: [eq(primed(vOcc), val('occluded'))] })
+  add('operation', { title: 'Line is cleared', spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear'))] })
+  add('operation', { title: 'Air enters line', spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vAir, 'false'), post: [eq(primed(vAir), val('true'))] })
+  add('operation', { title: 'Container runs empty', spontaneous: true, params: [{ name: 'container', entity: container }], pre: gt(variable(vVol), num(0)), post: [eq(primed(vVol), num(0))] })
+  add('operation', { title: 'Attacker changes therapy', spontaneous: true, params: [pp[0], rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vSrc), val('unauthorised'))] })
+  add('operation', { title: 'Attacker alters drug library', spontaneous: true, params: [{ name: 'library', entity: library }], post: [eq(primed(vLib), val('tampered'))] })
 
   // ---------------------------------------------------------------- control structure
   const clinic = add('node', { title: 'Hospital', role: 'external' })

@@ -178,8 +178,8 @@ export function eshopExampleProject(): Project {
   sig(fbOwner, vPlacedBy, oStatus)
 
   /* ---- operations (what the control actions and the environment do to the domain) */
-  const op = <K extends 'controller' | 'environment'>(title: string, params: { name: string; entity: Id<'entity'> | '' ; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], source: K = 'controller' as K) =>
-    A('operation', { title, params: params as never, pre, post, source })
+  const op = (title: string, params: { name: string; entity: Id<'entity'> | '' ; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], spontaneous = false) =>
+    A('operation', { title, params: params as never, pre, post, spontaneous })
   const ordP = { name: 'order', entity: order }, custP = { name: 'customer', entity: customer }, prodP = { name: 'product', entity: product }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const O = 'order', C = 'customer', P = 'product'
@@ -218,14 +218,14 @@ export function eshopExampleProject(): Project {
   const opView = op('View order', [sesP, ordP, custP], is(vPlacedBy, 'true', O, C), [eq(primed(vSeen, 'session', C), val('true'))])
   const opViewCust = op('View customer details', [sesP, custP], null, [eq(primed(vSeen, 'session', C), val('true'))])
   const opAuth = op('Authenticate customer', [sesP, custP], fresh('session', customer, vAuth), [eq(primed(vAuth, 'session', C), val('true'))])
-  op('Person starts a session', [sesP, custP], fresh('session', customer, vOperated), [eq(primed(vOperated, 'session', C), val('true'))], 'environment')
+  op('Person starts a session', [sesP, custP], fresh('session', customer, vOperated), [eq(primed(vOperated, 'session', C), val('true'))], true)
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
   const opPromo = op('Offer promotion', [prodP], is(pListed, 'true', P), [eq(primed(pPromo, P), val('true'))])
-  op('Session ends', [sesP, custP], is(vOperated, 'true', 'session', C), [eq(primed(vOperated, 'session', C), val('false')), eq(primed(vAuth, 'session', C), val('false'))], 'environment')
-  op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
-  op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
-  op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], 'environment')
-  op('Payment fails or is cancelled', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('cancelled'))], 'environment')
+  op('Session ends', [sesP, custP], is(vOperated, 'true', 'session', C), [eq(primed(vOperated, 'session', C), val('false')), eq(primed(vAuth, 'session', C), val('false'))], true)
+  op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], true)
+  op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], true)
+  op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], true)
+  op('Payment fails or is cancelled', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('cancelled'))], true)
   for (const [ca, o] of [[caPlace, opPlace], [caPay, opPay], [caShip, opShip], [caStatus, opStatus], [caRefund, opRefund], [caView, opView], [caViewCust, opViewCust], [caAuth, opAuth], [caBrowse, opList], [caPromo, opPromo]] as const) b.set(ca, { operation: o })
 
   /* ---- hazard conditions (leaf hazards) */

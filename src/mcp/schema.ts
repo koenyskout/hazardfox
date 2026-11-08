@@ -7,7 +7,7 @@ import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
 import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'
-import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, OP_SOURCES, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
+import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
 type Rec = Record<string, unknown>
 
@@ -35,7 +35,6 @@ const ENUMS: Partial<Record<Kind, Record<string, readonly string[]>>> = {
   entity: { relation: ENTITY_RELATIONS },
   node: { role: NODE_ROLES },
   ca: { duration: DURATIONS },
-  operation: { source: OP_SOURCES },
   variable: { type: VARIABLE_TYPES, layer: VARIABLE_LAYERS },
   uca: { guide: GUIDE_WORDS },
   scenario: { scenarioType: SCENARIO_TYPES },

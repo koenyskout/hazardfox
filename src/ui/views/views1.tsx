@@ -130,7 +130,7 @@ export function Domain() {
       )}
       {tab === 'operation' && (
         <FlatTable kind="operation" titleEditable
-          columns={[{ head: 'Source', cell: (o) => o.kind === 'operation' ? <span className="muted">{o.source === 'environment' ? 'environment' : 'controller'}</span> : null }, { head: 'Parameters', cell: (o) => o.kind === 'operation' && o.params.length > 0 ? <span className="muted">({o.params.map((x) => (x.data ? '$' : '') + (x.name || '?')).join(', ')})</span> : null }]}
+          columns={[{ head: 'Spontaneous', cell: (o) => o.kind === 'operation' && o.spontaneous ? <span className="muted">yes</span> : null }, { head: 'Parameters', cell: (o) => o.kind === 'operation' && o.params.length > 0 ? <span className="muted">({o.params.map((x) => (x.data ? '$' : '') + (x.name || '?')).join(', ')})</span> : null }]}
           items={itemsOfKind(p, 'operation')} />
       )}
       {tab === 'relationship' && (

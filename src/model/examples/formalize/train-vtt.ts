@@ -75,17 +75,17 @@ function train(p0: Project): Project {
 
   // Operations. Preconditions are only what makes an operation possible, never what makes it safe (that is what the UCAs say). (`pre` is checked on the old state; `x' = e` rows are the postcondition).
   const dp = [{ name: 'door', entity: doorE }], tp = [{ name: 'train', entity: trainE }]
-  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => {
-    const id = ensure(b, 'operation', title, { params, pre, post, source })
-    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, source })
+  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], spontaneous = false) => {
+    const id = ensure(b, 'operation', title, { params, pre, post, spontaneous })
+    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, spontaneous })
     return id
   }
   const opOpen = op('Open', dp, null, [eq(primed(doorPos, 'door'), val('fully open'))])
   const opClose = op('Close', dp, null, [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))])
-  op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))], 'environment')
-  op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], 'environment')
-  op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], 'environment')
-  op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], 'environment')
+  op('Person steps into doorway', dp, isNot(doorPos, 'fully closed', 'door'), [eq(primed(way, 'door'), val('person in doorway'))], true)
+  op('Person leaves doorway', dp, null, [eq(primed(way, 'door'), val('person not in doorway'))], true)
+  op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], true)
+  op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], true)
   // One row for every door of the train: no parameter, the doors the trace names are all released.
   op('Release all doors', [], null, [every('d', doorE, eq(primed(doorPos, 'd'), val('fully open')))])
   set(b, opClose, { duration: '3 s', interrupt: [eq(primed(doorPos, 'door'), val('partially open'))] })
@@ -143,22 +143,22 @@ function vtt(p0: Project): Project {
   signalFor(b, 'Environmental conditions', [cnd])
 
   // Operations: the drive command makes the AM drive along a path; people, objects and the weather are the environment's doing.
-  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], source: 'controller' | 'environment' = 'controller') => {
-    const id = ensure(b, 'operation', title, { params, pre, post, source })
-    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, source })
+  const op = (title: string, params: { name: string; entity: Id }[], pre: Expr | null, post: Expr[], spontaneous = false) => {
+    const id = ensure(b, 'operation', title, { params, pre, post, spontaneous })
+    if (!(b.p.items[id] as ItemOf<'operation'>).post.length) set(b, id, { pre, post, spontaneous })
     return id
   }
   const opDrive = op('Start driving', [], is(motion, 'stationary'), [eq(primed(motion), val('moving')), eq(primed(prog), val('on the path to a route point'))])
   op('Arrive at route point', [], is(prog, 'on the path to a route point'), [eq(primed(motion), val('stationary')), eq(primed(prog), val('at a route point'))])
-  op('Leave the operating area', [], is(loc, 'inside operating area'), [eq(primed(loc), val('outside operating area'))], 'environment')
-  op('Return to the operating area', [], is(loc, 'outside operating area'), [eq(primed(loc), val('inside operating area'))], 'environment')
+  op('Leave the operating area', [], is(loc, 'inside operating area'), [eq(primed(loc), val('outside operating area'))], true)
+  op('Return to the operating area', [], is(loc, 'outside operating area'), [eq(primed(loc), val('inside operating area'))], true)
   const pp = [{ name: 'person', entity: person }], tp = [{ name: 'thing', entity: thing }]
-  op('Person comes near', pp, is(near, 'false', 'person'), [eq(primed(near, 'person'), val('true'))], 'environment')
-  op('Person moves away', pp, is(near, 'true', 'person'), [eq(primed(near, 'person'), val('false'))], 'environment')
-  op('Object gets in the way', tp, is(inWay, 'false', 'thing'), [eq(primed(inWay, 'thing'), val('true'))], 'environment')
-  op('Object clears the way', tp, is(inWay, 'true', 'thing'), [eq(primed(inWay, 'thing'), val('false'))], 'environment')
-  op('Extraordinary conditions begin', [], is(cnd, 'normal'), [eq(primed(cnd), val('extraordinary'))], 'environment')
-  op('Extraordinary conditions end', [], is(cnd, 'extraordinary'), [eq(primed(cnd), val('normal'))], 'environment')
+  op('Person comes near', pp, is(near, 'false', 'person'), [eq(primed(near, 'person'), val('true'))], true)
+  op('Person moves away', pp, is(near, 'true', 'person'), [eq(primed(near, 'person'), val('false'))], true)
+  op('Object gets in the way', tp, is(inWay, 'false', 'thing'), [eq(primed(inWay, 'thing'), val('true'))], true)
+  op('Object clears the way', tp, is(inWay, 'true', 'thing'), [eq(primed(inWay, 'thing'), val('false'))], true)
+  op('Extraordinary conditions begin', [], is(cnd, 'normal'), [eq(primed(cnd), val('extraordinary'))], true)
+  op('Extraordinary conditions end', [], is(cnd, 'extraordinary'), [eq(primed(cnd), val('normal'))], true)
   // The movement itself: one operation with several effects, each a choice (what the AM does on the path is not decided by the command alone).
   const opMove = op('Move', [], is(motion, 'moving'), [oneOf(primed(motion), 'moving', 'stationary'), oneOf(primed(loc), 'inside operating area', 'outside operating area'), oneOf(primed(prog), 'on the path to a route point', 'at a route point')])
   if (move && !move.operation) set(b, move.id, { operation: opMove })
