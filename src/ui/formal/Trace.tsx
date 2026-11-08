@@ -276,8 +276,6 @@ function useDrawn(p: Project): Drawn | null {
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const STEP_MS = 2200
 
-/** The scenario played on the control structure: control actions and feedback travel along the arrows, world values sit on the
- * processes, signals on the feedback and beliefs on the controllers; red marks what is missing, lost or believed wrongly. */
 /** Whose signal, belief or internal state a lane is (world variables need no owner). */
 function Owner({ v }: { v: Variable }) {
   const p = useProject()
@@ -285,6 +283,8 @@ function Owner({ v }: { v: Variable }) {
   return o ? <small className="muted">{o.title}</small> : null
 }
 
+/** The scenario played on the control structure: control actions and feedback travel along the arrows, world values sit on the
+ * processes, signals on the feedback and beliefs on the controllers; red marks what is missing, lost or believed wrongly. */
 function ScenarioPlayer({ s }: { s: Scenario }) {
   const p = useProject()
   const labels = useLabels()
