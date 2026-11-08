@@ -36,6 +36,10 @@ export const LAYER_SHORT: Record<VariableLayer, string> = { domain: 'World', sig
 export const CONDITION_OPS = ['=', '≠', 'in', 'not in', '<', '≤', '>', '≥', 'between', 'not between'] as const
 export type ConditionOp = (typeof CONDITION_OPS)[number]
 
+/** How a control action relates to the operation it realizes: `ideal` (the command is its effect: sending it is the operation occurring) or `explicit` (the command and the effect are separate events; the actuator is an assumption that can fail: no effect, a late one, or an effect nobody commanded). */
+export const ACTUATIONS = ['ideal', 'explicit'] as const
+export type Actuation = (typeof ACTUATIONS)[number]
+export const ACTUATION_LABELS: Record<Actuation, string> = { ideal: 'Ideal (the command is its effect)', explicit: 'Explicit (the actuator may fail or lag)' }
 export const DURATIONS = ['continuous', 'instantaneous'] as const
 export type Duration = (typeof DURATIONS)[number]
 export const DURATION_LABELS: Record<Duration, string> = {
@@ -259,6 +263,10 @@ export interface ControlAction extends Base<'ca'> {
   params: Param[]
   /** Optional domain operation this action realizes */
   operation: Id<'operation'> | null
+  /** Whether sending it is the operation occurring (`ideal`), or only the command that the actuator should answer with the operation (`explicit`; no effect of its own in a trace) */
+  actuation: Actuation
+  /** Explicit actuation: the longest time from command to effect, a number with a time unit (`200 ms`); empty = unspecified (in a trace the effect must come at the same or a later step) */
+  latency: string
   /** Actuator that carries this control action out (name; an attribute of the arrow, not a node) */
   actuator: string
   /** Guide words that make no sense for this control action (with a reason); not to be analysed */

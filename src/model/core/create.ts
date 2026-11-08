@@ -40,7 +40,7 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
   relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', nudge: null }),
   variable: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
   node: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }),
-  ca: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuator: '', notApplicable: [], bend: null, labelShift: null }),
+  ca: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
   feedback: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }),
   information: () => ({ from: '', to: '', bend: null, labelShift: null }),
   uca: () => ({ ca: '', guide: 'not-provided', when: null, args: [], context: '', override: '', hazards: [], constraint: '', refines: null }),

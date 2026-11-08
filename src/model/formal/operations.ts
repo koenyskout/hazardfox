@@ -28,12 +28,15 @@ export const operationOfCa = (p: Project, ca: Id): ItemOf<'operation'> | null =>
   return o?.kind === 'operation' ? o : null
 }
 
-/** The operation an event target stands for: the operation itself, or the one a control action realizes. */
-export const operationOf = (p: Project, on: Id): ItemOf<'operation'> | null => (p.items[on]?.kind === 'operation' ? (p.items[on] as ItemOf<'operation'>) : operationOfCa(p, on))
+/** The operation a control action's occurrence is: the realized one for an ideal actuator; none for an explicit one, whose command only asks the actuator to carry it out. */
+export const effectOf = (p: Project, ca: Id): ItemOf<'operation'> | null => ((p.items[ca] as ItemOf<'ca'> | undefined)?.actuation === 'explicit' ? null : operationOfCa(p, ca))
+
+/** The operation an event target stands for: the operation itself, or the one a control action with an ideal actuator is. */
+export const operationOf = (p: Project, on: Id): ItemOf<'operation'> | null => (p.items[on]?.kind === 'operation' ? (p.items[on] as ItemOf<'operation'>) : effectOf(p, on))
 
 /** Whether a trace event on `e` counts as an occurrence of `target`: the same item, or a control action realizing the target operation. */
 export const isOccurrence = (p: Project, e: TraceEvent, target: Id): boolean =>
-  e.what === 'occurs' && (e.on === target || (p.items[target]?.kind === 'operation' && operationOfCa(p, e.on)?.id === target))
+  e.what === 'occurs' && (e.on === target || (p.items[target]?.kind === 'operation' && effectOf(p, e.on)?.id === target))
 
 
 // ---- postconditions
@@ -177,7 +180,7 @@ const conjuncts = (e: Expr | null): Expr[] => (!e || e.k === 'hole' ? [] : e.k =
 /** A UCA that provides the control action in a context where the operation it realizes is impossible: the plain (not per-instance) conditions of the context and of the operation's precondition contradict each other. Only certain conjuncts are compared, so a report is a real contradiction. */
 export function ucaImpossible(p: Project, u: ItemOf<'uca'>): ItemOf<'operation'> | null {
   if (u.guide !== 'provided' || !u.when) return null
-  const o = operationOfCa(p, u.ca)
+  const o = effectOf(p, u.ca)
   if (!o?.pre) return null
   const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e, {}, p)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
   return atoms.length && !consistent(p, atoms) ? o : null

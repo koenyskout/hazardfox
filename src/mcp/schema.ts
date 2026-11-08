@@ -7,7 +7,7 @@ import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
 import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'
-import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
+import { type Lane, ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
 type Rec = Record<string, unknown>
 
@@ -34,7 +34,7 @@ const ENUMS: Partial<Record<Kind, Record<string, readonly string[]>>> = {
   assumption: { role: ASSUMPTION_ROLES },
   entity: { relation: ENTITY_RELATIONS },
   node: { role: NODE_ROLES },
-  ca: { duration: DURATIONS },
+  ca: { duration: DURATIONS, actuation: ACTUATIONS },
   variable: { type: VARIABLE_TYPES, layer: VARIABLE_LAYERS },
   uca: { guide: GUIDE_WORDS },
   scenario: { scenarioType: SCENARIO_TYPES },
@@ -70,6 +70,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'pre') info.type = `${WHEN}, or null: precondition of an operation, when it is possible at all (not when it is safe); old values only, any all-of / any-of / not / some / if shape`
     if (f === 'computed') info.type = 'string | null: defined value of a world variable, an expression over other world variables (old values) that holds in every state, e.g. "if @[V-1] = running then @[V-2] else 0"; operations then need not repeat it (takes precedence over rules)'
     if (f === 'interrupt') info.type = 'string[]: rows like post, applied instead of post when the operation is interrupted (trace event "interrupted" while it is under way); empty = the trace says what the state is'
+    if (f === 'latency') info.type = 'string: explicit actuation only: the longest time from the command to its effect, a number with a time unit ("200 ms"), empty = unspecified'
     if (f === 'duration' && kind === 'operation') info.type = 'string: how long the operation takes, a number with a time unit ("3 s"), empty = instantaneous; the postcondition then applies at the first trace step at or after start + duration (only when step times are numeric)'
     if (f === 'post') info.type = 'string[]: postcondition rows in order, TLA+ style: "@[V-1]\' = closed" assigns the new value (a name without \' is the old value; later rows may read earlier new values), "UNCHANGED @[V-2]", "if c then a else b", constraints like "@[V-3]\' <= 10"; parameters are instance names or $value; variables of the parameters\' instances that no row assigns stay unchanged'
     if (f === 'args') info.type = '{param: string (name of a parameter of the UCA\'s control action), op?: =, ≠, in, not in (set), < ≤ > ≥ between (range), state, to?, set?}[] (conditions on the control action\'s parameters, e.g. {param: "dose", op: ">", state: "5"})'

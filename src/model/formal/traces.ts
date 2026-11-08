@@ -5,7 +5,7 @@ import { evalExpr, holds as holdsExpr, type Env } from '../lang/eval'
 import { type Expr } from '../core/types'
 import { walk } from '../core/expr'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from '../lang/atoms'
-import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf, resolveArgs } from './operations'
+import { applyPost, inFootprint, isOccurrence, operationOf, operationOfCa, preHolds, rawOf, resolveArgs } from './operations'
 import { mention } from '../core/mention'
 import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
@@ -448,6 +448,33 @@ export function emptyUniverses(p: Project, t: Trace, conds: (Expr | null)[]): Id
   if (!ents.size || !t.steps.length) return []
   const gets = t.steps.map((_, i) => getter(traceState(p, t, i), undefined, t.instances))
   return [...ents].filter((en) => gets.every((g) => !universe(p, g, en).length))
+}
+
+/** Where a trace breaks the actuator's assumption "command, then effect": a command of a control action with explicit actuation that no occurrence of its operation answers (`none`: not by the end of the trace, or within the control action's `latency`), one that answers too late (`late`), or an occurrence nobody commanded (`uncommanded`, unless the operation is spontaneous). Effects are matched to commands in order; a command that is the last thing in the trace is not judged. */
+export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | null; op: Id; kind: 'none' | 'late' | 'uncommanded' }[] {
+  const out: ReturnType<typeof actuationIssues> = []
+  const times = t.steps.map((s) => parseTime(s.t))
+  const timed = times.length > 0 && times.every((x) => x !== null)
+  const cas = itemsOfKind(p, 'ca').filter((c) => c.actuation === 'explicit' && operationOfCa(p, c.id))
+  for (const o of new Set(cas.map((c) => operationOfCa(p, c.id)!))) {
+    const mine = cas.filter((c) => c.operation === o.id)
+    const pend: { step: number; ca: Id; due: number | null }[] = []
+    t.steps.forEach((s, i) => {
+      for (const e of s.events) {
+        const c = e.what === 'occurs' && mine.find((x) => x.id === e.on)
+        if (c) { const l = timed ? parseTime(c.latency) : null; pend.push({ step: i, ca: c.id, due: l ? times[i]! + l : null }) }
+      }
+      for (const e of s.events) {
+        if (!isOccurrence(p, e, o.id)) continue
+        const c = pend.shift()
+        if (!c) { if (!o.spontaneous) out.push({ step: i, ca: null, op: o.id, kind: 'uncommanded' }) }
+        else if (c.due !== null && times[i]! > c.due) out.push({ step: c.step, ca: c.ca, op: o.id, kind: 'late' })
+      }
+    })
+    const end = t.steps.length - 1
+    for (const c of pend) if (c.due !== null ? times[end]! > c.due : c.step < end) out.push({ step: c.step, ca: c.ca, op: o.id, kind: 'none' })
+  }
+  return out.sort((a, b) => a.step - b.step)
 }
 
 export function unexplained(p: Project, t: Trace): { step: number; lane: string }[] {

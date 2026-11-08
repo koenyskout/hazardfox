@@ -9,7 +9,7 @@ import { addBelief, addSignal, setLayer } from '../../../model/formal/formal'
 import { VARIABLE_OWNER } from '../../../model/core/tree'
 import { guideApplies } from '../../../model/analysis/uca'
 import { inheritedOperations, opSignature, operationsOf, opCtx } from '../../../model/formal/operations'
-import { type RelEnd, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type VariableLayer, CAUSES, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STRIDE, type Cause, type GuideWord, type Id, type Project, type Item, type ItemOf, type NodeRole, type Patch, type RequirementType, type ScenarioType, isWorld, aboutOf, ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/core/types'
+import { type RelEnd, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type VariableLayer, CAUSES, ACTUATIONS, ACTUATION_LABELS, type Actuation, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STRIDE, type Cause, type GuideWord, type Id, type Project, type Item, type ItemOf, type NodeRole, type Patch, type RequirementType, type ScenarioType, isWorld, aboutOf, ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/core/types'
 import { effectiveLosses, inheritedLosses } from '../../../model/core/derived'
 import { updateItem, setScenarioType, promoteBlocker } from '../../../model/core/ops'
 import { ApplyStruct, DataTypeSelect, SymbolicPicker } from '../../formal/RangeTypes'
@@ -365,6 +365,12 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
       {it.kind === 'ca' && (
         <Field label="Duration">
           <Select value={it.duration} onChange={(e) => set({ duration: e.target.value as Duration })}>{DURATIONS.map((d) => <option key={d} value={d}>{DURATION_LABELS[d]}</option>)}</Select>
+        </Field>
+      )}
+      {it.kind === 'ca' && it.operation && (
+        <Field label="Actuation" hint="Ideal: sending the action is the operation occurring. Explicit: the action is only the command; the actuator should answer it with the operation, and a trace can show it failing (no effect, a late one), or the operation occurring without a command.">
+          <Select value={it.actuation} onChange={(e) => set({ actuation: e.target.value as Actuation })}>{ACTUATIONS.map((d) => <option key={d} value={d}>{ACTUATION_LABELS[d]}</option>)}</Select>
+          {it.actuation === 'explicit' && <input className="ev-arg" placeholder="latency, e.g. 200 ms" value={it.latency} onChange={(e) => set({ latency: e.target.value })} title="Longest time from command to effect (optional)" />}
         </Field>
       )}
       {it.kind === 'ca' && <Field label="Parameters" hint="Values the action carries (e.g. a dose); UCAs can refer to them. Optional."><ParamsSummary params={it.params} onChange={(params) => set({ params })} /></Field>}

@@ -7,14 +7,14 @@ import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
 import { validate } from '../analysis/validate'
 import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, num } from '../core/expr'
 import { printExpr, parseExpr, formatExpr } from '../lang/text'
-import type { ItemOf, Trace } from '../core/types'
+import type { Id, ItemOf, Trace } from '../core/types'
 import { laneOf, laneAt } from '../core/variables'
 import { typeSpec, relEnds } from '../core/create'
 import { predicateOf } from '../core/relations'
 import { reach, pathTrace } from './reach'
 import { every } from '../core/expr'
 import { viaError } from './operations'
-import { postIssues, unexplained } from './traces'
+import { actuationIssues, postIssues, unexplained } from './traces'
 
 function setup() {
   const b = projectBuilder()
@@ -394,5 +394,36 @@ describe('quantified assignments', () => {
       { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] },
     ] }
     expect(traceState(b.project, t, 1)[laneAt(v, 'p9')]).toBe('off')
+  })
+  describe('explicit actuation', () => {
+    const explicit = (latency = '') => {
+      const x = setup()
+      const p = { ...x.b.project, items: { ...x.b.project.items, [x.ca]: { ...x.b.project.items[x.ca], actuation: 'explicit', latency } } } as typeof x.b.project
+      return { ...x, p }
+    }
+    const tr = (steps: [string, ...Id[]][]): Trace => ({ lanes: [], steps: steps.map(([t, ...evs]) => ({ t, note: '', values: {}, events: evs.map((e) => ({ on: e, what: 'occurs' as const })) })) })
+    it('make the command alone have no effect; the operation applies it', () => {
+      const { p, v, ca, op } = explicit()
+      const init = { t: '0', note: '', values: { [laneOf(v)]: 'on' }, events: [] }
+      const cmd = { t: '1', note: '', values: {}, events: [{ on: ca, what: 'occurs' as const }] }
+      const eff = { t: '2', note: '', values: {}, events: [{ on: op, what: 'occurs' as const }] }
+      expect(traceState(p, { lanes: [laneOf(v)], steps: [init, cmd] }, 1)[v]).toBe('on')
+      expect(traceState(p, { lanes: [laneOf(v)], steps: [init, cmd, eff] }, 2)[v]).toBe('off')
+    })
+    it('report a command without effect, a late effect and an uncommanded one', () => {
+      const { p, ca, op } = explicit('200 ms')
+      expect(actuationIssues(p, tr([['0'], ['100 ms', ca], ['500 ms']])).map((i) => i.kind)).toEqual(['none'])
+      expect(actuationIssues(p, tr([['0'], ['100 ms', ca], ['200 ms', op]])).length).toBe(0)
+      expect(actuationIssues(p, tr([['0'], ['100 ms', ca], ['500 ms', op]])).map((i) => i.kind)).toEqual(['late'])
+      expect(actuationIssues(p, tr([['0'], ['100 ms', op]])).map((i) => i.kind)).toEqual(['uncommanded'])
+      expect(actuationIssues(p, tr([['0'], ['100 ms', ca]])).length).toBe(0)
+    })
+    it('leave ideal control actions and spontaneous operations alone', () => {
+      const x = setup()
+      expect(actuationIssues(x.b.project, tr([['0'], ['1', x.ca], ['2']])).length).toBe(0)
+      const { p, op } = explicit()
+      const sp = { ...p, items: { ...p.items, [op]: { ...p.items[op], spontaneous: true } } } as typeof p
+      expect(actuationIssues(sp, tr([['0'], ['1', op]])).length).toBe(0)
+    })
   })
 })

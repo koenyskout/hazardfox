@@ -6,7 +6,7 @@ import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
-import { diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
+import { actuationIssues, diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
 import { guideApplies } from './uca'
@@ -88,10 +88,13 @@ export const RULES = {
   'op-pre': { title: 'Operation precondition does not type-check', why: 'A precondition is a true / false condition over the old state and the parameters. It says when the operation is possible at all, not when it is safe.', fix: 'Fix the condition, or remove it.' },
   'trace-pre': { title: 'Operation occurs where its precondition does not hold', why: 'An operation can only happen in a state that satisfies its precondition (what makes it possible, not what makes it safe).', fix: 'Change the trace so the state allows the operation, or relax the precondition if the operation is possible there.' },
   'uca-impossible': { title: 'UCA context contradicts the operation\'s precondition', why: 'The UCA says the action is provided in a context, but the operation the control action carries out is not possible there (its precondition says so). Either the UCA cannot happen as written, or the precondition is stricter than the real system (a precondition says when the operation is possible, not when it is safe).', fix: 'Check the context and the precondition: weaken the precondition if the action can in fact be provided there, or reconsider the UCA.' },
+  'ca-latency': { title: 'Control action latency is not a time', why: 'A latency is a positive number with a time unit, such as 200 ms: the longest time from the command to its effect, used when a trace has numeric step times.', fix: 'Write the latency as a number and a unit, or clear it.' },
+  'trace-actuation': { title: 'Trace breaks the actuator assumption (command, then effect)', why: 'With explicit actuation a control action is only the command; the actuator is assumed to answer it with the operation it realizes, in time, and to do nothing uncommanded (unless the operation is spontaneous). This trace shows the assumption failing: a command without effect, a late effect, or an effect without command. That is what the scenario is meant to show; it is information, not an error.', fix: 'If this is the scenario, set its cause to actuator or delivery. Otherwise add the missing event, or check the latency and the control action\'s operation.' },
+  'op-unrealized': { title: 'No control action performs this operation', why: 'An operation that is not spontaneous happens only as the effect of a control action realizing it, so as modelled nothing can ever cause it.', fix: 'Set the operation on the control action that carries it out, or mark the operation spontaneous (an event in the environment, or a fault).' },
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit, such as 3 s or 200 ms; it decides when the postcondition applies in a trace with numeric step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'trace-no-instances': { title: 'Quantifier over instances the trace does not name', why: 'A condition such as "no door is open" or "all doors are closed" ranges over every instance, so with no instance named in the trace it can neither be shown nor refuted.', fix: 'Name the instances in the trace (set a value on an instance lane such as Position@d1) or declare them with the trace\'s instances.' },
-  'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (source: environment for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
+  'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (spontaneous for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
   'trace-post': { title: 'Trace disagrees with an operation\'s postcondition', why: 'When an operation occurs, its postcondition says what it changes: variables of its instances that no row assigns stay unchanged, and constraint rows must hold afterwards.', fix: 'Remove the conflicting value from the trace, or add a row to the operation (or `UNCHANGED x`) if the change is intended.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
   'trace-no-witness': { title: 'Trace does not exhibit the UCA', why: 'A scenario trace should show the unsafe control action: the UCA context holds at the step where the action is sent (or not sent).', fix: 'Adjust the values at the action step, or add / fix the control action event.' },
@@ -161,12 +164,14 @@ export function validate(p: Project): Issue[] {
   for (const o of itemsOfKind(p, 'operation')) for (const d of postDiags(p, o)) add(d.level, o, 'op-post', `${nm(o)}: row ${d.row + 1}: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) {
     for (const d of postDiags(p, o, o.interrupt)) add(d.level, o, 'op-post', `${nm(o)}: interrupted outcome, row ${d.row + 1}: ${d.msg}`)
+    if (!o.spontaneous && itemsOfKind(p, 'ca').length && !itemsOfKind(p, 'ca').some((c) => c.operation === o.id)) add('info', o, 'op-unrealized', `${nm(o)}: not spontaneous, but no control action realizes it`)
     if (o.duration.trim() && !parseTime(o.duration)) add('warning', o, 'op-duration', `${nm(o)}: duration "${o.duration}" is not a positive time`)
   }
 
   // control structure
   for (const ca of itemsOfKind(p, 'ca')) {
     if (!guideApplies(ca, 'stopped-too-soon') && ucas.some((u) => u.ca === ca.id && u.guide === 'stopped-too-soon')) add('warning', ca, 'ca-instantaneous-stsoon', `${L[ca.id]} ${ca.title}: instantaneous control action has "stopped too soon / applied too long" UCAs`)
+    if (ca.latency.trim() && !parseTime(ca.latency)) add('warning', ca, 'ca-latency', `${L[ca.id]} ${ca.title}: latency "${ca.latency}" is not a positive time`)
     for (const n of ca.notApplicable)
       if (ucas.some((u) => u.ca === ca.id && u.guide === n.guide)) add('warning', ca, 'ca-na-conflict', `${L[ca.id]} ${ca.title}: guide word "${n.guide}" is marked not applicable but has UCAs`)
     for (const id of ca.affects) {
@@ -267,6 +272,8 @@ export function validate(p: Project): Issue[] {
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const un = unexplained(p, s.trace)[0]
       if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane as Lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane as Lane).id])
+      const ai = actuationIssues(p, s.trace)[0]
+      if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
       const sv = symbolViolations(p, s.trace)[0]
       if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
       const w = witness(p, s)

@@ -1,7 +1,7 @@
 import { diffLayouts, instanceLayout, markDiff } from '../diagram/instance'
 import type { DomainLayout } from '../diagram/domainLayout'
 import { computeLabels } from '../core/labels'
-import { operationOfCa, opCtx, preCtx } from '../formal/operations'
+import { effectOf, opCtx, preCtx } from '../formal/operations'
 import type { ItemOf } from '../core/types'
 import { satisfiable, type SmtResult } from './smtSolve'
 import { lawsOf, type SmtPart } from './smt'
@@ -120,7 +120,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       const why = because(p, L, await conflict(p, [{ expr: u.when, ctx }], opts))
       out.push({ severity: 'warning', item: u.id, rule: 'cond-unsat', message: `${L[u.id]}: the context can never hold${why ? `: ${why}` : ' (it contradicts itself or the domain rules)'}` }); continue
     }
-    const o = u.guide === 'provided' ? operationOfCa(p, u.ca) : null
+    const o = u.guide === 'provided' ? effectOf(p, u.ca) : null
     const both: SmtPart[] = o?.pre ? [{ expr: u.when, ctx }, { expr: o.pre, ctx: opCtx(p, o) }] : []
     if (o?.pre && (await satisfiable(p, both, opts)).status === 'unsat') {
       const why = because(p, L, await conflict(p, both, opts))
@@ -191,7 +191,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   // pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant)
   for (const c of itemsOfKind(p, 'ca')) {
     const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
-    const o = operationOfCa(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
+    const o = effectOf(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
     for (const a of us) for (const b of us) {
       if (a.id >= b.id) continue
       const hasText = (e: Expr): boolean => e.k === 'text' || children(e).some(hasText)
