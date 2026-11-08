@@ -2,7 +2,7 @@ import { computeLabels } from '../core/labels'
 import { effectiveLosses } from '../core/derived'
 import { argError } from '../core/params'
 import { mentions } from '../core/mention'
-import { refsOf, scenarioTarget, ucaOf } from '../core/refs'
+import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
@@ -262,8 +262,7 @@ export function validate(p: Project): Issue[] {
       if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [c[0]])
       const pi = postIssues(p, s.trace)[0]
       if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
-      const ucaT = ucaOf(s) ? p.items[ucaOf(s)!] : null
-      const conds = [ucaT?.kind === 'uca' ? ucaT.when : null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
+      const conds = [ucaItem(p, s)?.when ?? null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
       const eu = emptyUniverses(p, s.trace, conds)[0]
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const un = unexplained(p, s.trace)[0]

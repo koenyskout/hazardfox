@@ -7,7 +7,7 @@ import { walk } from '../core/expr'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from '../lang/atoms'
 import { applyPost, inFootprint, isOccurrence, operationOf, preHolds, rawOf, resolveArgs } from './operations'
 import { mention } from '../core/mention'
-import { ucaOf } from '../core/refs'
+import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
 import { laneKeys, manyEndsOf, laneLike, laneOf, laneEntries, boundSeconds, parseTime, laneParts, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore, textLane } from '../core/variables'
 import { aboutOf, computedOf, otherwiseOf, rulesOf } from '../core/types'
@@ -305,9 +305,9 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
 
 /** Causal factor the trace points at, from comparing world, signals and beliefs of the controller at the action step. */
 export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string } | null {
-  const u = ucaOf(s) ? p.items[ucaOf(s)!] : null
-  const ca = u?.kind === 'uca' ? p.items[u.ca] : null
-  if (s.scenarioType !== 'uca' || u?.kind !== 'uca' || ca?.kind !== 'ca') return null
+  const u = ucaItem(p, s)
+  const ca = u ? p.items[u.ca] : null
+  if (!u || ca?.kind !== 'ca') return null
   const step = actionStep(s.trace, ca.id)
   if (step < 0) return null
   const st = traceState(p, s.trace, step)
@@ -343,9 +343,9 @@ const step = (t: string, note: string, values: Record<Id, string> = {}, events: 
 /** Draft a trace that exhibits the scenario: from the UCA's context and the chosen causal factor (type 'uca'), or from the control action and what goes wrong with it (type 'ca'). */
 export function draftTrace(p: Project, s: Scenario): Trace {
   if (s.scenarioType === 'uca') {
-    const u = ucaOf(s) ? p.items[ucaOf(s)!] : null
-    const ca = u?.kind === 'uca' ? p.items[u.ca] : null
-    if (u?.kind !== 'uca' || ca?.kind !== 'ca') return { lanes: [], steps: [] }
+    const u = ucaItem(p, s)
+    const ca = u ? p.items[u.ca] : null
+    if (!u || ca?.kind !== 'ca') return { lanes: [], steps: [] }
     const ctrl = ca.from
     const fbs = feedbackInto(p, ctrl)
     const lanes: Lane[] = []

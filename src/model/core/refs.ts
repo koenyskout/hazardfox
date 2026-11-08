@@ -55,9 +55,13 @@ export const setField = (it: Item, f: string, v: unknown) => {
 export const getList = (it: Item, f: string) => (getField(it, f) as Id[] | undefined) ?? []
 
 
-/** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
-/** The UCA a type 'uca' scenario explains. */
+/** The UCA a type 'uca' scenario explains (its id, or the item). */
 export const ucaOf = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : null)
+export const ucaItem = (p: Project, s: Scenario): ItemOf<'uca'> | null => {
+  const u = s.scenarioType === 'uca' && s.uca ? p.items[s.uca] : null
+  return u?.kind === 'uca' ? u : null
+}
+/** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 export const scenarioTarget = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : s.ca)
 
 /** All ids an item refers to (excluding its tree parent). */

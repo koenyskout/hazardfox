@@ -1,4 +1,4 @@
-import { UNIT_S, type TimeBound, type TimeUnit, type Id, type Lane, type Comparison, type ConditionOp, type Item, type Project, type RelEnd, type SymbolicType, type Variable } from './types'
+import { UNIT_S, type TimeBound, type TimeUnit, type Id, type Lane, type Comparison, type ConditionOp, type Item, type Project, type RelEnd, type SymbolicType, type Trace, type Variable } from './types'
 
 const RANGE_OPS: readonly ConditionOp[] = ['=', '≠', '<', '≤', '>', '≥', 'between', 'not between']
 const ENUM_OPS: readonly ConditionOp[] = ['=', '≠', 'in', 'not in']
@@ -150,3 +150,6 @@ export function holds(v: Variable, c: Comparison, value: string | undefined): bo
   }
   return null
 }
+
+/** `t` with the lanes `keys` added (those already present are skipped). */
+export const withLanes = (t: Trace, ...keys: readonly Lane[]): Trace => ({ ...t, lanes: [...new Set([...t.lanes, ...keys])] })
