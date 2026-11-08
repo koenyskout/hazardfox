@@ -9,11 +9,11 @@ import {
   shift,
   split,
   updateItem,
-} from '../model/ops'
-import { useStore } from '../model/store'
-import { cascadeSet, incoming, linkedTo } from '../model/refs'
-import { children, descendants, flatten, isLeaf } from '../model/tree'
-import { KIND_NAMES, count, type Id, type Item, type ItemOf, type Kind, type Patch } from '../model/types'
+} from '../model/core/ops'
+import { useStore } from '../model/core/store'
+import { cascadeSet, incoming, linkedTo } from '../model/core/refs'
+import { children, descendants, flatten, isLeaf } from '../model/core/tree'
+import { KIND_NAMES, count, type Id, type Item, type ItemOf, type Kind, type Patch } from '../model/core/types'
 import { addItem, commit, select, toggled, useIds, useLabels, useProject } from './hooks'
 import { Modal } from './Modal'
 import { askText, showNotice } from './dialogs'

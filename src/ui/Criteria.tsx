@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { EXAMPLES } from '../llm/handbook'
 import { CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE, type Check } from '../llm/review'
-import { KIND_NAMES, KIND_PLURALS, type Kind } from '../model/types'
+import { KIND_NAMES, KIND_PLURALS, type Kind } from '../model/core/types'
 import { Icon } from './Icon'
 import { Modal } from './Modal'
 

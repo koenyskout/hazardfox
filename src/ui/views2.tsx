@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { hazardScope, hazardTrace } from '../model/derived'
-import { flatten, itemsOfKind } from '../model/tree'
+import { hazardScope, hazardTrace } from '../model/core/derived'
+import { flatten, itemsOfKind } from '../model/core/tree'
 import { Ref } from './Fields'
-import { byLabel } from '../model/labels'
+import { byLabel } from '../model/core/labels'
 import { useLabels, useProject } from './hooks'
 
 const chips = (ids: string[], labels?: Record<string, string>) => <span className="reflist">{(labels ? [...ids].sort(byLabel(labels)) : ids).map((i) => <Ref key={i} id={i} />)}</span>

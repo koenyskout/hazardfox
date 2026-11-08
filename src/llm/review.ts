@@ -1,10 +1,10 @@
-import { effectiveLosses, scenarioHazards } from '../model/derived'
-import { updateItem } from '../model/ops'
-import { renderText } from '../model/labels'
-import { scenarioTarget } from '../model/refs'
-import { itemsOfKind } from '../model/tree'
-import { generateUcaText } from '../model/uca'
-import { KIND_NAMES, SCENARIO_TYPE_LABELS, type Id, type Item, type Kind, type Project } from '../model/types'
+import { effectiveLosses, scenarioHazards } from '../model/core/derived'
+import { updateItem } from '../model/core/ops'
+import { renderText } from '../model/core/labels'
+import { scenarioTarget } from '../model/core/refs'
+import { itemsOfKind } from '../model/core/tree'
+import { generateUcaText } from '../model/analysis/uca'
+import { KIND_NAMES, SCENARIO_TYPE_LABELS, type Id, type Item, type Kind, type Project } from '../model/core/types'
 import type { DecisionQuestion } from './ollama'
 
 export const REVIEW_KINDS: Kind[] = ['loss', 'hazard', 'constraint', 'uca', 'scenario', 'requirement']

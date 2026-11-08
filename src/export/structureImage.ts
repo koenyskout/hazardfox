@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { layoutDomain, nudgeDomain } from '../model/domainLayout'
-import { computeLabels, displayLabels } from '../model/labels'
-import { applyOverrides, layoutStructure } from '../model/structure'
-import type { Project } from '../model/types'
+import { layoutDomain, nudgeDomain } from '../model/diagram/domainLayout'
+import { computeLabels, displayLabels } from '../model/core/labels'
+import { applyOverrides, layoutStructure } from '../model/diagram/structure'
+import type { Project } from '../model/core/types'
 import { DomainSvg } from '../ui/DomainSvg'
 import { StructureSvg } from '../ui/StructureSvg'
 

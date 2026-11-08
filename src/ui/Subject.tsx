@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Variable } from '../model/types'
+import type { Variable } from '../model/core/types'
 import { ChipLabel } from './Icon'
 import { useLabels, useProject } from './hooks'
-import { useStore } from '../model/store'
+import { useStore } from '../model/core/store'
 import { ItemCard } from './ItemCard'
 import { VIEW_OF } from './Fields'
 

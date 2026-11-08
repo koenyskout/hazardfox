@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
-import { computeLabels, displayLabels } from '../model/labels'
-import { createItem } from '../model/ops'
-import { useStore } from '../model/store'
-import { refines } from '../model/formal'
-import type { Id, Kind, Labels, Patch, Project, Variable } from '../model/types'
+import { computeLabels, displayLabels } from '../model/core/labels'
+import { createItem } from '../model/core/ops'
+import { useStore } from '../model/core/store'
+import { refines } from '../model/formal/formal'
+import type { Id, Kind, Labels, Patch, Project, Variable } from '../model/core/types'
 
 export const useProject = () => useStore((s) => s.project)
 /** Stable ids (V-n for variables). */

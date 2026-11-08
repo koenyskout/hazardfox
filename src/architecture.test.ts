@@ -1,0 +1,74 @@
+import fs from 'fs'
+import path from 'path'
+import { describe, expect, it } from 'vitest'
+
+/** Layering of src/model: each folder may import only from the folders below it (and itself); no file cycles. Tests are exempt. */
+const ALLOWED: Record<string, string[]> = {
+  core: [],
+  lang: ['core'],
+  formal: ['core', 'lang'],
+  diagram: ['core', 'lang'],
+  analysis: ['core', 'lang', 'formal'],
+  solver: ['core', 'lang', 'formal', 'diagram', 'analysis'],
+  examples: ['core', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
+}
+
+const src = __dirname
+const files: string[] = []
+const walk = (d: string) => {
+  for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+    const p = path.join(d, e.name)
+    if (e.isDirectory()) walk(p)
+    else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) files.push(p)
+  }
+}
+walk(src)
+
+const resolve = (from: string, spec: string) => {
+  const t = path.resolve(path.dirname(from), spec)
+  return ['.ts', '.tsx', '/index.ts', '/index.tsx'].map((e) => t + e).find((x) => fs.existsSync(x))
+}
+const edges = (f: string) =>
+  [...fs.readFileSync(f, 'utf8').matchAll(/(?:from\s*|import\s*\(\s*)['"](\.{1,2}\/[^'"]*)['"]/g)].flatMap((m) => resolve(f, m[1]) ?? [])
+const rel = (f: string) => path.relative(src, f).split(path.sep).join('/')
+const layerOf = (f: string) => { const [a, b] = rel(f).split('/'); return a === 'model' ? b : a }
+
+describe('architecture', () => {
+  const model = files.filter((f) => rel(f).startsWith('model/'))
+
+  it('every model file sits in a layer folder', () => {
+    expect(model.filter((f) => !(layerOf(f) in ALLOWED)).map(rel)).toEqual([])
+  })
+
+  it('model imports only from model, downwards', () => {
+    const bad: string[] = []
+    for (const f of model) for (const t of edges(f)) {
+      if (!rel(t).startsWith('model/')) bad.push(`${rel(f)} -> ${rel(t)} (outside model)`)
+      else if (layerOf(t) !== layerOf(f) && !ALLOWED[layerOf(f)]?.includes(layerOf(t))) bad.push(`${rel(f)} -> ${rel(t)} (${layerOf(f)} must not import ${layerOf(t)})`)
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('model has no import cycles', () => {
+    const state = new Map<string, number>()
+    const cycles: string[] = []
+    const dfs = (f: string, stack: string[]) => {
+      state.set(f, 1)
+      stack.push(f)
+      for (const t of edges(f)) {
+        if (!rel(t).startsWith('model/')) continue
+        if (state.get(t) === 1) cycles.push([...stack.slice(stack.indexOf(t)), t].map(rel).join(' > '))
+        else if (!state.has(t)) dfs(t, stack)
+      }
+      stack.pop()
+      state.set(f, 2)
+    }
+    for (const f of model) if (!state.has(f)) dfs(f, [])
+    expect(cycles).toEqual([])
+  })
+
+  it('the UI-free layers do not import ui', () => {
+    const bad = files.filter((f) => ['mcp', 'llm'].includes(layerOf(f)) || layerOf(f) === 'model').flatMap((f) => edges(f).filter((t) => layerOf(t) === 'ui').map((t) => `${rel(f)} -> ${rel(t)}`))
+    expect(bad).toEqual([])
+  })
+})

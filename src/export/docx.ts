@@ -2,11 +2,11 @@ import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType,
 } from 'docx'
-import { itemsOfKind } from '../model/tree'
-import type { Kind, Project } from '../model/types'
+import { itemsOfKind } from '../model/core/tree'
+import type { Kind, Project } from '../model/core/types'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons } from './icons'
-import { KW_OPEN, KW_CLOSE } from '../model/lang'
+import { KW_OPEN, KW_CLOSE } from '../model/lang/lang'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.

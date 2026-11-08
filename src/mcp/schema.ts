@@ -1,10 +1,10 @@
-import { makeItem } from '../model/create'
-import { computeLabels, DELETED, renderText } from '../model/labels'
-import { listRefs, mention, optionalRefs, replaceMentions, requiredRefs, singleRefs, textFields } from '../model/refs'
-import { parentKinds } from '../model/tree'
-import { checkError, parseExpr, printExpr, type Expr } from '../model/lang'
-import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/variables'
-import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, OP_SOURCES, ENTITY_RELATIONS, GUIDE_WORDS, KINDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/types'
+import { makeItem } from '../model/core/create'
+import { computeLabels, DELETED, renderText } from '../model/core/labels'
+import { listRefs, mention, optionalRefs, replaceMentions, requiredRefs, singleRefs, textFields } from '../model/core/refs'
+import { parentKinds } from '../model/core/tree'
+import { checkError, parseExpr, printExpr, type Expr } from '../model/lang/lang'
+import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'
+import { type Lane, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, DURATIONS, OP_SOURCES, ENTITY_RELATIONS, GUIDE_WORDS, KINDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
 type Rec = Record<string, unknown>
 

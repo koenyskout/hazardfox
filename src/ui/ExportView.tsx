@@ -1,8 +1,8 @@
 import { Select } from './Select'
 import { useMemo, useState } from 'react'
 import { defaultOptions, SECTIONS, type ExportOptions, type SectionKey } from '../export/tables'
-import { download, saveProject } from '../model/persist'
-import { STATUSES } from '../model/types'
+import { download, saveProject } from '../model/core/persist'
+import { STATUSES } from '../model/core/types'
 import { toggled, useProject } from './hooks'
 
 export function ExportView() {

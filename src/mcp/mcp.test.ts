@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject } from '../model/create'
-import { exampleProject } from '../model/example'
-import type { Project } from '../model/types'
+import { emptyProject } from '../model/core/create'
+import { exampleProject } from '../model/examples/example'
+import type { Project } from '../model/core/types'
 import { TOOLS } from './tools'
-import { loadExample } from '../model/examples'
-import { computeLabels } from '../model/labels'
-import { itemsOfKind } from '../model/tree'
+import { loadExample } from '../model/examples/examples'
+import { computeLabels } from '../model/core/labels'
+import { itemsOfKind } from '../model/core/tree'
 
 const run = (p: Project, name: string, args: Record<string, unknown> = {}) => {
   const t = TOOLS.find((x) => x.name === name)!

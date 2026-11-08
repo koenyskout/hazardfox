@@ -1,7 +1,7 @@
-import type { Project } from '../model/types'
+import type { Project } from '../model/core/types'
 import { ICON_RE, iconSvg, stripIcons } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
-import { KW_OPEN, KW_CLOSE, plainKw } from '../model/lang'
+import { KW_OPEN, KW_CLOSE, plainKw } from '../model/lang/lang'
 import { buildTables, SECTIONS, type ExportOptions, type Table as Tbl } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine

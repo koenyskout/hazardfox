@@ -1,0 +1,188 @@
+import { itemsOfKind } from '../core/tree'
+import { requiredAtoms } from '../lang/atoms'
+import { consistent } from './refinement'
+import { paramSummary } from '../core/params'
+import { check, evalExpr, printExpr, laneFor, secs, tyOfSpec, walk, type Ctx, type Expr, type Env } from '../lang/lang'
+import { laneParts, manyEntity } from '../core/variables'
+import { generalisations, isA, predicateOf } from './formal'
+import type { Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
+
+/** Operations with a parameter of this entity or relationship, in order. */
+export const operationsOf = (p: Project, entity: Id): ItemOf<'operation'>[] => itemsOfKind(p, 'operation').filter((o) => o.params.some((x) => x.entity === entity)).sort((a, b) => a.rank - b.rank)
+/** Operations an entity inherits from the entities it specialises, with the entity that declares them. */
+export const inheritedOperations = (p: Project, entity: Id) => generalisations(p, entity).flatMap((g) => operationsOf(p, g).map((o) => ({ o, from: g })))
+
+/** "gate: Gate" or "level: 0–10 mm". */
+export const paramText = (p: Project, x: OpParam) => (x.data ? paramSummary(p, { ...x.data, name: x.name || '?' }) : `${x.name || '?'}: ${p.items[x.entity]?.title || '?'}${x.via ? ` (from ${x.via.from} via ${p.items[x.via.rel]?.title || '?'})` : ''}`)
+
+/** "Lower(gate: Gate)" with the parameter types as plain text. */
+export const opSignature = (p: Project, o: ItemOf<'operation'>) => `${o.title || 'operation'}(${o.params.map((x) => `${paramText(p, x)}`).join(', ')})`
+
+/** The operation a control action realizes, if it exists. */
+export const operationOfCa = (p: Project, ca: Id): ItemOf<'operation'> | null => {
+  const c = p.items[ca]
+  const o = c?.kind === 'ca' && c.operation ? p.items[c.operation] : undefined
+  return o?.kind === 'operation' ? o : null
+}
+
+/** The operation an event target stands for: the operation itself, or the one a control action realizes. */
+export const operationOf = (p: Project, on: Id): ItemOf<'operation'> | null => (p.items[on]?.kind === 'operation' ? (p.items[on] as ItemOf<'operation'>) : operationOfCa(p, on))
+
+/** Whether a trace event on `e` counts as an occurrence of `target`: the same item, or a control action realizing the target operation. */
+export const isOccurrence = (p: Project, e: TraceEvent, target: Id): boolean =>
+  e.what === 'occurs' && (e.on === target || (p.items[target]?.kind === 'operation' && operationOfCa(p, e.on)?.id === target))
+
+
+// ---- postconditions
+
+type Op = ItemOf<'operation'>
+/** What a postcondition may mention: the parameters (an instance of an entity or relationship is an instance name, a value parameter a `param`); primed variables are allowed. */
+export function opCtx(p: Project, o: Op): Ctx {
+  const scope: Record<string, Id<'entity'>> = {}, rels: Record<string, Id> = {}, params: Record<string, ReturnType<typeof tyOfSpec>> = {}
+  for (const x of o.params) {
+    if (!x.name) continue
+    if (x.data) params[x.name] = tyOfSpec(x.data)
+    else if (p.items[x.entity]?.kind === 'entity') scope[x.name] = x.entity as Id<'entity'>
+    else if (p.items[x.entity]?.kind === 'relationship') rels[x.name] = x.entity
+  }
+  return { p, scope, rels, params, primes: true }
+}
+/** What a precondition may mention: the same as a postcondition, but only old values (no primes). */
+export const preCtx = (p: Project, o: Op): Ctx => ({ ...opCtx(p, o), primes: false })
+/** Type problems of the precondition. */
+export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pre) : [])
+/** The arguments of an occurrence with the instances of `via` parameters filled in: the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
+export function resolveArgs(p: Project, o: Op, args: Record<string, string> | undefined, env: Env): Record<string, string> {
+  const out = { ...args }
+  for (const x of o.params) {
+    const via = x.via, rel = via && p.items[via.rel], from = via && o.params.find((q) => q.name === via.from)
+    if (!via || rel?.kind !== 'relationship' || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
+    const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
+    const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+    const pred = predicateOf(p, rel.id)
+    if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity as Id<'entity'>)) continue
+    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, names } = laneParts(l as never); return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
+    if (hits.length === 1) out[x.name] = hits[0]
+  }
+  return out
+}
+/** Whether the precondition holds in the old state (null = unknown; no precondition always holds). */
+export function preHolds(p: Project, e: TraceEvent, env: Env): boolean | null {
+  const o = operationOf(p, e.on)
+  if (!o?.pre) return true
+  const args = resolveArgs(p, o, e.args, env)
+  return evalExpr(preCtx(p, o), o.pre, { ...env, param: (n) => args[n] }, bindOf(o, args)) as boolean | null
+}
+/** A row `x' = e`: the variable it assigns (with its instance names) and the value. */
+export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
+/** A row `x' in {a, b}`: the variable may take any of the values (nondeterministic outcome). */
+export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[] } | null => (row.k === 'in' && row.e.k === 'var' && row.e.next ? { l: row.e, set: row.set } : null)
+/** A row `every d in E: x'@d = …` (or `x'@d in {…}`): the instance quantifiers around the assignment, and the assignment or choice itself. Null when the row is not a quantified assignment. */
+export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; inner: Expr } | null {
+  const qs: Extract<Expr, { k: 'quant' }>[] = []
+  let x = row
+  while (x.k === 'quant' && x.q === 'all') { qs.push(x); x = x.body }
+  return qs.length && (assignment(x) || choice(x)) ? { qs, inner: x } : null
+}
+const keyOf = (v: Extract<Expr, { k: 'var' }>) => v.id + '@' + (v.at ?? []).join('|')
+export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
+/** Problems of the rows: types, primes only after assignment (TLC's rule), no variable assigned twice. */
+export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] {
+  const out: PostDiag[] = []
+  const ctx = opCtx(p, o)
+  const done = new Set<string>()
+  rows.forEach((row, i) => {
+    for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
+    const asg = assignment(row) ?? choice(row) ?? (quantAssign(row) && (assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner)))
+    walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row above sets it. Use the old value, or move the row that sets it up`, level: 'error' }) })
+    if (asg) { if (done.has(keyOf(asg.l))) out.push({ row: i, msg: 'assigned twice', level: 'error' }); done.add(keyOf(asg.l)) }
+  })
+  return out
+}
+/** Whether a variable lane belongs to an instance the operation's parameters name at this occurrence (its frame: unassigned ones stay unchanged, others are not constrained). */
+export function inFootprint(p: Project, o: Op, args: Record<string, string> | undefined, lane: string): boolean {
+  const { id, names } = laneParts(lane as never)
+  const v = p.items[id] as Variable | undefined
+  if (v?.kind !== 'variable' || !v.parent) return false
+  return o.params.some((x) => {
+    if (!x.entity || x.data) return false
+    if (p.items[x.entity]?.kind === 'relationship') return x.entity === v.parent && (!names.length || names.join('|') === (args?.[x.name] ?? names.join('|')))
+    return isA(p, x.entity as Id<'entity'>, v.parent as Id<'entity'>) && (!names[0] || names[0] === (args?.[x.name] ?? names[0]))
+  })
+}
+/** The instance names an occurrence binds (parameter name → instance, from the event's args). */
+export const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(o.params.filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
+
+/** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
+export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
+
+/** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Later rows read earlier new values; constraint rows are not applied. */
+export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: string) => string | undefined, phase: 'post' | 'interrupt' = 'post'): { assigned: Record<string, string>; failed: number[]; choices: Record<string, string[]> } {
+  const o = operationOf(p, e.on)
+  const assigned: Record<string, string> = {}
+  const failed: number[] = []
+  const choices: Record<string, string[]> = {}
+  const rows = phase === 'post' ? o?.post : o?.interrupt
+  if (!o || !rows?.length) return { assigned, failed, choices }
+  const ctx = opCtx(p, o)
+  const args = resolveArgs(p, o, e.args, env)
+  const bind = bindOf(o, args)
+  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, args, l) ? old(l) : undefined) }
+  const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: Ctx) => {
+    const qa = quantAssign(row)
+    if (qa) {
+      const [q, ...rest] = qa.qs
+      const body = rest.length ? rest.reduceRight((b, x) => ({ ...x, body: b }), qa.inner) : qa.inner
+      const c2 = { ...ctx, scope: { ...ctx.scope, [q.name]: q.entity } }
+      for (const i of env2.instances?.(q.entity) ?? []) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
+      return
+    }
+    const c = choice(row)
+    const a = assignment(row)
+    if (c) {
+      const v = p.items[c.l.id]
+      if (v?.kind !== 'variable') return
+      const lane = laneFor(c.l.id, c.l.at, bind)
+      const vals = c.set.map((x) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
+      choices[lane] = vals
+      assigned[lane] = vals.length === 1 ? vals[0] : ''
+    } else if (a) {
+      const v = p.items[a.l.id]
+      if (v?.kind !== 'variable') return
+      assigned[laneFor(a.l.id, a.l.at, bind)] = rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null))
+    } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
+  }
+  for (const row of rows) run(row, row, bind, ctx)
+  return { assigned, failed, choices }
+}
+
+/** Pre as text, empty when always possible. */
+export const preText = (o: Op, name: (id: Id) => string): string => (o.pre ? printExpr(o.pre, name) : '')
+
+/** Post as text, one row per line. */
+export const postText = (o: Op, name: (id: Id) => string): string => o.post.map((r) => printExpr(r, name)).join('; ')
+
+/** Why a `via` parameter cannot be resolved (null when it can): the relationship must connect the other parameter's entity with this one's, with at most one instance at the found end. */
+export function viaError(p: Project, o: Op, x: OpParam): string | null {
+  const via = x.via
+  if (!via) return null
+  const rel = p.items[via.rel], from = o.params.find((q) => q.name === via.from)
+  if (rel?.kind !== 'relationship') return 'the relationship no longer exists'
+  if (!from || from === x || from.data || !from.entity || p.items[from.entity]?.kind !== 'entity') return 'it is found from a parameter that is not an instance of an entity'
+  if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship'
+  const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
+  const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+  if (fi < 0 || ti < 0) return `${rel.title || 'the relationship'} does not connect ${p.items[from.entity]?.title || 'the other parameter'} with ${p.items[x.entity]?.title || 'this one'}`
+  if (!['1', '0..1'].includes(rel.ends[ti].card)) return `${rel.title || 'the relationship'} may relate several ${p.items[x.entity]?.title || 'instances'} to one ${p.items[from.entity]?.title || 'instance'}`
+  return null
+}
+
+const conjuncts = (e: Expr | null): Expr[] => (!e || e.k === 'hole' ? [] : e.k === 'and' ? e.of.flatMap(conjuncts) : e.k === 'or' || e.k === 'quant' || (e.k === 'not' && ['and', 'or', 'not', 'quant'].includes(e.e.k)) ? [] : [e])
+/** A UCA that provides the control action in a context where the operation it realizes is impossible: the plain (not per-instance) conditions of the context and of the operation's precondition contradict each other. Only certain conjuncts are compared, so a report is a real contradiction. */
+export function ucaImpossible(p: Project, u: ItemOf<'uca'>): ItemOf<'operation'> | null {
+  if (u.guide !== 'provided' || !u.when) return null
+  const o = operationOfCa(p, u.ca)
+  if (!o?.pre) return null
+  const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e, {}, p)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
+  return atoms.length && !consistent(p, atoms) ? o : null
+}

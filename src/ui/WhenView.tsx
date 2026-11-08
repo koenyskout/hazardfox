@@ -1,8 +1,8 @@
 import { useLabels, useProject } from './hooks'
-import { renderText } from '../model/labels'
-import type { Expr } from '../model/lang'
-import { say } from '../model/say'
-import { QUANT_LABELS } from '../model/types'
+import { renderText } from '../model/core/labels'
+import type { Expr } from '../model/lang/lang'
+import { say } from '../model/lang/say'
+import { QUANT_LABELS } from '../model/core/types'
 
 /** Whether a part of the condition holds; a part inside quantifiers arrives wrapped in them. */
 export type Verdict = (e: Expr) => boolean | null | undefined

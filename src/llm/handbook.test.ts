@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EXAMPLES, agrees, buildExample } from './handbook'
 import { CHECKS, FAIL, PASS, REVIEW_KINDS, checksFor, decisionRequest, summarise } from './review'
 import { decide, loadLlm } from './ollama'
-import { validate } from '../model/validate'
+import { validate } from '../model/analysis/validate'
 
 describe('handbook examples (offline)', () => {
   it('have unique ids and cover every reviewed kind except requirements', () => {

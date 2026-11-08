@@ -1,8 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import { restoreAutosave, startAutosave } from './model/persist'
-import { useStore } from './model/store'
+import { restoreAutosave, startAutosave } from './model/core/persist'
+import { useStore } from './model/core/store'
 import './styles.css'
 
 restoreAutosave().then((r) => {

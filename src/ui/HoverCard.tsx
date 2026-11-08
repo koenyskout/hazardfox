@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { useStore } from '../model/store'
+import { useStore } from '../model/core/store'
 
 interface Anchor { left: number; top: number; bottom: number }
 

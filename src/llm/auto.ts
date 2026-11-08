@@ -1,7 +1,7 @@
-import { computeLabels } from '../model/labels'
-import { useStore } from '../model/store'
-import type { Issue } from '../model/validate'
-import type { Id, Item, Project } from '../model/types'
+import { computeLabels } from '../model/core/labels'
+import { useStore } from '../model/core/store'
+import type { Issue } from '../model/analysis/validate'
+import type { Id, Item, Project } from '../model/core/types'
 import { decide, loadLlm } from './ollama'
 import { REVIEW_KINDS, decisionRequest, summarise, type ItemReview } from './review'
 

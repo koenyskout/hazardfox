@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
-import { relName, shortName, variableName } from '../model/labels'
+import { relName, shortName, variableName } from '../model/core/labels'
 import { isComputed, useProject } from './hooks'
-import { LAYER_SHORT, STATUSES, type Item, type Status, type VariableLayer } from '../model/types'
+import { LAYER_SHORT, STATUSES, type Item, type Status, type VariableLayer } from '../model/core/types'
 
 const PATHS: Record<string, ReactNode> = {
   ordered: <path d="M3.5 13V10.5M7 13V7.5M10.5 13V4.5" />,
