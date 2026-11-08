@@ -12,7 +12,7 @@ import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, world
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import type { Lane } from '../../model/core/types'
-import { asLane, laneAt, laneOf, laneLike, isMany, laneParts, laneText, stepOf, valuesOf, withLanes } from '../../model/core/variables'
+import { asLane, laneAt, laneOf, laneLike, isMany, laneParts, laneText, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
@@ -33,8 +33,6 @@ const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((key) => { 
 const InstTag = ({ l }: { l: LaneRow }) => (l.names.length ? <span className="inst-name" title="Lane of one instance">{l.names.join(', ')}</span> : null)
 
 const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace }), key && `${s.id}:trace:${key}`)
-const setStep = (t: Trace, i: number, f: (st: Trace['steps'][number]) => Partial<Trace['steps'][number]>): Trace =>
-  ({ ...t, steps: t.steps.map((st, j) => (j === i ? { ...st, ...f(st) } : st)) })
 
 function RichView({ text }: { text: string }) {
   return <>{parseRich(text).map((segs, k) => (
@@ -87,9 +85,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     const n = prompt(`Instances of ${en.title} in this trace (comma separated, e.g. d1, d2)`, (t.instances?.[en.id] ?? []).join(', '))
     if (n === null) return
     const names = n.split(',').map((x) => x.trim()).filter(Boolean)
-    const { [en.id]: _, ...rest } = t.instances ?? {}
-    const instances = names.length ? { ...rest, [en.id]: names } : rest
-    save(s, Object.keys(instances).length ? { ...t, instances } : (({ instances: _i, ...r }) => r)(t))
+    save(s, withInstances(t, en.id, names))
   }
   const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
@@ -117,17 +113,13 @@ export function TraceEditor({ s }: { s: Scenario }) {
   // Conditions in words are boolean lanes keyed by their text.
   const words = t.lanes.filter((k) => laneText(k) !== null).map((k) => ({ ...makeItem('variable', { title: renderText(labels, laneText(k)!), type: 'boolean' }), id: k }))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
-  const addStep = () => save(s, { ...t, steps: [...t.steps, { t: 't' + t.steps.length, note: '', values: {}, events: [] }] })
-  const delStep = (i: number) => save(s, { ...t, steps: t.steps.filter((_, j) => j !== i) })
-  const delLane = (id: Lane) => save(s, { ...t, lanes: t.lanes.filter((x) => x !== id), steps: t.steps.map((st) => { const values = { ...st.values }; delete values[id]; return { ...st, values } }) })
-  const setValue = (i: number, id: Lane, v: string) => save(s, setStep(t, i, (st) => { const values = { ...st.values }; if (v === '') delete values[id]; else values[id] = v; return { values } }), `${i}:${id}`)
   const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.id, m])))
   const computed = t.steps.map((_, i) => traceState(p, t, i))
   const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([id, , x]) => [id, x])))
   const sym = new Map(symbolViolations(p, t).map((x) => [`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`]))
   const lane = ({ key, v }: LaneRow, head: ReactNode) => (
     <tr key={key}>
-      <th>{head} <button className="x" title="Remove lane" onClick={() => delLane(key)}><Icon name="x" size={12} /></button></th>
+      <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, key))}><Icon name="x" size={12} /></button></th>
       {t.steps.map((_, i) => {
         const { value, set } = valueAt(t, i, key)
         const m = mm[i].get(key)
@@ -136,7 +128,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
         const derived = !set && computed[i][key] !== undefined && computed[i][key] !== value
         return (
           <td key={i} className={(set ? 'set' : 'carried') + (derived ? ' computed' : '') + (m ? ' mm' : '') + (c || sv ? ' conflict' : '') + (i === actionAt ? ' act' : '')} title={sv ?? (c ? `Contradicts its parts, which give ${c}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)}>
-            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i][key] : value} onChange={(x) => setValue(i, key, x)} />
+            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i][key] : value} onChange={(x) => save(s, setValue(t, i, key, x), `${i}:${key}`)} />
           </td>
         )
       })}
@@ -147,7 +139,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
       <div className="toolbar">
         {uca?.when && <button onClick={solveContext} title="Let the solver find values of the world variables for which the UCA context holds, and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
-        <button onClick={addStep}><Icon name="plus" size={12} /> step</button>
+        <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
         <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, laneOf(id)))}><span className="muted">+ variable lane…</span></Picker>
         {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times (e.g. one particular train)" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, asLane(x))) }}>
           <option value="">+ instance lane…</option>
@@ -173,7 +165,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                 {t.steps.map((st, i) => (
                   <th key={i} className={i === actionAt ? 'act' : ''}>
                     <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
-                    <button className="x" title="Remove step" onClick={() => delStep(i)}><Icon name="x" size={12} /></button>
+                    <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
                   </th>
                 ))}
               </tr>
