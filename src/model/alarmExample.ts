@@ -8,8 +8,8 @@ import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or,
 /**
  * Burglary alarm for a house, managed by residents (keypad or mobile app) and a maintenance technician. The domain model only describes the
  * environment (house, openings, people and what they do, who may enter, the loud sound, whether people were warned): no alarm, siren, sensor, app
- * or account appears in it. System concepts (arming mode, user accounts) live in the control structure as internal variables of controllers, and
- * hazards about them (H4, H5) are therefore stated in words.
+ * or account appears in it. System concepts (arming mode, user accounts) live in the control structure as internal variables of controllers.
+ * H4 and H5 are stated on what a person who may not enter can know or hold (routine, means of entry), whatever way the alarm is involved.
  */
 export function alarmExampleProject(): Project {
   const b = projectBuilder({
@@ -29,17 +29,17 @@ export function alarmExampleProject(): Project {
   const H12 = A('hazard', { title: 'An intruder is inside while a resident is home who has not been warned', parent: H1 })
   const H13 = A('hazard', { title: 'An opening has been forced and no resident has been warned', parent: H1 })
   const H2 = A('hazard', { title: 'A loud warning sound is present while no intrusion is in progress', lossLinks: [L4] })
-  const H3 = A('hazard', { title: 'A resident is warned of an intrusion that is not happening', lossLinks: [L4] })
-  const H4 = A('hazard', { title: 'Information about the household (who is home, when, how it is protected) is available to a person who may not enter the house', lossLinks: [L3, L1] })
-  const H5 = A('hazard', { title: 'The protection of the house is controlled (switched off, changed or disabled) by a person who may not enter the house', lossLinks: [L1, L3, L2] })
+  const H3 = A('hazard', { title: 'A resident is warned of an intrusion although there has been no break-in', lossLinks: [L4] })
+  const H4 = A('hazard', { title: 'A person who may not enter the house knows when and whether anybody is home', lossLinks: [L3, L1] })
+  const H5 = A('hazard', { title: 'A person who may not enter the house has the means to get in (key, code, app access, or switched-off protection)', lossLinks: [L1, L3, L2] })
   const hz = (h: Id<'hazard'>, title: string) => A('constraint', { title, hazards: [h] })
   hz(H11, 'An intruder inside an unoccupied house must lead to a warning of the residents')
   hz(H12, 'An intruder inside a house with a resident at home must lead to a warning of that resident')
   hz(H13, 'A forced opening must lead to a warning of the residents')
   hz(H2, 'A loud warning sound must be present only while an intrusion is in progress')
   hz(H3, 'Residents must be warned only of an intrusion that is happening')
-  hz(H4, 'Information about the household must be given only to persons who may enter the house')
-  hz(H5, 'Only persons who may enter the house may control its protection')
+  hz(H4, 'Information about who is home and when must be given only to persons who may enter the house')
+  hz(H5, 'Only persons who may enter the house may hold the means to get in or to control its protection')
 
   /* ---- domain model: the environment only */
   const house = A('entity', { title: 'House', description: 'The dwelling and its contents.' })
@@ -61,6 +61,9 @@ export function alarmExampleProject(): Project {
   const vWarned = A('variable', { title: 'Warned of intrusion', parent: person, type: 'boolean', definition: 'The person has been told that an intruder is in or entering the house, and knows it.' })
   const vLoud = A('variable', { title: 'Loud warning sound', parent: house, type: 'boolean', definition: 'A loud warning sound is audible in and around the house.' })
   const vTaken = A('variable', { title: 'Valuables taken', parent: house, type: 'boolean', definition: 'Something of value was removed from the house by someone who may not.' })
+  const vBreak = A('variable', { title: 'Break-in happened', parent: house, type: 'boolean', definition: 'Since the house was last secured, someone who may not enter has been inside or an opening was forced. Stays until the break-in is dealt with.' })
+  const vKnows = A('variable', { title: 'Knows the household routine', parent: person, type: 'boolean', definition: 'The person knows whether people are home and when the house is empty.' })
+  const vMeans = A('variable', { title: 'Has means of entry', parent: person, type: 'boolean', definition: 'The person holds something that gets them in without force: a key, a door code, an app account, or protection that is switched off for them.' })
   const vSomeone = A('variable', { title: 'Someone inside', parent: house, type: 'boolean', computed: some('p', person, is(vInside, 'true', 'p')), definition: 'At least one person is in the house.' })
 
   // named conditions
@@ -81,6 +84,9 @@ export function alarmExampleProject(): Project {
   b.set(H12, { when: and(intruderIn, some('r', person, and(is(vLives, 'true', 'r'), is(vInside, 'true', 'r'), is(vWarned, 'false', 'r')))) })
   b.set(H13, { when: and(forced(), noneWarned()) })
   b.set(H2, { when: and(is(vLoud, 'true'), not(intrusion())) })
+  b.set(H3, { when: and(is(vBreak, 'false'), some('r', person, and(is(vLives, 'true', 'r'), is(vWarned, 'true', 'r')))) })
+  b.set(H4, { when: some('p', person, and(is(vMay, 'false', 'p'), is(vKnows, 'true', 'p'))) })
+  b.set(H5, { when: some('p', person, and(is(vMay, 'false', 'p'), is(vMeans, 'true', 'p'))) })
 
   // operations of the environment
   const opP = { name: 'opening', entity: opening }, perP = { name: 'person', entity: person }
@@ -88,15 +94,19 @@ export function alarmExampleProject(): Project {
   const O = 'opening', P = 'person'
   E('Open opening', [opP], is(vPos, 'closed', O), [eq(primed(vPos, O), val('open'))])
   E('Close opening', [opP], is(vPos, 'open', O), [eq(primed(vPos, O), val('closed'))])
-  E('Force opening', [opP], is(vCond, 'intact', O), [eq(primed(vCond, O), val('forced')), eq(primed(vPos, O), val('open'))])
+  E('Force opening', [opP], is(vCond, 'intact', O), [eq(primed(vCond, O), val('forced')), eq(primed(vPos, O), val('open')), eq(primed(vBreak), val('true'))])
   E('Repair opening', [opP], is(vCond, 'forced', O), [eq(primed(vCond, O), val('intact')), eq(primed(vPos, O), val('closed'))])
-  E('Enter house', [perP, opP], and(is(vPos, 'open', O), is(vInside, 'false', P)), [eq(primed(vInside, P), val('true'))])
+  E('Enter house', [perP, opP], and(is(vPos, 'open', O), is(vInside, 'false', P)), [eq(primed(vInside, P), val('true')), eq(primed(vBreak), ite(is(vMay, 'false', P), val('true'), variable(vBreak)))])
   E('Leave house', [perP, opP], and(is(vPos, 'open', O), is(vInside, 'true', P)), [eq(primed(vInside, P), val('false'))])
   E('Take valuables', [perP], and(is(vInside, 'true', P), is(vIntent, 'to steal', P)), [eq(primed(vTaken), val('true'))])
-  E('Allow to enter', [perP], is(vMay, 'false', P), [eq(primed(vMay, P), val('true'))])
+  E('Allow to enter', [perP], is(vMay, 'false', P), [eq(primed(vMay, P), val('true')), eq(primed(vMeans, P), val('true'))])
   E('Withdraw right to enter', [perP], and(is(vMay, 'true', P), is(vLives, 'false', P)), [eq(primed(vMay, P), val('false'))])
-  E('Move in', [perP], is(vLives, 'false', P), [eq(primed(vLives, P), val('true')), eq(primed(vMay, P), val('true'))])
+  E('Move in', [perP], is(vLives, 'false', P), [eq(primed(vLives, P), val('true')), eq(primed(vMay, P), val('true')), eq(primed(vMeans, P), val('true'))])
   E('Move out', [perP], is(vLives, 'true', P), [eq(primed(vLives, P), val('false'))])
+  E('Learn household routine', [perP], is(vKnows, 'false', P), [eq(primed(vKnows, P), val('true'))])
+  E('Obtain means of entry', [perP], is(vMeans, 'false', P), [eq(primed(vMeans, P), val('true'))])
+  E('Lose means of entry', [perP], is(vMeans, 'true', P), [eq(primed(vMeans, P), val('false'))])
+  E('Secure house', [], and(is(vBreak, 'true'), not(intrusion())), [eq(primed(vBreak), val('false')), every('r', person, eq(primed(vWarned, 'r'), val('false')))])
   E('Stand down', [perP], is(vWarned, 'true', P), [eq(primed(vWarned, P), val('false'))])
 
   /* ---- control structure */
@@ -310,7 +320,7 @@ export function alarmExampleProject(): Project {
 
   /* ---- laws, initial condition, scope */
   A('assumption', { title: 'Law: a person who lives in the house may enter it', role: 'invariant', about: [person], when: every('p', person, { k: 'imp', a: is(vLives, 'true', 'p'), b: is(vMay, 'true', 'p') }) })
-  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken', role: 'initial', about: [house, opening, person], when: and(every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'))), is(vLoud, 'false'), is(vTaken, 'false')) })
+  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', role: 'initial', about: [house, opening, person], when: and(every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'), { k: 'imp', a: is(vMay, 'false', 'p'), b: and(is(vKnows, 'false', 'p'), is(vMeans, 'false', 'p')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false')) })
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
