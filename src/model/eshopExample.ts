@@ -219,6 +219,7 @@ export function eshopExampleProject(): Project {
   op('Person starts a session', [sesP, custP], fresh('session', customer, vOperated), [eq(primed(vOperated, 'session', C), val('true'))], 'environment')
   const opList = op('List product', [prodP], null, [eq(primed(pListed, P), val('true'))])
   const opPromo = op('Offer promotion', [prodP], is(pListed, 'true', P), [eq(primed(pPromo, P), val('true'))])
+  op('Session ends', [sesP, custP], is(vOperated, 'true', 'session', C), [eq(primed(vOperated, 'session', C), val('false')), eq(primed(vAuth, 'session', C), val('false'))], 'environment')
   op('Item goes out of stock', [prodP], is(pStock, 'in stock', P), [eq(primed(pStock, P), val('out of stock'))], 'environment')
   op('Customer returns an item', [retP, ordP], and(shippedPre, fresh('ret', order, vReturns)), [eq(primed(vReturns, 'ret', O), val('true')), oneOf(primed(rCond, 'ret'), 'returned intact', 'returned wrong, damaged or missing')], 'environment')
   op('Payment provider confirms', [payP], is(pStatus, 'initiated', 'payment'), [eq(primed(pStatus, 'payment'), val('confirmed'))], 'environment')
