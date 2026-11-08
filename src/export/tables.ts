@@ -38,6 +38,8 @@ export interface Table {
   matrix?: boolean
   /** Rendered as a plain grid of IDs (cells link to the items) */
   grid?: boolean
+  /** In a grid: a first-column value repeating the one above is left blank in the HTML */
+  group?: boolean
   section: SectionKey
   name: string
   columns: string[]
@@ -81,10 +83,22 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
   const alias: Record<string, { to: string; title: string }> = {}
   const ico = (v: Variable) => (icons ? iconMark(isComputed(v) ? 'layer-computed' : `layer-${v.layer}`) : '')
   const isComputed = (v: Variable) => v.layer === 'domain' && !!computedOf(v)
-  const sub = (w: Variable, layer: string) => allVars.filter((x) => aboutOf(x) === w.id && x.layer === layer).map((x) => { alias[L[x.id]] = { to: L[w.id], title: x.title }; const own = p.items[x.parent ?? ''] as { title?: string; to?: Id } | undefined; return `${ico(x)}${own?.title ?? ''}${x.layer === 'signal' && own?.to ? ` → ${name(own.to)}` : ''}${x.definition?.trim() ? ' – ' + T(x.definition) : ''}` }).join('\n')
+  type Own = { title?: string; to?: Id } | undefined
+  const ownerOf = (x: Variable) => p.items[x.parent ?? ''] as Own
+  const path = (x: Variable) => { const o = ownerOf(x); return `${o?.title ?? ''}${x.layer === 'signal' && o?.to ? ` → ${p.items[o.to]?.title ?? ''}` : ''}` }
+  /** On a world variable's card: just who observes / believes it; the detail is in the Signals and Beliefs tables. */
+  const sub = (w: Variable, layer: string) => [...new Set(allVars.filter((x) => aboutOf(x) === w.id && x.layer === layer).map((x) => { alias[L[x.id]] = { to: L[w.id], title: x.title }; return path(x) }))].join(', ')
+  const layerRows = (layer: 'signal' | 'belief') => allVars.filter((x) => x.layer === layer && folded(x)).map((x) => ({ x, key: `${path(x)}\u0000${variableName(p, p.items[aboutOf(x) as Id] as Variable)}` })).sort((a, b) => a.key.localeCompare(b.key)).map((r) => r.x)
+  const aboutName = (x: Variable) => { const w = p.items[aboutOf(x) as Id] as Variable; return `${L[w.id]} ${variableName(p, w)}` }
   push('domain', 'Variables', ['ID', 'Variable', 'Description', 'Definition', 'Layer', 'Owner', 'About', 'Type', 'Values', 'Computed from', 'Signals', 'Beliefs', 'Controlled by', 'Status'],
     allVars.filter((v) => !folded(v)).map((v) => [L[v.id], ico(v) + v.title, T(v.description), T(v.definition), v.layer === 'domain' ? '' : LAYER_SHORT[v.layer], name(v.parent as Id), name(aboutOf(v) ?? ''), vtype(v) + (structOf(v) ? ` (field of ${structOf(v)!.type})` : ''), describeStates(v), (computedOf(v) ? [F(computedOf(v))] : []).concat(rulesOf(v).map((r) => `${r.state} ${kw('when')}\n${F(r.when).split('\n').map((l) => '  ' + l).join('\n')}`)).concat(rulesOf(v).length && otherwiseOf(v) ? [`${kw('otherwise')} ${otherwiseOf(v)}`] : []).join('\n'), v.layer === 'domain' ? sub(v, 'signal') : '', v.layer === 'domain' ? sub(v, 'belief') : '', v.layer === 'domain' ? lab(controlledBy(p, v.id).map((c) => c.id)) : '', v.status]), [0.8, 2, 3, 5, 0.9, 2, 2, 1.4, 2, 3, 3, 3, 2, 1])
   out[out.length - 1].alias = alias
+  const dropEmpty = (t: Table, c: number) => { if (t.rows.every((r) => !r[c])) { t.columns.splice(c, 1); t.widths?.splice(c, 1); t.rows.forEach((r) => r.splice(c, 1)) } }
+  out.push({ section: 'domain', name: 'Signals', grid: true, group: true, columns: ['Feedback → receiver', 'ID', 'About', 'Definition'], widths: [3, 1, 3, 5],
+    rows: layerRows('signal').map((x) => { alias[L[x.id]] = { to: L[aboutOf(x) as Id], title: x.title }; return [path(x), L[x.id], aboutName(x), T(x.definition)] }) })
+  out.push({ section: 'domain', name: 'Beliefs', grid: true, group: true, columns: ['Controller', 'ID', 'About', 'Fed by signals', 'Definition'], widths: [2.5, 1, 3, 3.5, 4],
+    rows: layerRows('belief').map((x) => { alias[L[x.id]] = { to: L[aboutOf(x) as Id], title: x.title }; return [ownerOf(x)?.title ?? '', L[x.id], aboutName(x), allVars.filter((y) => y.layer === 'signal' && aboutOf(y) === aboutOf(x) && (p.items[y.parent ?? ''] as Own)?.to === x.parent).map((y) => `${L[y.id]} ${ownerOf(y)?.title ?? ''}`).join(', '), T(x.definition)] }) })
+  dropEmpty(out[out.length - 2], 3); dropEmpty(out[out.length - 1], 4)
   push('domain', 'Operations', ['ID', 'Operation', 'Description', 'Source', 'Parameters', 'Precondition', 'Postcondition', 'Realized by', 'Duration', 'Status'],
     flat('operation').map((o) => [...common(o), o.source, o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre, opCtx(p, o).scope), o.post.map((r) => F(r, opCtx(p, o).scope)).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 3, 1, 2, 3, 4, 2, 1, 1])
   push('domain', 'Definitions', ['ID', 'Definition', 'Description', 'Parameters', 'Holds when', 'Status'],

@@ -95,7 +95,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     }).join('')
   }
 
-  const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => { return `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c) => `<td>${linked(c)}</td>`).join('')}</tr>` }).join('')}</tbody></table></div>`
+  const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c, k) => `<td>${linked(t.group && !k && i && c === t.rows[i - 1][0] ? '' : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 
   const sections = SECTIONS.filter(([k]) => k !== 'summary' && o.sections.includes(k))
   const nav: string[] = []
@@ -111,7 +111,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     if (img) html += `<figure class="diagram" data-w="${img.width}" data-h="${img.height}"><div class="zoom"><button data-z="-1" title="Zoom out">−</button><button data-z="0" title="Fit">fit</button><button data-z="1" title="Zoom in">+</button></div><div class="scroll">${img.svg}</div></figure>`
     for (const t of ts) {
       const id = `${key}-${slug(t.name)}`
-      const isCards = t.columns[0] === 'ID' || t.name === 'Scenario traces'
+      const isCards = !t.grid && t.columns[0] === 'ID' || t.name === 'Scenario traces'
       if (ts.length > 1 || key === 'step1') sub.push(`<li><a href="#${id}">${esc(t.name)}</a> <small>${t.rows.length}</small></li>`)
       const content = t.name === 'Scenario traces' ? traces(t) : isCards ? t.rows.map((r) => card(t, r)).join('') : matrix(t)
       html += `<section class="sub" id="${id}">${ts.length > 1 || key === 'step1' ? `<h2>${esc(t.name)} <small>${t.rows.length}</small></h2>` : ''}${content}</section>`
@@ -167,7 +167,7 @@ main{flex:1;min-width:0;max-width:1000px;padding:0 36px 80px;margin:0 auto}
 .card:target{animation:flash 2.4s ease-out}@keyframes flash{0%,30%{background:var(--soft);box-shadow:0 0 0 3px var(--orange)}100%{box-shadow:0 0 0 0 transparent}}
 .fm{white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:12px}.card header{display:flex;gap:10px;align-items:baseline}.card h3{margin:0;font-size:16px;color:var(--navy);flex:1}.id{color:var(--orange);font-weight:700;white-space:nowrap}
 .status{font-size:12px;font-weight:700}.s-draft .status{color:var(--draft)}.s-review .status{color:var(--review)}.s-approved .status{color:var(--approved)}.status::before{content:"● "}
-dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:2px 0}dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}dd{margin:0}dd.fmd{background:#fff;border:1px solid #b9c7e0;border-radius:6px;padding:6px 10px;overflow-x:auto;color:#1d3557}
+dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;padding:2px 0}dt{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:3px}dd{margin:0}td a.ref{white-space:nowrap}dd.fmd{background:#fff;border:1px solid #b9c7e0;border-radius:6px;padding:6px 10px;overflow-x:auto;color:#1d3557}
 .vi{display:inline-flex;vertical-align:-2px;margin-right:4px}.card header .vi{align-self:center;margin:0}.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}
 
 a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link)}a.ref:hover{background:var(--chip)}

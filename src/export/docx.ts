@@ -198,19 +198,19 @@ function matrixTable(t: Tbl): Table {
 
 /** Plain grid of IDs (loss, hazard, UCA, scenario chains); each cell links to its item. */
 function gridTable(t: Tbl): Table {
-  const w = Math.floor(TOTAL / t.columns.length)
+  const ws = t.widths ?? t.columns.map(() => 1), sum = ws.reduce((x, y) => x + y, 0), cw = ws.map((x) => Math.floor((TOTAL * x) / sum))
   const bd = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: bd, bottom: bd, left: bd, right: bd }
-  const cell = (text: string, head: boolean, merge?: 'restart' | 'continue') => new TableCell({
-    width: { size: w, type: WidthType.DXA }, borders, margins: { top: 30, bottom: 30, left: 80, right: 80 }, verticalAlign: VerticalAlign.CENTER,
+  const cell = (text: string, head: boolean, c: number, merge?: 'restart' | 'continue') => new TableCell({
+    width: { size: cw[c], type: WidthType.DXA }, borders, margins: { top: 30, bottom: 30, left: 80, right: 80 }, verticalAlign: VerticalAlign.CENTER,
     verticalMerge: merge === 'restart' ? VerticalMergeType.RESTART : merge === 'continue' ? VerticalMergeType.CONTINUE : undefined,
     shading: head ? { type: ShadingType.CLEAR, color: 'auto', fill: CHIP } : undefined,
     children: [new Paragraph({ style: 'MatrixCell', children: head ? [ch(text, 'MatrixHead')] : linked(text, 0) })],
   })
   // a cell repeating the one above (with the same cells to its left) is merged into it, so each loss, hazard and UCA appears once
   const same = (r: number, c: number) => r > 0 && t.rows[r].slice(0, c + 1).every((v, i) => v === t.rows[r - 1][i]) && t.rows[r][c] !== ''
-  const head = new TableRow({ tableHeader: true, cantSplit: true, children: t.columns.map((c) => cell(c, true)) })
-  const body = t.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((v, c) => cell(same(ri, c) ? '' : v, false, same(ri, c) ? 'continue' : t.rows[ri + 1] && same(ri + 1, c) ? 'restart' : undefined)) }))
-  return new Table({ width: { size: w * t.columns.length, type: WidthType.DXA }, columnWidths: t.columns.map(() => w), rows: [head, ...body] })
+  const head = new TableRow({ tableHeader: true, cantSplit: true, children: t.columns.map((c, ci) => cell(c, true, ci)) })
+  const body = t.rows.map((r, ri) => new TableRow({ cantSplit: true, children: r.map((v, c) => cell(same(ri, c) ? '' : v, false, c, same(ri, c) ? 'continue' : t.rows[ri + 1] && same(ri + 1, c) ? 'restart' : undefined)) }))
+  return new Table({ width: { size: cw.reduce((x, y) => x + y, 0), type: WidthType.DXA }, columnWidths: cw, rows: [head, ...body] })
 }
 
 /** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
