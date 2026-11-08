@@ -16,7 +16,7 @@ import { type Expr } from '../../core/types'
  */
 export function alarmExampleProject(): Project {
   const b = projectBuilder({
-    name: 'Burglary alarm (house, app, maintenance)',
+    name: 'Burglary alarm',
     description: 'A burglary alarm for a family house: a control unit with door and window contacts and a motion detector, a siren, residents who arm and disarm it with a keypad or a phone app, a cloud service behind the app that manages users, and a technician who maintains it. Complete and formal: the domain model describes only the environment (openings, people, who may enter, loud sound, warned people), with operations, conditions on all safety hazards, UCAs with contexts, scenarios (also adversarial, STPA-Sec) and requirements.',
   })
   const { add: A } = b
