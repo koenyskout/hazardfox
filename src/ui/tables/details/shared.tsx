@@ -1,0 +1,68 @@
+import { Select } from '../../common/Select'
+import { typeSpec } from '../../../model/core/create'
+import { type Param, CARDINALITIES, type VariableLayer, type Kind, type Patch, type AssumptionRole } from '../../../model/core/types'
+import { Icon } from '../../common/Icon'
+import { Modal } from '../../common/Modal'
+import { Fragment, useState, type ReactNode } from 'react'
+import type { View } from '../../../model/core/store'
+
+/** Kinds that may be selected in a view although they belong to another one. */
+export const SHOWN_ALSO: Partial<Record<View, Kind[]>> = { ucas: ['ca'], scenarios: ['uca', 'ca'], structure: ['variable'], domain: ['node'] }
+
+export type Set = (patch: Patch, key?: string) => void
+
+/** Multiplicity of one relationship end: predefined values, plus whatever an older file holds. */
+export const CardSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  <Select style={{ width: 'auto', flex: 'none' }} value={value} onChange={(e) => onChange(e.target.value)}>
+    {!(CARDINALITIES as readonly string[]).includes(value) && <option>{value}</option>}
+    {CARDINALITIES.map((c) => <option key={c}>{c}</option>)}
+  </Select>
+)
+
+export const Rating = ({ v, on }: { v: number; on: (v: number) => void }) => (
+  <Select value={v} onChange={(e) => on(+e.target.value)}>
+    <option value={0}>—</option>
+    {[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}
+  </Select>
+)
+
+export const ROLE_LABELS: Record<AssumptionRole, string> = { note: 'Note (text only)', invariant: 'Domain law (formal)', initial: 'Initial condition (formal)' }
+
+export const BLANK_PARAM: Param = { name: '', ...typeSpec({ type: 'range' }) }
+
+/** The parameters of a control action: a name and a type (enum with states / boolean / range with bounds and unit), as for variables. */
+/** Summary lines with a button that opens the editor in a dialog. */
+export function EditPopup({ title, lines, empty, button, children, view }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode; view?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="ctx-summary">
+      {view && view}
+      {!view && (lines.length ? <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <span className="muted">{empty}</span>)}
+      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> {button}</button>
+      {open && (
+        <Modal title={title} onClose={() => setOpen(false)} wide>
+          {children}
+          <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/** One parameter: cells in a grid (name, type, …), remove button, and the type details underneath. */
+export function ParamRow({ cells, cols = cells.length, details, onRemove }: { cells: ReactNode[]; cols?: number; details?: ReactNode; onRemove: () => void }) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr)) auto`, gap: '6px 8px', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #e5e5e5)' }}>
+      {cells.map((c, i) => <Fragment key={i}>{c}</Fragment>)}
+      <button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button>
+      {details && <div style={{ gridColumn: '1 / -1', paddingLeft: 4 }}>{details}</div>}
+    </div>
+  )
+}
+
+export const LAYER_HINTS: Record<VariableLayer, string> = {
+  domain: 'Actual state of the world. UCA contexts are stated over these.',
+  signal: 'An observation carried by a feedback; may differ from the world when feedback is wrong, late or missing.',
+  belief: 'Part of a controller\'s process model; may differ from the world.',
+  internal: 'State of the control algorithm itself: modes, timers, counters.',
+}
