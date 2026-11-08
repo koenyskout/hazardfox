@@ -230,6 +230,18 @@ export function contextHolds(p: Project, u: Uca, state: Record<Id, string>, cloc
   return h === undefined ? true : h
 }
 
+/** Domain laws (invariant assumptions) that a trace state breaks: the first step and law that fail. A law that is unknown in a state is not reported. */
+export function lawIssues(p: Project, t: Trace): { step: number; law: Id<'assumption'> }[] {
+  const laws = itemsOfKind(p, 'assumption').filter((a) => a.role === 'invariant' && a.when)
+  const out: { step: number; law: Id<'assumption'> }[] = []
+  if (!laws.length) return out
+  for (let i = 0; i < t.steps.length; i++) {
+    const g = getter(traceState(p, t, i), clockAt(p, t, i))
+    for (const a of laws) if (whenHolds(p, a.when, g) === false) out.push({ step: i, law: a.id })
+  }
+  return out
+}
+
 const NEGATE: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 
 /** A value that satisfies the condition (or, with `negate`, one that does not). */
@@ -384,7 +396,10 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       for (const f of fbs) for (const sig of signalsOf(p, f.id).filter((x) => aboutOf(x) === w.id)) {
         lanes.push(laneLike(sig.id, lane))
         init.values[laneLike(sig.id, lane)] = before
-        if (s.cause === 'feedback') lost.add(f.id)
+        // the feedback named as the element is the one that fails; others still report
+        const named = fbs.some((g) => g.id === s.element && signalsOf(p, g.id).some((x) => aboutOf(x) === w.id))
+        const fails = s.cause === 'feedback' && (!named || s.element === f.id)
+        if (fails) lost.add(f.id)
         else { ctx.values[laneLike(sig.id, lane)] = after; sent.add(f.id) }
       }
       for (const b of beliefsAbout(p, ctrl, w.id)) {

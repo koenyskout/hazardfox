@@ -6,7 +6,7 @@ import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
-import { actuationIssues, diagnose, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
+import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
 import { guideApplies } from './uca'
@@ -80,6 +80,7 @@ export const RULES = {
   'refinement-cycle': { title: 'Variable refined into itself', why: 'A variable can be computed from more detailed ones. If one of those is in turn computed from the first, the value can never be determined.', fix: 'Remove the variable from the rules of the variables that are computed from it.' },
   'ca-affects-invalid': { title: 'Control action affects an unrelated variable', why: 'A control action changes world variables, or the internal state and beliefs of the controller it is sent to; other variables are not under its control.', fix: 'Remove the variable, or point the action at the node that owns it.' },
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the computed variable under conditions on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
+  'trace-law': { title: 'Trace state breaks a domain law', why: 'A law of the domain (an invariant assumption) holds in every state, so a trace state that breaks it is impossible, however the scenario is told.', fix: 'Change the values of that step so the law holds, or correct the law.' },
   'trace-rule-conflict': { title: 'Trace value contradicts the computing rules', why: 'A computed variable follows from its parts: once the parts have values in a trace, its value is determined by the rules or the defined value.', fix: 'Clear the value (it is computed) or change the parts.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter that is not named in a trace event is found by following a relationship from another parameter. That works when the relationship connects the two entities and the found instance is the only one related to the given one.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
   'def-body': { title: 'Definition does not type-check', why: 'A definition is a true / false condition over its parameters and the world variables; wherever it is called, it is inlined.', fix: 'Fix the condition, or remove it.' },
@@ -274,6 +275,8 @@ export function validate(p: Project): Issue[] {
       if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane as Lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane as Lane).id])
       const ai = actuationIssues(p, s.trace)[0]
       if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
+      const li = lawIssues(p, s.trace)[0]
+      if (li) add('warning', s, 'trace-law', `${L[s.id]}: step ${li.step + 1}: breaks the law "${p.items[li.law]?.title ?? ''}"`, [li.law])
       const sv = symbolViolations(p, s.trace)[0]
       if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
       const w = witness(p, s)
