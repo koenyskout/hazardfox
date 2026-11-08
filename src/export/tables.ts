@@ -105,7 +105,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     flat('definition').map((d) => [...common(d), d.params.map((x) => `${x.name}: ${name(x.entity)}`).join('\n'), F(d.body, Object.fromEntries(d.params.map((x) => [x.name, x.entity]))), d.status]), [0.8, 2, 3, 2, 6, 1])
   push('domain', 'Relationships', ['ID', 'Name', 'Description', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
-  const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${vname(v)} : ${vtype(v as Variable)}`).join('\n')
+  const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${ico(v as Variable)}${vname(v)} : ${vtype(v as Variable)}`).join('\n')
   push('structure', 'Control structure elements', ['ID', 'Element', 'Description', 'Role', 'Parent', 'Domain entities', 'Process model', 'Internal state', 'Status'],
     tree('node').map(({ item: n }) => [...common(n), n.role, n.parent ? name(n.parent) : '', n.entities.map(name).join(', '), titles(beliefsOf(p, n.id)), titles(variablesIn(p, 'internal', n.id)), n.status]))
   push('structure', 'Control actions', ['ID', 'Control action', 'Description', 'From', 'To', 'Actuator', 'Parameters', 'Affects', 'Status'], flat('ca').map((c) => [...common(c), name(c.from), name(c.to), c.actuator, c.params.map((x) => paramSummary(p, x)).join('; '), lab(c.affects), c.status]))
