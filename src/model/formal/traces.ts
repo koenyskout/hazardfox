@@ -428,6 +428,8 @@ export function draftTrace(p: Project, s: Scenario): Trace {
     init.values[laneOf(w.id)] = a
     const wrong = s.cause === 'controlled-process' || s.cause === 'environment'
     result.values[laneOf(w.id)] = wrong && vals ? vals.find((x) => x !== a && x !== intended) ?? a : a
+    // an ideal action that realizes an operation would change the world when sent; the scenario says it does not
+    if (!wrong) send.values[laneOf(w.id)] = a
     for (const b of beliefsAbout(p, ca.from, w.id)) {
       lanes.push(laneOf(b.id))
       init.values[laneOf(b.id)] = a

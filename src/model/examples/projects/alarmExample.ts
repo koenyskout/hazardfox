@@ -1,4 +1,6 @@
 import { SCENARIO_NOTES } from './alarmScenarioNotes'
+import { TRACE_NOTES } from './alarmTraceNotes'
+import { draftTrace } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
 import { predicateOf } from '../../core/relations'
@@ -360,6 +362,15 @@ export function alarmExampleProject(): Project {
       if (s.kind !== 'scenario' || s.description) continue
       const note = SCENARIO_NOTES.find(([k]) => s.title.startsWith(k))
       if (note) items[s.id] = { ...s, description: note[1] }
+    }
+    // a drafted trace for every scenario, told in the scenario's own words
+    const q = { ...p, items } as Project
+    for (const s of Object.values(items)) {
+      if (s.kind !== 'scenario') continue
+      const draft = draftTrace(q, s)
+      const notes = TRACE_NOTES.find(([k]) => s.title.startsWith(k))?.[1]
+      if (notes) draft.steps.forEach((st, i) => { st.note = [notes[i], i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ') })
+      items[s.id] = { ...s, trace: draft }
     }
     return { ...p, items } as Project
   })
