@@ -252,19 +252,22 @@ export function deleteItems(p: Project, ids: Id[], opts: { promote?: boolean } =
   })
 }
 
-/** Can the named condition become a variable? It needs a body, no parameters (a variable has no instance parameters) and no way back to itself. */
-export function canPromoteDefinition(p: Project, id: Id): boolean {
+/** Why the named condition cannot become a variable (it needs a body, no parameters, since a variable has no instance parameters, and no way back to itself), or null when it can. */
+export function promoteBlocker(p: Project, id: Id): string | null {
   const d = p.items[id]
-  if (d?.kind !== 'definition' || !d.body || d.params.length) return false
+  if (d?.kind !== 'definition') return 'Not a named condition.'
+  if (!d.body) return 'It has no condition yet.'
+  if (d.params.length) return 'It has parameters; a variable cannot take any.'
   const seen = new Set<Id>(), todo: Id[] = refsOf(d.body)
   while (todo.length) {
     const x = todo.pop()!
-    if (x === id) return false
+    if (x === id) return 'It uses itself, directly or through other conditions.'
     const o = p.items[x]
     if (o?.kind === 'definition' && o.body && !seen.has(x)) { seen.add(x); todo.push(...refsOf(o.body)) }
   }
-  return true
+  return null
 }
+export const canPromoteDefinition = (p: Project, id: Id): boolean => promoteBlocker(p, id) === null
 
 /** A parameterless named condition becomes a boolean world variable of `owner` (entity or relationship) computed from the same body; every use `Title()` reads `variable = true` and the definition goes. Null when it cannot (`canPromoteDefinition`). */
 export function promoteDefinition(p: Project, id: Id, owner: Id<'entity' | 'relationship'>): { project: Project; id: Id<'variable'> } | null {

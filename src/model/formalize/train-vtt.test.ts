@@ -8,7 +8,7 @@ import { postIssues, traceState } from '../traces'
 import { reach } from '../reach'
 import { generateUcaText } from '../uca'
 import { validate } from '../validate'
-import { canPromoteDefinition, promoteDefinition, updateItem } from '../ops'
+import { canPromoteDefinition, promoteBlocker, promoteDefinition, updateItem } from '../ops'
 import { computedOf, type ItemOf } from '../types'
 import { refsOf } from '../lang'
 import { say } from '../say'
@@ -109,6 +109,9 @@ describe('promoting a named condition to a variable', () => {
     expect(canPromoteDefinition(q, d.id)).toBe(false)
     const r = updateItem(p, d.id, { params: [{ name: 'x', entity: itemsOfKind(p, 'entity')[0].id }] })
     expect(canPromoteDefinition(r, d.id)).toBe(false)
+    expect(promoteBlocker(q, d.id)).toMatch(/uses itself/)
+    expect(promoteBlocker(r, d.id)).toMatch(/parameters/)
+    expect(promoteBlocker(updateItem(p, d.id, { body: null }), d.id)).toMatch(/no condition/)
     expect(promoteDefinition(r, d.id, itemsOfKind(p, 'entity')[0].id)).toBeNull()
   })
 })

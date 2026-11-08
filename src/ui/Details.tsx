@@ -15,7 +15,7 @@ import { describeStates, symProps, isRangeOp, isSetOp, OP_LABELS, opsFor, values
 import { typeSpec } from '../model/create'
 import { type TypeSpec, type Project, type RelEnd, type ArgCondition, type OpParam, type DefParam, type Param, CARDINALITIES, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type Rule, type Variable, type VariableLayer, type ConditionOp, CAUSES, DURATIONS, OP_SOURCES, OP_SOURCE_LABELS, type OpSource, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, KIND_NAMES, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STATUSES, STRIDE, type Cause, type GuideWord, type Id, type Item, type ItemOf, type Kind, type NodeRole, type Patch, type RequirementType, type ScenarioType, rulesOf, isWorld, aboutOf, otherwiseOf, computedOf, ASSUMPTION_ROLES, type AssumptionRole } from '../model/types'
 import { effectiveLosses, inheritedLosses } from '../model/derived'
-import { updateItem, setScenarioType, canPromoteDefinition, promoteDefinition } from '../model/ops'
+import { updateItem, setScenarioType, promoteBlocker, promoteDefinition } from '../model/ops'
 import { defineEnumType, defineRangeType } from '../model/ops'
 import { ApplyStruct, EnumTypeDialog, RangeTypeDialog, SymbolicPicker, SymbolicTypeDialog, VariableRangeDialog } from './RangeTypes'
 import { generateUcaText } from '../model/uca'
@@ -251,7 +251,9 @@ function KindFields({ it, set }: { it: Item; set: Set }) {
           <Field single label="Holds when" hint="A true / false condition over the parameters, using the same building blocks as any condition. Wherever it is used, it reads as ‘name(arguments)’ and means exactly this.">
             <DefBodySummary it={it} set={set} />
           </Field>
-          {canPromoteDefinition(p, it.id) && <Field single label="As a variable (belongs to)" hint="A condition is only shorthand. Make it a variable (computed from this condition) when something should sense or believe it, or when a trace should show it. Every use then reads ‘variable = true’."><PromoteDefinition it={it} /></Field>}
+          <Field single label="Convert to variable" hint="A condition is only shorthand. Make it a variable (computed from this condition) when something should sense or believe it, or when a trace should show it. Every use then reads ‘variable = true’.">
+            {promoteBlocker(p, it.id) ? <div style={{ color: 'var(--muted)' }}>Cannot be converted: {promoteBlocker(p, it.id)}</div> : <PromoteDefinition it={it} />}
+          </Field>
         </>
       )
     case 'variable': {
