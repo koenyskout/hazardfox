@@ -48,12 +48,16 @@ export function alarmExampleProject(): Project {
   const house = A('entity', { title: 'House', description: 'The dwelling and its contents.' })
   const opening = A('entity', { title: 'Opening', many: true, parent: house, relation: 'part', description: 'A door or window through which a person can get in.' })
   const person = A('entity', { title: 'Person', many: true, description: 'Anyone who can be in or near the house: resident, guest, technician, intruder, delivery person.' })
-  const READS: Record<string, string> = { 'lives in': '{1} lives in {2}', 'may enter': '{1} may enter {2}', inside: '{1} is inside {2}' }
+  const phone = A('entity', { title: 'Phone', many: true, description: 'A mobile phone, possibly with the alarm app installed; it is one of the ways to arm and disarm the house.' })
+  const READS: Record<string, string> = { 'lives in': '{1} lives in {2}', 'may enter': '{1} may enter {2}', inside: '{1} is inside {2}', owns: '{1} owns {2}', 'has access to': '{1} has access to {2}' }
   const rel = (title: string, description: string) => A('relationship', { title, description, reading: READS[title] ?? '', ends: relEnds(person, house, '*', '1') })
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
   const vLives = rP(rel('lives in', 'The person is a resident of the house.'))
   const vMay = rP(rel('may enter', 'The owner agrees that the person may be in the house unaccompanied (residents, invited guests, a technician during a visit). Ground truth, whatever anybody believes.'))
   const vInside = rP(rel('inside', 'The person is in the house.'))
+  const relP = (title: string, description: string, fromCard: string, toCard: string) => rP(A('relationship', { title, description, reading: READS[title] ?? '', ends: relEnds(person, phone, fromCard, toCard) }))
+  const vOwns = relP('owns', 'The phone belongs to the person.', '1', '*')
+  const vAccess = relP('has access to', 'The person can pick the phone up and use it: the owner, but also someone who found, borrowed or stole it.', '*', '*')
   b.update((p) => defineEnumType(p, 'Position', ['closed', 'open']))
   b.update((p) => defineEnumType(p, 'Arming mode', ['away', 'stay']))
   b.update((p) => defineEnumType(p, 'User role', ['resident', 'guest']))
@@ -62,6 +66,7 @@ export function alarmExampleProject(): Project {
   const vCond = A('variable', { title: 'Condition', parent: opening, states: ['intact', 'forced'], definition: 'Forced: the opening was broken open, smashed or its lock defeated.' })
   const vIntent = A('variable', { title: 'Intent', parent: person, states: ['harmless', 'to steal'], definition: 'What the person is after while in the house.' })
   const vWarned = A('variable', { title: 'Warned of intrusion', parent: person, type: 'boolean', definition: 'The person has been told that an intruder is in or entering the house, and knows it.' })
+  const vLocked = A('variable', { title: 'Locked', parent: phone, type: 'boolean', definition: 'The phone is protected by a PIN, pattern or biometrics, so someone holding it cannot use the apps on it.' })
   const vLoud = A('variable', { title: 'Loud warning sound', parent: house, type: 'boolean', definition: 'A loud warning sound is audible in and around the house.' })
   const vTaken = A('variable', { title: 'Valuables taken', parent: house, type: 'boolean', definition: 'Something of value was removed from the house by someone who may not.' })
   const vBreak = A('variable', { title: 'Break-in happened', parent: house, type: 'boolean', definition: 'Since the house was last secured, someone who may not enter has been inside or an opening was forced. Stays until the break-in is dealt with.' })
@@ -110,6 +115,11 @@ export function alarmExampleProject(): Project {
   E('Learn household routine', [perP], is(vKnows, 'false', P), [eq(primed(vKnows, P), val('true'))])
   E('Obtain means of entry', [perP], is(vMeans, 'false', P), [eq(primed(vMeans, P), val('true'))])
   E('Lose means of entry', [perP], is(vMeans, 'true', P), [eq(primed(vMeans, P), val('false'))])
+  const X = 'phone'
+  E('Lock phone', [{ name: X, entity: phone }], is(vLocked, 'false', X), [eq(primed(vLocked, X), val('true'))])
+  E('Unlock phone', [perP, { name: X, entity: phone }], and(is(vLocked, 'true', X), is(vOwns, 'true', P, X)), [eq(primed(vLocked, X), val('false')), every('q', person, eq(primed(vMeans, 'q'), ite(is(vAccess, 'true', 'q', X), val('true'), variable(vMeans, 'q'))))])
+  E('Get access to phone', [perP, { name: X, entity: phone }], is(vAccess, 'false', P, X), [eq(primed(vAccess, P, X), val('true')), eq(primed(vMeans, P), ite(is(vLocked, 'false', X), val('true'), variable(vMeans, P)))])
+  E('Give up access to phone', [perP, { name: X, entity: phone }], is(vAccess, 'true', P, X), [eq(primed(vAccess, P, X), val('false'))])
   E('Secure house', [], and(is(vBreak, 'true'), not(intrusion())), [eq(primed(vBreak), val('false')), every('r', person, eq(primed(vWarned, 'r'), val('false')))])
   E('Stand down', [perP], is(vWarned, 'true', P), [eq(primed(vWarned, P), val('false'))])
 
@@ -342,7 +352,7 @@ export function alarmExampleProject(): Project {
   /* ---- laws, initial condition, scope */
   A('assumption', { title: 'Law: an intrusion in progress counts as a break-in', role: 'invariant', about: [house], when: { k: 'imp', a: intrusion(), b: is(vBreak, 'true') } })
   A('assumption', { title: 'Law: a person who lives in the house may enter it', role: 'invariant', about: [person], when: every('p', person, { k: 'imp', a: is(vLives, 'true', 'p'), b: is(vMay, 'true', 'p') }) })
-  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', role: 'initial', about: [house, opening, person], when: and(every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'), { k: 'imp', a: is(vMay, 'false', 'p'), b: and(is(vKnows, 'false', 'p'), is(vMeans, 'false', 'p')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false')) })
+  A('assumption', { title: 'Start of operation: all openings closed and intact, nobody inside or warned, every phone locked, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', role: 'initial', about: [house, opening, person, phone], when: and(every('x', phone, is(vLocked, 'true', 'x')), every('o', opening, and(is(vPos, 'closed', 'o'), is(vCond, 'intact', 'o'))), every('p', person, and(is(vInside, 'false', 'p'), is(vWarned, 'false', 'p'), { k: 'imp', a: is(vMay, 'false', 'p'), b: and(is(vKnows, 'false', 'p'), is(vMeans, 'false', 'p')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false')) })
   A('assumption', { title: 'There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', about: [person] })
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
