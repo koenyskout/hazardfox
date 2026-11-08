@@ -55,7 +55,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
   const keep = (it: Item) => o.statuses.includes(it.status) && (!o.tag || it.tags.includes(o.tag))
   const vname = (v: { id: Id; title: string }) => `${L[v.id]} ${v.title}`
   /** A formal condition as the rule editor shows it: TLA+-style block, items by title. */
-  const read: Reader = (id, at, next) => { const v = p.items[id]; const r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null; return r?.kind === 'relationship' && v && isPredicate(p, v as Variable) ? readRel(r, r.ends.map((_, i) => at[i] || '?')) + (next ? "'" : '') : null }
+  const read: Reader = (id, at, next) => { const v = p.items[id]; const r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null; return r?.kind === 'relationship' && v && isPredicate(p, v as Variable) ? readRel(r, r.ends.map((e, i) => at[i] || endName(p, e))) + (next ? "'" : '') : null }
   const F = (e: Expr | null | undefined, scope?: Record<string, Id<'entity'>>) => (e ? (icons ? (x: string) => x : plainKw)(formatExpr(elideAt(p, e, scope), (id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) || it.title : it?.title || L[id] || DELETED }, read, true)) : '')
   const kw = (w: string) => (icons ? KW_OPEN + w + KW_CLOSE : w)
   const vtype = (v: Variable) => v.type === 'boolean' ? 'boolean' : v.type === 'range' ? 'range' + (v.rangeType ? ` ${v.rangeType}` : '') : v.type === 'symbolic' ? 'symbolic' + (v.symbolicType ? ` ${v.symbolicType}` : '') : 'enum' + (v.enumType ? ` ${v.enumType}` : '')
