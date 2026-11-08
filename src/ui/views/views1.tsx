@@ -3,7 +3,7 @@ import { structOf } from '../../model/core/types'
 import type { ItemOf } from '../../model/core/types'
 import { useState } from 'react'
 import { operationsOf } from '../../model/formal/operations'
-import { clusterStructs, isPredicate, structPath } from '../../model/core/relations'
+import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/core/relations'
 import { effectiveLosses } from '../../model/core/derived'
 import { describeStates } from '../../model/core/variables'
 import { say } from '../../model/lang/say'
@@ -90,7 +90,7 @@ export function Domain() {
   const labels = useLabels()
   const structMode = useStructView()
   const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'definition' | 'types'>('diagram')
-  const vars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')
+  const vars = worldVariables(p)
   return (
     <div className="page full">
       <div className="tabs">

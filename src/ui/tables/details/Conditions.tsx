@@ -1,4 +1,5 @@
 import { WhenView } from '../../common/WhenView'
+import { worldVariables } from '../../../model/core/relations'
 import { ConditionEditor } from '../../condition/ExprEditor'
 import { requiredAtoms } from '../../../model/lang/atoms'
 import { say } from '../../../model/lang/say'
@@ -52,7 +53,7 @@ export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: Set })
       <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> Edit condition…</button>
       {open && (
         <Modal title="Edit hazardous condition" onClose={() => setOpen(false)} wide>
-          <ConditionsEditor it={it} set={set} vars={itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')} />
+          <ConditionsEditor it={it} set={set} vars={worldVariables(p)} />
           <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
         </Modal>
       )}

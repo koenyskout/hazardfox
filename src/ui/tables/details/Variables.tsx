@@ -5,7 +5,7 @@ import { say } from '../../../model/lang/say'
 import { HOLE } from '../../../model/core/expr'
 import { printExpr } from '../../../model/lang/text'
 import { renderText } from '../../../model/core/labels'
-import { controlledBy } from '../../../model/core/relations'
+import { controlledBy, worldVariables } from '../../../model/core/relations'
 import { refinedBy, updatedBy, updates } from '../../../model/formal/formal'
 import { describeStates, valuesOf } from '../../../model/core/variables'
 import { type Rule, type Variable, type Id, type Item, rulesOf, otherwiseOf, computedOf } from '../../../model/core/types'
@@ -62,7 +62,7 @@ export function RulesSummary({ it, set }: { it: Variable; set: Set }) {
 /** Refinement: the variable's value as a function of lower-level world variables; rules are tried in order. */
 function RulesEditor({ it, set }: { it: Variable; set: Set }) {
   const p = useProject()
-  const vars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' && v.id !== it.id)
+  const vars = worldVariables(p).filter((v) => v.id !== it.id)
   const values = valuesOf(it)
   const value = (v: string, on: (v: string) => void, placeholder: string) => values
     ? <Select value={v} onChange={(e) => on(e.target.value)}><option value="">{placeholder}</option>{values.map((s) => <option key={s}>{s}</option>)}</Select>

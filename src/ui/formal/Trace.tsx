@@ -8,7 +8,7 @@ import { operationOf } from '../../model/formal/operations'
 import { pathTrace, reach } from '../../model/formal/reach'
 import { contextStep } from '../../model/solver/smtTrace'
 import { clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
-import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn } from '../../model/core/relations'
+import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import type { Lane } from '../../model/core/types'
@@ -81,7 +81,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     const related = [v, ...feedbackInto(p, ctrl.from).flatMap((f) => signalsOf(p, f.id)).filter((x) => aboutOf(x) === v.id), ...beliefsAbout(p, ctrl.from, v.id)]
     return related.filter((x) => !t.lanes.includes(laneLike(x.id, k))).map((x) => ({ k: laneLike(x.id, k), label: `${shortName(p, x)} · ${tag}` }))
   }) : []
-  const manyVars = itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' && isMany(p, v))
+  const manyVars = worldVariables(p).filter((v) => isMany(p, v))
   const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, { ...t, lanes: [...new Set([...t.lanes, laneAt(id!, n)])] }) }
   const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
   const declare = (id: Id | null) => {

@@ -7,7 +7,7 @@ import { refsOf, renameName, usesNames } from '../../../model/core/expr'
 import { elideAt, printExpr } from '../../../model/lang/text'
 import { type Ctx } from '../../../model/lang/typing'
 import { renderText } from '../../../model/core/labels'
-import { isA } from '../../../model/core/relations'
+import { isA, worldVariables } from '../../../model/core/relations'
 import { opCtx, paramText, preCtx } from '../../../model/formal/operations'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/core/params'
 import { isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../../../model/core/variables'
@@ -145,7 +145,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
 export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: Set }) {
   const p = useProject()
   const ctx = useMemo<Ctx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  const vars = useMemo(() => worldVariables(p), [p])
   return (
     <EditPopup title={`Condition of ${it.title || 'definition'}`} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.body} />}>
       <ConditionEditor e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
@@ -158,7 +158,7 @@ export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: Set }) {
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => preCtx(p, it), [p, it])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  const vars = useMemo(() => worldVariables(p), [p])
   return (
     <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…">
       <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>

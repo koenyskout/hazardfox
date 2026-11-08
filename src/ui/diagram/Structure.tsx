@@ -4,7 +4,7 @@ import { download } from '../../model/core/persist'
 import { updateItem } from '../../model/core/ops'
 import { applyOverrides, layoutStructure, type Layout } from '../../model/diagram/structure'
 import { useStore } from '../../model/core/store'
-import { signalsOf } from '../../model/core/relations'
+import { signalsOf, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import type { Id, Project } from '../../model/core/types'
 import { structureSvg } from '../../export/structureImage'
@@ -28,7 +28,7 @@ export function Structure() {
   const tabs: [Tab, string, number][] = [
     ['diagram', 'Diagram', nodes.length],
     ['nodes', 'Elements', nodes.length],
-    ['map', 'Variable map', itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain').length],
+    ['map', 'Variable map', worldVariables(p).length],
     ['ca', 'Control actions', itemsOfKind(p, 'ca').length],
     ['feedback', 'Feedback', itemsOfKind(p, 'feedback').length],
     ['information', 'Other information', itemsOfKind(p, 'information').length],

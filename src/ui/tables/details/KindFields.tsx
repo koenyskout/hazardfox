@@ -4,7 +4,7 @@ import { WhenView } from '../../common/WhenView'
 import { ConditionEditor } from '../../condition/ExprEditor'
 import { elideAt, printExpr } from '../../../model/lang/text'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../../../model/core/labels'
-import { affectable, attributesOf, generalisations, beliefsAbout, beliefsOf, predicateOf, signalsOf, variablesIn } from '../../../model/core/relations'
+import { affectable, attributesOf, generalisations, beliefsAbout, beliefsOf, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/core/relations'
 import { addBelief, addSignal, setLayer } from '../../../model/formal/formal'
 import { VARIABLE_OWNER } from '../../../model/core/tree'
 import { guideApplies } from '../../../model/analysis/uca'
@@ -56,7 +56,7 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
             <RefList value={it.lossLinks} options={of('loss').filter((l) => !eff.includes(l.id) || it.lossLinks.includes(l.id))} onChange={(v) => set({ lossLinks: v })} />
           </Field>
           <Field label="System / environment state" hint="World variables whose values, in the worst-case environment, make this a hazard.">
-            <RefList value={it.variables} options={of('variable').filter((v) => v.layer === 'domain')} onChange={(v) => set({ variables: v })} />
+            <RefList value={it.variables} options={worldVariables(p)} onChange={(v) => set({ variables: v })} />
           </Field>
           <Field label="Hazardous condition" hint="Conditions on world variables; the hazard is the state in which all of them hold.">
             <HazardCondition it={it} set={set} />
@@ -98,7 +98,7 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
               {it.role === 'initial' && <p className="muted">What is true when the system starts. It is a fact about the start state, not a goal; the solver searches for ways to reach a hazard from it.</p>}
               <EditPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.when} />}>
                 <p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>
-                <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain')} />
+                <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)} />
               </EditPopup>
             </Field>
           )}
@@ -174,7 +174,7 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
     case 'variable': {
       const ownerKind = VARIABLE_OWNER[it.layer][0]
       const owners = ownerKind === 'node' ? of('node').filter((n) => n.role === 'controller') : ownerKind === 'entity' ? [...of('entity'), ...of('relationship')] : ownerKind === 'feedback' ? [...of('feedback'), ...of('information')] : of(ownerKind)
-      const world = of('variable').filter((v) => v.layer === 'domain' && v.id !== it.id)
+      const world = worldVariables(p).filter((v) => v.id !== it.id)
       const pickLayer = (l: VariableLayer) => {
         const cur = it.parent ? p.items[it.parent] : null
         const k = VARIABLE_OWNER[l][0]
@@ -265,7 +265,7 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
           {it.role === 'controller' && (
             <>
               <Field label="Process model (beliefs)" hint="What this controller believes about the world. Beliefs are updated by the signals on its incoming feedback.">
-                <OwnedVars vars={beliefsOf(p, it.id)} add="+ belief about…" options={of('variable').filter((v) => v.layer === 'domain' && !beliefsAbout(p, it.id, v.id).length)} onAdd={(w) => commit((q) => addBelief(q, it.id, w).project)} />
+                <OwnedVars vars={beliefsOf(p, it.id)} add="+ belief about…" options={worldVariables(p).filter((v) => !beliefsAbout(p, it.id, v.id).length)} onAdd={(w) => commit((q) => addBelief(q, it.id, w).project)} />
               </Field>
               <Field single label="Variable editor" hint="Edit beliefs, signals and internal state of this controller in one table."><ControllerEditorButton id={it.id} /></Field>
               <Field label="Internal state" hint="The controller’s own state: modes, timers and counters.">
@@ -299,12 +299,12 @@ export function KindFields({ it, set }: { it: Item; set: Set }) {
           )}
           {(it.kind === 'feedback' || it.kind === 'information') && (
             <Field label="Signals" hint={it.kind === 'feedback' ? 'What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.' : 'What this information tells the receiver about a world variable (e.g. a peer reporting a state it observed). The receiving controller gets a matching belief and may use it in its process model.'}>
-              <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" options={of('variable').filter((v) => v.layer === 'domain' && !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
+              <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" options={worldVariables(p).filter((v) => !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
             </Field>
           )}
           {it.kind === 'ca' && (
             <Field label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the internal state and beliefs of the controller that receives the action.">
-              <RefList value={it.affects} options={[...of('variable').filter((v) => v.layer === 'domain'), ...affectable(p, it.to)]} onChange={(v) => set({ affects: v })} />
+              <RefList value={it.affects} options={[...worldVariables(p), ...affectable(p, it.to)]} onChange={(v) => set({ affects: v })} />
             </Field>
           )}
           {it.kind === 'ca' && (

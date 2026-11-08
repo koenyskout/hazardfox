@@ -7,6 +7,9 @@ import type { Feedback, Id, Information, Project, Variable, VariableLayer } from
 export const variablesIn = (p: Project, layer: VariableLayer, owner?: Id | null) =>
   itemsOfKind(p, 'variable').filter((v) => v.layer === layer && (owner === undefined || v.parent === owner)).sort((a, b) => a.rank - b.rank)
 
+/** All world variables (layer `domain`), unordered. */
+export const worldVariables = (p: Project) => itemsOfKind(p, 'variable').filter(isWorld)
+
 /** The entities `e` specialises, nearest first: the chain of parents while each link is a specialisation (is-a). */
 export function generalisations(p: Project, e: Id): Id[] {
   const out: Id[] = []

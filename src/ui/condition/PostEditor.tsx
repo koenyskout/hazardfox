@@ -3,8 +3,7 @@ import { Cascade } from '../common/Cascade'
 import { Icon } from '../../render/Icon'
 import { useLabels, useProject } from '../common/hooks'
 import { variableName } from '../../model/core/labels'
-import { isA } from '../../model/core/relations'
-import { itemsOfKind } from '../../model/core/tree'
+import { isA, worldVariables } from '../../model/core/relations'
 import { manyEndsOf } from '../../model/core/variables'
 import { assignment, opCtx, postDiags } from '../../model/formal/operations'
 import { type Id, type ItemOf, type Variable } from '../../model/core/types'
@@ -22,7 +21,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => opCtx(p, op), [p, op])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain'), [p])
+  const vars = useMemo(() => worldVariables(p), [p])
   const diags = postDiags(p, op, rows)
   const [texts, setTexts] = useState<Set<number>>(new Set())
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
@@ -102,7 +101,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
 export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null; onChange: (e: Expr | null) => void }) {
   const p = useProject()
   const ctx = useMemo<Ctx>(() => ({ p }), [p])
-  const vars = useMemo(() => itemsOfKind(p, 'variable').filter((w) => w.layer === 'domain' && w.id !== v.id), [p, v.id])
+  const vars = useMemo(() => worldVariables(p).filter((w) => w.id !== v.id), [p, v.id])
   const [text, setText] = useState(false)
   const row = eq(variable(v.id as Id<'variable'>), e ?? HOLE)
   const diags = e ? check(ctx, row).filter((d) => d.level === 'error') : []
