@@ -121,3 +121,32 @@ export function comparisonError(v: Variable, c: Comparison): string | null {
   return null
 }
 
+/** Whether `value` satisfies the condition (null when unknown). */
+export function holds(v: Variable, c: Comparison, value: string | undefined): boolean | null {
+  if (value === undefined || value === '') return null
+  if (isSetOp(c.op)) return (c.set ?? []).includes(value) === (c.op === 'in')
+  if (v.type === 'symbolic') {
+    const k = compareSymbols(value, c.state)
+    return c.op === '=' ? value === c.state : c.op === '≠' ? value !== c.state : !v.ordered ? null : c.op === '<' ? k < 0 : c.op === '≤' ? k <= 0 : c.op === '>' ? k > 0 : c.op === '≥' ? k >= 0 : null
+  }
+  if (v.type !== 'range') {
+    if (c.op === '=') return value === c.state
+    if (c.op === '≠') return value !== c.state
+    const i = v.states.indexOf(value), j = v.states.indexOf(c.state)
+    if (!v.ordered || i < 0 || j < 0) return null
+    return c.op === '<' ? i < j : c.op === '≤' ? i <= j : c.op === '>' ? i > j : c.op === '≥' ? i >= j : null
+  }
+  const x = Number(value), a = Number(c.state), b = Number(c.to)
+  if (!Number.isFinite(x)) return null
+  switch (c.op) {
+    case '=': return x === a
+    case '≠': return x !== a
+    case '<': return x < a
+    case '≤': return x <= a
+    case '>': return x > a
+    case '≥': return x >= a
+    case 'between': return x >= a && x <= b
+    case 'not between': return x < a || x > b
+  }
+  return null
+}

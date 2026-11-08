@@ -1,9 +1,9 @@
 import type { Lane } from './types'
 import { laneEntries, laneKeys, laneLike, laneOf, laneParts, laneText, textLane } from './variables'
-import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from './lang'
+import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from './expr'
+import { mention, mentions } from './mention'
 import { rulesOf, computedOf } from './types'
-import type { Expr } from './lang'
-import type { Id, Item, ItemOf, Kind, Project, Scenario, Trace } from './types'
+import type { Expr, Id, Item, ItemOf, Kind, Project, Scenario, Trace } from './types'
 
 /** Names of the fields of kind K whose value type is V. */
 type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
@@ -54,15 +54,7 @@ export const setField = (it: Item, f: string, v: unknown) => {
 }
 export const getList = (it: Item, f: string) => (getField(it, f) as Id[] | undefined) ?? []
 
-const MENTION_RE = /@\[([^\]]+)\]/g
-export const mention = (id: Id) => `@[${id}]`
-/** Ids mentioned as `@[id]` in a text. */
-export const mentions = (text: string): Id[] => [...text.matchAll(MENTION_RE)].map((m) => m[1])
-/** Text split into plain strings and `@[id]` references. */
-export const splitMentions = (text: string): (string | { id: Id })[] =>
-  text.split(/(@\[[^\]]+\])/).filter(Boolean).map((part) => { const m = /^@\[([^\]]+)\]$/.exec(part); return m ? { id: m[1] } : part })
-export const replaceMentions = (text: string, f: (id: Id, whole: string) => string) =>
-  text.replace(MENTION_RE, (whole, id: string) => f(id, whole))
+export { mention, mentions, splitMentions, replaceMentions } from './mention'
 
 /** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 /** The UCA a type 'uca' scenario explains. */

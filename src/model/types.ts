@@ -1,4 +1,3 @@
-import type { Expr } from './lang'
 /** Item id; `Id<K>` is an id of an item of kind K (a bare `Id` is any string, converts in freely; an id of another kind does not). */
 export type Id<K extends Kind = never> = [K] extends [never] ? string : string & { readonly __kind?: K }
 /** Display labels per item id (derived, see `labels.ts`). */
@@ -450,3 +449,42 @@ export interface Project {
   structTypes?: Record<string, StructType>
   /** Mentioned tags registry is derived; nothing stored. */
 }
+
+// ---- conditions (the expression language; typing, evaluation and text are in lang/)
+
+export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
+export type CmpOp = (typeof CMP_OPS)[number]
+export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor'] as const
+export type Fn = (typeof FNS)[number]
+export const QUANTS = ['some', 'all', 'none'] as const
+export type Quant = (typeof QUANTS)[number]
+export type EventId = Id<'ca' | 'feedback' | 'operation'>
+
+export type Expr =
+  /** A number, state or symbol; its type comes from the context. `unit` marks a duration ("5 s"). */
+  | { k: 'const'; v: string; unit?: TimeUnit }
+  /** A variable's value; `at[i]` names the instance of the i-th end of its owner ('' = all instances alike). */
+  | { k: 'var'; id: Id<'variable'>; at?: string[]; /** the value after the operation (x'), only in postconditions */ next?: boolean }
+  | { k: 'name'; name: string }
+  | { k: 'param'; name: string }
+  | { k: 'app'; fn: Fn; args: Expr[] }
+  | { k: 'cmp'; op: CmpOp; l: Expr; r: Expr }
+  | { k: 'between'; e: Expr; lo: Expr; hi: Expr }
+  | { k: 'in'; e: Expr; set: Expr[] }
+  | { k: 'not'; e: Expr }
+  | { k: 'and'; of: Expr[] }
+  | { k: 'or'; of: Expr[] }
+  /** if c then a else b: both branches of one type; the guard may read old or new values. */
+  | { k: 'ite'; c: Expr; a: Expr; b: Expr }
+  /** if a then b (implication): holds unless a holds and b does not. */
+  | { k: 'imp'; a: Expr; b: Expr }
+  | { k: 'iff'; a: Expr; b: Expr }
+  | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
+  /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
+  | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
+  /** A call of a named condition (`Definition`): the instance names (in scope) it is applied to, one per parameter. Inlined (`unfold`) wherever the condition is evaluated or solved. */
+  | { k: 'call'; def: Id<'definition'>; args: string[] }
+  | { k: 'text'; text: string }
+  | { k: 'event'; id: EventId }
+  | { k: 'hole' }
+

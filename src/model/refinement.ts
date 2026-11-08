@@ -1,9 +1,8 @@
 import { createItem } from './ops'
-import { holds } from './traces'
 import { itemsOfKind } from './tree'
 import { litExpr, litOf, negateOp, requiredAtoms, type Atom, type Binder } from './atoms'
 import { and, mapChildren, quant, type Expr } from './lang'
-import { isMany, laneText, stepOf, textLane, valuesOf, symbolAfter, symbolBefore } from './variables'
+import { holds, isMany, laneText, stepOf, textLane, valuesOf, symbolAfter, symbolBefore } from './variables'
 import { rulesOf, otherwiseOf } from './types'
 import type { Comparison, Id, Project, Variable } from './types'
 
