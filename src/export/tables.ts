@@ -193,7 +193,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
         events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
         flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
       })),
-      rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: (st[l.k] ?? '') !== (i ? states[i - 1][l.k] ?? '' : '') , bad: bad[i].has(l.k) })) })),
+      rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: i > 0 && (st[l.k] ?? '') !== (states[i - 1][l.k] ?? ''), bad: bad[i].has(l.k) })) })),
     }
   }
   const scen = flat('scenario').sort(byLabel(L))

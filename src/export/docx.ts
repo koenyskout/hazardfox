@@ -178,7 +178,7 @@ function traceTable(g: TraceGrid): Table {
     cantSplit: true, tableHeader: head,
     children: [cell([{ text: label, style: 'MatrixHead' }], first, CHIP), ...cells.map((c) => cell(c.text.map((text) => ({ text, style: c.style ?? (text.startsWith('≠') || text.startsWith('✗') ? 'Warning' : undefined) })), w, head ? CHIP : c.shade))],
   })
-  const rows = [row('Trace', g.steps.map((s) => ({ text: [s.t], style: 'StepTime' })), true)]
+  const rows = [row('Trace (shaded: changed; red: belief differs from world)', g.steps.map((s) => ({ text: [s.t], style: 'StepTime' })), true)]
   const text = (label: string, f: (s: TraceGrid['steps'][number]) => string[]) => { if (g.steps.some((s) => f(s).length)) rows.push(row(label, g.steps.map((s) => ({ text: f(s) })))) }
   text('What happens', (s) => (s.note ? [s.note] : []))
   text('Events', (s) => s.events)
