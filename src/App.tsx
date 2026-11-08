@@ -84,6 +84,7 @@ export default function App() {
           <option value="smt-flawed">Train door with contradictory conditions (solver finds them)</option>
           <option value="crossing">Level crossing (several trains: some / every / no)</option>
           <option value="eshop">E-shop (STPA-Sec lecture example)</option>
+          <option value="alarm">Burglary alarm (house, app, maintenance)</option>
           <optgroup label="STPA Handbook, appendices">
             {HANDBOOK_EXAMPLES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
           </optgroup>

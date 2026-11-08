@@ -10,7 +10,7 @@ import { computedOf } from './types'
 /** Opt-in audit (`AUDIT=1 npx vitest run src/model/audit.test.ts`): lists every formal statement that the solver treats as a fact
  *  (computed values, operation preconditions, domain laws, initial conditions) of all examples in `audit-goals.txt`, to review whether
  *  any of them is really a goal (something the design should achieve) and therefore hides findings. */
-const IDS = ['pump', 'medication', 'crossing', 'eshop', 'pub-train-door', 'pub-vtt-am', 'pub-aeb', 'pub-thomas-msiv', 'hb-crew', 'hb-bscu', 'hb-autohold', 'hb-htv']
+const IDS = ['pump', 'medication', 'crossing', 'eshop', 'alarm', 'pub-train-door', 'pub-vtt-am', 'pub-aeb', 'pub-thomas-msiv', 'hb-crew', 'hb-bscu', 'hb-autohold', 'hb-htv']
 test.runIf(process.env.AUDIT)('audit facts that may be goals', () => {
   let out = ''
   for (const id of IDS) {
