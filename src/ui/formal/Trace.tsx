@@ -7,7 +7,7 @@ import { applyOverrides, layoutStructure, pointAt, type Drawn, type Pt } from '.
 import { operationOf } from '../../model/formal/operations'
 import { pathTrace, reach } from '../../model/formal/reach'
 import { contextStep } from '../../model/solver/smtTrace'
-import { clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
+import { actuationIssues, clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
@@ -116,6 +116,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.id, m])))
   const computed = t.steps.map((_, i) => traceState(p, t, i))
   const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([id, , x]) => [id, x])))
+  const actIssues = actuationIssues(p, t)
   const sym = new Map(symbolViolations(p, t).map((x) => [`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`]))
   const lane = ({ key, v }: LaneRow, head: ReactNode) => (
     <tr key={key}>
@@ -197,6 +198,8 @@ export function TraceEditor({ s }: { s: Scenario }) {
                         <button className="x" title="Remove" onClick={() => save(s, setStep(t, i, (o) => ({ events: o.events.filter((_, j) => j !== k) })))}><Icon name="x" size={12} /></button>
                       </div>
                     ))}
+                    {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'eff' + k} className="link" title="The command alone changes nothing: add the operation the actuator should cause" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'occurs' }] })))}>+ effect of {labels[c.id]}</button> : null })}
+                    {actIssues.filter((x) => x.step === i).map((x, k) => <div key={k} className="muted" title="The actuator assumption (command, then effect) fails in this trace">⚠ {x.kind === 'uncommanded' ? 'effect without command' : x.kind === 'late' ? 'effect too late' : 'command not answered'}</div>)}
                     <Picker options={events} onPick={(id) => id && save(s, setStep(t, i, (o) => ({ events: [...o.events, { on: id, what: 'occurs' }] })))}><span className="muted">+ event</span></Picker>
                   </td>
                 ))}

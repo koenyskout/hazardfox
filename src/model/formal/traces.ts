@@ -437,6 +437,12 @@ export function draftTrace(p: Project, s: Scenario): Trace {
   result.note = s.cause === 'delivery' ? 'The action is lost on the way; the process does not change, yet the controller assumes it did.'
     : s.cause === 'controlled-process' || s.cause === 'environment' ? 'A disturbance makes the process respond differently than intended.'
     : 'The action arrives but is not carried out; the process does not change, yet the controller assumes it did.'
+  const op = ca.actuation === 'explicit' ? operationOfCa(p, ca.id) : null
+  if (op && delivered) {
+    // Explicit actuation: the command arrives; whether the actuator answers with the operation is what the scenario varies.
+    if (s.cause === 'controlled-process' || s.cause === 'environment') result.events = [{ on: op.id, what: 'occurs' }]
+    else result.note = `The command arrives but the actuator does not answer it with ${mention(op.id)}; the process does not change, yet the controller assumes it did.`
+  }
   return { lanes, steps: [init, send, result] }
 }
 

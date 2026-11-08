@@ -9,7 +9,7 @@ import { computeLabels, displayLabels } from '../core/labels'
 import { deleteItems } from '../core/ops'
 import { createItem, updateItem } from '../core/ops'
 import { deserialize, serialize } from '../core/serialize'
-import { diagnose, draftTrace, pickValue, ruleConflicts, ruleValue, traceState, valueAt, witness } from './traces'
+import { actuationIssues, diagnose, draftTrace, pickValue, ruleConflicts, ruleValue, traceState, valueAt, witness } from './traces'
 import { holds } from '../core/variables'
 import { expand, refineUca } from './refinement'
 import { itemsOfKind } from '../core/tree'
@@ -209,5 +209,21 @@ describe('refinement', () => {
     p = addBelief(p, ctrl, moving).project
     expect(validate(p).filter((i) => i.rule === 'belief-no-source' && i.item === beliefsAbout(p, ctrl, moving)[0].id)).toEqual([])
     expect(validate(p).filter((i) => i.rule === 'context-unrepresented').map((i) => i.related)).toEqual([[em]])
+  })
+
+  it('drafts an explicit-actuation control action scenario as a command that is not answered', () => {
+    const { p: p0, uca } = train()
+    const ca = (p0.items[uca] as { ca: Id }).ca
+    const op = createItem(p0, 'operation', { title: 'Close' })
+    let p = updateItem(op.project, ca, { operation: op.id, actuation: 'explicit' })
+    const r = createItem(p, 'scenario', { scenarioType: 'ca', ca, cause: 'actuator' })
+    p = r.project
+    const t = draftTrace(p, p.items[r.id] as Scenario)
+    expect(t.steps[1].events).toEqual([{ on: ca, what: 'occurs' }])
+    expect(t.steps[2].events).toEqual([])
+    p = updateItem(p, r.id, { trace: t })
+    expect(actuationIssues(p, t).map((i) => i.kind)).toEqual(['none'])
+    p = updateItem(p, r.id, { cause: 'environment' })
+    expect(draftTrace(p, p.items[r.id] as Scenario).steps[2].events).toEqual([{ on: op.id, what: 'occurs' }])
   })
 })

@@ -87,11 +87,24 @@ function train(p0: Project): Project {
   op('Train departs', tp, is(motion, 'stopped'), [eq(primed(motion), val('moving'))], true)
   op('Train stops', tp, is(motion, 'moving'), [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], true)
   // One row for every door of the train: no parameter, the doors the trace names are all released.
-  op('Release all doors', [], null, [every('d', doorE, eq(primed(doorPos, 'd'), val('fully open')))])
+  op('Release all doors', [], null, [every('d', doorE, eq(primed(doorPos, 'd'), val('fully open')))], true)
   set(b, opClose, { duration: '3 s', interrupt: [eq(primed(doorPos, 'door'), val('partially open'))] })
   for (const [t, o] of [['Open door', opOpen], ['Close door', opClose]] as const) {
     const ca = named(itemsOfKind(b.p, 'ca'), t)
-    if (ca && !ca.operation) set(b, ca.id, { operation: o })
+    if (ca && !ca.operation) set(b, ca.id, { operation: o, actuation: 'explicit', latency: '500 ms' })
+  }
+  // The hand-written traces send the command; the actuator answers with the effect on the next step (except in actuator-failure scenarios).
+  for (const s of itemsOfKind(b.p, 'scenario')) {
+    const t = s.trace
+    if (!t || (s.scenarioType === 'ca' && s.cause === 'actuator')) continue
+    const steps = t.steps.map((x) => ({ ...x, events: [...x.events] }))
+    steps.forEach((x, i) => x.events.forEach((e) => {
+      const c = b.p.items[e.on]
+      if (c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && i + 1 < steps.length) steps[i + 1].events.push({ on: c.operation, what: 'occurs' })
+    }))
+    const step = named(itemsOfKind(b.p, 'operation'), 'Person steps into doorway')
+    if (step && steps.some((x) => x.events.some((e) => e.on === opClose || (b.p.items[e.on] as ItemOf<'ca'>).operation === opClose)) && steps[1]) steps[1].events.push({ on: step.id, what: 'occurs' })
+    set(b, s.id, { trace: { ...t, steps } })
   }
 
   const [h1, h2, h3] = ['Doors close on a person in the doorway', 'Doors open when the train is moving or not aligned with a platform', 'Passengers or personnel are unable to exit the train during an emergency']
