@@ -3,7 +3,7 @@ import { ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
 import { KW_OPEN, plainKw } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
-import { buildTables, chapters, type ExportOptions, type Table as Tbl } from './tables'
+import { buildTables, chapters, type ExportOptions, type Table as Tbl, type TraceGrid } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine
 // without JavaScript; the script adds search, status filter, hover cards on references, diagram zoom.
@@ -22,7 +22,7 @@ function collect(tables: Tbl[]) {
   const recs = new Map<string, Rec>()
   const titles = new Map<string, string[]>()
   for (const t of tables) {
-    if (t.columns[0] !== 'ID' || t.name === 'Scenario traces') continue
+    if (t.columns[0] !== 'ID' || t.sheetOnly) continue
     const st = t.columns.indexOf('Status')
     const hc = Math.max(1, t.columns.indexOf(HEADING_COL[t.name] ?? ''))
     for (const r of t.rows) {
@@ -86,13 +86,15 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     return `<article class="card${status ? ' s-' + status : ''}"${aid} data-status="${status}" data-q="${search}"><header>${ico(/^\uE000[a-z-]+\uE001/.exec(r[ti])?.[0] ?? '')}${id ? `<span class="id">${esc(id)}</span>` : ''}<h3>${esc(stripIcons(r[ti]))}</h3>${status ? `<span class="status">${status}</span>` : ''}</header><dl>${body}</dl></article>`
   }
 
-  const traces = (t: Tbl) => {
-    const groups: string[][][] = []
-    for (const r of t.rows) { if (r[0] || !groups.length) groups.push([]); groups[groups.length - 1].push(r) }
-    return groups.map((g) => {
-      const steps = g.map((r) => `<li><span class="t">${esc(r[1])}</span><div>${r[4] ? `<p>${linked(r[4])}</p>` : ''}${r[2] ? `<p class="ev">${linked(r[2])}</p>` : ''}${r[3] ? `<p class="chg">${linked(r[3])}</p>` : ''}</div></li>`).join('')
-      return `<article class="card trace" data-status="" data-q="${esc(g.flat().join(' ').toLowerCase())}"><header><span class="id">${ref(g[0][0], g[0][0])}</span><h3>Trace</h3></header><ol>${steps}</ol></article>`
-    }).join('')
+  const trace = (g: TraceGrid) => {
+    const head = `<tr><th></th>${g.steps.map((s) => `<th>${esc(s.t)}</th>`).join('')}</tr>`
+    const text = (k: 'note' | 'events' | 'flags', cls: string, label: string) => {
+      const cells = g.steps.map((s) => { const v = s[k]; const x = Array.isArray(v) ? v.map((l) => `<div${l.startsWith('≠') || l.startsWith('✗') ? ' class="bad"' : l.startsWith('✓') ? ' class="ok"' : ''}>${linked(l)}</div>`).join('') : linked(v); return `<td>${x}</td>` })
+      return cells.every((c) => c === '<td></td>') ? '' : `<tr class="${cls}"><th>${label}</th>${cells.join('')}</tr>`
+    }
+    let last = ''
+    const lanes = g.rows.map((r) => { const grp = r.group !== last ? `<tr class="grp"><th colspan="${g.steps.length + 1}">${r.group}</th></tr>` : ''; last = r.group; return grp + `<tr><th>${linked(r.name)}</th>${r.cells.map((c) => `<td class="${c.bad ? 'bad ' : ''}${c.changed ? 'chg' : ''}">${esc(c.v)}</td>`).join('')}</tr>` }).join('')
+    return `<div class="trace scroll"><table><caption>Trace</caption><thead>${head}</thead><tbody>${text('note', 'note', 'What happens')}${text('events', 'evr', 'Events')}${text('flags', 'flg', 'Checks')}${lanes}</tbody></table></div>`
   }
 
   const tico = (t: Tbl) => (key0(t) && TABLE_ICON[t.name] ? `<span class="vi">${iconSvg(TABLE_ICON[t.name], 14)}</span>` : '')
@@ -111,9 +113,9 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
     if (img) html += `<figure class="diagram" data-w="${img.width}" data-h="${img.height}"><div class="zoom"><button data-z="-1" title="Zoom out">−</button><button data-z="0" title="Fit">fit</button><button data-z="1" title="Zoom in">+</button></div><div class="scroll">${img.svg}</div></figure>`
     for (const t of ts) {
       const id = `${key}-${slug(t.name)}`
-      const isCards = !t.grid && t.columns[0] === 'ID' || t.name === 'Scenario traces'
+      const isCards = !t.grid && t.columns[0] === 'ID'
       if (ts.length > 1 || key === 'step1') sub.push(`<li><a href="#${id}">${tico(t)}${esc(t.name)}</a> <small>${t.rows.length}</small></li>`)
-      const content = t.name === 'Scenario traces' ? traces(t) : isCards ? t.rows.map((r) => card(t, r)).join('') : matrix(t)
+      const content = isCards ? t.rows.map((r) => card(t, r) + (t.traces?.[r[0]] ? trace(t.traces[r[0]]) : '')).join('') : matrix(t)
       html += `<section class="sub" id="${id}">${ts.length > 1 || key === 'step1' ? `<h2>${tico(t)}${esc(t.name)} <small>${t.rows.length}</small></h2>` : ''}${content}</section>`
     }
     nav.push(`<li><a href="#${key}" data-spy="${key}"><b>${String(n).padStart(2, '0')}</b> ${esc(title)}</a>${sub.length ? `<ul>${sub.join('')}</ul>` : ''}</li>`)
@@ -171,7 +173,7 @@ dl{margin:6px 0 0}dl>div{display:grid;grid-template-columns:150px 1fr;gap:10px;p
 .vi{display:inline-flex;vertical-align:-2px;margin-right:4px}.card header .vi{align-self:center;margin:0}.tag{background:var(--chip);color:var(--navy);font-size:12px;padding:1px 7px;border-radius:4px}.flag,.rh{color:var(--danger);font-weight:700}.rm{color:var(--review);font-weight:700}.rl{color:var(--approved);font-weight:700}
 
 a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link)}a.ref:hover{background:var(--chip)}
-.trace ol{list-style:none;margin:6px 0 0;padding:0}.trace li{display:grid;grid-template-columns:60px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--line)}.trace .t{color:var(--orange);font-weight:700}.trace p{margin:0 0 2px}.trace .ev{color:var(--review);font-size:13px}.trace .chg{color:var(--muted);font-size:13px}
+.trace{margin:-4px 0 18px 14px;border-left:3px solid var(--line)}.trace table{border-collapse:collapse;width:100%;font-size:12.5px}.trace caption{text-align:left;font-weight:600;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 8px}.trace th,.trace td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:top;text-align:left}.trace thead th{background:var(--chip,#eef2f7);color:var(--navy,#1f3a5f)}.trace tbody th{font-weight:500;width:30%}.trace tr.note td{font-style:italic}.trace tr.grp th{background:#f4f6f9;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.trace td.chg{background:#fff1e6;font-weight:600}.trace td.bad{outline:1px solid #c0392b;outline-offset:-1px;color:#c0392b}.trace .bad{color:#c0392b}.trace .ok{color:#2a9d5c}
 .scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{position:sticky;top:0;background:var(--chip);text-align:left;padding:6px 10px;color:var(--navy)}td{padding:6px 10px;border-top:1px solid var(--line);vertical-align:top}tbody tr:hover{background:var(--card)}
 .diagram{margin:0 0 18px;border:1px solid var(--line);border-radius:8px;background:#fff;position:relative}.diagram .scroll{max-height:80vh;padding:8px}.diagram svg{display:block;margin:0 auto}.zoom{position:absolute;right:10px;top:10px;display:flex;gap:4px;z-index:1}.zoom button{border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:6px;padding:2px 9px;cursor:pointer;font:inherit}
 #pop{position:absolute;z-index:50;width:330px;max-width:calc(100vw - 20px);background:var(--bg);border:1px solid var(--line);border-top:4px solid var(--orange);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px 14px;font-size:13px;pointer-events:none}

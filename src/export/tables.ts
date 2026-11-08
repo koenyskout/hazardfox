@@ -34,7 +34,7 @@ export function chapters(tables: Table[], o: ExportOptions): Chapter[] {
   const out: Chapter[] = []
   for (const [key, title] of SECTIONS) {
     if (key === 'summary' || !on(key)) continue
-    out.push(key === 'domain' || key === 'structure' ? { key, title, img: key, tables: [] } : { key, title, tables: tables.filter((t) => t.section === key) })
+    out.push(key === 'domain' || key === 'structure' ? { key, title, img: key, tables: [] } : { key, title, tables: tables.filter((t) => t.section === key && !t.sheetOnly) })
   }
   const order = ['Entities', 'Relationships', 'Variables', 'Signals', 'Beliefs', 'Definitions', 'Operations']
   const rank = (t: Table) => (t.section === 'domain' ? Math.max(0, order.indexOf(t.name)) : order.length)
@@ -65,6 +65,16 @@ export interface Table {
   alias?: Record<string, { to: string; title: string }>
   /** Relative column weights for Word */
   widths?: number[]
+  /** Only for spreadsheets, not for the report chapters */
+  sheetOnly?: boolean
+  /** Per record id: a trace shown directly below that record's card */
+  traces?: Record<string, TraceGrid>
+}
+
+/** One scenario trace as a grid: a column per step, a row per state variable that has a value, grouped by layer. */
+export interface TraceGrid {
+  steps: { t: string; note: string; events: string[]; flags: string[] }[]
+  rows: { group: string; name: string; cells: { v: string; changed: boolean; bad: boolean }[] }[]
 }
 
 /** Build all report tables with resolved, current labels – shared by the Word and Excel exports. */
@@ -160,7 +170,34 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       return [i ? '' : L[s.id], st.t || String(i), [...ev, ...warn.map((w) => '≠ ' + w), ...verdict].join('\n'), changes.map((c) => `${c.text}: ${c.was !== undefined ? c.was + ' → ' : ''}${c.x}`).join('\n'), T(st.note)]
     })
   }
-  push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'], flat('scenario').sort(byLabel(L)).flatMap(traceRows), [1, 0.8, 2, 3, 4])
+  const traceGrid = (s: Scenario): TraceGrid => {
+    const t = s.trace
+    const wit = witness(p, s)
+    const GROUPS = ['World', 'Signals', 'Beliefs', 'Internal state']
+    const states = t.steps.map((_, i) => traceState(p, t, i) as Record<string, string>)
+    const info = (k: string) => {
+      const txt = laneText(k)
+      if (txt !== null) return { g: 0, text: `“${txt}”` }
+      const { id, names } = laneParts(k as Lane)
+      const v = p.items[id]
+      return v?.kind === 'variable' ? { g: Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer)), text: `${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { g: 0, text: DELETED }
+    }
+    const lanes = [...new Set(states.flatMap((st) => Object.keys(st).filter((k) => st[k] !== '')))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.text.localeCompare(b.text, undefined, { numeric: true }))
+    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.id as string)))
+    return {
+      steps: t.steps.map((st, i) => ({
+        t: st.t || String(i), note: T(st.note),
+        events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
+        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
+      })),
+      rows: lanes.map((l) => ({ group: GROUPS[l.g], name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: (st[l.k] ?? '') !== (i ? states[i - 1][l.k] ?? '' : '') , bad: bad[i].has(l.k) })) })),
+    }
+  }
+  const scen = flat('scenario').sort(byLabel(L))
+  push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'], scen.flatMap(traceRows), [1, 0.8, 2, 3, 4])
+  out[out.length - 1].sheetOnly = true
+  const ls = out.find((x) => x.name === 'Loss scenarios')
+  if (ls) ls.traces = Object.fromEntries(scen.filter((s) => s.trace.steps.length).map((s) => [L[s.id], traceGrid(s)]))
   push('requirements', 'Requirements & mitigations', ['ID', 'Requirement', 'Description', 'Type', 'Derived from', ...tailH], tree('requirement').map(({ item }) => [...common(item), item.type, lab(item.sources), ...tail(item)]))
   push('assumptions', 'Assumptions', ['ID', 'Assumption', 'Description', 'Kind', 'Formal condition', 'About', ...tailH], flat('assumption').map((a) => { const c = common(a); return [...c.slice(0, 3), a.role === 'invariant' ? 'Domain law' : a.role === 'initial' ? 'Initial condition' : 'Note', F(a.when), lab(a.about), ...tail(a)] }))
 

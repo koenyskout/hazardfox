@@ -7,7 +7,7 @@ import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { KW_OPEN } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
-import { buildTables, chapters, type ExportOptions, type Table as Tbl } from './tables'
+import { buildTables, chapters, type ExportOptions, type Table as Tbl, type TraceGrid } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.
 // All formatting lives in the named styles below (STYLES); the builders only reference style ids.
@@ -165,20 +165,30 @@ const heading = (id: string, title: string, status: string, style = 'Heading3' +
   children: [...(icon ? [...iconRun(icon), ch(' ')] : []), ...(id ? [target && known.has(id) && !made.has(id) && made.add(id) ? new Bookmark({ id: mark(id), children: [ch(id + '  ', 'RecordId')] }) : ch(id + '  ', 'RecordId')] : []), ch(title), ...(status ? [ch(title.length > 62 ? '   ' : '\t'), dot(status)] : [])],
 })
 
-/** Scenario traces: the row group of one scenario as a small timeline. */
-function traceCards(t: Tbl): Paragraph[][] {
-  const groups: string[][][] = []
-  for (const r of t.rows) { if (r[0] || !groups.length) groups.push([]); groups[groups.length - 1].push(r) }
-  return groups.map((g) => [
-    heading(g[0][0], 'Trace', '', 'CardTitle', false),
-    ...g.flatMap((r) => {
-      const lines = (x: string, style?: string) => x.split('\n').filter(Boolean).map((l) => new Paragraph({ style: 'TraceDetail', keepNext: true, children: [ch(l, style)] }))
-      return [
-        new Paragraph({ style: 'TraceStep', keepNext: true, children: [ch(r[1], 'StepTime'), ch('\t'), ch(r[4] || '–')] }),
-        ...lines(r[2], 'Warning'), ...lines(r[3]),
-      ]
-    }),
-  ])
+/** A scenario trace as a table below its card: a column per step, rows for what happens, events, checks, then the state by layer (changed values shaded, belief/world mismatches red). */
+function traceTable(g: TraceGrid): Table {
+  const first = 2300, w = Math.floor((TOTAL - first) / Math.max(1, g.steps.length))
+  const b = { style: BorderStyle.SINGLE, size: 4, color: LINE }, borders = { top: b, bottom: b, left: b, right: b }
+  const cell = (lines: { text: string; style?: string }[], width: number, shade?: string, span = 1, head = false) => new TableCell({
+    width: { size: width, type: WidthType.DXA }, borders, columnSpan: span, margins: { top: 20, bottom: 20, left: 70, right: 70 },
+    shading: shade ? { type: ShadingType.CLEAR, color: 'auto', fill: shade } : undefined,
+    children: (lines.length ? lines : [{ text: '' }]).map((l) => new Paragraph({ style: 'MatrixCell', keepNext: true, children: [ch(l.text, l.style ?? (head ? 'MatrixHead' : undefined))] })),
+  })
+  const row = (label: string, cells: { text: string[]; style?: string; shade?: string }[], head = false) => new TableRow({
+    cantSplit: true, tableHeader: head,
+    children: [cell([{ text: label, style: 'MatrixHead' }], first, CHIP), ...cells.map((c) => cell(c.text.map((text) => ({ text, style: c.style ?? (text.startsWith('≠') || text.startsWith('✗') ? 'Warning' : undefined) })), w, head ? CHIP : c.shade))],
+  })
+  const rows = [row('Trace', g.steps.map((s) => ({ text: [s.t], style: 'StepTime' })), true)]
+  const text = (label: string, f: (s: TraceGrid['steps'][number]) => string[]) => { if (g.steps.some((s) => f(s).length)) rows.push(row(label, g.steps.map((s) => ({ text: f(s) })))) }
+  text('What happens', (s) => (s.note ? [s.note] : []))
+  text('Events', (s) => s.events)
+  text('Checks', (s) => s.flags)
+  let last = ''
+  for (const r of g.rows) {
+    if (r.group !== last) { last = r.group; rows.push(new TableRow({ cantSplit: true, children: [cell([{ text: r.group.toUpperCase(), style: 'MatrixHead' }], TOTAL, CHIP, g.steps.length + 1)] })) }
+    rows.push(row(r.name, r.cells.map((c) => ({ text: [c.v], shade: c.changed ? SOFT : undefined, style: c.bad ? 'Warning' : undefined }))))
+  }
+  return new Table({ width: { size: first + w * g.steps.length, type: WidthType.DXA }, columnWidths: [first, ...g.steps.map(() => w)], rows })
 }
 
 /** The one real table of the report: a traceability matrix (rows × columns with a mark), column labels turned upright. */
@@ -214,8 +224,7 @@ function gridTable(t: Tbl): Table {
 }
 
 /** Report records as paragraphs: one card per item (Heading 3 + its non-empty fields), coloured by status. */
-function cards(t: Tbl): Paragraph[][] {
-  if (t.name === 'Scenario traces') return traceCards(t)
+function cards(t: Tbl): (Paragraph | Table)[][] {
   const hasId = t.columns[0] === 'ID'
   const hc = t.columns.indexOf(HEADING_COL[t.name] ?? '')
   const st = t.columns.indexOf('Status')
@@ -225,7 +234,7 @@ function cards(t: Tbl): Paragraph[][] {
     const idTxt = hasId ? r[0] : ''
     const fields = t.columns.map((c, i) => ({ c, i, v: r[i] ?? '' })).filter(({ i, v }) => v !== '' && i !== titleIdx && !(hasId && i === 0) && i !== st)
     const lay = /^\uE000([a-z-]+)\uE001/.exec(r[titleIdx] ?? '')?.[1] ?? ''
-    return [heading(idTxt, stripIcons(r[titleIdx]), status, 'Heading3' + sfxOf(status), true, lay), ...fields.map(({ c, v }, k) => field(c, valueRuns(c, v), status, k < fields.length - 1 && fields.length < 14))]
+    return [heading(idTxt, stripIcons(r[titleIdx]), status, 'Heading3' + sfxOf(status), true, lay), ...fields.map(({ c, v }, k) => field(c, valueRuns(c, v), status, k < fields.length - 1 && fields.length < 14)), ...(t.traces?.[r[0]] ? [gap(), traceTable(t.traces[r[0]])] : [])]
   })
 }
 
@@ -251,9 +260,9 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     const all = await Promise.race([Promise.all(ICON_NAMES.map(png)), new Promise<null>((r) => setTimeout(() => r(null), 1500))])
     if (all) ICON_NAMES.forEach((n, i) => all[i].length && iconPng.set(n, all[i]))
   }
-  known = new Set([...tables.filter((t) => t.columns[0] === 'ID' && t.name !== 'Scenario traces').flatMap((t) => t.rows.map((r) => r[0]).filter(Boolean)), ...Object.keys(alias)])
+  known = new Set([...tables.filter((t) => t.columns[0] === 'ID' && !t.sheetOnly).flatMap((t) => t.rows.map((r) => r[0]).filter(Boolean)), ...Object.keys(alias)])
   const titles = new Map<string, string[]>()
-  for (const t of tables) if (t.columns[0] === 'ID' && t.name !== 'Scenario traces') for (const r of t.rows) if (r[0] && r[1]) titles.set(stripIcons(r[1]), [...(titles.get(stripIcons(r[1])) ?? []), r[0]])
+  for (const t of tables) if (t.columns[0] === 'ID' && !t.sheetOnly) for (const r of t.rows) if (r[0] && r[1]) titles.set(stripIcons(r[1]), [...(titles.get(stripIcons(r[1])) ?? []), r[0]])
   byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
   const date = new Date().toISOString().slice(0, 10)
   const kids: (Paragraph | Table)[] = []
