@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from './examples'
-import { HANDBOOK_EXAMPLES } from './handbookExamples'
-import { PUBLISHED_EXAMPLES } from './publishedExamples'
+import { HANDBOOK_EXAMPLES } from './projects/handbookExamples'
+import { PUBLISHED_EXAMPLES } from './projects/publishedExamples'
 import { deserialize, serialize } from '../core/serialize'
 import { validate } from '../analysis/validate'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handbookExampleProject } from '../handbookExamples'
+import { handbookExampleProject } from '../projects/handbookExamples'
 import { computeLabels } from '../../core/labels'
 import { deserialize, serialize } from '../../core/serialize'
 import { itemsOfKind } from '../../core/tree'

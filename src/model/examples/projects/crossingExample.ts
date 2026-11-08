@@ -1,8 +1,8 @@
-import { and, eq, every, is, none, primed, some, val } from '../core/expr'
-import { relEnds } from '../core/create'
-import { projectBuilder } from './build'
-import { predicateOf } from '../core/relations'
-import type { Project } from '../core/types'
+import { and, eq, every, is, none, primed, some, val } from '../../core/expr'
+import { relEnds } from '../../core/create'
+import { projectBuilder } from '../build'
+import { predicateOf } from '../../core/relations'
+import type { Project } from '../../core/types'
 
 /** Level crossing with several trains: shows many-instance entities and some / every / no conditions. */
 export function crossingExampleProject(): Project {

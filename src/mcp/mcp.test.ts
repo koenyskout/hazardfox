@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../model/core/create'
-import { exampleProject } from '../model/examples/example'
+import { exampleProject } from '../model/examples/projects/example'
 import type { Project } from '../model/core/types'
 import { TOOLS } from './tools'
 import { loadExample } from '../model/examples/examples'

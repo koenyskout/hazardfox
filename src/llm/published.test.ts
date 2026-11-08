@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PUBLISHED_EXAMPLES, publishedExampleProject } from '../model/examples/publishedExamples'
+import { PUBLISHED_EXAMPLES, publishedExampleProject } from '../model/examples/projects/publishedExamples'
 import { computeLabels } from '../model/core/labels'
 import { REVIEW_KINDS, decisionRequest, itemsForReview, summarise } from './review'
 import { decide, loadLlm } from './ollama'

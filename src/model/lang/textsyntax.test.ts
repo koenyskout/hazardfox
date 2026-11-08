@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { complete, highlight } from './textsyntax'
-import { crossingExampleProject } from '../examples/crossingExample'
+import { crossingExampleProject } from '../examples/projects/crossingExample'
 
 const p = crossingExampleProject()
 describe('text syntax', () => {

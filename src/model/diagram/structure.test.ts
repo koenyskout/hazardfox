@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { handbookExampleProject } from '../examples/handbookExamples'
+import { handbookExampleProject } from '../examples/projects/handbookExamples'
 import { updateItem } from '../core/ops'
-import { publishedExampleProject } from '../examples/publishedExamples'
+import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { applyOverrides, layoutStructure } from './structure'
 
 describe('control structure layout', () => {
@@ -162,7 +162,7 @@ describe('moved diagrams', () => {
 describe('element height', () => {
   it('a container grows to contain a child moved outside it', async () => {
     const { split } = await import('../core/ops')
-    const p0 = (await import('../examples/handbookExamples')).handbookExampleProject('hb-cs-proscan')
+    const p0 = (await import('../examples/projects/handbookExamples')).handbookExampleProject('hb-cs-proscan')
     const n = Object.values(p0.items).find((x) => x.kind === 'node' && x.title.startsWith('Operations'))!
     const { project, ids } = split(p0, n.id, ['x1', 'x2'])
     const l = await layoutStructure(project)
@@ -179,7 +179,7 @@ describe('element height', () => {
   })
   it('a split element is only as tall as its children need', async () => {
     const { split } = await import('../core/ops')
-    const p0 = (await import('../examples/handbookExamples')).handbookExampleProject('hb-cs-proscan')
+    const p0 = (await import('../examples/projects/handbookExamples')).handbookExampleProject('hb-cs-proscan')
     const n = Object.values(p0.items).find((x) => x.kind === 'node' && x.title.startsWith('Operations'))!
     const { project, ids } = split(p0, n.id, ['x1', 'x2'])
     const l = await layoutStructure(project)
@@ -187,7 +187,7 @@ describe('element height', () => {
     expect(l.nodes[n.id].y + l.nodes[n.id].h).toBeLessThanOrEqual(bottom + 17)
   })
   it('extra height enlarges leaf and parent elements', async () => {
-    const p = (await import('../examples/handbookExamples')).handbookExampleProject('hb-cs-proscan')
+    const p = (await import('../examples/projects/handbookExamples')).handbookExampleProject('hb-cs-proscan')
     for (const n of Object.values(p.items).filter((x) => x.kind === 'node').slice(0, 3)) {
       const a = (await layoutStructure(p)).nodes[n.id], b = (await layoutStructure(updateItem(p, n.id, { tall: 80 }))).nodes[n.id]
       expect(b.h).toBeGreaterThanOrEqual(a.h + 79)

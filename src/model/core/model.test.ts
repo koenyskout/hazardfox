@@ -120,7 +120,7 @@ describe('labels and tree ops', () => {
 
 describe('file round trip', () => {
   it('serialises stably and loads older scenario files', async () => {
-    const { exampleProject } = await import('../examples/example')
+    const { exampleProject } = await import('../examples/projects/example')
     const { serialize, deserialize } = await import('./serialize')
     const p = exampleProject()
     const text = serialize(p)
@@ -140,7 +140,7 @@ describe('file round trip', () => {
 
 describe('handbook appendix examples', () => {
   it('build into valid projects that survive a file round trip', async () => {
-    const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/handbookExamples')
+    const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/projects/handbookExamples')
     const { serialize, deserialize } = await import('./serialize')
     for (const e of HANDBOOK_EXAMPLES) {
       const p = handbookExampleProject(e.id)
@@ -157,7 +157,7 @@ describe('handbook appendix examples', () => {
 
 describe('published STPA analyses', () => {
   it('build into valid, complete projects that survive a file round trip', async () => {
-    const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/publishedExamples')
+    const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/projects/publishedExamples')
     const { serialize, deserialize } = await import('./serialize')
     for (const e of PUBLISHED_EXAMPLES) {
       const p = publishedExampleProject(e.id)
@@ -182,9 +182,9 @@ describe('published STPA analyses', () => {
 
 describe('sensors and actuators', () => {
   it('are attributes of arrows, never nodes, in every example', async () => {
-    const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/handbookExamples')
-    const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/publishedExamples')
-    const { exampleProject } = await import('../examples/example')
+    const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/projects/handbookExamples')
+    const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/projects/publishedExamples')
+    const { exampleProject } = await import('../examples/projects/example')
     const all = [exampleProject(), ...HANDBOOK_EXAMPLES.map((e) => handbookExampleProject(e.id)), ...PUBLISHED_EXAMPLES.map((e) => publishedExampleProject(e.id))]
     for (const q of all) for (const i of Object.values(q.items)) if (i.kind === 'node') expect(['controller', 'process', 'external']).toContain(i.role)
     const acc = Object.values(handbookExampleProject('hb-cs-acc').items)

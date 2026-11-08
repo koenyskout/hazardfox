@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publishedExampleProject } from '../publishedExamples'
+import { publishedExampleProject } from '../projects/publishedExamples'
 import { formalizeAebMsiv } from './aeb-msiv'
 import { validate } from '../../analysis/validate'
 import { computeLabels } from '../../core/labels'

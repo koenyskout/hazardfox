@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { handbookExampleProject } from '../handbookExamples'
-import { publishedExampleProject } from '../publishedExamples'
+import { handbookExampleProject } from '../projects/handbookExamples'
+import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'
 import { itemsOfKind } from '../../core/tree'
 import { validate } from '../../analysis/validate'

@@ -1,13 +1,13 @@
-import { projectBuilder } from './build'
-import { addBelief, addSignal } from '../formal/formal'
-import { predicateOf } from '../core/relations'
-import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../core/ops'
-import { mention } from '../core/mention'
-import type { Id, Project } from '../core/types'
-import { itemsOfKind } from '../core/tree'
-import { relEnds, typeSpec } from '../core/create'
-import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, iff, implies, num, oneOf, or, param, primed, none, some, val, variable, inWords } from '../core/expr'
-import { type Expr } from '../core/types'
+import { projectBuilder } from '../build'
+import { addBelief, addSignal } from '../../formal/formal'
+import { predicateOf } from '../../core/relations'
+import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../../core/ops'
+import { mention } from '../../core/mention'
+import type { Id, Project } from '../../core/types'
+import { itemsOfKind } from '../../core/tree'
+import { relEnds, typeSpec } from '../../core/create'
+import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, iff, implies, num, oneOf, or, param, primed, none, some, val, variable, inWords } from '../../core/expr'
+import { type Expr } from '../../core/types'
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control

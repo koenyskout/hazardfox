@@ -109,7 +109,7 @@ describe('instance quantification', () => {
 
 describe('level crossing example', () => {
   it('is valid, uses quantifiers and survives a file round trip', async () => {
-    const { crossingExampleProject } = await import('../examples/crossingExample')
+    const { crossingExampleProject } = await import('../examples/projects/crossingExample')
     const p = crossingExampleProject()
     expect(validate(p).filter((i) => i.severity === 'error')).toEqual([])
     const ucas = Object.values(p.items).flatMap((i) => (i.kind === 'uca' ? [say(p, i.when)] : []))

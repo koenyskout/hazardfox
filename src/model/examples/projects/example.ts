@@ -1,13 +1,13 @@
-import { projectBuilder } from './build'
-import { relEnds, typeSpec } from '../core/create'
-import { addBelief, addSignal } from '../formal/formal'
-import { defineEnumType, defineRangeType, defineSymbolicType } from '../core/ops'
-import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from '../core/expr'
-import { mention } from '../core/mention'
-import { refineUca } from '../formal/refinement'
-import { laneOf, laneParts } from '../core/variables'
-import { draftTrace } from '../formal/traces'
-import type { Id, Project, Scenario, Variable } from '../core/types'
+import { projectBuilder } from '../build'
+import { relEnds, typeSpec } from '../../core/create'
+import { addBelief, addSignal } from '../../formal/formal'
+import { defineEnumType, defineRangeType, defineSymbolicType } from '../../core/ops'
+import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from '../../core/expr'
+import { mention } from '../../core/mention'
+import { refineUca } from '../../formal/refinement'
+import { laneOf, laneParts } from '../../core/variables'
+import { draftTrace } from '../../formal/traces'
+import type { Id, Project, Scenario, Variable } from '../../core/types'
 
 /**
  * Networked smart infusion pump (STPA-Sec): safety (wrong dose, air, unverified drug) and security (unauthorised therapy changes,

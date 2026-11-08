@@ -1,5 +1,5 @@
-import { projectBuilder } from './build'
-import type { GuideWord, Id, NodeRole, Project } from '../core/types'
+import { projectBuilder } from '../build'
+import type { GuideWord, Id, NodeRole, Project } from '../../core/types'
 
 /** Worked examples from the appendices of the STPA Handbook (Appendix A: hazard lists, Appendix B: control structures, Appendix C: UCA tables). */
 interface Spec {

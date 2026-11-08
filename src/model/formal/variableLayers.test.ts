@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeItem } from '../core/create'
 import { deserialize, serialize } from '../core/serialize'
 import { setLayer } from './formal'
-import { crossingExampleProject } from '../examples/crossingExample'
+import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { aboutOf, isWorld, rulesOf } from '../core/types'
 import { itemsOfKind } from '../core/tree'
 

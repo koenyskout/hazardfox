@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handbookExampleProject } from '../handbookExamples'
+import { handbookExampleProject } from '../projects/handbookExamples'
 import { formalizeAutoholdHtv } from './autohold-htv'
 import { itemsOfKind } from '../../core/tree'
 import { computeLabels } from '../../core/labels'

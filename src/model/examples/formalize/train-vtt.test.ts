@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from '../../core/labels'
-import { publishedExampleProject } from '../publishedExamples'
+import { publishedExampleProject } from '../projects/publishedExamples'
 import { deserialize, serialize } from '../../core/serialize'
 import { itemsOfKind } from '../../core/tree'
 import { laneAt } from '../../core/variables'

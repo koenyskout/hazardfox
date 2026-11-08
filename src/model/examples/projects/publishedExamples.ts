@@ -1,9 +1,9 @@
-import { projectBuilder, type Add } from './build'
-import { mention } from '../core/mention'
-import type { Cause, Id, Patch, Project } from '../core/types'
-import { and, between, gt, is, isNot, lt, ge, ne, or, variable, val } from '../core/expr'
-import { laneOf } from '../core/variables'
-import type { Lane } from '../core/types'
+import { projectBuilder, type Add } from '../build'
+import { mention } from '../../core/mention'
+import type { Cause, Id, Patch, Project } from '../../core/types'
+import { and, between, gt, is, isNot, lt, ge, ne, or, variable, val } from '../../core/expr'
+import { laneOf } from '../../core/variables'
+import type { Lane } from '../../core/types'
 
 /**
  * End-to-end STPA analyses taken from openly published sources (losses, hazards, constraints, control structure,
