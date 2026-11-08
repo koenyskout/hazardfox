@@ -948,9 +948,9 @@ export function binderText(binders: { name: string; entity: Id<'entity'> }[], na
 export type Reader = (id: Id, at: string[], next: boolean) => string | null
 /** `words`: report style, and / or written out and the first clause indented as if its word stood there (no symbols; not parseable). */
 export function formatExpr(e: Expr, name: (id: Id) => string = mention, read?: Reader, words = false): string {
-  const saved = K
-  if (words) K = (w) => KW_OPEN + w + KW_CLOSE
-  try { return formatBlock(e, name, read, words) } finally { K = saved }
+  const saved = K, q = quoteWords
+  if (words) { K = (w) => KW_OPEN + w + KW_CLOSE; quoteWords = false }
+  try { return formatBlock(e, name, read, words) } finally { K = saved; quoteWords = q }
 }
 function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined, words: boolean): string {
   const fmt = (x: Expr): string[] => {
@@ -979,7 +979,8 @@ function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined
 export const isUnchanged = (e: Expr): boolean => e.k === 'cmp' && e.op === '=' && e.l.k === 'var' && !!e.l.next && e.r.k === 'var' && !e.r.next && e.l.id === e.r.id && (e.l.at ?? []).join('|') === (e.r.at ?? []).join('|')
 const PREC: Record<string, number> = { quant: 0, ite: 0, imp: 0, iff: 0.5, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
-const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : `"${e.v}"`)
+let quoteWords = true
+const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : quoteWords ? `"${e.v}"` : e.v)
 /** Text of an expression; `name` writes the item an id refers to (as a reference `@[id]` by default, as a label in the UI). */
 export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 0, last = true, uni = false, read?: Reader): string {
   const sub = (x: Expr, prec: number, l = true) => printExpr(x, name, prec, l, uni, read)
