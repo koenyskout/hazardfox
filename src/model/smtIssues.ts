@@ -1,4 +1,4 @@
-import { diffLayouts, instanceLayout } from './instance'
+import { diffLayouts, instanceLayout, markDiff } from './instance'
 import type { DomainLayout } from './domainLayout'
 import { computeLabels } from './labels'
 import { operationOfCa, opCtx, preCtx } from './operations'
@@ -308,6 +308,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
       const [b, a] = await Promise.all([instanceLayout(p, before, used), instanceLayout(p, after, used)])
+      markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a) }
     }
   }

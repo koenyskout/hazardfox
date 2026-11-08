@@ -5,6 +5,7 @@ import type { Id } from '../model/types'
 import { Icon } from './Icon'
 
 const REL_SEL = 'hsl(300 75% 38%)'
+const ADD = '#16a34a', DEL = '#dc2626'
 const path = (pts: Pt[]) => pts.map((q, i) => `${i ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(' ')
 const mid = (pts: Pt[]): Pt => {
   let total = 0
@@ -28,11 +29,11 @@ function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDow
   const part = e.kind === 'part'
   const first = e.pts[0], last = e.pts[e.pts.length - 1]
   const m = mid(e.pts)
-  const c = selected ? (part ? '#2563eb' : REL_SEL) : '#374151'
+  const c = e.mark === 'add' ? ADD : e.mark === 'del' ? DEL : selected ? (part ? '#2563eb' : REL_SEL) : '#374151'
   return (
     <g onMouseDown={onDown && ((ev) => onDown(ev, e.id))} style={onDown ? { cursor: 'pointer' } : undefined}>
       <path d={path(e.pts)} fill="none" stroke="transparent" strokeWidth={12} />
-      <path d={path(e.pts)} fill="none" stroke={c} strokeWidth={selected ? 2 : 1.3} markerEnd={e.rel === 'specialisation' ? 'url(#dom-tri)' : e.rel === 'part' ? 'url(#dom-dia)' : undefined} />
+      <path d={path(e.pts)} fill="none" stroke={c} strokeWidth={selected || e.mark ? 2 : 1.3} strokeDasharray={e.mark === 'del' ? '6 3' : undefined} markerEnd={e.rel === 'specialisation' ? 'url(#dom-tri)' : e.rel === 'part' ? 'url(#dom-dia)' : undefined} />
       {!part && e.label && (
         <text x={m.x} y={m.y - 4} textAnchor="middle" fontSize={11} fontStyle="italic" fill={c} stroke="#fff" strokeWidth={3} paintOrder="stroke">{e.label}</text>
       )}
@@ -58,15 +59,21 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
       {layout.edges.map((e, i) => <Edge key={e.id + i} e={e} selected={h.selected === e.id} onDown={h.onDown} />)}
       {layout.boxes.map((b) => {
         const on = h.selected === b.id
-        const stroke = on ? (b.assoc ? REL_SEL : '#2563eb') : '#374151'
+        const stroke = b.mark === 'add' ? ADD : b.mark === 'del' ? DEL : on ? (b.assoc ? REL_SEL : '#2563eb') : '#374151'
+        const wash = b.mark === 'add' ? '#f0fdf4' : b.mark === 'del' ? '#fef2f2' : '#fff'
         const attrY = head + 14
         return (
           <g key={b.id} transform={`translate(${b.x} ${b.y})`} onMouseDown={h.onDown && ((ev) => h.onDown!(ev, b.id))} style={h.onDown ? { cursor: 'grab' } : undefined}>
-            <rect width={b.w} height={b.h} rx={3} fill="#fff" stroke={stroke} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
-            <rect width={b.w} height={head} rx={3} fill={b.assoc ? 'hsl(300 85% 92%)' : 'hsl(214 85% 92%)'} stroke={stroke} strokeWidth={on ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
+            <rect width={b.w} height={b.h} rx={3} fill={wash} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
+            <rect width={b.w} height={head} rx={3} fill={b.mark === 'add' ? '#bbf7d0' : b.mark === 'del' ? '#fecaca' : b.assoc ? 'hsl(300 85% 92%)' : 'hsl(214 85% 92%)'} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
             <g transform={`translate(${Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2)} 6)`} color="#374151"><Icon name={b.assoc ? 'relationship' : 'entity'} size={16} /></g>
             <text x={Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2) + 22} y={19} fontSize={13} fontWeight={700} fill="#111827">{b.title}</text>
-            {b.attrs.map((a, i) => <text key={a.id} x={pad + a.indent * 10} y={attrY + i * row} fill="#111827" fontSize={12}>{a.text}<tspan fill="#9ca3af" fontSize={10} dx={4}>{a.detail}</tspan></text>)}
+            {b.attrs.map((a, i) => (
+              <g key={a.id}>
+                {a.mark === 'chg' && <rect x={4} y={attrY + i * row - 13} width={b.w - 8} height={row - 1} rx={3} fill="#fde68a" />}
+                <text x={pad + a.indent * 10} y={attrY + i * row} fill={a.mark === 'del' ? DEL : '#111827'} fontWeight={a.mark === 'chg' ? 700 : undefined} textDecoration={a.mark === 'del' ? 'line-through' : undefined} fontSize={12}>{a.text}<tspan fill="#9ca3af" fontSize={10} dx={4}>{a.detail}</tspan></text>
+              </g>
+            ))}
           </g>
         )
       })}

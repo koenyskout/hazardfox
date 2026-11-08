@@ -757,3 +757,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .op-states h4{margin:0 0 4px;font-size:12.5px;color:#475569}
 .op-states .feasible-dia{margin-top:0}
 .op-changes{margin:10px 0 0;padding-left:18px;font-size:12.5px}
+.op-key{display:inline-block;padding:0 6px;border-radius:3px;border:1px solid;font-size:11.5px;margin-left:4px}
+.op-key.del{color:#b91c1c;background:#fef2f2;border-color:#dc2626}
+.op-key.add{color:#15803d;background:#f0fdf4;border-color:#16a34a}
+.op-key.chg{background:#fde68a;border-color:#fde68a;font-weight:700}

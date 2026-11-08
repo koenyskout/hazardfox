@@ -7,8 +7,10 @@ import { structOf } from './types'
 import type { EntityRelation, Id, Labels, Project, Variable } from './types'
 import { describeStates } from './variables'
 
-export interface DomainBox { assoc?: boolean; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean }[] }
-export interface DomainEdge { id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
+/** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
+export type DiffMark = 'add' | 'del' | 'chg'
+export interface DomainBox { assoc?: boolean; mark?: DiffMark; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean; mark?: DiffMark }[] }
+export interface DomainEdge { mark?: DiffMark; id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
 export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: number; height: number }
 
 export const DOM = { charW: 7, row: 18, head: 28, pad: 10 }

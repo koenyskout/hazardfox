@@ -94,3 +94,24 @@ export function diffLayouts(before: DomainLayout, after: DomainLayout): string[]
   for (const k of was) if (!now.has(k)) out.push(`no longer: ${k}`)
   return out
 }
+
+/** Marks the differences on two layouts of `diffLayouts`: gone things red in `before`, new things green in `after`, changed or new attribute values highlighted in `after`. */
+export function markDiff(before: DomainLayout, after: DomainLayout): void {
+  const name = (l: DomainLayout, id: string) => l.boxes.find((b) => b.id === id)?.head.split(' : ')[0] ?? ''
+  const key = (l: DomainLayout, e: DomainEdge) => `${name(l, e.a)}|${e.label}|${name(l, e.b)}`
+  const was = new Map(before.boxes.map((b) => [b.id as string, b])), now = new Map(after.boxes.map((b) => [b.id as string, b]))
+  const attr = (t: string) => t.split(' = ')[0]
+  for (const b of after.boxes) {
+    const o = was.get(b.id as string)
+    if (!o) { b.mark = 'add'; continue }
+    for (const a of b.attrs) { const x = o.attrs.find((y) => attr(y.text) === attr(a.text)); if (!x || x.text !== a.text) a.mark = 'chg' }
+  }
+  for (const b of before.boxes) {
+    const n = now.get(b.id as string)
+    if (!n) { b.mark = 'del'; continue }
+    for (const a of b.attrs) if (!n.attrs.some((y) => attr(y.text) === attr(a.text))) a.mark = 'del'
+  }
+  const k0 = new Set(before.edges.map((e) => key(before, e))), k1 = new Set(after.edges.map((e) => key(after, e)))
+  for (const e of after.edges) if (!k0.has(key(after, e))) e.mark = 'add'
+  for (const e of before.edges) if (!k1.has(key(before, e))) e.mark = 'del'
+}

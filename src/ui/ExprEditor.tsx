@@ -789,7 +789,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
       {sat && c.fresh && open && (
         <Modal title={`${op.title || 'Operation'}: before and after`} huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Variables the postcondition does not set stay as they were.</p>
+          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
           <div className="op-states">
             <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DomainSvg layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
             <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DomainSvg layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
