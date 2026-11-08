@@ -318,12 +318,12 @@ export function alarmExampleProject(): Project {
     [v1, 'control-algorithm', 'The cloud service marks the user as removed but only revokes the code on the next status upload', cloud],
     [v2, 'process-model', 'The cloud service confuses two users with the same name and revokes the wrong one', cloud],
     [n1, 'feedback', 'The app has no push notifications because the cloud push certificate has expired', fbShare],
-    [t1, 'process-model', 'The technician is told by phone that the owner requested a service visit, and starts service mode remotely for an unrelated site', tech],
+    [t1, 'process-model', 'The technician is told by phone that the owner requested a service visit, and starts service mode remotely, although the visit was requested for a different customer', tech],
     [t4, 'process-model', 'The technician believes service mode ends on its own after an hour', tech],
     [t5, 'process-model', 'The technician sees the "ready" light and believes the update has finished', tech],
     [p1, 'control-algorithm', 'The maintenance tool offers updates in every mode, including armed', tech],
-    [p2, 'other-controller', 'The owner postpones maintenance visits, and remote updates are not enabled', tech],
-    [l1, 'process-model', 'The technician sets a long entry delay in a house with a pet-friendly motion detector, to avoid false alarms', tech],
+    [p2, 'other-controller', 'The owner (not modelled as a controller) postpones maintenance visits, and remote updates are not enabled: an organisational influence on the technician', tech],
+    [l1, 'control-algorithm', 'The technician deliberately trades protection for fewer false alarms and sets a long entry delay in a house with a pet-friendly motion detector, to avoid false alarms', tech],
   ]
   for (const [uca, cause, title, el, adv] of M) S(uca, cause, title, el, !!adv, adv ? ['Spoofing'] : [])
   SC(caRespond, [H11, H13], 'actuator', 'The phone has no signal or the line to the police is busy, so the call is not placed', caRespond)
@@ -335,10 +335,10 @@ export function alarmExampleProject(): Project {
   SC(caAuth, [H5], 'receiver', 'The control unit accepts the code of a user that exists in its table but is not known to the cloud service any more', caAuth)
   SC(caRevoke, [H5], 'receiver', 'The control unit applies the revocation to the list, but a code stored in the keypad remains valid', caRevoke)
   S(e1, 'feedback', 'A push notification with status details appears on the lock screen of a lost phone', fbShare, false, ['Information disclosure'])
-  SC(caService, [H13], 'receiver', 'The control unit enters service mode without telling the app, so the residents do not see that detection is off', caService)
+  SC(caService, [H11, H13], 'receiver', 'The control unit enters service mode but sends no status update to the app, so the residents do not see that detection is off', caService)
   SC(caEndService, [H13], 'delivery', 'The end-of-service command from the maintenance tool is lost when the technician walks out of range', caEndService)
-  SC(caUpdate, [H11], 'receiver', 'The flash memory of the unit wears out and the new image is corrupt', caUpdate)
-  SC(caDelays, [H13], 'receiver', 'The control unit stores delays in the wrong unit (minutes instead of seconds) after a firmware change', caDelays)
+  SC(caUpdate, [H11, H12], 'receiver', 'The flash memory of the unit wears out and the new image is corrupt', caUpdate)
+  SC(caDelays, [H13, H3], 'receiver', 'The control unit stores delays in the wrong unit (minutes instead of seconds) after a firmware change', caDelays)
 
   /* ---- requirements and mitigations */
   const R = (title: string, src: Id<'scenario' | 'uca'>, type: 'requirement' | 'mitigation' = 'requirement') => A('requirement', { title, sources: [src], type })
