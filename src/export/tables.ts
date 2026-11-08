@@ -1,6 +1,8 @@
 import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../model/core/derived'
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, variableName } from '../model/core/labels'
 import { inheritedOperations, opCtx, operationsOf } from '../model/formal/operations'
+import { mismatches, traceState, witness } from '../model/formal/traces'
+import { laneParts, laneText } from '../model/core/variables'
 import { scenarioTarget } from '../model/core/refs'
 import { flatten, itemsOfKind } from '../model/core/tree'
 import { generateUcaText } from '../model/analysis/uca'
@@ -11,7 +13,7 @@ import { iconMark } from './icons'
 import { KW_OPEN, plainKw, elideAt, formatExpr, type Reader } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/core/types'
+import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Lane, type Scenario, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/core/types'
 
 export const SECTIONS = [
   ['summary', 'Summary'],
@@ -131,8 +133,34 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     flat('uca').sort(byLabel(L)).map((u) => [L[u.id], name(u.ca), GUIDE_WORD_LABELS[u.guide], generateUcaText(p, L, u), F(u.when), lab(u.hazards), T(u.constraint), u.status, u.tags.join(', ')]), [1, 2, 1.6, 4, 3, 1.3, 3, 1, 1.2])
   push('scenarios', 'Loss scenarios', ['ID', 'Type', 'Applies to', 'Cause', 'Scenario', 'Description', 'Hazards', 'Adversarial', 'STRIDE', 'Threat', 'Severity', 'Likelihood', 'Risk', 'Status'],
     flat('scenario').sort(byLabel(L)).map((s) => [L[s.id], s.scenarioType === 'ca' ? 'Control action not executed properly' : 'Unsafe control action', L[scenarioTarget(s) ?? ''] ?? '', s.cause ? CAUSE_LABELS[s.cause] : '', s.title, T(s.description), lab(scenarioHazards(p, s)), s.adversarial ? 'yes' : '', s.stride.join(', '), T(s.threat), s.severity ? String(s.severity) : '', s.likelihood ? String(s.likelihood) : '', s.severity && s.likelihood ? String(s.severity * s.likelihood) : '', s.status]), [1, 1.4, 1, 2, 4, 6, 1.2, 1.4, 2, 3, 1.3, 1.4, 0.9, 1.1])
-  push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'],
-    flat('scenario').sort(byLabel(L)).flatMap((s) => s.trace.steps.map((st, i) => [i ? '' : L[s.id], st.t || String(i), st.events.map((e) => `${L[e.on] ?? DELETED} ${TRACE_EVENT_LABELS[e.what]}`).join('\n'), Object.entries(st.values).map(([k, x]) => `${L[k] ?? DELETED} ${p.items[k]?.title ?? ''} = ${x}`).join('\n'), T(st.note)])), [1, 0.8, 2, 3, 4])
+  /** One trace as readable rows: per step what happens (events with their instances), what changes (old → new, world first, then signals, beliefs, internal state) and where the belief and the world part ways; the verdict of the UCA context on the step that sends / withholds the action. Only the changes are listed, derived values included. */
+  const traceRows = (s: Scenario) => {
+    const t = s.trace
+    const wit = witness(p, s)
+    const LAYERS = ['domain', 'signal', 'belief', 'internal']
+    const lane = (k: string) => {
+      const txt = laneText(k)
+      if (txt !== null) return { rank: 0, text: `“${txt}”` }
+      const { id, names } = laneParts(k as Lane)
+      const v = p.items[id]
+      return v?.kind === 'variable' ? { rank: LAYERS.indexOf(v.layer), text: `${v.layer === 'domain' ? '' : LAYER_SHORT[v.layer] + ' '}${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { rank: 0, text: DELETED }
+    }
+    let prev: Record<string, string> = {}
+    let seen = new Set<string>()
+    return t.steps.map((st, i) => {
+      const cur = traceState(p, t, i) as Record<string, string>
+      const changes = Object.entries(cur).filter(([k, x]) => x !== '' && x !== prev[k]).map(([k, x]) => ({ ...lane(k), x, was: prev[k] })).sort((a, b) => a.rank - b.rank || a.text.localeCompare(b.text, undefined, { numeric: true }))
+      prev = cur
+      const ev = st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`)
+      const mm = mismatches(p, t, i)
+      const key = (m: { id: string; value: string; actual: string }) => `${m.id}\u0000${m.value}\u0000${m.actual}`
+      const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
+      seen = new Set(mm.map(key))
+      const verdict = wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : []
+      return [i ? '' : L[s.id], st.t || String(i), [...ev, ...warn.map((w) => '≠ ' + w), ...verdict].join('\n'), changes.map((c) => `${c.text}: ${c.was !== undefined ? c.was + ' → ' : ''}${c.x}`).join('\n'), T(st.note)]
+    })
+  }
+  push('scenarios', 'Scenario traces', ['Scenario', 'Step', 'Events', 'State changes', 'Note'], flat('scenario').sort(byLabel(L)).flatMap(traceRows), [1, 0.8, 2, 3, 4])
   push('requirements', 'Requirements & mitigations', ['ID', 'Requirement', 'Description', 'Type', 'Derived from', ...tailH], tree('requirement').map(({ item }) => [...common(item), item.type, lab(item.sources), ...tail(item)]))
   push('assumptions', 'Assumptions', ['ID', 'Assumption', 'Description', 'Kind', 'Formal condition', 'About', ...tailH], flat('assumption').map((a) => { const c = common(a); return [...c.slice(0, 3), a.role === 'invariant' ? 'Domain law' : a.role === 'initial' ? 'Initial condition' : 'Note', F(a.when), lab(a.about), ...tail(a)] }))
 
