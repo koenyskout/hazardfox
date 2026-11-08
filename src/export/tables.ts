@@ -177,12 +177,15 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const states = t.steps.map((_, i) => traceState(p, t, i) as Record<string, string>)
     const info = (k: string) => {
       const txt = laneText(k)
-      if (txt !== null) return { g: 0, text: `“${txt}”` }
+      if (txt !== null) return { g: 0, group: GROUPS[0], text: `“${txt}”` }
       const { id, names } = laneParts(k as Lane)
       const v = p.items[id]
-      return v?.kind === 'variable' ? { g: Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer)), text: `${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { g: 0, text: DELETED }
+      if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }
+      const g = Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer))
+      const owner = g >= 2 && v.parent ? name(v.parent as Id) : ''
+      return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
-    const lanes = [...new Set(states.flatMap((st) => Object.keys(st).filter((k) => st[k] !== '')))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.text.localeCompare(b.text, undefined, { numeric: true }))
+    const lanes = [...new Set(states.flatMap((st) => Object.keys(st).filter((k) => st[k] !== '')))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
     const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.id as string)))
     return {
       steps: t.steps.map((st, i) => ({
@@ -190,7 +193,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
         events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
         flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
       })),
-      rows: lanes.map((l) => ({ group: GROUPS[l.g], name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: (st[l.k] ?? '') !== (i ? states[i - 1][l.k] ?? '' : '') , bad: bad[i].has(l.k) })) })),
+      rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: (st[l.k] ?? '') !== (i ? states[i - 1][l.k] ?? '' : '') , bad: bad[i].has(l.k) })) })),
     }
   }
   const scen = flat('scenario').sort(byLabel(L))
