@@ -1,5 +1,6 @@
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
+import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
 import type { Id, Project } from '../../core/types'
@@ -348,5 +349,18 @@ export function alarmExampleProject(): Project {
   A('assumption', { title: 'The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries' })
   A('assumption', { title: 'Cameras and smart locks are outside this analysis' })
   void [caArm, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caShare, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, a1, a2, a3, a4, a5, r1, r2, r3, d1, d2, d3, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, z3, v1, v2, v3, h1, h2, t1, t2, t3, t4, t5, p1, p2, p3, l1, l2, isNot, defineRangeType, vIntent, sig]
+  /* ---- definitions for what has none yet: relationship predicates read the relationship, signals and beliefs say whose they are */
+  b.update((p) => {
+    const items = { ...p.items } as Record<string, any>
+    const t = (id: string) => String(items[id]?.title ?? '').trim()
+    for (const v of Object.values(items)) {
+      if (v.kind !== 'variable' || String(v.definition ?? '').trim()) continue
+      const pred = v.layer === 'domain' && items[v.parent]?.kind === 'relationship'
+      const about = v.about ? variableName(p, items[v.about]) : ''
+      const definition = pred ? String(items[v.parent].description ?? '') : v.layer === 'signal' ? `What '${t(v.parent)}' reports about: ${about}.` : v.layer === 'belief' ? `What ${t(v.parent)} takes to be the case about: ${about}.` : ''
+      if (definition) items[v.id] = { ...v, definition }
+    }
+    return { ...p, items } as Project
+  })
   return b.project
 }
