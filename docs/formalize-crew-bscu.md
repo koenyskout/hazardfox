@@ -8,7 +8,7 @@ Both examples share one domain model and the Handbook's hazards (H4 and H4.1 to 
 | Entity | Variables |
 |---|---|
 | Aircraft | Flight phase {approach, landing roll, taxi, lined up for takeoff, takeoff roll, rejected takeoff, climb-out}; Ground speed (range kt, 0..); Acceleration (range m/s²); V1 passed (bool); Safe taxi speed reached (bool, TBD threshold); Thrust mode {idle, normal, TOGA}; Location {airborne, runway, active taxiway, clear}; Landing gear {extended, retracting, retracted}; Deceleration sufficient, Acceleration sufficient, Braking symmetric, Acceleration symmetric (bool abstractions) |
-| Wheel braking system (in Aircraft) | BSCU power {on, off}; WBS behavior {normal, abnormal}; Autobrake setting {disarmed, low, medium, high, maximum}; Autobrake needed, Anti-skid needed, Normal braking mode needed (bool); refined: BSCU function needed := Autobrake needed or Anti-skid needed; Braking function needed := Normal braking mode, Autobrake or Anti-skid needed (rules `anyOf`) |
+| Wheel braking system (in Aircraft) | BSCU power {on, off}; WBS behavior {normal, abnormal}; Autobrake setting {disarmed, low, medium, high, maximum}; Autobrake needed, Anti-skid needed, Normal braking mode needed (bool); named conditions: BSCU function needed := Autobrake needed or Anti-skid needed; Braking function needed := Normal braking mode, Autobrake or Anti-skid needed |
 | Wheel (**many**, in Aircraft) | Brake force (range 0..100 %); Wheel rotating (bool) |
 | Runway | Surface condition {dry, wet, contaminated} |
 | Object (**many**) | none (only relationships) |
@@ -44,8 +44,8 @@ Both examples share one domain model and the Handbook's hazards (H4 and H4.1 to 
 18, 19. P power off when Autobrake needed (the Handbook lists it twice): power on, Autobrake needed, WBS normal.
 20. P power off when Anti-skid needed: power on, Anti-skid needed, WBS normal.
 21. T power off too late (TBD): power on, WBS abnormal; ctx time.
-22. T power off too early: power on, BSCU function needed (refined); ctx "Autobrake or Anti-Skid behavior not yet completed".
-23. N power on: power off, Braking function needed (refined), WBS normal.
+22. T power off too early: power on, BSCU function needed (named condition); ctx "Autobrake or Anti-Skid behavior not yet completed".
+23. N power on: power off, Braking function needed (named condition), WBS normal.
 24. T power on too late: as 23; ctx time.
 
 ## UCAs, hb-bscu
@@ -69,7 +69,7 @@ Both examples share one domain model and the Handbook's hazards (H4 and H4.1 to 
 3. **Phases / modes**: no mode construct; modeled as one enum variable `Flight phase` with hand-set boundaries (landing roll ends at "safe taxi speed", itself a TBD).
 4. **TBD thresholds**: safe taxi speed, descent rate limit (fps), visibility (ft), pedal pressure, acceleration limit. Numeric conditions need a number; I used boolean abstractions (`Safe taxi speed reached`) with the threshold only in prose, or text conditions. No named "TBD" constant that can be filled in later and flows into conditions.
 5. **Control-action parameters**: pedal pressure, autobrake level / deceleration rate, brake command level ("insufficient", "excessive", "not to maximum level"). A UCA context can only hold world state, not the value of the CA itself; kept in `context` words. Needs: CA parameters usable in the UCA sentence.
-6. **Disjunction in UCA contexts**: `conditions` is all-of. "(a) descent rate > TBD or (b) visibility < TBD or (c) etc." (UCA crew-16) and "Autobrake not providing braking or insufficient" (crew-1) stay as words / are covered by a derived variable. Workarounds that worked: refined variables with `anyOf` rules (BSCU function needed, Braking function needed). Needs: any-of groups on UCAs, or splitting into several UCAs.
+6. **Disjunction in UCA contexts**: `conditions` is all-of. "(a) descent rate > TBD or (b) visibility < TBD or (c) etc." (UCA crew-16) and "Autobrake not providing braking or insufficient" (crew-1) stay as words / are covered by a derived variable. Workarounds that worked: named conditions (BSCU function needed, Braking function needed). Needs: any-of groups on UCAs, or splitting into several UCAs.
 7. **Derived / relational quantities**: "deceleration sufficient", "acceleration sufficient", "would collide with", "too close to", "can stop in remaining runway" depend on speed, distance, mass, friction. Modeled as opaque boolean world variables/predicates with definition text; no function or constraint behind them, so a trace cannot compute them.
 8. **Comparison between instances**: asymmetric braking is "left wheel force differs from right wheel force". `other` compares a variable with another variable, not two instances of the same one, so `Braking symmetric` is an opaque boolean on Aircraft (the per-wheel forces cannot refine it). Wheel side (left/right) not modeled for the same reason.
 9. **Mapping tables / "unless"**: "autobrake level too high for runway condition" is a table lookup over setting × surface; only Surface condition (wet or contaminated) is formal, "too high" is prose. No "unless / exception" clauses were needed here.

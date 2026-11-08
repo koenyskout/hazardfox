@@ -8,10 +8,10 @@
 
 **Added**
 - `Door` is a `many` entity (a train has several doors). The existing UCA conditions on door variables now name one instance (`do1`: first condition declares it, later ones use it), because the controller acts on one door.
-- Refined world variable `Door-opening situation` (Train): `unsafe for opening` if motion is moving OR position is not aligned, else `safe for opening`. This is how the disjunction in H-2 is expressed.
+- Named condition `unsafe for opening` (DEF): motion is moving OR position is not aligned. Only an abbreviation used by H-2, so not a variable (nobody senses or believes it as such).
 - Conditions on the three leaf hazards (and `variables` links):
   - H-1 Doors close on a person in the doorway: some door do1 has a person in the doorway AND the same door is not fully open.
-  - H-2 Doors open when moving or not aligned: door-opening situation is unsafe AND some door is not fully closed.
+  - H-2 Doors open when moving or not aligned: unsafe for opening AND some door is not fully closed.
   - H-3 Unable to exit in an emergency: emergency is evacuation required AND no door is fully open (quantifier `none`).
 - Nothing was needed for `context-unrepresented`: beliefs existed. No new signals.
 
@@ -44,7 +44,7 @@
 - Entities: `Autonomous machine` (one, per the assumption), `Person` (many), `Vehicle or object` (many), `Environment`; nodes linked to them.
 - World variables: `AM motion` (stationary / moving), `AM location` (inside / outside operating area), `Route progress` (at a route point / on the path), `Environmental condition` (normal / extraordinary).
 - Relationship predicates: `Person near Autonomous machine`, `Vehicle or object in the way of Autonomous machine` (many to one).
-- Refined variable `Operational context` (normal / adjusted driving required): any of some person near, some object in the way, extraordinary environment.
+- Named condition `adjusted driving required`: any of some person near, some object in the way, extraordinary environment.
 - `Movement` control action `affects` motion, location, route progress.
 - Signals on the feedbacks into the traffic and mission control system (status / diagnostic: motion; machine location: location, progress; tagged entities: near, in the way; environmental conditions) and, through them, its beliefs about all of these (so no `context-unrepresented`).
 - Conditions:
@@ -55,7 +55,7 @@
 | H-2 objects in the way | AM moving and some vehicle or object ve1 in the way of the AM |
 | H-3 leaves the area | AM location is outside the operating area |
 | UCA-1 drive command to incorrect route point | *in words:* the route point in the command is not the intended one |
-| UCA-2 not adjusted to context | operational context requires adjusted driving AND *in words:* the command is not adjusted to it |
+| UCA-2 not adjusted to context | adjusted driving required AND *in words:* the command is not adjusted to it |
 | UCA-3 no drive command while on the path | route progress is on the path |
 | UCA-4 env. data does not match | AM moving AND *in words:* the data does not match the actual condition |
 | UCA-5 no env. data in extraordinary conditions | environmental condition is extraordinary |

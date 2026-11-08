@@ -48,11 +48,10 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   const asNeeded = bool('Anti-skid needed', wbs, 'Anti-skid is, or will be, needed: slippery runway or high braking demand.')
   const nbNeeded = bool('Normal braking mode needed', wbs)
   const surface = en('Surface condition', runway, ['dry', 'wet', 'contaminated'])
-  // refinements: derived "needed" abstractions over lower-level world variables
-  const bscuNeeded = add('variable', { title: 'BSCU function needed', parent: wbs, type: 'boolean', definition: 'Autobrake or Anti-skid behavior is needed.',
-    rules: [{ state: 'true', when: or(c(abNeeded, 'true'), c(asNeeded, 'true')) }], otherwise: 'false' })
-  const brakingNeeded = add('variable', { title: 'Braking function needed', parent: wbs, type: 'boolean', definition: 'Normal braking mode, Autobrake or Anti-skid is to be used.',
-    rules: [{ state: 'true', when: or(c(nbNeeded, 'true'), c(abNeeded, 'true'), c(asNeeded, 'true')) }], otherwise: 'false' })
+  // named conditions: abbreviations over the lower-level "needed" variables, only used in UCA contexts
+  const def = (title: string, description: string, body: Expr): Expr => { const r = createItem(q, 'definition', { title, description, params: [], body }); q = r.project; return { k: 'call', def: r.id, args: [] } }
+  const bscuNeeded = def('BSCU function needed', 'Autobrake or Anti-skid behavior is needed.', or(c(abNeeded, 'true'), c(asNeeded, 'true')))
+  const brakingNeeded = def('Braking function needed', 'Normal braking mode, Autobrake or Anti-skid is to be used.', or(c(nbNeeded, 'true'), c(abNeeded, 'true'), c(asNeeded, 'true')))
   set(brakeSym, { definition: `Left and right brake forces (${mention(force)}) are equal within tolerance. Abstraction; two wheels' values cannot be compared in a condition.` })
 
   const tooClose = add('relationship', { title: 'is too close to', ends: relEnds(aircraft, object, '1', '*') })
@@ -115,9 +114,9 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
     ['when Autobrake is needed (or about', [c(bscu, 'on'), c(abNeeded, 'true'), c(behaviour, 'normal')], ''],
     ['Anti-Skid functionality is needed', [c(bscu, 'on'), c(asNeeded, 'true'), c(behaviour, 'normal')], ''],
     ['powers off BSCU too late', [c(bscu, 'on'), c(behaviour, 'abnormal')], 'more than TBD seconds have passed since the abnormal behavior started'],
-    ['powers off BSCU too early', [c(bscu, 'on'), c(bscuNeeded, 'true')], 'Autobrake or Anti-Skid behavior is not yet completed'],
-    ['does not power on BSCU', [c(bscu, 'off'), c(brakingNeeded, 'true'), c(behaviour, 'normal')], ''],
-    ['powers on BSCU too late', [c(bscu, 'off'), c(brakingNeeded, 'true'), c(behaviour, 'normal')], 'more than TBD seconds have passed since the function was needed'],
+    ['powers off BSCU too early', [c(bscu, 'on'), bscuNeeded], 'Autobrake or Anti-Skid behavior is not yet completed'],
+    ['does not power on BSCU', [c(bscu, 'off'), brakingNeeded, c(behaviour, 'normal')], ''],
+    ['powers on BSCU too late', [c(bscu, 'off'), brakingNeeded, c(behaviour, 'normal')], 'more than TBD seconds have passed since the function was needed'],
   ]
   const bs: [string, Expr[], string][] = [
     ['during RTO to V1', [c(phase, 'rejected takeoff'), c(v1, 'false')], ''],

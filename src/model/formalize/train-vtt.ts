@@ -3,7 +3,6 @@ import { addSignal, predicateOf } from '../formal'
 import { createItem, updateItem } from '../ops'
 import { itemsOfKind } from '../tree'
 import { varsOf } from '../atoms'
-import { rulesOf } from '../types'
 import type { Id, Item, ItemOf, Project, Variable } from '../types'
 import { and, check, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val, type Expr } from '../lang'
 
@@ -62,12 +61,8 @@ function train(p0: Project): Project {
   const doorVars = [doorPos, way]
   const d1 = 'do1'
 
-  // Hierarchical variable: is it unsafe to open the doors (hazard H2 is "moving OR not aligned")?
-  const sit = ensure(b, 'variable', 'Door-opening situation', {
-    layer: 'domain', parent: trainE, states: ['safe for opening', 'unsafe for opening'],
-    definition: 'Opening the doors is unsafe while the train is moving or not aligned with a platform. Refines train motion and train position.',
-    rules: [{ state: 'unsafe for opening', when: or(is(motion, 'moving'), is(pos, 'not aligned with platform')) }], otherwise: 'safe for opening',
-  })
+  // Named condition: is it unsafe to open the doors (hazard H2 is "moving OR not aligned")? Only an abbreviation, nobody senses or believes it as such.
+  const unsafeOpen: Expr = { k: 'call', def: ensure(b, 'definition', 'unsafe for opening', { description: 'Opening the doors is unsafe while the train is moving or not aligned with a platform.', params: [], body: or(is(motion, 'moving'), is(pos, 'not aligned with platform')) }), args: [] }
 
   // The existing UCA conditions on door variables are about the door the controller drives: one named instance.
   for (const u of itemsOfKind(b.p, 'uca')) {
@@ -100,7 +95,7 @@ function train(p0: Project): Project {
     .map((t) => named(itemsOfKind(b.p, 'hazard'), t)!)
   const hz: [typeof h1, Expr][] = [
     [h1, some(d1, doorE, and(is(way, 'person in doorway', d1), isNot(doorPos, 'fully open', d1)))],
-    [h2, some(d1, doorE, and(is(sit, 'unsafe for opening'), isNot(doorPos, 'fully closed', d1)))],
+    [h2, some(d1, doorE, and(unsafeOpen, isNot(doorPos, 'fully closed', d1)))],
     [h3, none('do1', doorE, and(is(em, 'evacuation required'), is(doorPos, 'fully open', 'do1')))],
   ]
   for (const [h, when] of hz) if (isEmpty(h.when)) set(b, h.id, { when, ...(h.variables.length ? {} : { variables: world(b, [...new Set(varsOf(when, b.p))]) }) })
@@ -126,10 +121,8 @@ function vtt(p0: Project): Project {
   const personNear = call(ensure(b, 'definition', 'person nearby', { description: 'Some person is near the machine.', params: [], body: some('pe1', person, is(near, 'true', 'pe1')) }))
   const thingInWay = call(ensure(b, 'definition', 'object in the way', { description: 'Some vehicle or other object is in the way of the machine.', params: [], body: some('ve1', thing, is(inWay, 'true', 've1')) }))
 
-  // Hierarchical: "operational context" the drive command has to be adjusted to (people near, objects in the way, extraordinary environment).
-  const ctx = V('Operational context', am, ['normal', 'adjusted driving required'], 'The situation the drive command must be adjusted to: people nearby, vehicles or objects in the way or extraordinary environmental conditions.')
-  if (!rulesOf((b.p.items[ctx] as Variable)).length)
-    set(b, ctx, { rules: [{ state: 'adjusted driving required', when: or(personNear, thingInWay, is(cnd, 'extraordinary')) }], otherwise: 'normal' })
+  // Named condition: the operational context the drive command has to be adjusted to (people near, objects in the way, extraordinary environment).
+  const ctx = call(ensure(b, 'definition', 'adjusted driving required', { description: 'The drive command must be adjusted: people nearby, vehicles or objects in the way or extraordinary environmental conditions.', params: [], body: or(personNear, thingInWay, is(cnd, 'extraordinary')) }))
 
   // Elements know their entities; the movement control action changes the AM's world state.
   const node = (t: string) => named(itemsOfKind(b.p, 'node'), t)
@@ -180,7 +173,7 @@ function vtt(p0: Project): Project {
   const uca = (ca: string, guide: string, re = /./) => itemsOfKind(b.p, 'uca').find((u) => (b.p.items[u.ca] as { title: string }).title === ca && u.guide === guide && re.test(u.override))!
   const ucs: [ReturnType<typeof uca>, Expr[]][] = [
     [uca('Drive command to route point', 'provided', /incorrect route point/), [inWords('the route point in the drive command is not the intended one')]],
-    [uca('Drive command to route point', 'provided', /not adjusted/), [is(ctx, 'adjusted driving required'), inWords('the drive command is not adjusted to this operational context')]],
+    [uca('Drive command to route point', 'provided', /not adjusted/), [ctx, inWords('the drive command is not adjusted to this operational context')]],
     [uca('Drive command to route point', 'not-provided'), [is(prog, 'on the path to a route point')]],
     [uca('Environmental data', 'provided'), [is(motion, 'moving'), inWords('the environmental data does not match the actual environmental condition')]],
     [uca('Environmental data', 'not-provided'), [is(cnd, 'extraordinary')]],

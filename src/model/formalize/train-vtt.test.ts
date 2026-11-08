@@ -6,7 +6,6 @@ import { itemsOfKind } from '../tree'
 import { laneAt } from '../variables'
 import { postIssues, traceState } from '../traces'
 import { reach } from '../reach'
-import { rulesOf } from '../types'
 import { generateUcaText } from '../uca'
 import { validate } from '../validate'
 import { say } from '../say'
@@ -50,11 +49,12 @@ describe.each(IDS)('formalized %s', (id) => {
 })
 
 describe('what the formalization adds', () => {
-  it('train: several doors, refined variable, traces still witness their UCAs', () => {
+  it('train: several doors, named condition, traces still witness their UCAs', () => {
     const p = formalizeTrainVtt('pub-train-door', publishedExampleProject('pub-train-door'))
     const door = itemsOfKind(p, 'entity').find((e) => e.title === 'Door')!
     expect(door.many).toBe(true)
-    expect(itemsOfKind(p, 'variable').some((v) => v.title === 'Door-opening situation' && rulesOf(v).length === 1)).toBe(true)
+    expect(itemsOfKind(p, 'definition').some((d) => d.title === 'unsafe for opening' && d.body)).toBe(true)
+    expect(itemsOfKind(p, 'variable').some((v) => v.title === 'Door-opening situation')).toBe(false)
     expect(validate(p).filter((i) => (i.rule ?? '').startsWith('trace') && i.severity !== 'info')).toEqual([])
   })
   it('train: one quantified row releases every door, and a way to the hazard is found', () => {
