@@ -44,3 +44,14 @@ describe('examples use the rule\'s names', () => {
     if (n.status === 'sat') expect(JSON.stringify(n.example)).not.toBe(JSON.stringify(a.example))
   })
 })
+
+describe('moving example boxes', () => {
+  it('re-routes edges at a moved box', async () => {
+    const { offsetLayout } = await import('../diagram/domainLayout')
+    const l = { boxes: [{ id: 'a', x: 10, y: 10, w: 50, h: 30 }, { id: 'b', x: 120, y: 10, w: 50, h: 30 }], edges: [{ id: 'e', a: 'a', b: 'b', pts: [] }], width: 200, height: 60 } as never
+    const m = offsetLayout(l, { b: { dx: 0, dy: 100 } })
+    expect(m.boxes[1].y).toBe(110)
+    expect(m.edges[0].pts.length).toBeGreaterThan(0)
+    expect(m.height).toBeGreaterThanOrEqual(130)
+  })
+})

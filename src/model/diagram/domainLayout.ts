@@ -94,6 +94,15 @@ function route(a: DomainBox, b: DomainBox): Pt[] {
   return [{ x: ax, y: y0 }, { x: ax, y: my }, { x: bx, y: my }, { x: bx, y: y1 }]
 }
 
+/** The layout with some boxes moved by `off` (box id → offset); edges at a moved box are re-routed. For diagrams the user rearranges without saving (example states). */
+export function offsetLayout(l: DomainLayout, off: Record<string, { dx: number; dy: number }>): DomainLayout {
+  if (!l.boxes.some((b) => off[b.id])) return l
+  const boxes = l.boxes.map((b) => { const n = off[b.id]; return n ? { ...b, x: Math.max(10, b.x + n.dx), y: Math.max(10, b.y + n.dy) } : b })
+  const by = Object.fromEntries(boxes.map((b) => [b.id, b]))
+  const edges = l.edges.map((e) => ((off[e.a] || off[e.b]) && !e.self ? { ...e, pts: route(by[e.a], by[e.b]) } : e))
+  return { ...l, boxes, edges, width: Math.max(l.width, ...boxes.map((b) => b.x + b.w + 40)), height: Math.max(l.height, ...boxes.map((b) => b.y + b.h + 20 + (l.notes?.length ?? 0) * 18)) }
+}
+
 /** The auto layout with the manual nudges of entities / relationships applied; edges at a moved box are re-routed. */
 export function nudgeDomain(l: DomainLayout, p: Project): DomainLayout {
   const nudge = (id: Id) => { const it = p.items[id]; return it && (it.kind === 'entity' || it.kind === 'relationship') ? it.nudge : null }

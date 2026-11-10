@@ -1,3 +1,4 @@
+import { offsetLayout, type DomainLayout } from '../../model/diagram/domainLayout'
 import { DomainSvg } from '../../render/DomainSvg'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Modal } from '../common/Modal'
@@ -99,7 +100,7 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
           <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === key && <span className="muted"> No other example.</span>}</p>
-          <div className="feasible-dia">{sat.diagram.boxes.length ? <DomainSvg layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
+          <div className="feasible-dia">{sat.diagram.boxes.length ? <DraggableDomain layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
       {never && c.fresh && open && (
@@ -142,8 +143,8 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
           <EscapeFirst onEscape={() => setOpen(false)} />
           <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === opKey && <span className="muted"> No other example.</span>} Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
           <div className="op-states">
-            <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DomainSvg layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
-            <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DomainSvg layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
+            <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DraggableDomain layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
+            <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DraggableDomain layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
           </div>
           <ul className="op-changes">{sat.changes.length ? sat.changes.map((x, i) => <li key={i}>{x}</li>) : <li className="muted">No visible change.</li>}</ul>
         </Modal>
@@ -168,4 +169,23 @@ function EscapeFirst({ onEscape }: { onEscape: () => void }) {
     return () => window.removeEventListener('keydown', h, true)
   }, [onEscape])
   return null
+}
+
+/** An example state's diagram whose boxes can be dragged around to read it better (not saved). */
+function DraggableDomain({ layout }: { layout: DomainLayout }) {
+  const [off, setOff] = useState<Record<string, { dx: number; dy: number }>>({})
+  const drag = useRef<{ id: string; sx: number; sy: number; ox: number; oy: number } | null>(null)
+  useEffect(() => setOff({}), [layout])
+  useEffect(() => {
+    const move = (ev: MouseEvent) => { const d = drag.current; if (d) setOff((o) => ({ ...o, [d.id]: { dx: d.ox + ev.clientX - d.sx, dy: d.oy + ev.clientY - d.sy } })) }
+    const up = () => { drag.current = null }
+    window.addEventListener('mousemove', move); window.addEventListener('mouseup', up)
+    return () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up) }
+  }, [])
+  const onDown = (ev: React.MouseEvent, id: string) => {
+    if (!layout.boxes.some((b) => b.id === id)) return
+    ev.preventDefault()
+    drag.current = { id, sx: ev.clientX, sy: ev.clientY, ox: off[id]?.dx ?? 0, oy: off[id]?.dy ?? 0 }
+  }
+  return <DomainSvg layout={offsetLayout(layout, off)} h={{ onDown }} />
 }
