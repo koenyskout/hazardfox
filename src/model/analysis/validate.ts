@@ -8,7 +8,7 @@ import { partsOf, updatedBy, updates } from '../formal/formal'
 import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
 import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
-import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
+import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
 import { guideApplies } from './uca'
 import { endName, readingValid } from '../core/labels'
 import { varsOf } from '../lang/atoms'
@@ -279,7 +279,7 @@ function validateNow(p: Project): Issue[] {
       const eu = emptyUniverses(p, s.trace, conds)[0]
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const un = unexplained(p, s.trace)[0]
-      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane as Lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane as Lane).id])
+      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane).id])
       const ai = actuationIssues(p, s.trace)[0]
       if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
       const li = lawIssues(p, s.trace)[0]

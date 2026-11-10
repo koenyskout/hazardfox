@@ -265,7 +265,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       for (const st of [step, step + 1]) for (const keys of [...stepLanes(st).values()]) for (const key of [...keys]) {
         if (framed.has(step + ':' + key)) continue
         framed.add(step + ':' + key)
-        const { id } = laneParts(key as never), v = p.items[id]
+        const { id } = laneParts(key), v = p.items[id]
         if (v?.kind !== 'variable') continue
         const b = varLane(v, key, step), a = varLane(v, key, step + 1)
         if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) asserts.push(`(= ${b} ${a})`)

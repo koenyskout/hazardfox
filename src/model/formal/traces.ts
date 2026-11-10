@@ -187,9 +187,9 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
     }
     for (const [lane, v] of Object.entries(s.values)) {
       const ch = choices[lane]
-      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[laneParts(lane as Lane).id]?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
+      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[laneParts(lane).id]?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
       const o = ops.find((x) => !(lane in assigned) && inFootprint(p, x.o, x.args, lane))
-      if (o && raw[lane] !== undefined && raw[lane] !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[laneParts(lane as Lane).id]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
+      if (o && raw[lane] !== undefined && raw[lane] !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[laneParts(lane).id]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
     }
     Object.assign(raw, s.values)
   })
@@ -545,7 +545,7 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
     }
     ops.push(...active.filter((x) => !ops.some((y) => y.o === x.o)))
     for (const [lane, v] of Object.entries(s.values)) {
-      const w = p.items[laneParts(lane as Lane).id]
+      const w = p.items[laneParts(lane).id]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
       if (raw[lane] !== undefined && raw[lane] !== v && !done.has(lane) && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
     }

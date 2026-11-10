@@ -71,7 +71,7 @@ export function resolveArgs(p: Project, o: Op, args: Record<string, string> | un
     const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
     const pred = predicateOf(p, rel.id)
     if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity as Id<'entity'>)) continue
-    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, names } = laneParts(l as never); return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
+    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, names } = laneParts(l); return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
     if (hits.length === 1) out[x.name] = hits[0]
   }
   return out
@@ -111,7 +111,7 @@ export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] 
 }
 /** Whether a variable lane belongs to an instance the operation's parameters name at this occurrence (its frame: unassigned ones stay unchanged, others are not constrained). */
 export function inFootprint(p: Project, o: Op, args: Record<string, string> | undefined, lane: string): boolean {
-  const { id, names } = laneParts(lane as never)
+  const { id, names } = laneParts(lane)
   const v = p.items[id] as Variable | undefined
   if (v?.kind !== 'variable' || !v.parent) return false
   return allParams(o).some((x) => {

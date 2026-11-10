@@ -63,7 +63,6 @@ export function parseTime(s: string): number | null {
 }
 export const timeText = (t: TimeBound) => `${t.op === '≥' ? 'at least' : 'less than'} ${t.amount} ${t.unit}`
 const TEXT_KEY = 'text:'
-/** Trace lane / state key of a condition: its variable, or for a condition in words its text. */
 /** The text of a lane key of a condition in words, else null. */
 export const laneText = (key: string): string | null => (key.startsWith(TEXT_KEY) ? key.slice(TEXT_KEY.length) : null)
 
@@ -90,9 +89,9 @@ export const manyEndsOf = (p: Project, v: Variable): (VarEnd & { end: number })[
 /** Whether a world variable describes several instances: some of its ends is `many`. */
 export const isMany = (p: Project, v: Variable): boolean => endsOf(p, v).some((e) => e.many)
 
-/** The lane of variable `id` for the instances written `names` ("t1", "t1|c1"; empty: all alike). */
 /** The lane of a variable (all instances alike). */
 export const laneOf = (id: Id): Lane => id as Lane
+/** The lane of variable `id` for the instances written `names` ("t1", "t1|c1"; empty: all alike). */
 export const laneAt = (id: Id, names: string): Lane => (names ? `${id}@${names}` : id) as Lane
 /** A lane key read from outside the model (file, MCP input). */
 export const asLane = (s: string): Lane => s as Lane
@@ -103,8 +102,8 @@ export const laneEntries = (r: Record<Lane, string>): [Lane, string][] => Object
 export const textLane = (text: string): Lane => (TEXT_KEY + text.trim()) as Lane
 /** The lane of variable `id` for the same instances as lane `like`. */
 export const laneLike = (id: Id, like: Lane): Lane => (id + like.slice(laneParts(like).id.length)) as Lane
-/** Variable and instance names of a lane key. */
-export const laneParts = (key: Lane): { id: Id; names: string[] } => { const i = key.indexOf('@'); return i < 0 || laneText(key) !== null ? { id: key, names: [] } : { id: key.slice(0, i), names: key.slice(i + 1).split('|') } }
+/** Variable and instance names of a lane key (a condition in words has no variable: `id` is then the whole key, matching no item, and `names` is empty). */
+export const laneParts = (key: string): { id: Id; names: string[] } => { const i = key.indexOf('@'); return i < 0 || laneText(key) !== null ? { id: key, names: [] } : { id: key.slice(0, i), names: key.slice(i + 1).split('|') } }
 
 /** Problem with a comparison's value for the variable's type, or null. */
 export function comparisonError(v: Variable, c: Comparison): string | null {

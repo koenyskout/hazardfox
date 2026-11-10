@@ -13,7 +13,7 @@ import { iconMark } from './icons'
 import { KW_OPEN, plainKw, elideAt, formatExpr, type Reader } from '../model/lang/text'
 import { KW_CLOSE } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Lane, type Scenario, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/core/types'
+import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Scenario, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/core/types'
 
 export const SECTIONS = [
   ['summary', 'Summary'],
@@ -151,7 +151,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const lane = (k: string) => {
       const txt = laneText(k)
       if (txt !== null) return { rank: 0, text: `“${txt}”` }
-      const { id, names } = laneParts(k as Lane)
+      const { id, names } = laneParts(k)
       const v = p.items[id]
       return v?.kind === 'variable' ? { rank: LAYERS.indexOf(v.layer), text: `${v.layer === 'domain' ? '' : LAYER_SHORT[v.layer] + ' '}${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { rank: 0, text: DELETED }
     }
@@ -178,7 +178,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const info = (k: string) => {
       const txt = laneText(k)
       if (txt !== null) return { g: 0, group: GROUPS[0], text: `“${txt}”` }
-      const { id, names } = laneParts(k as Lane)
+      const { id, names } = laneParts(k)
       const v = p.items[id]
       if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }
       const g = Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer))

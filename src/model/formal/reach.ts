@@ -15,7 +15,7 @@ function instancesOf(p: Project, state: Record<string, string>, entity: Id): str
   const out = new Set<string>()
   const rel = p.items[entity]?.kind === 'relationship'
   for (const l of Object.keys(state)) {
-    const { id, names } = laneParts(l as Lane)
+    const { id, names } = laneParts(l)
     const v = p.items[id]
     if (v?.kind !== 'variable' || !names.length) continue
     if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity as Id<'entity'>, v.parent as Id<'entity'>)) out.add(rel ? names.join('|') : names[0])
