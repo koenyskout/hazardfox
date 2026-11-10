@@ -34,7 +34,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
 export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
-  const links: { rel: Id; label: string; a: string; b: string; extra: string }[] = []
+  const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean }[] = []
   const obj = (entity: Id, name: string) => {
     const key = `${entity}:${name}`
     if (!objs.has(key)) objs.set(key, { entity, name: name || (p.items[entity]?.title ?? '').trim().toLowerCase() || 'x', attrs: [] })
@@ -49,7 +49,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const owner = p.items[v.parent ?? '']
     if (owner?.kind === 'relationship') {
       const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
-      if (isPredicate(p, v)) { if (value !== 'true') continue; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`, a: keys[0], b: keys[i], extra: '' }) }
+      if (isPredicate(p, v)) { if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
   }
@@ -70,7 +70,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   })
   for (const c of res.children ?? []) Object.assign(by.get(c.id)!, { x: c.x ?? 0, y: c.y ?? 0 })
   const routes = new Map((res.edges ?? []).map((e) => { const s = (e as ElkExtendedEdge).sections?.[0]; return [e.id, s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : []] }))
-  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
+  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
   return { boxes, edges, width: (res.width ?? 200) + 20, height: res.height ?? 80 }
 }
 

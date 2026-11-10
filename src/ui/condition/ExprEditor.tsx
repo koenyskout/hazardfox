@@ -12,7 +12,7 @@ import { itemsOfKind } from '../../model/core/tree'
 import { manyEntity } from '../../model/core/variables'
 import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
 import { highlight, complete, type Completion } from '../../model/lang/textsyntax'
-import { simplify, HOLE, val, at, children, eq, num, quant, replaceAt, walk } from '../../model/core/expr'
+import { simplify, HOLE, val, at, children, eq, num, quant, replaceAt, walk, renameName } from '../../model/core/expr'
 import { FeasibilityCheck } from './Feasibility'
 import { elideAt, namesOf, formatExpr, parseExpr, printExpr } from '../../model/lang/text'
 import { isTime, ANY, BOOL, check, checkError, fills, opsFor, scopeAt, slotType, typeOf, type Candidate, type Ctx, type Ty } from '../../model/lang/typing'
@@ -169,7 +169,7 @@ export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onCha
           onSelect={(x) => sync(x.currentTarget)} onKeyDown={key} onBlur={commit} />
         {items.length > 0 && (
           <ul className="tx-comp" onMouseDown={(ev) => ev.preventDefault()}>
-            {items.map((c, i) => <li key={c.kind + c.text} className={i === hi ? 'hi' : ''} onMouseEnter={() => setHi(i)} onClick={() => accept(c)}><span className={'tx-k tx-k-' + c.kind}>{c.kind === 'event' ? 'action' : c.kind}</span>{c.text}</li>)}
+            {items.map((c, i) => <li key={c.kind + c.text} className={i === hi ? 'hi' : ''} onMouseEnter={() => setHi(i)} onClick={() => accept(c)}><span className={'tx-k tx-k-' + c.kind}>{c.kind === 'event' ? 'action' : c.kind === 'definition' ? 'condition' : c.kind}</span>{c.text}</li>)}
           </ul>
         )}
       </div>
@@ -202,7 +202,7 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
         {onRemove && <button className="x" title="Remove group" onClick={onRemove}><Icon name="x" size={12} /></button>}
       </div>
       <div className={'conds g-' + kind + (top ? '' : ' group') + (sole && top ? ' sole' : '') + (lone ? ' lone' : '')}>
-                {members.map((m, i) => <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} />)}
+                {members.map((m, i) => { const swap = (d: number) => () => { const o = [...members]; [o[i], o[i + d]] = [o[i + d], o[i]]; setMembers(o) }; return <Row key={i} env={env} x={m} path={pathOf(i)} onRemove={() => setMembers(members.filter((_, j) => j !== i))} move={members.length > 1 ? [i > 0 ? swap(-1) : null, i < members.length - 1 ? swap(1) : null] : undefined} /> })}
         {!sole && !pending && <div className="rule-add">
           {x.k === 'hole' ? <>
               <button onClick={() => edit(path, { k: 'and', of: [HOLE] })}><Icon name="plus" size={12} /> condition</button>
@@ -231,9 +231,9 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
 const firstMany = (p: Project) => itemsOfKind(p, 'entity').find((x) => manyEntity(p, x.id))?.id
 
 /** One member of a group: a nested group, negation, quantifier, or a single condition. */
-function Row({ env, x, path, onRemove }: { env: Env; x: Expr; path: number[]; onRemove: () => void }) {
+function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number[]; onRemove: () => void; /** reorder within the group (null = not possible in that direction) */ move?: [(() => void) | null, (() => void) | null] }) {
   const { edit } = env
-  const remove = <button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button>
+  const remove = <>{move && <><button type="button" className="x" title="Move up" disabled={!move[0]} onClick={move[0] ?? undefined}><Icon name="up" size={12} /></button><button type="button" className="x" title="Move down" disabled={!move[1]} onClick={move[1] ?? undefined}><Icon name="down" size={12} /></button></>}<button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button></>
   switch (x.k) {
     case 'and': case 'or': return <Group env={env} x={x} path={path} onRemove={onRemove} />
     case 'not': return (
@@ -289,7 +289,7 @@ function QuantRow({ env, x, path, remove }: { env: Env; x: Q; path: number[]; re
           <option value="" disabled hidden>entity…</option>
           {entities.map((e) => <option key={e.id} value={e.id} label={e.title.trim() || 'instance'}><EntityPill e={e} /></option>)}
         </Select>
-        <input className="decl-name" value={x.name} placeholder="name" onChange={(ev) => edit(path, { ...x, name: ev.target.value.replace(/\s/g, '') })} />
+        <input className="decl-name" value={x.name} placeholder="name" onChange={(ev) => { const to = ev.target.value.replace(/\s/g, ''); edit(path, { ...x, name: to, body: x.name && to ? renameName(x.body, x.name, to) : x.body }) }} />
         {!multi && <button type="button" className="decl-add" title="Add another condition inside" onClick={() => edit([...path, 0], { k: 'and', of: [body, HOLE] })}><Icon name="plus" size={12} /> and</button>}
         {remove}
       </div>

@@ -33,7 +33,7 @@ function useAutoCheck<R extends { status: string }>(key: string, check: (stopped
   const toggle = () => setAuto((v) => { try { localStorage.setItem('hazardfox.autocheck', v ? '0' : '1') } catch { /* ignore */ } if (v) interrupt(); return !v })
   useEffect(() => {
     if (!auto) return
-    const t = setTimeout(run, 350)
+    const t = setTimeout(run, 1500)
     return () => { clearTimeout(t); if (busy) interrupt() }
   }, [key, auto]) // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = res?.key === key

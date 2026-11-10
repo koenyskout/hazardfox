@@ -68,10 +68,10 @@ export function highlight(p: Project, src: string, names: NameEntry[] = namesOf(
   return scan(p, src, names).map((t) => ({ text: t.v, cls: t.cls }))
 }
 
-export interface Completion { /** where the replaced text starts */ from: number; text: string; insert: string; kind: 'variable' | 'entity' | 'event' | 'keyword' | 'function' | 'instance' | 'value'; /** move the caret this many characters back after inserting */ back: number }
+export interface Completion { /** where the replaced text starts */ from: number; text: string; insert: string; kind: 'variable' | 'entity' | 'event' | 'definition' | 'keyword' | 'function' | 'instance' | 'value'; /** move the caret this many characters back after inserting */ back: number }
 
 const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}_.]/u.test(c)
-const KIND_ORDER: Completion['kind'][] = ['value', 'instance', 'variable', 'entity', 'event', 'function', 'keyword']
+const KIND_ORDER: Completion['kind'][] = ['value', 'instance', 'variable', 'entity', 'definition', 'event', 'function', 'keyword']
 
 /** Suggestions for the text before the caret. */
 export function complete(p: Project, src: string, caret: number, names: NameEntry[] = namesOf(p)): Completion[] {
@@ -106,7 +106,7 @@ export function complete(p: Project, src: string, caret: number, names: NameEntr
   for (const [n, id] of names) {
     const l = prefixOf(n)
     const k = p.items[id]?.kind
-    if (l && l < n.length) out.push({ from: caret - l, text: n, insert: n, kind: k === 'variable' ? 'variable' : k === 'entity' ? 'entity' : 'event', back: 0 })
+    if (l && l < n.length) out.push({ from: caret - l, text: n, insert: n, kind: k === 'variable' ? 'variable' : k === 'entity' ? 'entity' : k === 'definition' ? 'definition' : 'event', back: 0 })
   }
   for (const f of ['text', ...FNS.filter((x) => /^[a-z]/i.test(x))]) {
     const l = prefixOf(f)
