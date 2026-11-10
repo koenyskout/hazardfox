@@ -233,7 +233,7 @@ const firstMany = (p: Project) => itemsOfKind(p, 'entity').find((x) => manyEntit
 /** One member of a group: a nested group, negation, quantifier, or a single condition. */
 function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number[]; onRemove: () => void; /** reorder within the group (null = not possible in that direction) */ move?: [(() => void) | null, (() => void) | null] }) {
   const { edit } = env
-  const remove = <>{move && <><button type="button" className="x" title="Move up" disabled={!move[0]} onClick={move[0] ?? undefined}><Icon name="up" size={12} /></button><button type="button" className="x" title="Move down" disabled={!move[1]} onClick={move[1] ?? undefined}><Icon name="down" size={12} /></button></>}<button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button></>
+  const remove = <span className="mv-box">{move && <><button type="button" className="x" title="Move up" disabled={!move[0]} onClick={move[0] ?? undefined}><Icon name="up" size={12} /></button><button type="button" className="x" title="Move down" disabled={!move[1]} onClick={move[1] ?? undefined}><Icon name="down" size={12} /></button></>}<button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button></span>
   switch (x.k) {
     case 'and': case 'or': return <Group env={env} x={x} path={path} onRemove={onRemove} />
     case 'not': return (
