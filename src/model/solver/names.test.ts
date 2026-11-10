@@ -142,3 +142,17 @@ describe('every variable the operation sets is shown before and after', () => {
     }
   })
 })
+
+describe('an old value left open is shown as ?', () => {
+  it('for a range variable the solver does not constrain before', async () => {
+    const { eq, val, primed } = await import('../core/expr')
+    const { checkOperation } = await import('./smtIssues')
+    const b = projectBuilder()
+    const tank = b.add('entity', { title: 'Tank' })
+    const lvl = b.add('variable', { layer: 'domain', parent: tank, title: 'Level', type: 'range', min: 0, max: 10 })
+    const op = b.add('operation', { title: 'Fill', post: [eq(primed(lvl), val('7'))] })
+    const r = await checkOperation(b.project, b.project.items[op] as never)
+    expect(r.status).toBe('sat')
+    if (r.status === 'sat') expect(r.before.boxes.some((x) => x.attrs.some((a) => a.text.startsWith('Level')))).toBe(true)
+  })
+})

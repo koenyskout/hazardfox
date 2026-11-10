@@ -386,6 +386,8 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const old = new Set(r.witness.filter((w) => !w.label.includes('′')).map(key))
       // the solver omits unconstrained lanes; a variable the operation does not set is the same before as after
       const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
+      // a variable the operation sets is always shown before it; "?" when the solver left its old value open (it does not matter)
+      for (const w of r.witness) if (w.label.includes('\u2032') && set.has(w.id ?? '') && !old.has(key(w))) before.push({ ...w, label: w.label.replace('\u2032', ''), value: '?' })
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
       const seen = new Map<string, number>(), named: Record<string, string> = {}
       for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity as Id) ? instanceName(p, x.entity as Id, k % n) : ''}`] ??= x.name }
