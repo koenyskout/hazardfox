@@ -58,6 +58,13 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
   }
+  // an instance of a part entity belongs to the one shown instance of the whole
+  for (const [key, o] of objs) {
+    const en = p.items[o.entity]
+    if (en?.kind !== 'entity' || en.relation !== 'part' || !en.parent) continue
+    const wholes = [...objs.entries()].filter(([, w]) => w.entity === en.parent)
+    if (wholes.length === 1) links.push({ rel: o.entity, label: 'part of', a: key, b: wholes[0][0], extra: '' })
+  }
   const list = [...objs.entries()]
   const boxes: DomainBox[] = list.map(([key, o]) => {
     const head = `${o.name} : ${p.items[o.entity]?.title ?? ''}`.trim()

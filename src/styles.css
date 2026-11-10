@@ -753,10 +753,18 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .why-tag{flex:none;min-width:90px;font-weight:600;font-size:12px}
 .feasible-auto{flex:none;display:flex;align-items:center;gap:4px;color:#475569;font-size:12px;cursor:pointer}
 
-.op-states{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.op-bar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:12.5px}
+.op-bar-end{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.op-states{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start}
+.op-arrow{align-self:center;font-size:22px;color:#94a3b8;padding-top:20px}
+.op-foot{display:grid;grid-template-columns:1fr auto;gap:16px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border,#e5e7eb);font-size:12.5px}
+.op-legend{text-align:right}
+.op-legend div{margin-top:6px}
 .op-states h4{margin:0 0 4px;font-size:12.5px;color:#475569}
 .op-states .feasible-dia{margin-top:0}
-.op-changes{margin:10px 0 0;padding-left:18px;font-size:12.5px}
+.op-changes h4{margin:0 0 4px;font-size:12.5px;color:#475569}
+.op-changes ul{margin:0;padding-left:18px}
+.op-changes p{margin:0}
 .op-key{display:inline-block;padding:0 6px;border-radius:3px;border:1px solid;font-size:11.5px;margin-left:4px}
 .op-key.del{color:#b91c1c;background:#fef2f2;border-color:#dc2626}
 .op-key.add{color:#15803d;background:#f0fdf4;border-color:#16a34a}

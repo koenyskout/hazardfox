@@ -141,12 +141,28 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
       {sat && c.fresh && open && (
         <Modal title={`${op.title || 'Operation'}: before and after`} huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === opKey && <span className="muted"> No other example.</span>} Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
+          <div className="op-bar">
+            <span className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Drag boxes to rearrange.</span>
+            <span className="op-bar-end">
+              {alt?.last && alt.key === opKey && <span className="muted">No other example.</span>}
+              <button type="button" className="btn" onClick={() => void next()}>Another example</button>
+            </span>
+          </div>
           <div className="op-states">
             <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DraggableDomain layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
+            <div className="op-arrow" aria-hidden>→</div>
             <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DraggableDomain layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
           </div>
-          <ul className="op-changes">{sat.changes.length ? sat.changes.map((x, i) => <li key={i}>{x}</li>) : <li className="muted">No visible change.</li>}</ul>
+          <div className="op-foot">
+            <div className="op-changes">
+              <h4>What changes</h4>
+              {sat.changes.length ? <ul>{sat.changes.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">No visible change.</p>}
+            </div>
+            <div className="op-legend muted">
+              <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span>
+              <div>Variables the postcondition does not set stay as they were.</div>
+            </div>
+          </div>
         </Modal>
       )}
       {never && c.fresh && open && (

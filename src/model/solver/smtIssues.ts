@@ -9,6 +9,7 @@ import { instanceName, lawsOf, type SmtPart } from './smt'
 import { and, eq, is, mapChildren, quant, unfold, val, variable } from '../core/expr'
 import { evalExpr, laneFor, type Env } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
+import { predicateOf } from '../core/relations'
 import { type Expr } from '../core/types'
 import { assignment } from '../formal/operations'
 import { children } from '../core/expr'
@@ -341,11 +342,22 @@ export type OpFeasibility =
 export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false, min = 1, avoid: string[] = []): Promise<OpFeasibility> {
   const parts: (SmtPart & { from?: string })[] = [...(o.pre ? [{ expr: o.pre, ctx: preCtx(p, o), from: 'pre' }] : []), ...o.post.map((expr) => ({ expr, ctx: opCtx(p, o), from: 'post' }))]
   for (let n = min; n <= Math.max(3, min); n++) {
-    const r = await satisfiable(p, parts, { instances: n, frame: o, avoid, blockOn: new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))]) })
+    const base = new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))])
+    // prefer an example in which the shown instances are related where the model has a relationship between their entities
+    const owners = new Set<string>([...base].map((id) => p.items[id]?.parent ?? ''))
+    const links = itemsOfKind(p, 'relationship').flatMap((rel) => {
+      const pv = predicateOf(p, rel.id)
+      return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity)) ? [{ pv, at: rel.ends.map((e) => instanceName(p, e.entity as Id, 0)) }] : []
+    })
+    const ctx = opCtx(p, o)
+    const withLinks = links.length ? [...parts, ...links.map((l) => ({ expr: is(l.pv.id, 'true', ...l.at), ctx, from: 'link' }))] : parts
+    const opts = { instances: n, frame: o, avoid, blockOn: base }
+    let r = links.length ? await satisfiable(p, withLinks, opts) : await satisfiable(p, parts, opts)
+    if (links.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
-      const used = new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))])
+      const used = new Set<string>([...base, ...links.map((l) => l.pv.id)])
       const key = (w: { id?: string; names?: string[] }) => `${w.id}|${(w.names ?? []).join(',')}`
       const newer = new Set(r.witness.filter((w) => w.label.includes('′')).map(key))
       const set = new Set<string>(o.post.flatMap((row) => { const a = assignment(row); return a ? [a.l.id] : varsOf(row, p) }))
