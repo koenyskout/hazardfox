@@ -235,10 +235,23 @@ class Parser {
   }
 }
 
+/** A binder name that is also the title of an item (a definition `intruder`, say) was lexed as a reference: it is a plain name there. */
+function binderWords(p: Project, ts: Tok[]): void {
+  let open = false
+  ts.forEach((t, i) => {
+    const prev = ts[i - 1], next = ts[i + 1]
+    if (t.t === 'word' && (t.v === 'some' || t.v === 'all' || t.v === 'no') && next && (next.t === 'word' || next.t === 'ref')) open = true
+    else if (t.t === 'op' && t.v === ':') open = false
+    if (t.t !== 'ref' || !(next?.v === 'in' || next?.v === ',')) return
+    const countBinder = prev?.v === '(' && ts[i - 2]?.v === 'count'
+    if (countBinder || (open && (prev?.v === ',' || (prev?.t === 'word' && (prev.v === 'some' || prev.v === 'all' || prev.v === 'no'))))) { t.t = 'word'; t.v = p.items[t.v]?.title.trim() || t.v }
+  })
+}
 /** Read a condition from text (`@[id]` references or names as written); throws an Error with a readable message. Not type checked: use `check`. */
 export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(p), scope: Ctx['scope'] = {}): Expr {
   const ts = tokens(src, names)
   if (!ts.length) throw new Error('empty')
+  binderWords(p, ts)
   const ps = new Parser(p, ts)
   ps.scope = new Set(Object.keys(scope ?? {}))
   const e = ps.or()

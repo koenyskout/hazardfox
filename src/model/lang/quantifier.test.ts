@@ -254,3 +254,15 @@ describe('simplify', () => {
     expect(simplify({ k: 'and', of: [{ k: 'hole' }] })).toEqual({ k: 'and', of: [{ k: 'hole' }] })
   })
 })
+
+describe('binder names that are also item titles', () => {
+  it('parse as plain names', async () => {
+    const { parseExpr, printExpr } = await import('./text')
+    const s = setup()
+    const person = s.add('entity', { title: 'Person' })
+    s.p = createItem(s.p, 'definition', { title: 'intruder', params: [{ name: 'p', entity: person }], body: { k: 'const', v: 'true' } } as never).project
+    const e = parseExpr(s.p, 'some intruder in Person: intruder(intruder)')
+    expect(e.k).toBe('quant')
+    expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+  })
+})
