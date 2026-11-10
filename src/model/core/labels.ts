@@ -55,8 +55,10 @@ export function computeLabels(p: Project): Labels {
   const flat = (kind: 'relationship' | 'operation' | 'definition' | 'ca' | 'feedback' | 'information' | 'assumption') =>
     itemsOfKind(p, kind)
       .sort((a, b) => a.rank - b.rank)
+      .filter((x) => !(x.kind === 'relationship' && x.part))
       .forEach((x, i) => (out[x.id] = `${PREFIX[kind]}-${i + 1}`))
   flat('relationship')
+  for (const r of itemsOfKind(p, 'relationship')) if (r.part) out[r.id] = r.title
   flat('operation')
   flat('definition')
   flat('ca')

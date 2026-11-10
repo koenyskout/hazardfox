@@ -86,6 +86,7 @@ describe('part-of is an implicit relationship the solver decides', () => {
     const op = b.add('operation', { title: 'Force', params: [{ name: 'h', entity: house }, { name: 'o', entity: opening }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
     const r = await checkOperation(b.project, b.project.items[op] as never, () => false, 2)
     expect(r.status).toBe('sat')
-    if (r.status === 'sat') expect(r.after.edges.filter((e) => e.label === 'part of').length).toBe(1)
+    if (r.status === 'sat') expect(r.after.edges.filter((e) => e.label === 'has opening').length).toBe(1)
+    if (r.status === 'sat') expect(r.before.boxes.some((x) => x.head.endsWith(': House'))).toBe(true)
   })
 })

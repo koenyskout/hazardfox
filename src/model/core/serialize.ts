@@ -1,3 +1,4 @@
+import { syncParts } from './parts'
 import { emptyProject, makeItem } from './create'
 import { groupKey } from './tree'
 
@@ -31,5 +32,5 @@ export function deserialize(text: string): Project {
   if (raw.symbolicTypes) p.symbolicTypes = raw.symbolicTypes
   if (raw.structTypes) p.structTypes = raw.structTypes
   for (const [id, r] of Object.entries((raw.reviews ?? {}) as NonNullable<Project['reviews']>)) if (p.items[id]) (p.reviews ??= {})[id] = r
-  return p
+  return syncParts(p)
 }

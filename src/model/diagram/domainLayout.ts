@@ -5,11 +5,11 @@ import type { Pt } from './structure'
 import { itemsOfKind } from '../core/tree'
 import { computedOf, structOf } from '../core/types'
 import type { EntityRelation, Id, Labels, Project, Variable } from '../core/types'
-import { describeStates } from '../core/variables'
+import { describeStates, manyEntity } from '../core/variables'
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
 export type DiffMark = 'add' | 'del' | 'chg'
-export interface DomainBox { assoc?: boolean; /** an instance a rule says must not exist (drawn red, dashed, crossed out) */ forbidden?: boolean; mark?: DiffMark; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean; mark?: DiffMark }[] }
+export interface DomainBox { assoc?: boolean; /** entity only: '*' (several instances) or '1' (one) */ mult?: '1' | '*'; /** an instance a rule says must not exist (drawn red, dashed, crossed out) */ forbidden?: boolean; mark?: DiffMark; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean; mark?: DiffMark }[] }
 export interface DomainEdge { mark?: DiffMark; /** a relationship stated not to hold (drawn red, crossed out) */ absent?: boolean; id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
 export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: number; height: number; /** rules the state obeys that no instance can show (e.g. "no resident …"), written under the diagram */ notes?: string[] }
 
@@ -37,12 +37,12 @@ export async function layoutDomain(p: Project, labels: Labels): Promise<DomainLa
     })
     const head = labels[e.id] ?? ''
     const title = e.title.trim() || '(untitled)'
-    const w = Math.max(120, ...['    ' + title, ...attrs.map((a) => ' '.repeat(a.indent * 2) + a.text + (a.detail.length * 0.8 | 0 ? ' ' + a.detail.slice(0, Math.ceil(a.detail.length * 0.85)) : ''))].map((s) => s.length * DOM.charW + 2 * DOM.pad))
+    const w = Math.max(120, ...['    ' + title + '  ', ...attrs.map((a) => ' '.repeat(a.indent * 2) + a.text + (a.detail.length * 0.8 | 0 ? ' ' + a.detail.slice(0, Math.ceil(a.detail.length * 0.85)) : ''))].map((s) => s.length * DOM.charW + 2 * DOM.pad))
     const rows = attrs.length
-    boxes[e.id] = { assoc, id: e.id, x: 0, y: 0, w, h: DOM.head + (assoc && !rows ? 0 : rows * DOM.row + (rows ? 8 : 0) + 4), head, title, attrs }
+    boxes[e.id] = { assoc, mult: assoc ? undefined : manyEntity(p, e.id) ? '*' : '1', id: e.id, x: 0, y: 0, w, h: DOM.head + (assoc && !rows ? 0 : rows * DOM.row + (rows ? 8 : 0) + 4), head, title, attrs }
   }
   for (const e of entities) build(e, variablesIn(p, 'domain', e.id))
-  const assocs = itemsOfKind(p, 'relationship').filter((r) => r.ends.length >= 2 && r.ends.every((e) => boxes[e.entity])).map((r) => ({ r, vars: variablesIn(p, 'domain', r.id).filter((v) => v.id !== predicateOf(p, r.id)?.id) }))
+  const assocs = itemsOfKind(p, 'relationship').filter((r) => !r.part && r.ends.length >= 2 && r.ends.every((e) => boxes[e.entity])).map((r) => ({ r, vars: variablesIn(p, 'domain', r.id).filter((v) => v.id !== predicateOf(p, r.id)?.id) }))
   for (const { r, vars } of assocs) build({ id: r.id, title: r.title.trim() || (predicateOf(p, r.id) ? variableName(p, predicateOf(p, r.id)!) : '') }, vars, true)
   const edges: ElkExtendedEdge[] = []
   const meta: Record<string, Omit<DomainEdge, 'pts'>> = {}

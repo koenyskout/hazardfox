@@ -37,7 +37,7 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
   entity: () => ({ nudge: null, relation: 'specialisation', many: false }),
   definition: () => ({ params: [], body: null }),
   operation: () => ({ spontaneous: false, params: [], pre: null, post: [], duration: '', interrupt: [] }),
-  relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', nudge: null }),
+  relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', nudge: null }),
   variable: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
   node: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }),
   ca: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),

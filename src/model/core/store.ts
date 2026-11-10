@@ -1,3 +1,4 @@
+import { syncParts } from './parts'
 import { create } from 'zustand'
 import { emptyProject } from './create'
 import type { Id, Project, SavedReview } from './types'
@@ -66,7 +67,7 @@ export const useStore = create<State>((set, get) => ({
 
   commit(fn, key = '') {
     const s = get()
-    const next = fn(s.project)
+    const next = syncParts(fn(s.project))
     if (next === s.project) return
     const now = Date.now()
     const coalesce = key !== '' && key === s.lastKey && now - s.lastAt < 1200

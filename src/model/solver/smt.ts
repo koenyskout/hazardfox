@@ -27,8 +27,7 @@ export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the op
 export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
 /** Name of the i-th (0-based) solver instance of an entity. */
 export const instanceName = (p: Project, entity: Id, i: number): string => `${(p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'}${i + 1}`
-/** `part`: the lane says whether instance `a` of a part entity belongs to instance `b` of its (repeated) whole; the implicit relationship of the entity hierarchy. */
-export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string; part?: { entity: Id; a: string; b: string } }
+export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
 const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'
@@ -41,7 +40,7 @@ const real = (n: number): string => {
 const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
 
 /** Lower the conjunction of `parts` (all must hold) with the domain axioms of what they use. */
-export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[]; /** add the domain laws (default true) */ laws?: boolean; /** decide which instance of a repeated whole each part belongs to (for drawing examples) */ partOf?: boolean } = {}): Lowered {
+export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[]; /** add the domain laws (default true) */ laws?: boolean } = {}): Lowered {
   const N = Math.max(1, opts.instances ?? 2)
   const decls = new Map<string, string>(), lanes = new Map<string, SmtLane>()
   let cur = 0
@@ -285,19 +284,19 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     for (let i = 1; i < ord.length; i++) asserts.push(`(< ${q(`sym:${type}:${ord[i - 1]}`)} ${q(`sym:${type}:${ord[i]}`)})`)
   }
 
-  if (opts.partOf) {
-    for (const en of Object.values(p.items)) {
-      if (en.kind !== 'entity' || en.relation !== 'part' || !en.parent || !manyEntity(p, en.parent as Id)) continue
-      const parts = manyEntity(p, en.id) ? Array.from({ length: N }, (_, i) => instanceName(p, en.id, i)) : [''], wholes = Array.from({ length: N }, (_, j) => instanceName(p, en.parent as Id, j))
-      const title = `${en.title} part of ${p.items[en.parent]?.title ?? ''}`
-      for (const a of parts) {
-        const ls = wholes.map((b) => {
-          const smt = q(`part:${en.id}:${a}|${b}`)
-          declare(smt, 'Bool', { smt, label: `${title}@${a}|${b}`, id: null, names: [], decode: (r) => r, part: { entity: en.id, a, b } })
-          return smt
-        })
-        asserts.push(`(= 1 (+ ${ls.map((l) => `(ite ${l} 1 0)`).join(' ')}))`)
-      }
+  // implicit "has part" relationships: each part instance has exactly one whole (trivially true for a single whole)
+  for (let st = 0; st < lanesOfVar.length; st++) for (const [id, keys] of [...stepLanes(st)]) {
+    const v = p.items[id], r = v?.kind === 'variable' && v.parent ? p.items[v.parent] : null
+    if (v?.kind !== 'variable' || r?.kind !== 'relationship' || !r.part || r.ends.length !== 2) continue
+    const [whole, part] = r.ends.map((e) => e.entity)
+    const wholeMany = manyEntity(p, whole), partMany = manyEntity(p, part)
+    cur = st
+    for (const key of [...new Set(keys)]) {
+      const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
+      if (!wholeMany) { asserts.push(varLane(v, key, st)); continue }
+      const pn = partMany ? names[1] ?? '' : ''
+      const ls = Array.from({ length: N }, (_, j) => varLane(v, `${id}@${instanceName(p, whole, j)}${pn ? '|' + pn : ''}`, st))
+      asserts.push(`(= 1 (+ ${ls.map((l) => `(ite ${l} 1 0)`).join(' ')}))`)
     }
   }
   return { smt: [...decls.values(), ...bounds.map((b) => `(assert ${b})`), ...asserts.map((a) => `(assert ${a})`)].join('\n'), lanes: [...lanes.values()] }

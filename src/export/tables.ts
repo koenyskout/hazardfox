@@ -130,7 +130,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     flat('operation').map((o) => [...common(o), o.spontaneous ? 'yes' : '', o.params.map((x) => `${x.name}: ${x.entity ? name(x.entity) : x.data ? x.data.type : ''}`).join('\n'), F(o.pre, opCtx(p, o).scope), o.post.map((r) => F(r, opCtx(p, o).scope)).map((t, i) => o.post.length > 1 ? (i ? kw('and') + ' ' : '    ') + t.split('\n').join('\n    ') : t).join('\n'), itemsOfKind(p, 'ca').filter((c) => c.operation === o.id).map((c) => name(c.id)).join('\n'), o.duration, o.status]), [0.8, 2, 3, 1, 2, 3, 4, 2, 1, 1])
   push('domain', 'Definitions', ['ID', 'Definition', 'Description', 'Parameters', 'Holds when', 'Status'],
     flat('definition').map((d) => [...common(d), d.params.map((x) => `${x.name}: ${name(x.entity)}`).join('\n'), F(d.body, Object.fromEntries(d.params.map((x) => [x.name, x.entity]))), d.status]), [0.8, 2, 3, 2, 6, 1])
-  push('domain', 'Relationships', ['ID', 'Name', 'Description', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
+  push('domain', 'Relationships', ['ID', 'Name', 'Description', 'Reads as', 'Ends', 'Cardinality'], flat('relationship').filter((r) => !r.part).map((r) => [...common(r), relName(p, r), r.ends.map((e) => endName(p, e)).join(', '), r.ends.map((e) => e.card).join(' : ')]))
 
   const titles = (vs: { id: Id; title: string }[]) => vs.map((v) => `${ico(v as Variable)}${vname(v)} : ${vtype(v as Variable)}`).join('\n')
   push('structure', 'Control structure elements', ['ID', 'Element', 'Description', 'Role', 'Parent', 'Domain entities', 'Process model', 'Internal state', 'Status'],

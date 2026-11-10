@@ -195,11 +195,11 @@ function validateNow(p: Project): Issue[] {
     if (formal && n.role === 'controller' && beliefsOf(p, n.id).length === 0 && children(p, n.id, 'node').length === 0)
       add('info', n, 'controller-no-pm', `${nm(n)}: controller has no beliefs (process model)`)
   }
-  for (const r of itemsOfKind(p, 'relationship')) {
+  for (const r of itemsOfKind(p, 'relationship').filter((x) => !x.part)) {
     const names = r.ends.map((e) => endName(p, e))
     if (new Set(names).size < names.length) add('warning', r, 'relationship-ends', `${nm(r)}: two ends are both called “${names.find((n, i) => names.indexOf(n) !== i)}”`)
   }
-  for (const r of itemsOfKind(p, 'relationship')) if (r.reading.trim() && !readingValid(r)) add('warning', r, 'relationship-reading', `${nm(r)}: the reading does not place every end ({1} … {${r.ends.length}})`)
+  for (const r of itemsOfKind(p, 'relationship').filter((x) => !x.part)) if (r.reading.trim() && !readingValid(r)) add('warning', r, 'relationship-reading', `${nm(r)}: the reading does not place every end ({1} … {${r.ends.length}})`)
   for (const v of itemsOfKind(p, 'variable')) {
     const owner = v.parent ? p.items[v.parent] : null
     if (owner && !VARIABLE_OWNER[v.layer].includes(owner.kind)) add('error', v, 'variable-owner', `${nm(v)}: a ${LAYER_SHORT[v.layer].toLowerCase()} variable cannot belong to a ${owner.kind}`)

@@ -96,7 +96,7 @@ export function Domain() {
       <div className="tabs">
         <button className={tab === 'diagram' ? 'on' : ''} onClick={() => setTab('diagram')}>Diagram</button>
         <button className={tab === 'entity' ? 'on' : ''} onClick={() => setTab('entity')}><span className="layer-ico l-entity"><Icon name="entity" size={13} /></span>Entities <i>{itemsOfKind(p, 'entity').length}</i></button>
-        <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}><span className="layer-ico l-relationship"><Icon name="relationship" size={13} /></span>Relationships <i>{itemsOfKind(p, 'relationship').length}</i></button>
+        <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}><span className="layer-ico l-relationship"><Icon name="relationship" size={13} /></span>Relationships <i>{itemsOfKind(p, 'relationship').filter((r) => !r.part).length}</i></button>
         <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}><span className="layer-ico l-domain"><Icon name="layer-domain" size={13} /></span>World variables <i>{vars.length}</i></button>
         <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}><span className="layer-ico l-operation"><Icon name="operation" size={13} /></span>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
         <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: a condition you give a name so you can reuse it in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
@@ -136,7 +136,7 @@ export function Domain() {
       {tab === 'relationship' && (
         <FlatTable kind="relationship" titleEditable
           columns={[{ head: 'Relation', cell: (r) => r.kind === 'relationship' ? <span>{r.ends.map((e, i) => <span key={i}>{i > 0 && <span className="muted"> {i === 1 ? '' : '· '}{r.ends[i - 1].card} — {e.card} </span>}{e.entity ? <Ref id={e.entity} /> : '?'}{e.role.trim() && <span className="muted"> ({e.role})</span>}</span>)}</span> : null }]}
-          items={itemsOfKind(p, 'relationship')} />
+          items={itemsOfKind(p, 'relationship').filter((r) => !r.part)} />
       )}
     </div>
   )

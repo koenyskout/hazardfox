@@ -1,5 +1,6 @@
 import { emptyProject } from '../core/create'
 import { createItem, updateItem } from '../core/ops'
+import { syncParts } from '../core/parts'
 import type { Id, Kind, Patch, Project } from '../core/types'
 
 export type Init<K extends Kind> = Patch<K> & { operations?: string[] }
@@ -17,9 +18,10 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}) {
     // Shorthand: an entity's `operations` names become operations with one parameter of that entity.
     const own = project.items[r.id]
     for (const name of operations ?? []) project = createItem(project, 'operation', { title: name, params: [{ name: own.title.trim().split(/\s+/).pop()!.toLowerCase(), entity: r.id as Id<'entity'> }] }).project
+    project = syncParts(project)
     return r.id as Id<typeof kind>
   }
-  const set = (id: Id, patch: Patch | ((p: Project) => Patch)) => { project = updateItem(project, id, typeof patch === 'function' ? patch(project) : patch) }
-  const update = (fn: (p: Project) => Project) => { project = fn(project) }
+  const set = (id: Id, patch: Patch | ((p: Project) => Patch)) => { project = syncParts(updateItem(project, id, typeof patch === 'function' ? patch(project) : patch)) }
+  const update = (fn: (p: Project) => Project) => { project = syncParts(fn(project)) }
   return { add, set, update, get project() { return project } }
 }

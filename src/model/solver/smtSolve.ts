@@ -3,7 +3,7 @@ import type { ItemOf, Project } from '../core/types'
 
 /** Runs SMT-LIB from `smt.ts` on z3 (WASM, loaded on first use: ~40 MB, never needed by text-only projects). */
 export type SmtResult =
-  | { status: 'sat'; witness: { label: string; value: string; id?: string; names?: string[]; part?: { entity: string; a: string; b: string } }[]; /** an SMT assertion excluding this state's values of the variables in `opts.blockOn` (to ask for another example) */ block: string }
+  | { status: 'sat'; witness: { label: string; value: string; id?: string; names?: string[] }[]; /** an SMT assertion excluding this state's values of the variables in `opts.blockOn` (to ask for another example) */ block: string }
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 
@@ -46,7 +46,7 @@ function modelValue(raw: string): string {
 }
 
 /** Whether the conjunction of `parts` can hold in some state (with `instances` instances per many-entity). `unsat` is a proof: no state satisfies it. */
-export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number; frame?: ItemOf<'operation'>; frames?: { op: ItemOf<'operation'>; step: number }[]; laws?: boolean; partOf?: boolean; avoid?: string[]; blockOn?: Set<string> } = {}): Promise<SmtResult> {
+export async function satisfiable(p: Project, parts: SmtPart[], opts: { instances?: number; timeoutMs?: number; frame?: ItemOf<'operation'>; frames?: { op: ItemOf<'operation'>; step: number }[]; laws?: boolean; avoid?: string[]; blockOn?: Set<string> } = {}): Promise<SmtResult> {
   let low: Lowered
   try { low = lower(p, parts, opts) } catch (e) { if (e instanceof Unsupported) return { status: 'unknown', reason: e.message }; throw e }
   let ctx: Awaited<ReturnType<typeof z3>>
@@ -60,13 +60,12 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   const m = s.model(), byName = new Map(low.lanes.map((l) => [l.smt, l]))
   const witness = m.decls().flatMap((d): Extract<SmtResult, { status: 'sat' }>['witness'] => {
     const lane = byName.get(`|${d.name().toString().replace(/^\|/, '').replace(/\|$/, '')}|`)
-    if (lane?.part) return [{ label: lane.label, value: String(m.get(d)), part: lane.part }]
     if (!lane || lane.id === null) return []
     return [{ label: lane.label, id: lane.id, names: lane.names, value: lane.decode(modelValue(String(m.get(d)))) }]
   })
   const eqs = m.decls().flatMap((d) => {
     const lane = byName.get(`|${d.name().toString().replace(/^\|/, '').replace(/\|$/, '')}|`)
-    return lane && (lane.part ? opts.partOf : lane.id !== null && opts.blockOn?.has(lane.id!)) ? [`(= ${lane.smt} ${String(m.get(d))})`] : []
+    return lane && lane.id !== null && opts.blockOn?.has(lane.id) ? [`(= ${lane.smt} ${String(m.get(d))})`] : []
   })
   return { status: 'sat', witness, block: eqs.length ? `(not (and ${eqs.join(' ')}))` : 'false' }
 }

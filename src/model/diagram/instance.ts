@@ -28,7 +28,7 @@ function symPrefixes(p: Project): Map<string, string> {
 
 /** A `no x in E: body` the state obeys: drawn as a crossed-out instance with the attributes and links the body asks for. `text` is the rule in words (shown as a note when the body has nothing to draw). */
 export interface Forbidden { name: string; entity: Id<'entity'>; body: Expr; text: string }
-export type Witness = { label: string; value: string; id?: string; names?: string[]; part?: { entity: string; a: string; b: string } }[]
+export type Witness = { label: string; value: string; id?: string; names?: string[] }[]
 
 /**
  * A solver state as an object diagram (like Alloy's instance view), laid out in the class diagram's terms so `DomainSvg` draws it:
@@ -45,7 +45,6 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     if (!objs.has(key)) objs.set(key, { entity, name: name || (p.items[entity]?.title ?? '').trim().toLowerCase() || 'x', attrs: [] })
     return key
   }
-  const partLinks = witness.filter((w) => w.part)
   for (const w of witness) {
     const v = p.items[w.id ?? ''] as Variable | undefined
     if (!v || v.kind !== 'variable' || (only && !only.has(v.id)) || w.label.includes('′') || w.value === '') continue
@@ -58,20 +57,6 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       if (isPredicate(p, v)) { if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
-  }
-  // an instance of a part entity belongs to a whole: as the solver decided, else to the one shown whole
-  if (partLinks.length) {
-    for (const w of partLinks) {
-      const en = p.items[w.part!.entity]
-      if (en?.kind !== 'entity' || w.value !== 'true' || !en.parent) continue
-      const ka = `${en.id}:${rename[w.part!.a] ?? w.part!.a}`, kb = `${en.parent}:${rename[w.part!.b] ?? w.part!.b}`
-      if (objs.has(ka) && objs.has(kb)) links.push({ rel: en.id, label: 'part of', a: ka, b: kb, extra: '' })
-    }
-  } else for (const [key, o] of objs) {
-    const en = p.items[o.entity]
-    if (en?.kind !== 'entity' || en.relation !== 'part' || !en.parent) continue
-    const wholes = [...objs.entries()].filter(([, w]) => w.entity === en.parent)
-    if (wholes.length === 1) links.push({ rel: o.entity, label: 'part of', a: key, b: wholes[0][0], extra: '' })
   }
   const list = [...objs.entries()]
   const boxes: DomainBox[] = list.map(([key, o]) => {

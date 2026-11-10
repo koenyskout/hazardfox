@@ -6,7 +6,7 @@ import type { ItemOf } from '../core/types'
 import { satisfiable, type SmtResult } from './smtSolve'
 import type { Forbidden } from '../diagram/instance'
 import { instanceName, lawsOf, type SmtPart } from './smt'
-import { and, eq, is, mapChildren, quant, unfold, val, variable } from '../core/expr'
+import { and, eq, is, or, mapChildren, quant, unfold, val, variable } from '../core/expr'
 import { evalExpr, laneFor, type Env } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
 import { predicateOf } from '../core/relations'
@@ -316,8 +316,8 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
   const strong = pre.length ? { expr: and(e, ...pre), ctx } : null
   const blockOn = new Set<string>(varsOf(e, p))
   for (let n = min; n <= Math.max(3, min); n++) {
-    let r = strong ? await satisfiable(p, [strong], { instances: n, avoid, blockOn, partOf: true }) : null
-    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n, avoid, blockOn, partOf: true }) }
+    let r = strong ? await satisfiable(p, [strong], { instances: n, avoid, blockOn }) : null
+    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n, avoid, blockOn }) }
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
@@ -334,6 +334,11 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
   return { status: 'never', why: why || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law })) }
 }
 
+/** The combinations of instance names over entities (one instance per many-entity, `n` of each). */
+function pairs(p: Project, entities: Id[], n: number): string[][] {
+  const names = entities.map((e) => [...new Set(Array.from({ length: n }, (_, i) => instanceName(p, e, i)))])
+  return names.reduce<string[][]>((acc, ns) => acc.flatMap((a) => ns.map((x) => [...a, x])), [[]])
+}
 export type OpFeasibility =
   | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[]; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
@@ -347,11 +352,14 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     const owners = new Set<string>([...base].map((id) => p.items[id]?.parent ?? ''))
     const links = itemsOfKind(p, 'relationship').flatMap((rel) => {
       const pv = predicateOf(p, rel.id)
-      return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity)) ? [{ pv, at: rel.ends.map((e) => instanceName(p, e.entity as Id, 0)) }] : []
+      if (!pv || rel.ends.length < 2 || !rel.ends.every((e) => owners.has(e.entity))) return []
+      // an implicit has-part relationship is decided by the solver (its lanes only need to exist); others are shown as holding
+      if (rel.part) return [{ pv, free: true, at: pairs(p, rel.ends.map((e) => e.entity as Id), n) }]
+      return [{ pv, free: false, at: [rel.ends.map((e) => instanceName(p, e.entity as Id, 0))] }]
     })
     const ctx = opCtx(p, o)
-    const withLinks = links.length ? [...parts, ...links.map((l) => ({ expr: is(l.pv.id, 'true', ...l.at), ctx, from: 'link' }))] : parts
-    const opts = { instances: n, frame: o, avoid, blockOn: base, partOf: true }
+    const withLinks = links.length ? [...parts, ...links.flatMap((l) => l.at.map((at) => ({ expr: l.free ? or(is(l.pv.id, 'true', ...at), is(l.pv.id, 'false', ...at)) : is(l.pv.id, 'true', ...at), ctx, from: 'link' })))] : parts
+    const opts = { instances: n, frame: o, avoid, blockOn: new Set([...base, ...links.filter((l) => l.free).map((l) => l.pv.id)]) }
     let r = links.length ? await satisfiable(p, withLinks, opts) : await satisfiable(p, parts, opts)
     if (links.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
