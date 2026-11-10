@@ -145,6 +145,8 @@ export interface Operation extends Base<'operation'> {
   spontaneous: boolean
   /** What it acts on: named parameters typed by an entity or relationship (e.g. `gate: Gate`); an event on the operation names an instance per parameter. */
   params: OpParam[]
+  /** Names for instances found from a parameter by following a to-one relationship ("the House of opening"): callers never supply them, they are not part of the signature; conditions and rows may use them like instance parameters. */
+  derived: Derived[]
   /** Precondition: when the operation is possible at all, a boolean condition of any shape (all of / any of / not / quantifiers / if) over the old state and the parameters. Not when it is safe: that is what the analysis finds. null = always possible. */
   pre: Expr | null
   /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
@@ -163,8 +165,10 @@ export interface Definition extends Base<'definition'> {
   body: Expr | null
 }
 export interface DefParam { name: string; entity: Id<'entity'> }
-/** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via`: the instance is not named in a trace event but found by following relationship `rel` from the instance of parameter `from` (the related one, as the relationship's predicate holds in the state before). */
+/** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via` is only the internal form of a `Derived` (see `allParams`). */
 export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
+/** An instance of `entity` found from the instance named `from` (a parameter) by following relationship `rel`: the related one, as the relationship's predicate holds in the state before. */
+export interface Derived { name: string; entity: Id<'entity'>; from: string; rel: Id<'relationship'> }
 /** One end of a relationship: the entity, the role it plays (empty: the entity's title) and its cardinality. */
 export interface RelEnd { entity: Id<'entity'>; role: string; card: string }
 /** A relationship R(end1, end2, …) between entities; whether it holds over time is its predicate, a boolean world variable it owns (see `predicateOf`). */

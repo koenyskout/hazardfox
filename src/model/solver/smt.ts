@@ -1,7 +1,7 @@
 import { isA, predicateOf } from '../core/relations'
 import { variableName } from '../core/labels'
 import { compareSymbols, laneParts, manyEntity } from '../core/variables'
-import { assignment, choice, quantAssign } from '../formal/operations'
+import { allParams, assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'
 import { tyOfSpec, typeOf, type Ctx, type Ty } from '../lang/typing'
 import { type Expr } from '../core/types'
@@ -195,7 +195,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   const framesAll = opts.frames ?? (opts.frame ? [{ op: opts.frame, step: 0 }] : [])
   const paramInst = (op: ItemOf<'operation'>): Record<string, string> => {
     const used = new Map<Id, number>(), out: Record<string, string> = {}
-    for (const x of op.params) if (x.entity && !x.data && x.name) { const k = used.get(x.entity as Id) ?? 0; used.set(x.entity as Id, k + 1); out[x.name] = universe(x.entity as Id, universes)[k % N] }
+    for (const x of allParams(op)) if (x.entity && !x.data && x.name) { const k = used.get(x.entity as Id) ?? 0; used.set(x.entity as Id, k + 1); out[x.name] = universe(x.entity as Id, universes)[k % N] }
     return out
   }
   const asserts: string[] = []
@@ -212,8 +212,8 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   // a parameter found through a relationship is the instance related to the one it is found from
   for (const { op, step } of framesAll) {
     const inst = paramInst(op)
-    for (const x of op.params) {
-      const via = x.via, rel = via && p.items[via.rel], from = via && op.params.find((q) => q.name === via.from), pred = rel?.kind === 'relationship' ? predicateOf(p, rel.id) : null
+    for (const x of allParams(op)) {
+      const via = x.via, rel = via && p.items[via.rel], from = via && allParams(op).find((q) => q.name === via.from), pred = rel?.kind === 'relationship' ? predicateOf(p, rel.id) : null
       if (!via || rel?.kind !== 'relationship' || !from || !pred || !x.entity || !from.entity || !(x.name in inst) || !(via.from in inst)) continue
       const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
       const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
@@ -240,7 +240,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   const assignedBy = frames.map(({ op }) => {
     const assigned = new Set<string>()
     if (op.post.length) {
-      const identity = { ...Object.fromEntries(op.params.filter((x) => x.name).map((x) => [x.name, x.name])), ...paramInst(op) }
+      const identity = { ...Object.fromEntries(allParams(op).filter((x) => x.name).map((x) => [x.name, x.name])), ...paramInst(op) }
       for (const row of op.post) {
         const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
         if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }

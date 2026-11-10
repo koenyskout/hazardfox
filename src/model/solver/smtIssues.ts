@@ -12,7 +12,7 @@ import { evalExpr, laneFor, type Env } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
 import { predicateOf } from '../core/relations'
 import { type Expr } from '../core/types'
-import { assignment } from '../formal/operations'
+import { allParams, assignment } from '../formal/operations'
 import { children } from '../core/expr'
 import { say } from '../lang/say'
 import { replaceMentions } from '../core/mention'
@@ -52,7 +52,7 @@ function instanceLiterals(p: Project, witness: Extract<SmtResult, { status: 'sat
 
 /** The hazard condition before the operation, for the state after it (the weakest precondition of plain `x' = e` rows): each assigned variable is replaced by its row's right-hand side. Null when the rows are not that simple (choices, quantified rows, rows reading new values) or the hazard quantifies over an assigned variable. */
 function wp(o: ItemOf<'operation'>, h: Expr): Expr | null {
-  const identity = Object.fromEntries(o.params.filter((x) => x.name).map((x) => [x.name, x.name]))
+  const identity = Object.fromEntries(allParams(o).filter((x) => x.name).map((x) => [x.name, x.name]))
   const rows = new Map<string, Expr>()
   const next = (e: Expr): boolean => (e.k === 'var' && !!e.next) || children(e).some(next)
   for (const row of o.post) {
@@ -349,7 +349,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     // prefer an example in which the shown instances are related where the model has a relationship between their entities
     const owners = new Set<string>([...base].map((id) => p.items[id]?.parent ?? ''))
     // the instances the operation's parameters name are the ones shown (a repeated entity without a parameter has none to show)
-    const shown = (e: Id): string[] => (manyEntity(p, e) ? o.params.filter((x) => x.entity === e && !x.data && x.name).map((x) => x.name) : [''])
+    const shown = (e: Id): string[] => (manyEntity(p, e) ? allParams(o).filter((x) => x.entity === e && !x.data && x.name).map((x) => x.name) : [''])
     const rels = itemsOfKind(p, 'relationship').flatMap((rel) => {
       const pv = predicateOf(p, rel.id)
       return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity) && shown(e.entity as Id).length) ? [{ rel, pv }] : []
@@ -379,7 +379,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
       const seen = new Map<string, number>(), named: Record<string, string> = {}
-      for (const x of o.params) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity as Id) ? instanceName(p, x.entity as Id, k % n) : ''}`] ??= x.name }
+      for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity as Id) ? instanceName(p, x.entity as Id, k % n) : ''}`] ??= x.name }
       const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
       markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a), block: r.block }

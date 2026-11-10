@@ -1,4 +1,5 @@
 import { itemsOfKind } from '../core/tree'
+import { readRel } from '../core/labels'
 import { requiredAtoms } from '../lang/atoms'
 import { consistent } from './refinement'
 import { paramSummary } from '../core/params'
@@ -8,12 +9,15 @@ import { type Expr } from '../core/types'
 import { walk } from '../core/expr'
 import { laneParts, manyEntity } from '../core/variables'
 import { generalisations, isA, predicateOf } from '../core/relations'
-import type { Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
+import type { Derived, Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
 
 /** Operations with a parameter of this entity or relationship, in order. */
 export const operationsOf = (p: Project, entity: Id): ItemOf<'operation'>[] => itemsOfKind(p, 'operation').filter((o) => o.params.some((x) => x.entity === entity)).sort((a, b) => a.rank - b.rank)
 /** Operations an entity inherits from the entities it specialises, with the entity that declares them. */
 export const inheritedOperations = (p: Project, entity: Id) => generalisations(p, entity).flatMap((g) => operationsOf(p, g).map((o) => ({ o, from: g })))
+
+/** Parameters and derived instances, all as parameters (a derived one carries its `via`): what rows and conditions may name. */
+export const allParams = (o: { params: OpParam[]; derived: Derived[] }): OpParam[] => [...o.params, ...o.derived.map((d): OpParam => ({ name: d.name, entity: d.entity, via: { from: d.from, rel: d.rel } }))]
 
 /** "gate: Gate" or "level: 0–10 mm". */
 export const paramText = (p: Project, x: OpParam) => (x.data ? paramSummary(p, { ...x.data, name: x.name || '?' }) : `${x.name || '?'}: ${p.items[x.entity]?.title || '?'}${x.via ? ` (from ${x.via.from} via ${p.items[x.via.rel]?.title || '?'})` : ''}`)
@@ -45,7 +49,7 @@ type Op = ItemOf<'operation'>
 /** What a postcondition may mention: the parameters (an instance of an entity or relationship is an instance name, a value parameter a `param`); primed variables are allowed. */
 export function opCtx(p: Project, o: Op): Ctx {
   const scope: Record<string, Id<'entity'>> = {}, rels: Record<string, Id> = {}, params: Record<string, ReturnType<typeof tyOfSpec>> = {}
-  for (const x of o.params) {
+  for (const x of allParams(o)) {
     if (!x.name) continue
     if (x.data) params[x.name] = tyOfSpec(x.data)
     else if (p.items[x.entity]?.kind === 'entity') scope[x.name] = x.entity as Id<'entity'>
@@ -60,8 +64,8 @@ export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pr
 /** The arguments of an occurrence with the instances of `via` parameters filled in: the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
 export function resolveArgs(p: Project, o: Op, args: Record<string, string> | undefined, env: Env): Record<string, string> {
   const out = { ...args }
-  for (const x of o.params) {
-    const via = x.via, rel = via && p.items[via.rel], from = via && o.params.find((q) => q.name === via.from)
+  for (const x of allParams(o)) {
+    const via = x.via, rel = via && p.items[via.rel], from = via && allParams(o).find((q) => q.name === via.from)
     if (!via || rel?.kind !== 'relationship' || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
     const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
     const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
@@ -110,14 +114,14 @@ export function inFootprint(p: Project, o: Op, args: Record<string, string> | un
   const { id, names } = laneParts(lane as never)
   const v = p.items[id] as Variable | undefined
   if (v?.kind !== 'variable' || !v.parent) return false
-  return o.params.some((x) => {
+  return allParams(o).some((x) => {
     if (!x.entity || x.data) return false
     if (p.items[x.entity]?.kind === 'relationship') return x.entity === v.parent && (!names.length || names.join('|') === (args?.[x.name] ?? names.join('|')))
     return isA(p, x.entity as Id<'entity'>, v.parent as Id<'entity'>) && (!names[0] || names[0] === (args?.[x.name] ?? names[0]))
   })
 }
 /** The instance names an occurrence binds (parameter name → instance, from the event's args). */
-const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(o.params.filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
+const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(allParams(o).filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
 
 /** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
 export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
@@ -165,7 +169,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
 export function viaError(p: Project, o: Op, x: OpParam): string | null {
   const via = x.via
   if (!via) return null
-  const rel = p.items[via.rel], from = o.params.find((q) => q.name === via.from)
+  const rel = p.items[via.rel], from = allParams(o).find((q) => q.name === via.from)
   if (rel?.kind !== 'relationship') return 'the relationship no longer exists'
   if (!from || from === x || from.data || !from.entity || p.items[from.entity]?.kind !== 'entity') return 'it is found from a parameter that is not an instance of an entity'
   if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship'
@@ -185,3 +189,22 @@ export function ucaImpossible(p: Project, u: ItemOf<'uca'>): ItemOf<'operation'>
   const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e, {}, p)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
   return atoms.length && !consistent(p, atoms) ? o : null
 }
+
+/** "House of opening". */
+export const derivedText = (p: Project, d: Derived) => `${p.items[d.entity]?.title.trim() || '?'} of ${d.from}`
+/** What may be derived: for each instance parameter and relationship, the entity at a far end of cardinality 1 / 0..1. */
+export function derivedOptions(p: Project, o: ItemOf<'operation'>): { value: string; text: string }[] {
+  return o.params.filter((q) => q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => itemsOfKind(p, 'relationship').flatMap((r) => {
+    const fi = r.ends.findIndex((e) => isA(p, q.entity as Id<'entity'>, e.entity))
+    return fi < 0 ? [] : r.ends.flatMap((e, ti) => (ti !== fi && ['1', '0..1'].includes(e.card) ? [{ value: `${q.name}|${r.id}|${e.entity}`, text: `${p.items[e.entity]?.title.trim() || '?'} of ${q.name} (${readRel(r, r.ends.map((_, i) => (i === fi ? q.name : p.items[r.ends[i].entity]?.title.trim() || '?')))})` }] : []))
+  }))
+}
+/** A free name for a derived instance of `entity`: the entity's title in lower camel case. */
+export function newDerivedName(p: Project, o: ItemOf<'operation'>, entity: Id<'entity'>): string {
+  const taken = new Set([...o.params, ...o.derived].map((q) => q.name))
+  const base = (p.items[entity]?.title.trim() || 'x').replace(/\W+/g, '').replace(/^./, (c) => c.toLowerCase()) || 'x'
+  let name = base, k = 2
+  while (taken.has(name)) name = base + k++
+  return name
+}
+

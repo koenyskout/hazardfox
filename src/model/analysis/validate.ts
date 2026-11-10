@@ -5,7 +5,7 @@ import { mentions } from '../core/mention'
 import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
-import { operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
+import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
 import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Lane, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
@@ -236,7 +236,7 @@ function validateNow(p: Project): Issue[] {
     if (bad) add('warning', ca, 'param-type', `${nm(ca)}: parameter ${bad.name || '(unnamed)'} has no named type`)
   }
   for (const op of itemsOfKind(p, 'operation')) {
-    for (const x of op.params) {
+    for (const x of allParams(op)) {
       if (!x.via) continue
       const err = viaError(p, op, x)
       if (err) add('warning', op, 'op-via', `${nm(op)}: parameter ${x.name || '(unnamed)'}: ${err}`)

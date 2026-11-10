@@ -62,7 +62,8 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     else if (refs.includes(f)) info.type = Array.isArray(v) ? 'ref[]' : 'ref'
     if (f === 'notApplicable') info.type = '{guide: not-provided | provided | too-early-late | stopped-too-soon, reason?: string}[]'
     if (f === 'params' && kind === 'ca') info.type = '{name: string (unique), type: enum | boolean | range | symbolic, states?: string[] (enum, in increasing order if ordered), min?: number, max?: number, unit?: string (range), ordered? (enum: the order of states ranks the values; symbolic), unique?, monotonic?, sequential?: boolean (symbolic, default none), enumType?: string, rangeType?: string, symbolicType?: string (names of project types)}[] (typed parameters the control action carries, e.g. a dose)'
-    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity), via?: {from: parameter name, rel: relationship} (the instance is not named in events but found by following the relationship from the instance of that parameter; needs a single instance at this end)}[]'
+    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity)}[]'
+    if (f === 'derived') info.type = '{name: string (unique, not a parameter name), entity: ref (entity), from: parameter name, rel: ref (relationship)}[]: instances found from a parameter by following a relationship whose far end is single ("the House of opening"); not part of the signature, callers never supply them; rows and conditions may use the name like an instance parameter'
     if (f === 'params' && kind === 'definition') info.type = '{name: string (unique), entity: ref (entity)}[]: instance parameters of a named condition'
     if (f === 'body') info.type = `${WHEN}, or null: what a named condition says, over its parameters (instance names) and the world variables; call it from any condition as "@[DEF-1](o)" with instance names in scope`
     if (f === 'reading') info.type = 'string: how the relationship reads, with the ends as {1}, {2}, … (default "{1} <title> {2}"), e.g. "{1} is approaching {2}"'
@@ -219,9 +220,15 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           const entity = x.entity ? r.resolve(x.entity) : ''
           if (entity && !['entity', 'relationship'].includes(r.p.items[entity]?.kind)) throw new Error(`${r.labels[entity]} is not an entity or relationship`)
           if (!entity && !x.data) throw new Error(`parameter ${x.name} needs an entity (instance parameter) or data (value parameter)`)
-          const via = x.via as Rec | undefined
-          if (via && (!isStr(via.from) || !via.rel)) throw new Error('via needs {from: parameter name, rel: relationship}')
-          return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}), ...(via ? { via: { from: via.from as string, rel: r.resolve(via.rel) as Id<'relationship'> } } : {}) }
+          return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
+        })
+      } else if (f === 'derived' && kind === 'operation') {
+        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !x.entity || !isStr(x.from) || !x.rel)) throw new Error('expected [{name, entity, from, rel}]')
+        out[f] = v.map((x: Rec) => {
+          const entity = r.resolve(x.entity), rel = r.resolve(x.rel)
+          if (r.p.items[entity]?.kind !== 'entity') throw new Error(`${r.labels[entity]} is not an entity`)
+          if (r.p.items[rel]?.kind !== 'relationship') throw new Error(`${r.labels[rel]} is not a relationship`)
+          return { name: (x.name as string).trim(), entity: entity as Id<'entity'>, from: x.from as string, rel: rel as Id<'relationship'> }
         })
       } else if (f === 'params' && kind === 'definition') {
         if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !x.entity)) throw new Error('expected [{name, entity}]')
@@ -321,7 +328,8 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     if (f === 'parent') out.parent = r.label(v as Id)
     else if (refs.has(f)) out[f] = Array.isArray(v) ? v.map((x) => r.label(x as Id)) : r.label(v as Id)
     else if (f === 'when') out[f] = whenView(v as Expr)
-    else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '', ...(x.via ? { via: { ...x.via, rel: r.label(x.via.rel) } } : {}) }))
+    else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '' }))
+    else if (f === 'derived' && it.kind === 'operation') out[f] = it.derived.map((x) => ({ ...x, entity: r.label(x.entity), rel: r.label(x.rel) }))
     else if (f === 'params' && it.kind === 'definition') out[f] = it.params.map((x) => ({ name: x.name, entity: r.label(x.entity) }))
     else if (f === 'body' && it.kind === 'definition') out[f] = it.body ? r.externalText(printExpr(it.body)) : null
     else if (f === 'ends' && it.kind === 'relationship') out[f] = it.ends.map((x) => ({ entity: r.label(x.entity), ...(x.role ? { role: x.role } : {}), card: x.card }))

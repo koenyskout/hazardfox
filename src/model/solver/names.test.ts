@@ -101,7 +101,7 @@ describe('a parameter found through a relationship', () => {
     const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
     const pos = b.add('variable', { layer: 'domain', parent: opening, title: 'Position', type: 'enum', states: ['open', 'closed'] })
     const rel = Object.values(b.project.items).find((x) => x.kind === 'relationship')!.id as never
-    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }, { name: 'h', entity: house, via: { from: 'o', rel } }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
+    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }], derived: [{ name: 'h', entity: house, from: 'o', rel }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
     const r = await checkOperation(b.project, b.project.items[op] as never, () => false, 2)
     expect(r.status).toBe('sat')
     if (r.status === 'sat') {
@@ -118,7 +118,7 @@ describe('a parameter found through a relationship', () => {
     const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
     const pos = b.add('variable', { layer: 'domain', parent: opening, title: 'Position', type: 'enum', states: ['open', 'closed'] })
     const rel = Object.values(b.project.items).find((x) => x.kind === 'relationship')!.id as never
-    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }, { name: 'h', entity: house, via: { from: 'o', rel } }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
+    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }], derived: [{ name: 'h', entity: house, from: 'o', rel }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
     const r = await checkOperation(b.project, b.project.items[op] as never)
     expect(r.status).toBe('sat')
     if (r.status === 'sat') expect(r.before.boxes.map((x) => x.head).sort()).toEqual(['h : House', 'o : Opening'])

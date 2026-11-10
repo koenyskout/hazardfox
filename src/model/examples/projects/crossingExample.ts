@@ -35,10 +35,10 @@ export function crossingExampleProject(): Project {
   const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
   const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
   add('operation', { title: 'Train approaches', spontaneous: true, params: tp, pre: is(vPos, 'far', 'train'), post: [eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
-  // The track is not named in an event: it is the one the train runs on (parameter found through the relationship).
-  const tt = [...tp, { name: 'track', entity: track, via: { from: 'train', rel: runsOn } }]
-  add('operation', { title: 'Train enters crossing', spontaneous: true, params: tt, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing')), eq(primed(vOcc, 'track'), val('true'))] })
-  add('operation', { title: 'Train leaves crossing', spontaneous: true, params: tt, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false')), eq(primed(vOcc, 'track'), val('false'))] })
+  // The track is not named in an event: it is the one the train runs on (a derived instance found through the relationship).
+  const tt = [{ name: 'track', entity: track, from: 'train', rel: runsOn }]
+  add('operation', { title: 'Train enters crossing', spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing')), eq(primed(vOcc, 'track'), val('true'))] })
+  add('operation', { title: 'Train leaves crossing', spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false')), eq(primed(vOcc, 'track'), val('false'))] })
 
   const ctrl = add('node', { title: 'Gate controller', role: 'controller' })
   const gateNode = add('node', { title: 'Crossing gate', role: 'process', entities: [gate, crossing] })

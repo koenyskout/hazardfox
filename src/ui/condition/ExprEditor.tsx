@@ -6,6 +6,7 @@ import { ChipLabel } from '../common/ChipLabel'
 import { RichText, TextInput } from '../common/Fields'
 import { commit, useLabels, useProject } from '../common/hooks'
 import { updateItem } from '../../model/core/ops'
+import { newDerivedName } from '../../model/formal/operations'
 import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
 import { isA, isPredicate } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
@@ -56,17 +57,14 @@ const freshName = (p: Project, root: Expr, entity: Id): string => {
   return base + n
 }
 
-/** Adds (or finds) a `via` parameter of the operation for "the House of opening": the instance the relationship leads to from the named one. */
+/** Adds (or finds) a derived instance of the operation for "the House of opening": the instance the relationship leads to from the named one. */
 export function useNavigate(op: ItemOf<'operation'>): Env['navigate'] {
   const p = useProject()
   return (from, rel, entity) => {
-    const have = op.params.find((q) => q.via?.from === from && q.via.rel === rel && q.entity === entity)
+    const have = op.derived.find((q) => q.from === from && q.rel === rel && q.entity === entity)
     if (have) return have.name
-    const taken = new Set(op.params.map((q) => q.name))
-    const base = (p.items[entity]?.title.trim() || 'x').replace(/\W+/g, '').replace(/^./, (c) => c.toLowerCase()) || 'x'
-    let name = base, k = 2
-    while (taken.has(name) || name === from) name = base + k++
-    commit((q) => updateItem(q, op.id, { params: [...(q.items[op.id] as ItemOf<'operation'>).params, { name, entity, via: { from, rel } }] }))
+    const name = newDerivedName(p, op, entity)
+    commit((q) => updateItem(q, op.id, { derived: [...(q.items[op.id] as ItemOf<'operation'>).derived, { name, entity, from, rel }] }))
     return name
   }
 }

@@ -74,7 +74,7 @@ export function refsOf(it: Item): Id[] {
   for (const f of listRefs(it.kind)) out.push(...getList(it, f))
   if ((it.kind === 'uca' || it.kind === 'hazard') && it.when) out.push(...exprRefs(it.when))
   if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
-  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.params.flatMap((x) => (x.via ? [x.via.rel] : [])))
+  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.derived.flatMap((x) => [x.entity, x.rel]))
   if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
   if (it.kind === 'definition') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...(it.body ? exprRefs(it.body) : []))
   if (it.kind === 'operation') for (const r of [...it.post, ...it.interrupt]) out.push(...exprRefs(r))
@@ -116,8 +116,9 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
   if (it.kind === 'uca' || it.kind === 'hazard') it.when = reref(it.when, from, to)
   if (it.kind === 'relationship' && to) it.ends = it.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e))
   if (it.kind === 'operation') {
-    const gone = it.params.filter((x) => x.entity === from && !to).map((x) => x.name)
-    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : [])).map((x) => (x.via?.rel === from ? { ...x, via: to && x.via ? { ...x.via, rel: to as Id<'relationship'> } : undefined } : x))
+    const gone = [...it.params.filter((x) => x.entity === from && !to), ...it.derived.filter((x) => (x.entity === from || x.rel === from) && !to)].map((x) => x.name)
+    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
+    it.derived = it.derived.flatMap((x) => (x.entity === from || x.rel === from ? (to ? [x.entity === from ? { ...x, entity: to as Id<'entity'> } : { ...x, rel: to as Id<'relationship'> }] : []) : [x]))
     if (it.pre) { const w = reref(it.pre, from, to); it.pre = w && !usesNames(w, gone) ? w : null }
     it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
     it.interrupt = it.interrupt.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })

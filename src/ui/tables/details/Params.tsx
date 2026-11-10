@@ -7,11 +7,11 @@ import { refsOf, renameName, usesNames } from '../../../model/core/expr'
 import { elideAt, printExpr } from '../../../model/lang/text'
 import { type Ctx } from '../../../model/lang/typing'
 import { renderText } from '../../../model/core/labels'
-import { isA, worldVariables } from '../../../model/core/relations'
-import { opCtx, paramText, preCtx } from '../../../model/formal/operations'
+import { worldVariables } from '../../../model/core/relations'
+import { derivedOptions, derivedText, newDerivedName, opCtx, paramText, preCtx } from '../../../model/formal/operations'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/core/params'
 import { isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../../../model/core/variables'
-import { type Project, type ArgCondition, type OpParam, type DefParam, type Param, type ConditionOp, type Id, type ItemOf } from '../../../model/core/types'
+import { type Project, type ArgCondition, type OpParam, type Derived, type DefParam, type Param, type ConditionOp, type Id, type ItemOf } from '../../../model/core/types'
 import { promoteDefinition } from '../../../model/core/ops'
 import { DataTypeSelect } from '../../formal/RangeTypes'
 import { itemsOfKind } from '../../../model/core/tree'
@@ -83,7 +83,7 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
   const types = [...itemsOfKind(p, 'entity'), ...itemsOfKind(p, 'relationship')]
   const upd = (i: number, patch: Partial<OpParam>) => set({ params: it.params.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
   return (
-    <EditPopup title={`Parameters of ${it.title || 'operation'}`} lines={it.params.map((x) => paramText(p, x))} empty="No parameters" button="Edit parameters…">
+    <EditPopup title={`Parameters of ${it.title || 'operation'}`} lines={[...it.params.map((x) => paramText(p, x)), ...it.derived.map((d) => `${d.name || '?'} = ${derivedText(p, d)}`)]} empty="No parameters" button="Edit parameters…">
       <div className="params">
         {it.params.map((x, i) => {
           const setData = (patch: Partial<Param>) => upd(i, { data: { ...x.data!, ...patch } })
@@ -94,14 +94,28 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
                 <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post, interrupt: x.name && name ? it.interrupt.map((r) => renameName(r, x.name, name)) : it.interrupt }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
-                ...(!x.data && p.items[x.entity]?.kind === 'entity' ? [<Select value={x.via ? `${x.via.from}|${x.via.rel}` : ''} onChange={(e) => { const [from, rel] = e.target.value.split('|'); upd(i, { via: rel ? { from, rel: rel as Id<'relationship'> } : undefined }) }}>
-                  <option value="">named in the trace</option>
-                  {it.params.filter((q, j) => j !== i && q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => itemsOfKind(p, 'relationship').filter((r) => r.ends.some((e) => isA(p, q.entity as Id<'entity'>, e.entity))).map((r) => <option key={q.name + r.id} value={`${q.name}|${r.id}`}>found from {q.name} via {r.title || 'relationship'}</option>))}
-                </Select>] : []),
               ]} />
           )
         })}
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
+        <h4 className="derived-head" title="Instances found from a parameter through a relationship. Callers never supply them, and they are not part of the signature.">Derived</h4>
+        {it.derived.map((d, i) => {
+          const options = derivedOptions(p, it)
+          const cur = `${d.from}|${d.rel}|${d.entity}`
+          const upd2 = (patch: Partial<Derived>) => set({ derived: it.derived.map((y, j) => (j === i ? { ...y, ...patch } : y)) })
+          return (
+            <ParamRow key={'d' + i}
+              onRemove={() => set({ derived: it.derived.filter((_, j) => j !== i), pre: it.pre && usesNames(it.pre, [d.name]) ? null : it.pre, post: it.post.filter((r) => !usesNames(r, [d.name])), interrupt: it.interrupt.filter((r) => !usesNames(r, [d.name])) })}
+              cells={[
+                <input placeholder="name" value={d.name} onChange={(e) => { const name = e.target.value; set({ derived: it.derived.map((y, j) => (j === i ? { ...y, name } : y)), pre: d.name && name && it.pre ? renameName(it.pre, d.name, name) : it.pre, post: d.name && name ? it.post.map((r) => renameName(r, d.name, name)) : it.post, interrupt: d.name && name ? it.interrupt.map((r) => renameName(r, d.name, name)) : it.interrupt }) }} />,
+                <Select value={cur} onChange={(e) => { const [from, rel, entity] = e.target.value.split('|'); upd2({ from, rel: rel as Id<'relationship'>, entity: entity as Id<'entity'> }) }}>
+                  {!options.some((o) => o.value === cur) && <option value={cur}>{d.from ? `? of ${d.from}` : 'choose…'}</option>}
+                  {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+                </Select>,
+              ]} />
+          )
+        })}
+        <div className="rule-add"><button disabled={!derivedOptions(p, it).length} title={derivedOptions(p, it).length ? '' : 'A parameter needs a relationship to a single instance of another entity'} onClick={() => { const o = derivedOptions(p, it)[0]; const [from, rel, entity] = o.value.split('|'); set({ derived: [...it.derived, { name: newDerivedName(p, it, entity as Id<'entity'>), entity: entity as Id<'entity'>, from, rel: rel as Id<'relationship'> }] }) }}><Icon name="plus" size={12} /> derived instance</button></div>
       </div>
     </EditPopup>
   )

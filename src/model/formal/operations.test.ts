@@ -13,7 +13,7 @@ import { typeSpec, relEnds } from '../core/create'
 import { predicateOf } from '../core/relations'
 import { reach, pathTrace } from './reach'
 import { every } from '../core/expr'
-import { viaError } from './operations'
+import { allParams, viaError } from './operations'
 import { actuationIssues, postIssues, unexplained } from './traces'
 
 function setup() {
@@ -216,7 +216,7 @@ describe('parameters found through a relationship', () => {
     const door = b.add('entity', { title: 'Door', many: true })
     const rel = b.add('relationship', { title: 'has', ends: relEnds(train, door, '*', card) })
     const st = b.add('variable', { layer: 'domain', parent: door, title: 'state', type: 'enum', states: ['closed', 'open'] })
-    const op = b.add('operation', { title: 'Open', params: [{ name: 'train', entity: train }, { name: 'door', entity: door, via: { from: 'train', rel } }], post: [eq(primed(st, 'door'), val('open'))] })
+    const op = b.add('operation', { title: 'Open', params: [{ name: 'train', entity: train }], derived: [{ name: 'door', entity: door, from: 'train', rel }], post: [eq(primed(st, 'door'), val('open'))] })
     return { b, rel, st, op }
   }
   it('are filled in from the relationship when the event does not name them', () => {
@@ -229,7 +229,7 @@ describe('parameters found through a relationship', () => {
     const s = traceState(b.project, t, 1)
     expect(s[laneAt(st, 'd1')]).toBe('open')
     expect(s[laneAt(st, 'd2')]).toBe('closed')
-    expect(viaError(b.project, b.project.items[op] as never, (b.project.items[op] as never as { params: never[] }).params[1])).toBeNull()
+    expect(viaError(b.project, b.project.items[op] as never, allParams(b.project.items[op] as never)[1])).toBeNull()
   })
   it('are flagged when several instances may be related', () => {
     const { b, op } = doors('*')
