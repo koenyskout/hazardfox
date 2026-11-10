@@ -1,11 +1,11 @@
-import { isA } from '../core/relations'
+import { isA, predicateOf } from '../core/relations'
 import { variableName } from '../core/labels'
 import { compareSymbols, laneParts, manyEntity } from '../core/variables'
 import { assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'
 import { tyOfSpec, typeOf, type Ctx, type Ty } from '../lang/typing'
 import { type Expr } from '../core/types'
-import { unfold } from '../core/expr'
+import { is, unfold } from '../core/expr'
 import { itemsOfKind } from '../core/tree'
 import { computedOf, otherwiseOf, rulesOf } from '../core/types'
 import type { Id, ItemOf, Project, Variable } from '../core/types'
@@ -209,6 +209,21 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     asserts.push(low(part.ctx, bind, part.expr, { t: 'bool' }))
   }
   cur = 0
+  // a parameter found through a relationship is the instance related to the one it is found from
+  for (const { op, step } of framesAll) {
+    const inst = paramInst(op)
+    for (const x of op.params) {
+      const via = x.via, rel = via && p.items[via.rel], from = via && op.params.find((q) => q.name === via.from), pred = rel?.kind === 'relationship' ? predicateOf(p, rel.id) : null
+      if (!via || rel?.kind !== 'relationship' || !from || !pred || !x.entity || !from.entity || !(x.name in inst) || !(via.from in inst)) continue
+      const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
+      const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+      if (fi < 0 || ti < 0) continue
+      const at = rel.ends.map((_, i) => (i === fi ? 'f' : i === ti ? 't' : ''))
+      cur = step
+      asserts.push(low({ p }, { f: inst[via.from], t: inst[x.name] }, is(pred.id, 'true', ...at), { t: 'bool' }))
+    }
+  }
+  cur = 0
 
   // domain laws hold in every state used; a law that cannot be lowered is skipped
   if (opts.laws !== false) {
@@ -293,6 +308,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
     cur = st
     for (const key of [...new Set(keys)]) {
       const names = key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : []
+      if (!names.length || (wholeMany && partMany && names.length < 2)) continue // the aggregate lane, not an instance
       if (!wholeMany) { asserts.push(varLane(v, key, st)); continue }
       const pn = partMany ? names[1] ?? '' : ''
       const ls = Array.from({ length: N }, (_, j) => varLane(v, `${id}@${instanceName(p, whole, j)}${pn ? '|' + pn : ''}`, st))

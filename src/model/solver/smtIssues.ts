@@ -1,5 +1,6 @@
 import { diffLayouts, instanceLayout, markDiff } from '../diagram/instance'
 import type { DomainLayout } from '../diagram/domainLayout'
+import { manyEntity } from '../core/variables'
 import { computeLabels } from '../core/labels'
 import { effectOf, opCtx, preCtx } from '../formal/operations'
 import type { ItemOf } from '../core/types'
@@ -334,11 +335,8 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
   return { status: 'never', why: why || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law })) }
 }
 
-/** The combinations of instance names over entities (one instance per many-entity, `n` of each). */
-function pairs(p: Project, entities: Id[], n: number): string[][] {
-  const names = entities.map((e) => [...new Set(Array.from({ length: n }, (_, i) => instanceName(p, e, i)))])
-  return names.reduce<string[][]>((acc, ns) => acc.flatMap((a) => ns.map((x) => [...a, x])), [[]])
-}
+/** The combinations of instance names, one per entity. */
+const pairs = (names: string[][]): string[][] => names.reduce<string[][]>((acc, ns) => acc.flatMap((x) => ns.map((y) => [...x, y])), [[]])
 export type OpFeasibility =
   | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[]; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
@@ -350,18 +348,22 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     const base = new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))])
     // prefer an example in which the shown instances are related where the model has a relationship between their entities
     const owners = new Set<string>([...base].map((id) => p.items[id]?.parent ?? ''))
-    const links = itemsOfKind(p, 'relationship').flatMap((rel) => {
+    // the instances the operation's parameters name are the ones shown (a repeated entity without a parameter has none to show)
+    const shown = (e: Id): string[] => (manyEntity(p, e) ? o.params.filter((x) => x.entity === e && !x.data && x.name).map((x) => x.name) : [''])
+    const rels = itemsOfKind(p, 'relationship').flatMap((rel) => {
       const pv = predicateOf(p, rel.id)
-      if (!pv || rel.ends.length < 2 || !rel.ends.every((e) => owners.has(e.entity))) return []
-      // an implicit has-part relationship is decided by the solver (its lanes only need to exist); others are shown as holding
-      if (rel.part) return [{ pv, free: true, at: pairs(p, rel.ends.map((e) => e.entity as Id), n) }]
-      return [{ pv, free: false, at: [rel.ends.map((e) => instanceName(p, e.entity as Id, 0))] }]
+      return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity) && shown(e.entity as Id).length) ? [{ rel, pv }] : []
     })
     const ctx = opCtx(p, o)
-    const withLinks = links.length ? [...parts, ...links.flatMap((l) => l.at.map((at) => ({ expr: l.free ? or(is(l.pv.id, 'true', ...at), is(l.pv.id, 'false', ...at)) : is(l.pv.id, 'true', ...at), ctx, from: 'link' })))] : parts
-    const opts = { instances: n, frame: o, avoid, blockOn: new Set([...base, ...links.filter((l) => l.free).map((l) => l.pv.id)]) }
-    let r = links.length ? await satisfiable(p, withLinks, opts) : await satisfiable(p, parts, opts)
-    if (links.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
+    // preferred: related instances are shown as related (a has-part link between the first shown whole and part); else the solver decides which whole a shown part has
+    const first = (r: { rel: ItemOf<'relationship'> }) => r.rel.ends.map((e) => shown(e.entity as Id)[0])
+    const preferred = rels.map((r) => ({ expr: is(r.pv.id, 'true', ...first(r)), ctx, from: 'link' }))
+    const free = rels.filter((r) => r.rel.part).flatMap((r) => pairs(r.rel.ends.map((e) => shown(e.entity as Id))).map((at) => ({ expr: or(is(r.pv.id, 'true', ...at), is(r.pv.id, 'false', ...at)), ctx, from: 'link' })))
+    const opts = { instances: n, frame: o, avoid, blockOn: new Set([...base, ...rels.filter((r) => r.rel.part).map((r) => r.pv.id)]) }
+    const links = rels.map((r) => ({ pv: r.pv }))
+    let r = rels.length ? await satisfiable(p, [...parts, ...preferred], opts) : await satisfiable(p, parts, opts)
+    if (rels.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, [...parts, ...free], opts)
+    if (rels.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
@@ -374,7 +376,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
       const seen = new Map<string, number>(), named: Record<string, string> = {}
-      for (const x of o.params) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[instanceName(p, x.entity as Id, k % n)] ??= x.name }
+      for (const x of o.params) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity as Id) ? instanceName(p, x.entity as Id, k % n) : ''}`] ??= x.name }
       const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
       markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a), block: r.block }

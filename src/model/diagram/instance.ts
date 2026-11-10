@@ -1,5 +1,6 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { DOM, elk, type DomainBox, type DomainEdge, type DomainLayout } from './domainLayout'
+import { manyEntity } from '../core/variables'
 import { isPredicate } from '../core/relations'
 import { endName } from '../core/labels'
 import type { Id, Project, Variable } from '../core/types'
@@ -40,7 +41,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean; ghost?: boolean }[] = []
   const obj = (entity: Id, name: string) => {
-    name = rename[name] ?? name
+    if (!manyEntity(p, entity)) name = '' // a single instance has one name, however a condition calls it
+    name = rename[`${entity}:${name}`] ?? rename[name] ?? name
     const key = `${entity}:${name}`
     if (!objs.has(key)) objs.set(key, { entity, name: name || (p.items[entity]?.title ?? '').trim().toLowerCase() || 'x', attrs: [] })
     return key
@@ -54,7 +56,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const owner = p.items[v.parent ?? '']
     if (owner?.kind === 'relationship') {
       const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
-      if (isPredicate(p, v)) { if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
+      if (isPredicate(p, v)) { if (!names.some(Boolean) && ends.some((e) => manyEntity(p, e.entity))) continue; if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
   }

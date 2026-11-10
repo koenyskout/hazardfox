@@ -90,3 +90,37 @@ describe('part-of is an implicit relationship the solver decides', () => {
     if (r.status === 'sat') expect(r.before.boxes.some((x) => x.head.endsWith(': House'))).toBe(true)
   })
 })
+
+describe('a parameter found through a relationship', () => {
+  it('is the instance related to the one it is found from', async () => {
+    const { eq, val, primed } = await import('../core/expr')
+    const { checkOperation } = await import('./smtIssues')
+    const b = projectBuilder()
+    const house = b.add('entity', { title: 'House', many: true })
+    const opening = b.add('entity', { title: 'Opening', many: true, parent: house, relation: 'part' })
+    const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
+    const pos = b.add('variable', { layer: 'domain', parent: opening, title: 'Position', type: 'enum', states: ['open', 'closed'] })
+    const rel = Object.values(b.project.items).find((x) => x.kind === 'relationship')!.id as never
+    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }, { name: 'h', entity: house, via: { from: 'o', rel } }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
+    const r = await checkOperation(b.project, b.project.items[op] as never, () => false, 2)
+    expect(r.status).toBe('sat')
+    if (r.status === 'sat') {
+      expect(r.after.edges.filter((e) => e.label === 'has opening').length).toBe(1)
+      expect(r.after.boxes.filter((x) => x.head.startsWith('h :')).length).toBe(1)
+    }
+  })
+  it('names non-repeated instances per entity', async () => {
+    const { eq, val, primed } = await import('../core/expr')
+    const { checkOperation } = await import('./smtIssues')
+    const b = projectBuilder()
+    const house = b.add('entity', { title: 'House' })
+    const opening = b.add('entity', { title: 'Opening', parent: house, relation: 'part' })
+    const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
+    const pos = b.add('variable', { layer: 'domain', parent: opening, title: 'Position', type: 'enum', states: ['open', 'closed'] })
+    const rel = Object.values(b.project.items).find((x) => x.kind === 'relationship')!.id as never
+    const op = b.add('operation', { title: 'Force', params: [{ name: 'o', entity: opening }, { name: 'h', entity: house, via: { from: 'o', rel } }], post: [eq(primed(broke, 'h'), val('true')), eq(primed(pos, 'o'), val('open'))] })
+    const r = await checkOperation(b.project, b.project.items[op] as never)
+    expect(r.status).toBe('sat')
+    if (r.status === 'sat') expect(r.before.boxes.map((x) => x.head).sort()).toEqual(['h : House', 'o : Opening'])
+  })
+})
