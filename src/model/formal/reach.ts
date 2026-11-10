@@ -3,8 +3,9 @@ import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
 import type { Expr } from '../core/types'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traces'
-import { laneParts, manyEntity } from '../core/variables'
-import type { Id, Lane, Project, Trace, TraceEvent } from '../core/types'
+import { Lane, varOf } from '../core/lane'
+import { manyEntity } from '../core/variables'
+import type { Id, Project, Trace, TraceEvent } from '../core/types'
 
 export interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
 /** `chosen`: per occurrence, the values taken for choice rows. */
@@ -15,8 +16,8 @@ function instancesOf(p: Project, state: Record<string, string>, entity: Id): str
   const out = new Set<string>()
   const rel = p.items[entity]?.kind === 'relationship'
   for (const l of Object.keys(state)) {
-    const { id, names } = laneParts(l)
-    const v = p.items[id]
+    const lane = varOf(l), names = lane?.at ?? []
+    const v = p.items[lane?.id ?? '']
     if (v?.kind !== 'variable' || !names.length) continue
     if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity as Id<'entity'>, v.parent as Id<'entity'>)) out.add(rel ? names.join('|') : names[0])
   }
@@ -84,5 +85,5 @@ export function reach(p: Project, start: Record<string, string>, target: Expr, o
 export function pathTrace(p: Project, start: Record<string, string>, path: TraceEvent[], chosen: Record<string, string>[] = []): Trace {
   const step = (t: string, note: string, values: Record<string, string>, events: TraceEvent[]) => ({ t, note, values: values as Trace['steps'][number]['values'], events })
   const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? {}, [e]))] }
-  return syncInstances(p, { ...t, lanes: Object.keys(traceState(p, t, t.steps.length - 1)) as Lane[] })
+  return syncInstances(p, { ...t, lanes: Object.keys(traceState(p, t, t.steps.length - 1)).map(Lane.parse) })
 }

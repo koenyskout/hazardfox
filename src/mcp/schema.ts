@@ -6,9 +6,10 @@ import { parentKinds } from '../model/core/tree'
 import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
-import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'
+import { normSym } from '../model/core/variables'
+import { Lane, laneEntries } from '../model/core/lane'
 import { syncInstances } from '../model/formal/traces'
-import { type Lane, ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
+import { ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
 type Rec = Record<string, unknown>
 
@@ -196,7 +197,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
         const t = v as Rec
         const isVar = (id: Id) => { if (r.p.items[id]?.kind !== 'variable') throw new Error(`${r.labels[id]} is not a variable`) }
         // A lane "text:<condition in words>" is a boolean for that condition, not a variable.
-        const lane = (x: unknown) => { if (isStr(x) && laneText(x) !== null) return asLane(x); const id = r.resolve(x); isVar(id); return laneOf(id) }
+        const lane = (x: unknown): Lane => { if (isStr(x) && x.startsWith('text:')) return Lane.parse(x); const id = r.resolve(x); isVar(id); return Lane.variable(id) }
         if (!t || !Array.isArray(t.steps)) throw new Error('expected {lanes, steps}')
         const lanes = Array.isArray(t.lanes) ? t.lanes.map(lane) : []
         out[f] = syncInstances(r.p, {
@@ -204,7 +205,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           steps: (t.steps as Rec[]).map((st) => ({
             t: isStr(st.t) ? st.t : '',
             note: isStr(st.note) ? r.internalText(st.note) : '',
-            values: Object.fromEntries(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
+            values: Object.fromEntries(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k).key, String(x)])),
             events: ((st.events ?? []) as Rec[]).map((e) => {
               const on = r.resolve(e.on)
               if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
@@ -321,7 +322,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
   const refs = new Set(refFields(it.kind))
   const out: Rec = { ref: r.labels[it.id], id: it.id, kind: it.kind }
   const whenView = (e: Expr | null) => (e ? r.externalText(printExpr(e)) : '')
-  const lane = (k: Lane) => (laneText(k) !== null ? k : r.label(k))
+  const lane = (k: Lane) => (k.kind === 'text' ? k.key : r.label(k.id as Id))
   for (const f of Object.keys(describeKind(it.kind))) {
     const v = raw[f]
     if (f !== 'title' && empty(v)) continue

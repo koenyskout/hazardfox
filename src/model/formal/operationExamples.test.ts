@@ -7,7 +7,6 @@ import { reach } from './reach'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { postIssues, traceState } from './traces'
 import { itemsOfKind } from '../core/tree'
-import { laneOf } from '../core/variables'
 import type { Project, Trace } from '../core/types'
 
 /** Worked-out operations (pre/postconditions) of three examples, run on traces. Findings: docs/operations-examples.md. */
@@ -46,7 +45,7 @@ describe('infusion pump operations', () => {
     const t = trace(p, init, [['Set rate'], ['Start infusion'], ['Line becomes occluded'], ['Raise occlusion alarm']])
     t.steps[1].events[0].args = { rate: '80' }
     // flow is not derived from the command (the drive may deviate), so the trace states it in steps of its own
-    const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: { [laneOf(flow)]: v }, events: [] })
+    const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: { [flow]: v }, events: [] })
     at(t, 3, '80'); at(t, 5, '0')
     expect(postIssues(p, t)).toEqual([])
     expect(traceState(p, t, 3)[flow]).toBe('80')

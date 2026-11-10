@@ -3,11 +3,12 @@ import { loadExample } from '../examples/examples'
 import { diagnose } from './traces'
 import { itemsOfKind } from '../core/tree'
 import type { Scenario } from '../core/types'
+import { Lane } from '../core/lane'
 
 const rename = (s: Scenario, map: Record<string, string>): Scenario => {
   const sub = (k: string) => k.replace(/@(.*)$/, (_, n: string) => '@' + n.split('|').map((x) => map[x] ?? x).join('|'))
   const t = s.trace!
-  return { ...s, trace: { ...t, lanes: t.lanes.map((l) => sub(l) as never), steps: t.steps.map((st) => ({ ...st, values: Object.fromEntries(Object.entries(st.values).map(([k, v]) => [sub(k), v])) })), instances: t.instances && Object.fromEntries(Object.entries(t.instances).map(([e, ns]) => [e, ns.map((n) => map[n] ?? n)])) } }
+  return { ...s, trace: { ...t, lanes: t.lanes.map((l) => Lane.parse(sub(l.key))), steps: t.steps.map((st) => ({ ...st, values: Object.fromEntries(Object.entries(st.values).map(([k, v]) => [sub(k), v])) })), instances: t.instances && Object.fromEntries(Object.entries(t.instances).map(([e, ns]) => [e, ns.map((n) => map[n] ?? n)])) } }
 }
 
 describe('diagnose resolves instances by binding', () => {
@@ -16,7 +17,7 @@ describe('diagnose resolves instances by binding', () => {
     let checked = 0
     for (const s of itemsOfKind(p, 'scenario')) {
       if (!s.trace) continue
-      const names = new Set(s.trace.lanes.flatMap((l) => (l.includes('@') ? l.split('@')[1].split('|') : [])))
+      const names = new Set(s.trace.lanes.flatMap((l) => (l.kind === 'var' ? l.named : [])))
       if (!names.size) continue
       const map = Object.fromEntries([...names].map((n, i) => [n, `inst_${i}_${n}`]))
       const q = rename(s, map)

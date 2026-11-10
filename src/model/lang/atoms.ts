@@ -1,7 +1,7 @@
 import { children, renameName, unfold } from '../core/expr'
 import { type EventId, type Expr, type Quant } from '../core/types'
-import type { Comparison, ConditionOp, Id, Lane, Project, TimeBound } from '../core/types'
-import { laneAt } from '../core/variables'
+import type { Comparison, ConditionOp, Id, Project, TimeBound } from '../core/types'
+import { Lane, type VarLane } from '../core/lane'
 
 /** The shapes of simple conditions (what traces, drafts, diagnosis and refinement understand); anything else is opaque. */
 type Lit =
@@ -17,9 +17,8 @@ export interface Atom { e: Expr; lit: Lit | null; time?: TimeBound; binders: Rec
 const NOT: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 export const negateOp = (op: ConditionOp): ConditionOp => NOT[op]
 
-const lane = (id: string, at: string[] = []) => laneAt(id as Id, at.join('|').replace(/\|+$/, ''))
 /** The lane a `var` node reads. */
-export const laneOfVar = (e: { id: Id<'variable'>; at?: string[] }): Lane => lane(e.id, e.at)
+export const laneOfVar = (e: { id: Id<'variable'>; at?: string[] }): VarLane => Lane.variable(e.id, e.at)
 
 const isConst = (e: Expr): e is Extract<Expr, { k: 'const' }> => e.k === 'const'
 const FLIP: Record<string, ConditionOp> = { '<': '>', '≤': '≥', '>': '<', '≥': '≤', '=': '=', '≠': '≠' }

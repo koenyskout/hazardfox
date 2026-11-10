@@ -9,7 +9,7 @@ import { deleteItems } from '../core/ops'
 import { say } from './say'
 import { varsOf } from './atoms'
 import type { Scenario, Uca } from '../core/types'
-import { laneOf } from '../core/variables'
+import { Lane } from '../core/lane'
 import { and, gt, is, lt, or, val, variable } from '../core/expr'
 
 function setup() {
@@ -57,7 +57,7 @@ describe('any-of conditions', () => {
     const { b, a, u } = setup()
     const s = { scenarioType: 'uca', uca: u, cause: 'control-algorithm', trace: { lanes: [], steps: [] } } as unknown as Scenario
     const t = draftTrace(b.project, s)
-    expect(t.lanes).toContain(a)
-    expect(t.steps[1].values[laneOf(a)]).toBe('on')
+    expect(t.lanes).toContain(Lane.variable(a))
+    expect(t.steps[1].values[a]).toBe('on')
   })
 })

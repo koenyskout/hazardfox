@@ -3,7 +3,8 @@ import { itemsOfKind } from '../core/tree'
 import { litExpr, litOf, negateOp, requiredAtoms, type Atom, type Binder } from '../lang/atoms'
 import { and, mapChildren, quant } from '../core/expr'
 import { type Expr } from '../core/types'
-import { holds, isMany, laneText, stepOf, textLane, valuesOf, symbolAfter, symbolBefore } from '../core/variables'
+import { Lane } from '../core/lane'
+import { holds, isMany, stepOf, valuesOf, symbolAfter, symbolBefore } from '../core/variables'
 import { rulesOf, otherwiseOf } from '../core/types'
 import type { Comparison, Id, Project, Variable } from '../core/types'
 
@@ -22,20 +23,20 @@ export function consistent(p: Project, atoms: Atom[]): boolean {
     const l = a.lit
     if (a.time || !l) continue
     if (l.kind === 'text') {
-      const k = textLane(l.text)
+      const k = Lane.text(l.text).key
       const g = by.get(k) ?? { cs: [], words: [] }
       g.words!.push(l.neg); by.set(k, g)
     } else if (l.kind === 'value') {
       const v = p.items[l.id]
       if (v?.kind !== 'variable') continue
       const none = l.at.some((n) => a.binders[n]?.q === 'none')
-      const k = l.id + '@' + l.at.join('|')
+      const k = Lane.variable(l.id, l.at).key
       const g = by.get(k) ?? { v, cs: [] }
       g.cs.push(none ? { ...l.c, op: negateOp(l.c.op) } : l.c); by.set(k, g)
     }
   }
-  for (const [k, g] of by) {
-    if (laneText(k) !== null) { if (!g.words!.every((x) => x === g.words![0])) return false; continue }
+  for (const g of by.values()) {
+    if (g.words) { if (!g.words!.every((x) => x === g.words![0])) return false; continue }
     const v = g.v!
     const d = stepOf(v) / 10
     const cand = valuesOf(v) ?? (v.type === 'symbolic' ? g.cs.flatMap((c) => (c.state ? [symbolBefore(c.state), c.state, symbolAfter(c.state)] : [])).filter(Boolean) : [v.min, v.max, ...g.cs.flatMap((c) => [c.state, c.to ?? ''].filter(Boolean).map(Number).flatMap((x) => [x - d, x, x + d]))]

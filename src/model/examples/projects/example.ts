@@ -5,7 +5,7 @@ import { defineEnumType, defineRangeType, defineSymbolicType } from '../../core/
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from '../../core/expr'
 import { mention } from '../../core/mention'
 import { refineUca } from '../../formal/refinement'
-import { laneOf, laneParts } from '../../core/variables'
+import { Lane } from '../../core/lane'
 import { draftTrace } from '../../formal/traces'
 import type { Id, Project, Scenario, Variable } from '../../core/types'
 
@@ -265,13 +265,13 @@ export function exampleProject(): Project {
   for (const s of [sStale, sSpoof, sAirFn, sFree, sStall]) b.set(s, (p) => ({ trace: draftTrace(p, p.items[s] as Scenario) }))
   b.set(sPrime, (p) => ({ trace: draftTrace(p, p.items[sPrime] as Scenario) }))
   b.set(sPrime, (p) => {
-    const t = structuredClone((p.items[sPrime] as Scenario).trace)
-    t.lanes.unshift(laneOf(vMode))
-    t.steps[0].values[laneOf(vMode)] = 'priming'
+    const t0 = (p.items[sPrime] as Scenario).trace, t = { ...t0, lanes: [...t0.lanes], steps: structuredClone(t0.steps) }
+    t.lanes.unshift(Lane.variable(vMode))
+    t.steps[0].values[vMode] = 'priming'
     t.steps[0].note = 'The pump is still in priming mode; the line is clear.'
     t.steps[1].note = `The line becomes occluded. The pressure sensor reports it, but in ${mention(vMode)} "priming" the controller ignores the occlusion flag.`
-    t.steps[2].values[laneOf(vMode)] = 'infusing'
-    t.steps[2].note = `Priming ends and the controller starts infusing with a stale ${mention(t.lanes.find((id) => (p.items[laneParts(id).id] as Variable).layer === 'belief')!)}: it sends ${mention(caDrive)}.`
+    t.steps[2].values[vMode] = 'infusing'
+    t.steps[2].note = `Priming ends and the controller starts infusing with a stale ${mention(t.lanes.find((l) => l.kind === 'var' && (p.items[l.id] as Variable).layer === 'belief')!.key)}: it sends ${mention(caDrive)}.`
     return { trace: t }
   })
 

@@ -13,7 +13,8 @@ import { whenHolds, diagnose, draftTrace, emptyUniverses, getter, mismatches, la
 import { generateUcaText } from '../analysis/uca'
 import { computeLabels } from '../core/labels'
 import { validate } from '../analysis/validate'
-import { isMany, laneAt } from '../core/variables'
+import { isMany } from '../core/variables'
+import { Lane } from '../core/lane'
 import { mention } from '../core/mention'
 import { refsOf } from '../core/refs'
 import type { Id, Project, Scenario } from '../core/types'
@@ -154,8 +155,8 @@ describe('per-instance signals and beliefs', () => {
       const r = createItem(w.p, 'scenario', { uca: w.uca, cause })
       const sc = r.project.items[r.id] as Scenario
       const t = draftTrace(r.project, sc)
-      expect(t.lanes).toEqual(expect.arrayContaining([`${w.speed}@t1`, `${sig}@t1`, `${bel}@t1`]))
-      expect(t.lanes).not.toContain(sig)
+      expect(t.lanes.map((l) => l.key)).toEqual(expect.arrayContaining([`${w.speed}@t1`, `${sig}@t1`, `${bel}@t1`]))
+      expect(t.lanes).not.toContain(Lane.variable(sig))
       const withTrace = updateItem(r.project, r.id, { trace: t }) as Project
       const sc2 = withTrace.items[r.id] as Scenario
       expect(mismatches(withTrace, t, 1).map((m) => m.id)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
@@ -177,7 +178,7 @@ describe('per-instance signals and beliefs', () => {
     const uca = createItem(r0.project, 'uca', { ca: w.ca, guide: 'provided', when: some('t1', Object.keys(r0.project.items).find((k) => r0.project.items[k].kind === 'entity')!, gt(variable(w.speed, 't1'), val('10'))) })
     const r = createItem(uca.project, 'scenario', { uca: uca.id, cause: 'feedback' })
     const t = draftTrace(r.project, r.project.items[r.id] as Scenario)
-    expect(t.lanes).toContain(`${sig}@t1`)
+    expect(t.lanes).toContain(Lane.variable(sig, ['t1']))
     expect(t.steps.some((x) => x.events.some((e) => e.on === inf.id))).toBe(true)
     const withTrace = updateItem(r.project, r.id, { trace: t }) as Project
     expect(diagnose(withTrace, withTrace.items[r.id] as Scenario)?.cause).toBe('feedback')
@@ -188,7 +189,7 @@ describe('per-instance signals and beliefs', () => {
     const r = createItem(w.p, 'scenario', { uca: w.uca, cause: 'feedback' })
     const p = deleteItems(updateItem(r.project, r.id, { trace: draftTrace(r.project, r.project.items[r.id] as Scenario) }), [w.speed])
     const t = (p.items[r.id] as Scenario).trace
-    expect(t.lanes.some((k) => k.startsWith(w.speed))).toBe(false)
+    expect(t.lanes.some((k) => k.key.startsWith(w.speed))).toBe(false)
     expect(t.steps.every((x) => Object.keys(x.values).every((k) => !k.startsWith(w.speed)))).toBe(true)
   })
 })
@@ -268,11 +269,11 @@ describe('binder names that are also item titles', () => {
 })
 
 describe('trace instance declarations', () => {
-  const trace = (lane: ReturnType<typeof laneAt>, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: { [lane]: '5' }, events: [] }], instances })
+  const trace = (lane: Lane, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: { [lane.key]: '5' }, events: [] }], instances })
   it('flags a lane that names an undeclared instance and syncInstances declares it', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
-    const t = trace(laneAt(s.speed, 'a'))
+    const t = trace(Lane.variable(s.speed, ['a']))
     expect(laneInstanceIssues(s.p, t)).toMatchObject([{ name: 'a', entity: s.train, why: 'undeclared' }])
     const fixed = syncInstances(s.p, t)
     expect(fixed.instances).toEqual({ [s.train]: ['a'] })
@@ -283,7 +284,7 @@ describe('trace instance declarations', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     s.p = updateItem(s.p, s.station, { many: true })
-    expect(laneInstanceIssues(s.p, trace(laneAt(s.speed, 'a'), { [s.station]: ['a'] }))).toMatchObject([{ why: 'other' }])
-    expect(laneInstanceIssues(s.p, trace(laneAt(s.speed, 'a|b'), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
+    expect(laneInstanceIssues(s.p, trace(Lane.variable(s.speed, ['a']), { [s.station]: ['a'] }))).toMatchObject([{ why: 'other' }])
+    expect(laneInstanceIssues(s.p, trace(Lane.parse(`${s.speed}@a|b`), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
   })
 })

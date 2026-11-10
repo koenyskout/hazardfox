@@ -11,8 +11,8 @@ import { actuationIssues, syncInstances, clockAt, contextHolds, diagnose, getter
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
-import type { Lane } from '../../model/core/types'
-import { asLane, laneAt, laneOf, laneLike, isMany, laneParts, laneText, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
+import { isMany, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
+import { Lane, laneKeys } from '../../model/core/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
@@ -28,8 +28,8 @@ import { Icon, LayerIcon, LayerTag } from '../../render/Icon'
 import { StructureSvg } from '../../render/StructureSvg'
 
 /** A trace lane: a variable (all instances alike), a variable's single instance(s) ("<variable>@t1"), or a condition in words. */
-interface LaneRow { key: Lane; v: Variable; names: string[] }
-const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((key) => { const { id, names } = laneParts(key); const v = p.items[id]; return v?.kind === 'variable' ? [{ key, v, names: names.filter(Boolean) }] : [] })
+interface LaneRow { lane: Lane; key: string; v: Variable; names: string[] }
+const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((lane) => { const v = lane.kind === 'var' ? p.items[lane.id] : undefined; return lane.kind === 'var' && v?.kind === 'variable' ? [{ lane, key: lane.key, v, names: lane.named }] : [] })
 const InstTag = ({ l }: { l: LaneRow }) => (l.names.length ? <span className="inst-name" title="Lane of one instance">{l.names.join(', ')}</span> : null)
 
 const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace: syncInstances(q, trace) }), key && `${s.id}:trace:${key}`)
@@ -71,13 +71,13 @@ export function TraceEditor({ s }: { s: Scenario }) {
     if (l?.kind !== 'value' && l?.kind !== 'var') return []
     const v = p.items[l.id]
     const k = laneOfVar(l)
-    if (v?.kind !== 'variable' || k === v.id) return []
-    const tag = laneParts(k).names.filter(Boolean).join(', ')
+    if (v?.kind !== 'variable' || !k.at.length) return []
+    const tag = k.named.join(', ')
     const related = [v, ...feedbackInto(p, ctrl.from).flatMap((f) => signalsOf(p, f.id)).filter((x) => aboutOf(x) === v.id), ...beliefsAbout(p, ctrl.from, v.id)]
-    return related.filter((x) => !t.lanes.includes(laneLike(x.id, k))).map((x) => ({ k: laneLike(x.id, k), label: `${shortName(p, x)} · ${tag}` }))
+    return related.filter((x) => !t.lanes.includes(k.like(x.id))).map((x) => ({ k: k.like(x.id).key, label: `${shortName(p, x)} · ${tag}` }))
   }) : []
   const manyVars = worldVariables(p).filter((v) => isMany(p, v))
-  const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, withLanes(t, laneAt(id!, n))) }
+  const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, withLanes(t, Lane.variable(id!, n.split('|')))) }
   const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
   const declare = (id: Id | null) => {
     const en = id ? p.items[id] : null
@@ -94,7 +94,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     const r = await contextStep(p, s, t)
     if (r.status !== 'found') { setFound(r.reason); return }
     setFound('Added a step in which the context holds.')
-    save(s, { ...withLanes(t, ...(Object.keys(r.step.values) as Lane[])), steps: [...t.steps, r.step] })
+    save(s, { ...withLanes(t, ...laneKeys(r.step.values)), steps: [...t.steps, r.step] })
   }
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
   const findPath = (id: Id) => {
@@ -109,27 +109,27 @@ export function TraceEditor({ s }: { s: Scenario }) {
     save(s, { ...withLanes(t, ...add.lanes), steps: [...t.steps, ...add.steps.slice(1).map((x, k) => ({ ...x, t: 't' + (t.steps.length + k) }))] })
   }
   const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information'), ...itemsOfKind(p, 'operation')]
-  const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(laneOf(v.id)))
+  const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(Lane.variable(v.id)))
   // Conditions in words are boolean lanes keyed by their text.
-  const words = t.lanes.filter((k) => laneText(k) !== null).map((k) => ({ ...makeItem('variable', { title: renderText(labels, laneText(k)!), type: 'boolean' }), id: k }))
+  const words = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
   const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.id, m])))
   const computed = t.steps.map((_, i) => traceState(p, t, i))
   const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([id, , x]) => [id, x])))
   const actIssues = actuationIssues(p, t)
   const sym = new Map(symbolViolations(p, t).map((x) => [`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`]))
-  const lane = ({ key, v }: LaneRow, head: ReactNode) => (
+  const lane = ({ lane: ln, key, v }: LaneRow, head: ReactNode) => (
     <tr key={key}>
-      <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, key))}><Icon name="x" size={12} /></button></th>
+      <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>
       {t.steps.map((_, i) => {
-        const { value, set } = valueAt(t, i, key)
+        const { value, set } = valueAt(t, i, ln)
         const m = mm[i].get(key)
         const c = conflicts[i].get(key)
         const sv = sym.get(`${i}:${key}`)
         const derived = !set && computed[i][key] !== undefined && computed[i][key] !== value
         return (
           <td key={i} className={(set ? 'set' : 'carried') + (derived ? ' computed' : '') + (m ? ' mm' : '') + (c || sv ? ' conflict' : '') + (i === actionAt ? ' act' : '')} title={sv ?? (c ? `Contradicts its parts, which give ${c}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)}>
-            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i][key] : value} onChange={(x) => save(s, setValue(t, i, key, x), `${i}:${key}`)} />
+            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i][key] : value} onChange={(x) => save(s, setValue(t, i, ln, x), `${i}:${key}`)} />
           </td>
         )
       })}
@@ -141,14 +141,14 @@ export function TraceEditor({ s }: { s: Scenario }) {
         {uca?.when && <button onClick={solveContext} title="Let the solver find values of the world variables for which the UCA context holds, and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
         <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
-        <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, laneOf(id)))}><span className="muted">+ variable lane…</span></Picker>
-        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times (e.g. one particular train)" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, asLane(x))) }}>
+        <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, Lane.variable(id)))}><span className="muted">+ variable lane…</span></Picker>
+        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times (e.g. one particular train)" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, Lane.parse(x))) }}>
           <option value="">+ instance lane…</option>
           {instPick.map(({ k, label }) => <option key={k} value={k}>{label}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
         {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so quantifiers (all / none) range over them">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
-        {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, withLanes(t, asLane(e.target.value)))}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k} value={k}>{renderText(labels, laneText(k)!)}</option>)}</Select>}
+        {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, withLanes(t, Lane.parse(e.target.value)))}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
         {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to a state where the hazard's condition holds, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
           <option value="">Find a way to a hazard…</option>
           {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
@@ -182,7 +182,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                 )
               })}
               {words.length > 0 && <tr className="layer-row"><th colSpan={t.steps.length + 1}>In words</th></tr>}
-              {words.map((v) => lane({ key: v.id, v, names: [] }, <span className="lane-words">{v.title}</span>))}
+              {words.map((w) => lane(w, <span className="lane-words">{w.v.title}</span>))}
               <tr className="layer-row"><th colSpan={t.steps.length + 1}>Events</th></tr>
               <tr>
                 <th className="muted">Events</th>

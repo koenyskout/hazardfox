@@ -15,7 +15,8 @@ import { varsOf } from '../lang/atoms'
 import { check } from '../lang/typing'
 import { type Expr } from '../core/types'
 import { eq, refsOf as refsOf2, variable } from '../core/expr'
-import { laneParts, parseTime, valuesOf } from '../core/variables'
+import { varOf } from '../core/lane'
+import { parseTime, valuesOf } from '../core/variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -280,9 +281,9 @@ function validateNow(p: Project): Issue[] {
       const eu = emptyUniverses(p, s.trace, conds)[0]
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const li0 = laneInstanceIssues(p, s.trace)[0]
-      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[laneParts(li0.lane).id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[laneParts(li0.lane).id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [laneParts(li0.lane).id])
+      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[(varOf(li0.lane.key)?.id ?? '') as Id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[(varOf(li0.lane.key)?.id ?? '') as Id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [(varOf(li0.lane.key)?.id ?? '') as Id])
       const un = unexplained(p, s.trace)[0]
-      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane).id])
+      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[(varOf(un.lane)?.id ?? '') as Id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [(varOf(un.lane)?.id ?? '') as Id])
       const ai = actuationIssues(p, s.trace)[0]
       if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
       const li = lawIssues(p, s.trace)[0]

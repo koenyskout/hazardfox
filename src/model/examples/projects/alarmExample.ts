@@ -4,7 +4,7 @@ import { say } from '../../lang/say'
 import { draftTrace, syncInstances } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
-import { laneAt, laneParts } from '../../core/variables'
+import { Lane } from '../../core/lane'
 import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
@@ -464,7 +464,7 @@ export function alarmExampleProject(): Project {
         st.note = [notes[i], ctx && `${ctx[0].toUpperCase()}${ctx.slice(1)}.`, i === (s.scenarioType === 'uca' ? 2 : 1) ? st.note : ''].filter(Boolean).join(' ')
       })
       const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
-      const cut = new Set<string>()
+      const cut = new Set<Lane>()
       if (patch) {
         const ca = items[s.scenarioType === 'uca' ? (items[s.uca] as { ca: Id }).ca : s.ca] as { from: Id }
         for (const [key, vals] of Object.entries(patch)) {
@@ -486,14 +486,14 @@ export function alarmExampleProject(): Project {
           }
           const [layer, name0] = key.split(/:(.*)/), [name, inst] = name0.split('@')
           const fits = (v: Item | undefined): v is Variable => v?.kind === 'variable' && v.layer.slice(0, 3) === ({ wor: 'dom', sig: 'sig', bel: 'bel', int: 'int' } as Record<string, string>)[layer] && [variableName(q, v), v.title].some((x) => x.replace(/ \(\w+\)$/, '') === name.replace(/ \(\w+\)$/, ''))
-          let hit = draft.lanes.filter((l) => { const { id, names } = laneParts(l); return fits(items[id]) && (!inst || names.includes(inst)) })
+          let hit = draft.lanes.filter((l) => l.kind === 'var' && fits(items[l.id]) && (!inst || l.at.includes(inst)))
           // a lane the draft does not have is added
-          if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => laneAt(v.id, inst ?? '')); draft.lanes.push(...hit) }
+          if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => Lane.variable(v.id, inst ? [inst] : [])); draft.lanes.push(...hit) }
           if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
-          for (const l of hit) vals.split(' ').forEach((x, i) => { if (x === 'x') { delete draft.steps[i].values[l]; cut.add(l) } else if (x !== '-') draft.steps[i].values[l] = x.replace(/_/g, ' ') })
+          for (const l of hit) vals.split(' ').forEach((x, i) => { if (x === 'x') { delete draft.steps[i].values[l.key]; cut.add(l) } else if (x !== '-') draft.steps[i].values[l.key] = x.replace(/_/g, ' ') })
         }
       }
-      draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => l in st.values))
+      draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => l.key in st.values))
       items[s.id] = { ...s, trace: syncInstances({ ...p, items } as Project, draft) }
     }
     return { ...p, items } as Project

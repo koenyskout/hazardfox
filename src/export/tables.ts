@@ -2,7 +2,7 @@ import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../m
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, shortName, variableName } from '../model/core/labels'
 import { inheritedOperations, opCtx, operationsOf } from '../model/formal/operations'
 import { mismatches, traceState, witness } from '../model/formal/traces'
-import { laneParts, laneText } from '../model/core/variables'
+import { Lane } from '../model/core/lane'
 import { scenarioTarget } from '../model/core/refs'
 import { flatten, itemsOfKind } from '../model/core/tree'
 import { generateUcaText } from '../model/analysis/uca'
@@ -149,9 +149,9 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const wit = witness(p, s)
     const LAYERS = ['domain', 'signal', 'belief', 'internal']
     const lane = (k: string) => {
-      const txt = laneText(k)
-      if (txt !== null) return { rank: 0, text: `“${txt}”` }
-      const { id, names } = laneParts(k)
+      const l = Lane.parse(k)
+      if (l.kind === 'text') return { rank: 0, text: `“${l.text}”` }
+      const { id, at: names } = l
       const v = p.items[id]
       return v?.kind === 'variable' ? { rank: LAYERS.indexOf(v.layer), text: `${v.layer === 'domain' ? '' : LAYER_SHORT[v.layer] + ' '}${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { rank: 0, text: DELETED }
     }
@@ -176,9 +176,9 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const GROUPS = ['World', 'Signals', 'Beliefs', 'Internal state']
     const states = t.steps.map((_, i) => traceState(p, t, i) as Record<string, string>)
     const info = (k: string) => {
-      const txt = laneText(k)
-      if (txt !== null) return { g: 0, group: GROUPS[0], text: `“${txt}”` }
-      const { id, names } = laneParts(k)
+      const l = Lane.parse(k)
+      if (l.kind === 'text') return { g: 0, group: GROUPS[0], text: `“${l.text}”` }
+      const { id, at: names } = l
       const v = p.items[id]
       if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }
       const g = Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer))

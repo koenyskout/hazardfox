@@ -1,1 +1,0 @@
-- example diagrams should be draggable so user can better see them

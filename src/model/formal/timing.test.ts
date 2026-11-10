@@ -5,7 +5,8 @@ import { deserialize, serialize } from '../core/serialize'
 import { clockAt, draftTrace, witness } from './traces'
 import { deleteItems } from '../core/ops'
 import { refsOf } from '../core/refs'
-import { boundSeconds, parseTime, laneOf } from '../core/variables'
+import { boundSeconds, parseTime } from '../core/variables'
+import { Lane } from '../core/lane'
 import { cmp, ge, lt, heldFor, is, num, since } from '../core/expr'
 import { type Expr } from '../core/types'
 import type { Id, Scenario, Trace, Uca } from '../core/types'
@@ -24,8 +25,8 @@ function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
 }
 const time = (op: '≥' | '<', amount: string, unit: 's' | 'ms' | 'min' | 'h' = 's') => ({ op, amount, unit })
 const trace = (a: Id, ca: Id, ts: string[]): Trace => ({
-  lanes: [laneOf(a)],
-  steps: ts.map((t, i) => ({ t, note: '', values: i === 1 ? { [laneOf(a)]: 'on' } : {}, events: i === ts.length - 1 ? [{ on: ca, what: 'absent' as const }] : [] })),
+  lanes: [Lane.variable(a)],
+  steps: ts.map((t, i) => ({ t, note: '', values: i === 1 ? { [a]: 'on' } : {}, events: i === ts.length - 1 ? [{ on: ca, what: 'absent' as const }] : [] })),
 })
 
 describe('timing conditions', () => {
@@ -54,7 +55,7 @@ describe('timing conditions', () => {
   it('checks the time since an event', () => {
     const { b, a, ca, ev, s } = setup((_, __, e) => ge( since(e), num('2', 's')))
     const sc = b.project.items[s] as Scenario
-    const t: Trace = { lanes: [laneOf(a)], steps: [
+    const t: Trace = { lanes: [Lane.variable(a)], steps: [
       { t: '0', note: '', values: {}, events: [{ on: ev, what: 'occurs' }] },
       { t: '1', note: '', values: {}, events: [] },
       { t: '4', note: '', values: {}, events: [{ on: ca, what: 'absent' }] },

@@ -1,4 +1,4 @@
-import { laneAt } from '../core/variables'
+import { Lane } from '../core/lane'
 import { satisfiable } from './smtSolve'
 import { computedOf, rulesOf } from '../core/types'
 import { ucaItem } from '../core/refs'
@@ -18,7 +18,7 @@ export async function contextStep(p: Project, s: Scenario, t: Trace, opts: { ins
   for (const x of r.witness) {
     const v = x.id ? p.items[x.id] : null
     if (v?.kind !== 'variable' || v.layer !== 'domain' || computedOf(v) || rulesOf(v).length || x.value === '' || x.label.includes('′')) continue
-    values[laneAt(v.id, x.names?.join('|') ?? '')] = x.value.replace(/^#/, '')
+    values[Lane.variable(v.id, x.names ?? []).key] = x.value.replace(/^#/, '')
   }
   return { status: 'found', step: { t: 't' + t.steps.length, note: 'The context holds (found by the solver).', values, events: [] } }
 }

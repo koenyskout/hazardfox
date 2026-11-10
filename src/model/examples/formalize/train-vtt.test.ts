@@ -3,7 +3,6 @@ import { computeLabels, renderText } from '../../core/labels'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { deserialize, serialize } from '../../core/serialize'
 import { itemsOfKind } from '../../core/tree'
-import { laneAt } from '../../core/variables'
 import { postIssues, traceState } from '../../formal/traces'
 import { reach } from '../../formal/reach'
 import { generateUcaText } from '../../analysis/uca'
@@ -65,15 +64,15 @@ describe('what the formalization adds', () => {
     const op = itemsOfKind(p, 'operation').find((o) => o.title === 'Release all doors')!
     const pos = itemsOfKind(p, 'variable').find((v) => v.title === 'Door position')!.id
     const t = { lanes: [], steps: [
-      { t: '0', note: '', values: { [laneAt(pos, 'do1')]: 'fully closed', [laneAt(pos, 'do2')]: 'fully closed' }, events: [] },
+      { t: '0', note: '', values: { [`${pos}@do1`]: 'fully closed', [`${pos}@do2`]: 'fully closed' }, events: [] },
       { t: '1', note: '', values: {}, events: [{ on: op.id, what: 'occurs' as const }] },
     ] }
     const st = traceState(p, t, 1)
-    expect([st[laneAt(pos, 'do1')], st[laneAt(pos, 'do2')]]).toEqual(['fully open', 'fully open'])
+    expect([st[`${pos}@do1`], st[`${pos}@do2`]]).toEqual(['fully open', 'fully open'])
     expect(postIssues(p, t)).toEqual([])
     const h2 = itemsOfKind(p, 'hazard').find((h) => h.title.startsWith('Doors open when the train is moving'))!
     const motion = itemsOfKind(p, 'variable').find((v) => v.title === 'Train motion')!.id
-    const r = reach(p, { [motion]: 'moving', [laneAt(pos, 'do1')]: 'fully closed' }, h2.when!)
+    const r = reach(p, { [motion]: 'moving', [`${pos}@do1`]: 'fully closed' }, h2.when!)
     console.log(r.found, r.path.map((e) => p.items[e.on]?.title).join(' > '))
     expect(r.found).toBe(true)
   })
