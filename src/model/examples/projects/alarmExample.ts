@@ -1,7 +1,7 @@
 import { SCENARIO_NOTES } from './alarmScenarioNotes'
 import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/say'
-import { draftTrace } from '../../formal/traces'
+import { draftTrace, syncInstances } from '../../formal/traces'
 import { projectBuilder } from '../build'
 import { addBelief, addSignal } from '../../formal/formal'
 import { laneAt, laneParts } from '../../core/variables'
@@ -494,7 +494,7 @@ export function alarmExampleProject(): Project {
         }
       }
       draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => l in st.values))
-      items[s.id] = { ...s, trace: draft }
+      items[s.id] = { ...s, trace: syncInstances({ ...p, items } as Project, draft) }
     }
     return { ...p, items } as Project
   })

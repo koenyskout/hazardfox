@@ -62,6 +62,49 @@ function universe(p: Project, get: Getter, entity: Id): string[] {
   }
   return [...out]
 }
+/** The lane keys a trace uses: its lanes and the lanes its steps set. */
+const usedLanes = (t: Trace): Lane[] => [...new Set([...t.lanes, ...t.steps.flatMap((st) => laneKeys(st.values))])]
+/** The instance names a lane key carries with the entity of the end each one names (the world variable's ends; a signal or belief has those of its world variable); `bad` when it names more instances than there are ends or one of a single-instance end. */
+function laneNames(p: Project, key: Lane): { name: string; entity: Id<'entity'>; end: number }[] | 'bad' {
+  const { id, names } = laneParts(key)
+  const v = p.items[id]
+  const w = v?.kind === 'variable' ? (v.layer === 'domain' ? v : worldOf(p, v)) : null
+  if (!w) return []
+  const ends = manyEndsOf(p, w)
+  const out: { name: string; entity: Id<'entity'>; end: number }[] = []
+  for (const [i, name] of names.entries()) {
+    if (!name) continue
+    const e = ends.find((x) => x.end === i)
+    if (!e) return 'bad'
+    out.push({ name, entity: e.entity as Id<'entity'>, end: i })
+  }
+  return out
+}
+/** Where a lane names an instance the trace does not declare for the entity at that end of the variable (`bad`: more names than the variable has instance ends, or an instance of a single-instance end; `other`: the name is declared for an unrelated entity). */
+export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'undeclared' | 'other' | 'bad' }[] {
+  const out: ReturnType<typeof laneInstanceIssues> = []
+  for (const lane of usedLanes(t)) {
+    const ns = laneNames(p, lane)
+    if (ns === 'bad') { out.push({ lane, name: laneParts(lane).names.join('|'), entity: '' as Id<'entity'>, why: 'bad' }); continue }
+    for (const { name, entity } of ns) {
+      const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en as Id<'entity'>)
+      if (decl.some((en) => sameInstance(p, en, entity))) continue
+      out.push({ lane, name, entity, why: decl.length ? 'other' : 'undeclared' })
+    }
+  }
+  return out
+}
+/** `t` declaring every instance its lanes name (under the entity at that end of the variable), so the trace's universe is stated rather than inferred from lane keys. A name already declared for another entity is left to `laneInstanceIssues`. */
+export function syncInstances(p: Project, t: Trace): Trace {
+  const instances: Record<string, string[]> = { ...(t.instances ?? {}) }
+  let changed = false
+  for (const issue of laneInstanceIssues(p, t)) {
+    if (issue.why !== 'undeclared') continue
+    instances[issue.entity] = [...(instances[issue.entity] ?? []), issue.name]
+    changed = true
+  }
+  return changed ? { ...t, instances } : t
+}
 type Tri = boolean | null | undefined
 /** Texts of all conditions in words in the project (candidate trace lanes). */
 export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>
@@ -439,7 +482,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       : 'The world changes into the UCA context; the controller observes it.'
     act.events = [{ on: ca.id, what: u.guide === 'not-provided' ? 'absent' : 'occurs' }]
     act.note = `${mention(ca.from)} ${u.guide === 'not-provided' ? 'does not send' : 'sends'} ${mention(ca.id)}: ${mention(u.id)}.`
-    return { lanes: [...new Set(lanes)], steps: [init, ctx, act] }
+    return syncInstances(p, { lanes: [...new Set(lanes)], steps: [init, ctx, act] })
   }
   const ca = s.ca ? p.items[s.ca] : null
   if (ca?.kind !== 'ca') return { lanes: [], steps: [] }
@@ -478,7 +521,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
     if (s.cause === 'controlled-process' || s.cause === 'environment') result.events = [{ on: op.id, what: 'occurs' }]
     else { result.events = [{ on: op.id, what: 'absent' }]; result.note = `The command arrives but the actuator does not answer it with ${mention(op.id)}; the process does not change, yet the controller assumes it did.` }
   }
-  return { lanes, steps: [init, send, result] }
+  return syncInstances(p, { lanes, steps: [init, send, result] })
 }
 
 /** Changes in a trace that no operation explains: a world variable (not computed) takes a new value at a step where no occurring operation's postcondition covers its instance. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */

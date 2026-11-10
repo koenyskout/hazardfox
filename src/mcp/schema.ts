@@ -7,6 +7,7 @@ import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
 import { normSym, laneText, laneOf, laneEntries, asLane } from '../model/core/variables'
+import { syncInstances } from '../model/formal/traces'
 import { type Lane, ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
 type Rec = Record<string, unknown>
@@ -198,7 +199,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
         const lane = (x: unknown) => { if (isStr(x) && laneText(x) !== null) return asLane(x); const id = r.resolve(x); isVar(id); return laneOf(id) }
         if (!t || !Array.isArray(t.steps)) throw new Error('expected {lanes, steps}')
         const lanes = Array.isArray(t.lanes) ? t.lanes.map(lane) : []
-        out[f] = {
+        out[f] = syncInstances(r.p, {
           lanes: [...new Set(lanes)],
           steps: (t.steps as Rec[]).map((st) => ({
             t: isStr(st.t) ? st.t : '',
@@ -212,7 +213,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
               return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }
             }),
           })),
-        }
+        })
       } else if (f === 'params' && kind === 'operation') {
         if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim())) throw new Error('expected [{name, entity?, data?}]')
         if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')

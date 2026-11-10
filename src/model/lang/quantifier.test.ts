@@ -9,11 +9,11 @@ import { beliefsAbout, signalsOf } from '../core/relations'
 import { say } from './say'
 import { varsOf } from './atoms'
 import { deserialize, serialize } from '../core/serialize'
-import { whenHolds, diagnose, draftTrace, emptyUniverses, getter, mismatches } from '../formal/traces'
+import { whenHolds, diagnose, draftTrace, emptyUniverses, getter, mismatches, laneInstanceIssues, syncInstances } from '../formal/traces'
 import { generateUcaText } from '../analysis/uca'
 import { computeLabels } from '../core/labels'
 import { validate } from '../analysis/validate'
-import { isMany } from '../core/variables'
+import { isMany, laneAt } from '../core/variables'
 import { mention } from '../core/mention'
 import { refsOf } from '../core/refs'
 import type { Id, Project, Scenario } from '../core/types'
@@ -264,5 +264,26 @@ describe('binder names that are also item titles', () => {
     const e = parseExpr(s.p, 'some intruder in Person: intruder(intruder)')
     expect(e.k).toBe('quant')
     expect(parseExpr(s.p, printExpr(e))).toEqual(e)
+  })
+})
+
+describe('trace instance declarations', () => {
+  const trace = (lane: ReturnType<typeof laneAt>, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: { [lane]: '5' }, events: [] }], instances })
+  it('flags a lane that names an undeclared instance and syncInstances declares it', () => {
+    const s = setup()
+    s.p = updateItem(s.p, s.train, { many: true })
+    const t = trace(laneAt(s.speed, 'a'))
+    expect(laneInstanceIssues(s.p, t)).toMatchObject([{ name: 'a', entity: s.train, why: 'undeclared' }])
+    const fixed = syncInstances(s.p, t)
+    expect(fixed.instances).toEqual({ [s.train]: ['a'] })
+    expect(laneInstanceIssues(s.p, fixed)).toEqual([])
+    expect(syncInstances(s.p, fixed)).toBe(fixed)
+  })
+  it('flags a name declared for another entity, and more names than ends', () => {
+    const s = setup()
+    s.p = updateItem(s.p, s.train, { many: true })
+    s.p = updateItem(s.p, s.station, { many: true })
+    expect(laneInstanceIssues(s.p, trace(laneAt(s.speed, 'a'), { [s.station]: ['a'] }))).toMatchObject([{ why: 'other' }])
+    expect(laneInstanceIssues(s.p, trace(laneAt(s.speed, 'a|b'), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
   })
 })

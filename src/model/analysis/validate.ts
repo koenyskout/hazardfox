@@ -6,7 +6,7 @@ import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
-import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses } from '../formal/traces'
+import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses, laneInstanceIssues } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
 import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
 import { guideApplies } from './uca'
@@ -95,6 +95,7 @@ export const RULES = {
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit, such as 3 s or 200 ms; it decides when the postcondition applies in a trace with numeric step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Postconditions are rows over the old state (x) and the new state (x\'): `x\' = value` assigns, later rows may read earlier new values, a new value may only be read after the row that assigns it, and every variable is assigned once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'trace-no-instances': { title: 'Quantifier over instances the trace does not name', why: 'A condition such as "no door is open" or "all doors are closed" ranges over every instance, so with no instance named in the trace it can neither be shown nor refuted.', fix: 'Name the instances in the trace (set a value on an instance lane such as Position@d1) or declare them with the trace\'s instances.' },
+  'trace-instance': { title: 'Trace row names an instance that is not declared for its entity', why: 'A row such as Position@d1 is about one instance of an entity; the trace declares which instances of each entity exist (they are what "all" and "none" range over), and the name must be one of the entity at that end of the variable.', fix: 'Declare the instance for the right entity in the trace, or rename the row.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should only change through an operation that occurs (a control action\'s, or an environment event such as a person stepping into the doorway). Otherwise the change has no cause in the model.', fix: 'Add the operation (spontaneous for events outside the controller\'s control) and let it occur at that step, or cover the variable in an existing operation\'s postcondition.' },
   'trace-post': { title: 'Trace disagrees with an operation\'s postcondition', why: 'When an operation occurs, its postcondition says what it changes: variables of its instances that no row assigns stay unchanged, and constraint rows must hold afterwards.', fix: 'Remove the conflicting value from the trace, or add a row to the operation (or `UNCHANGED x`) if the change is intended.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
@@ -278,6 +279,8 @@ function validateNow(p: Project): Issue[] {
       const conds = [ucaItem(p, s)?.when ?? null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
       const eu = emptyUniverses(p, s.trace, conds)[0]
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
+      const li0 = laneInstanceIssues(p, s.trace)[0]
+      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[laneParts(li0.lane).id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[laneParts(li0.lane).id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [laneParts(li0.lane).id])
       const un = unexplained(p, s.trace)[0]
       if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[laneParts(un.lane).id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [laneParts(un.lane).id])
       const ai = actuationIssues(p, s.trace)[0]

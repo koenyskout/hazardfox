@@ -2,7 +2,7 @@ import { isA } from '../core/relations'
 import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
 import type { Expr } from '../core/types'
-import { envOf, getter, settle, traceState, whenHolds } from './traces'
+import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traces'
 import { laneParts, manyEntity } from '../core/variables'
 import type { Id, Lane, Project, Trace, TraceEvent } from '../core/types'
 
@@ -84,5 +84,5 @@ export function reach(p: Project, start: Record<string, string>, target: Expr, o
 export function pathTrace(p: Project, start: Record<string, string>, path: TraceEvent[], chosen: Record<string, string>[] = []): Trace {
   const step = (t: string, note: string, values: Record<string, string>, events: TraceEvent[]) => ({ t, note, values: values as Trace['steps'][number]['values'], events })
   const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? {}, [e]))] }
-  return { ...t, lanes: Object.keys(traceState(p, t, t.steps.length - 1)) as Lane[] }
+  return syncInstances(p, { ...t, lanes: Object.keys(traceState(p, t, t.steps.length - 1)) as Lane[] })
 }

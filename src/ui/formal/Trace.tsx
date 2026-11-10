@@ -7,7 +7,7 @@ import { applyOverrides, layoutStructure, pointAt, type Drawn, type Pt } from '.
 import { operationOf } from '../../model/formal/operations'
 import { pathTrace, reach } from '../../model/formal/reach'
 import { contextStep } from '../../model/solver/smtTrace'
-import { actuationIssues, clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
+import { actuationIssues, syncInstances, clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
@@ -32,7 +32,7 @@ interface LaneRow { key: Lane; v: Variable; names: string[] }
 const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((key) => { const { id, names } = laneParts(key); const v = p.items[id]; return v?.kind === 'variable' ? [{ key, v, names: names.filter(Boolean) }] : [] })
 const InstTag = ({ l }: { l: LaneRow }) => (l.names.length ? <span className="inst-name" title="Lane of one instance">{l.names.join(', ')}</span> : null)
 
-const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace }), key && `${s.id}:trace:${key}`)
+const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace: syncInstances(q, trace) }), key && `${s.id}:trace:${key}`)
 
 function RichView({ text }: { text: string }) {
   return <>{parseRich(text).map((segs, k) => (
