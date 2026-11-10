@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../core/create'
 import { createItem, defineSymbolicType, updateItem } from '../core/ops'
-import { primed, iff, and, between, cmp, eq, every, ge, heldFor, inWords, is, isNot, lt, num, oneOf, or, not, prev, some, succ, val, variable, add, mul, div, count, since, mapRefs, refsOf, implies, unfold, nameRef } from '../core/expr'
+import { primed, iff, and, between, cmp, eq, every, ge, heldFor, inWords, is, isNot, lt, num, oneOf, or, not, prev, some, succ, val, variable, add, mul, div, count, since, mapRefs, refsOf, implies, unfold, nameRef, caseOf } from '../core/expr'
 import { elideAt, inferAt, parseExpr, printExpr, formatExpr, plainKw } from './text'
 import { check, checkError, fills, opsFor, tyOfSpec, typeOf, type Ctx, slotType } from './typing'
 import { holds, type Env } from './eval'
@@ -297,5 +297,21 @@ describe('formatExpr words (report)', () => {
   const t = (s: string): Expr => ({ k: 'text', text: s })
   it('first clause indented, no symbols, or as first clause of and', () => {
     expect(plainKw(formatExpr(and(or(t('a'), t('b')), t('c')), undefined, undefined, true))).toBe('       text("a")\n    or text("b")\nand text("c")')
+  })
+  it('case on an enum: types, evaluates, prints and parses', () => {
+    const s = setup()
+    const c: Ctx = { p: s.p }
+    const e = caseOf(variable(s.door), [['open', num(1)], ['closed', num(2)]], num(0))
+    const t = cmp('>', e, num(1))
+    expect(checkError(c, t)).toBeNull()
+    expect(checkError(c, cmp('>', caseOf(variable(s.speed), [], num(0)), num(1)))).toMatch(/enumerated/)
+    expect(checkError(c, cmp('>', caseOf(variable(s.door), [['ajar', num(1)]], num(0)), num(1)))).toMatch(/not one of/)
+    expect(checkError(c, caseOf(variable(s.door), [['open', variable(s.flag)]], variable(s.speed)))).toBeTruthy()
+    const env = (door: string): Env => ({ get: (l) => (l === s.door ? door : undefined) })
+    expect(holds(c, t, env('closed'))).toBe(true)
+    expect(holds(c, t, env('open'))).toBe(false)
+    expect(holds(c, t, { get: () => undefined })).toBeNull()
+    const txt = printExpr(t)
+    expect(parseExpr(s.p, txt)).toEqual(t)
   })
 })

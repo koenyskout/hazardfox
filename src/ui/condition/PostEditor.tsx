@@ -7,7 +7,7 @@ import { isA, worldVariables } from '../../model/core/relations'
 import { manyEndsOf } from '../../model/core/variables'
 import { assignment, opCtx, postDiags } from '../../model/formal/operations'
 import { type Id, type ItemOf, type Variable } from '../../model/core/types'
-import { HOLE, children, eq, ite, primed, variable, replaceAt } from '../../model/core/expr'
+import { HOLE, caseOf, children, eq, ite, primed, variable, replaceAt } from '../../model/core/expr'
 import { isUnchanged } from '../../model/lang/text'
 import { ANY, check, slotType, type Ctx } from '../../model/lang/typing'
 import { type Expr } from '../../model/core/types'
@@ -73,7 +73,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
                   <Operand env={env} x={asg.l} path={[0]} ty={ANY} />
                   <span className="cond-word">to</span>
                   <Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} />
-                  {asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
+                  {asg.r.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of an enumerated variable" onClick={() => setRow(i, eq(asg.l, caseOf(HOLE, [], asg.r)))}>case…</button>}{asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
                 </>
               : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         return (
@@ -122,7 +122,8 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
             : <>
                 <span className="cond-word">{name} =</span>
                 <Operand env={env} x={e ?? HOLE} path={[1]} ty={slotType(ctx, row, [1])} />
-                {e && e.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => onChange(ite(HOLE, e, HOLE))}>if…then…else</button>}
+                {e && e.k !== 'ite' && e.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => onChange(ite(HOLE, e, HOLE))}>if…then…else</button>}
+                {e && e.k !== 'ite' && e.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of an enumerated variable" onClick={() => onChange(caseOf(HOLE, [], e))}>case…</button>}
               </>}
         </div>
         {e && <button type="button" className="x" title="Remove" onClick={() => onChange(null)}><Icon name="x" size={12} /></button>}

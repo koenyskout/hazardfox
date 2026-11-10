@@ -195,6 +195,21 @@ class Parser {
         this.i++
         return { k: 'ite', c, a, b: this.or() }
       }
+      if (t.v === 'case') {
+        const on = this.sum()
+        if (!this.isWord('of')) throw new Error('expected "of"')
+        this.i++
+        const arms: { v: string; e: Expr }[] = []
+        for (;;) {
+          const s = this.ts[this.i++]
+          if (!s) throw new Error('expression ends too early')
+          if (s.t === 'word' && s.v === 'otherwise') { this.eat(':'); return { k: 'case', on, arms, other: this.or() } }
+          this.eat(':')
+          arms.push({ v: s.t === 'ref' ? (this.p.items[s.v]?.title ?? s.v) : s.v, e: this.or() })
+          if (!this.isOp(',')) throw new Error('expected "otherwise"')
+          this.i++
+        }
+      }
       if (t.v === 'true' || t.v === 'false') return { k: 'const', v: t.v }
       if (t.v === 'count' && this.isOp('(') && this.ts[this.i + 1]?.t === 'word' && this.ts[this.i + 2]?.v === 'in') {
         this.i++
@@ -344,7 +359,7 @@ function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined
 
 /** x' = x, written UNCHANGED x. */
 export const isUnchanged = (e: Expr): boolean => e.k === 'cmp' && e.op === '=' && e.l.k === 'var' && !!e.l.next && e.r.k === 'var' && !e.r.next && e.l.id === e.r.id && (e.l.at ?? []).join('|') === (e.r.at ?? []).join('|')
-const PREC: Record<string, number> = { quant: 0, ite: 0, imp: 0, iff: 0.5, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
+const PREC: Record<string, number> = { quant: 0, ite: 0, case: 0, imp: 0, iff: 0.5, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
 let quoteWords = true
 const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : quoteWords ? `"${e.v}"` : e.v)
@@ -375,6 +390,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
     case 'ite': s = `${K('if')} ${sub(e.c, 1)} ${K('then')} ${sub(e.a, 1)} ${K('else')} ${sub(e.b, 1)}`; break
+    case 'case': s = `${K('case')} ${sub(e.on, 5)} ${K('of')} ${e.arms.map((a) => `${constText({ k: 'const', v: a.v })}: ${sub(a.e, 1, false)}`).join(', ')}, ${K('otherwise')}: ${sub(e.other, 1)}`; break
     case 'imp': s = `${K('if')} ${sub(e.a, 1)} ${K('then')} ${sub(e.b, 1)}`; break
     case 'iff': s = `${sub(e.a, 1)} ${K('iff')} ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} ${K('between')} ${sub(e.lo, 5)} ${K('and')} ${sub(e.hi, 5)}`; break
@@ -387,5 +403,5 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'quant': { const c = quantChain(e); s = `${K(e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no')} ${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
   }
   const pr = precOf(e)
-  return pr < parent || ((e.k === 'ite' || e.k === 'imp') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
+  return pr < parent || ((e.k === 'ite' || e.k === 'imp' || e.k === 'case') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
 }

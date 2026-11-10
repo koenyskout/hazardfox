@@ -116,6 +116,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     }
     case 'call': { const u = unfold(p, e, Object.keys(ctx.scope ?? {})); return u.k === 'call' ? null : ev(u, wantUnit) }
     case 'ite': { const c = evb(e.c); return c === null ? null : ev(c ? e.a : e.b, wantUnit) }
+    case 'case': { const x = ev(e.on); if (x === null) return null; const a = e.arms.find((m) => m.v === x); return ev((a ?? { e: e.other }).e, wantUnit) }
     case 'not': { const b = evb(e.e); return b === null ? null : !b }
     case 'imp': return kleeneOr([evb(e.a) === null ? null : !evb(e.a), evb(e.b)])
     case 'iff': { const a = evb(e.a), b = evb(e.b); return a === null || b === null ? null : a === b }

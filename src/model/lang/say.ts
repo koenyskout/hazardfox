@@ -24,6 +24,7 @@ function operand(p: Project, e: Expr): string {
     case 'const': return e.unit ? `${e.v} ${e.unit}` : e.v
     case 'var': return varText(p, e, false)
     case 'ite': return `${say(p, e.c, false)}: ${operand(p, e.a)}, otherwise ${operand(p, e.b)}`
+    case 'case': return `depending on ${operand(p, e.on)}: ${e.arms.map((a) => `${a.v} gives ${operand(p, a.e)}`).join(', ')}, otherwise ${operand(p, e.other)}`
     case 'count': { const t = say(p, e.body, true); const ent = (p.items[e.entity]?.title ?? '').trim() || 'instance'; return `the number of ${ent} ${e.name}${t ? ' where ' + t : ''}` }
     case 'name': return e.name
     case 'param': return e.name
@@ -55,7 +56,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'call': return `${(p.items[e.def]?.title ?? '').trim() || mention(e.def)}${e.args.length ? `(${e.args.join(', ')})` : ''}`
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
     case 'var': return varText(p, e)
-    case 'ite': case 'count': return operand(p, e)
+    case 'ite': case 'case': case 'count': return operand(p, e)
     case 'between': return `${operand(p, e.e)} is between ${operand(p, e.lo)} and ${operand(p, e.hi)}${unitOf(p, e.e)}`
     case 'in': return `${operand(p, e.e)} is one of {${e.set.map((x) => operand(p, x)).join(', ')}}`
     case 'cmp': {
