@@ -60,13 +60,13 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
       {layout.edges.map((e, i) => <Edge key={e.id + i} e={e} selected={h.selected === e.id} onDown={h.onDown} />)}
       {layout.boxes.map((b) => {
         const on = h.selected === b.id
-        const stroke = b.mark === 'add' ? ADD : b.mark === 'del' ? DEL : on ? (b.assoc ? REL_SEL : '#2563eb') : '#374151'
-        const wash = b.mark === 'add' ? '#f0fdf4' : b.mark === 'del' ? '#fef2f2' : '#fff'
+        const stroke = b.mark === 'add' ? ADD : b.mark === 'del' || b.forbidden ? DEL : on ? (b.assoc ? REL_SEL : '#2563eb') : '#374151'
+        const wash = b.mark === 'add' ? '#f0fdf4' : b.mark === 'del' || b.forbidden ? '#fef2f2' : '#fff'
         const attrY = head + 14
         return (
           <g key={b.id} transform={`translate(${b.x} ${b.y})`} onMouseDown={h.onDown && ((ev) => h.onDown!(ev, b.id))} style={h.onDown ? { cursor: 'grab' } : undefined}>
-            <rect width={b.w} height={b.h} rx={3} fill={wash} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
-            <rect width={b.w} height={head} rx={3} fill={b.mark === 'add' ? '#bbf7d0' : b.mark === 'del' ? '#fecaca' : b.assoc ? 'hsl(300 85% 92%)' : 'hsl(214 85% 92%)'} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
+            <rect width={b.w} height={b.h} rx={3} fill={wash} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc || b.forbidden ? '5 3' : undefined} />
+            <rect width={b.w} height={head} rx={3} fill={b.mark === 'add' ? '#bbf7d0' : b.mark === 'del' || b.forbidden ? '#fecaca' : b.assoc ? 'hsl(300 85% 92%)' : 'hsl(214 85% 92%)'} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
             <g transform={`translate(${Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2)} 6)`} color="#374151"><Icon name={b.assoc ? 'relationship' : 'entity'} size={16} /></g>
             <text x={Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2) + 22} y={19} fontSize={13} fontWeight={700} fill="#111827">{b.title}</text>
             {b.attrs.map((a, i) => (
@@ -75,6 +75,7 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
                 <text x={pad + a.indent * 10} y={attrY + i * row} fill={a.mark === 'del' ? DEL : '#111827'} fontWeight={a.mark === 'chg' ? 700 : undefined} textDecoration={a.mark === 'del' ? 'line-through' : undefined} fontSize={12}>{a.text}<tspan fill="#9ca3af" fontSize={10} dx={4}>{a.detail}</tspan></text>
               </g>
             ))}
+            {b.forbidden && <path d={`M0 0L${b.w} ${b.h}M${b.w} 0L0 ${b.h}`} stroke={DEL} strokeWidth={2} opacity={0.55} />}
           </g>
         )
       })}

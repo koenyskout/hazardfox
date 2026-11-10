@@ -4,6 +4,8 @@ import { isPredicate } from '../core/relations'
 import { endName } from '../core/labels'
 import type { Id, Project, Variable } from '../core/types'
 import { ownerEnds } from '../lang/typing'
+import { requiredAtoms } from '../lang/atoms'
+import type { Expr } from '../core/types'
 
 /** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
 const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id
@@ -24,6 +26,8 @@ function symPrefixes(p: Project): Map<string, string> {
   return out
 }
 
+/** A `no x in E: body` the state obeys: drawn as a crossed-out instance with the attributes and links the body asks for. `text` is the rule in words (shown as a note when the body has nothing to draw). */
+export interface Forbidden { name: string; entity: Id<'entity'>; body: Expr; text: string }
 export type Witness = { label: string; value: string; id?: string; names?: string[] }[]
 
 /**
@@ -31,10 +35,10 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
  * Only the variables in `only` are shown (when given). `rename` gives instances the names the condition uses for them.
  */
-export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, notes: string[] = []): Promise<DomainLayout> {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, forbidden: Forbidden[] = []): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
-  const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean }[] = []
+  const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean; ghost?: boolean }[] = []
   const obj = (entity: Id, name: string) => {
     name = rename[name] ?? name
     const key = `${entity}:${name}`
@@ -61,6 +65,28 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((a) => a.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
     return { id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
   })
+  const notes: string[] = []
+  forbidden.forEach((g, i) => {
+    const key = `ghost:${i}`, attrs: DomainBox['attrs'] = [], plain = g.name.replace(/\d+$/, '') || g.name
+    const firstOf = (en: Id) => list.find(([, o]) => o.entity === en)?.[0]
+    for (const a of requiredAtoms(g.body, { [g.name]: { q: 'some', entity: g.entity } }, p)) {
+      const l = a.lit
+      if (l?.kind !== 'value') continue
+      const v = p.items[l.id] as Variable | undefined, owner = p.items[v?.parent ?? '']
+      if (!v || v.kind !== 'variable' || !owner) continue
+      const c = l.c, val = c.op === 'between' ? `[${c.state}, ${c.to}]` : c.op === 'in' ? `{${(c.set ?? []).join(', ')}}` : c.state
+      if (owner.kind === 'entity' && (l.at[0] === g.name || (!l.at.length && owner.id === g.entity))) attrs.push({ id: `${key}#${attrs.length}` as Id, text: `${v.title} ${c.op === 'between' ? '∈' : c.op} ${val}`, detail: '', indent: 0 })
+      else if (owner.kind === 'relationship' && isPredicate(p, v)) {
+        const keys = ownerEnds(p, v).map((e, k) => (l.at[k] === g.name || (!l.at.length && e.entity === g.entity && k === 0) ? key : (l.at[k] && objs.has(`${e.entity}:${l.at[k]}`) ? `${e.entity}:${l.at[k]}` : firstOf(e.entity as Id) ?? '')))
+        const absent = (c.op === '=' && c.state === 'false') || (c.op === '≠' && c.state === 'true')
+        if (keys[0] && keys.includes(key)) for (let k = 1; k < keys.length; k++) if (keys[k]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[k])}`), a: keys[0], b: keys[k], extra: '', ghost: true })
+      }
+    }
+    if (!attrs.length && !links.some((x) => x.ghost && (x.a === key || x.b === key))) { notes.push(g.text); return }
+    const head = `${plain} : ${p.items[g.entity]?.title ?? ''}`.trim()
+    const w = Math.max(110, ...[head.length + 4, ...attrs.map((x) => x.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
+    boxes.push({ id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs, forbidden: true })
+  })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
   // links that do not hold between the same two instances share one crossed edge: "not inside, lives in"
   const merged: typeof links = []
@@ -78,7 +104,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   })
   for (const c of res.children ?? []) Object.assign(by.get(c.id)!, { x: c.x ?? 0, y: c.y ?? 0 })
   const routes = new Map((res.edges ?? []).map((e) => { const s = (e as ElkExtendedEdge).sections?.[0]; return [e.id, s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : []] }))
-  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
+  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}), ...(l.ghost ? { mark: 'del' as const } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
   const nh = notes.length * 18 + (notes.length ? 8 : 0), h0 = res.height ?? 80
   return { boxes, edges, width: Math.max((res.width ?? 200) + 20, ...notes.map((t) => t.length * 6.5 + 30)), height: h0 + nh, ...(notes.length ? { notes } : {}) }
 }

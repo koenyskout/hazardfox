@@ -4,6 +4,7 @@ import { computeLabels } from '../core/labels'
 import { effectOf, opCtx, preCtx } from '../formal/operations'
 import type { ItemOf } from '../core/types'
 import { satisfiable, type SmtResult } from './smtSolve'
+import type { Forbidden } from '../diagram/instance'
 import { instanceName, lawsOf, type SmtPart } from './smt'
 import { and, eq, is, mapChildren, quant, unfold, val, variable } from '../core/expr'
 import { evalExpr, laneFor, type Env } from '../lang/eval'
@@ -270,11 +271,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
 
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 /** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
-function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: string[] } {
+function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: Forbidden[] } {
   const vals = new Map<string, string>()
   for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(w.names?.length ? `${w.id}@${w.names.join('|')}` : w.id, w.value.replace(/^#/, ''))
   const env: Env = { get: (l) => vals.get(l), lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) }
-  const out: Record<string, string> = {}, used = new Set<string>(), forbidden: string[] = []
+  const out: Record<string, string> = {}, used = new Set<string>(), forbidden: Forbidden[] = []
   const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }
   const go = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>): void => {
     const u = unfold(p, x, Object.keys(c.scope ?? {}))
@@ -289,7 +290,7 @@ function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: nu
           return
         }
       }
-    } else if (u.k === 'quant' && u.q === 'none') { const plain = u.name.replace(/\d+$/, '') || u.name; forbidden.push(say(p, u).replaceAll(u.name, plain)) }
+    } else if (u.k === 'quant' && u.q === 'none') forbidden.push({ name: u.name, entity: u.entity, body: u.body, text: say(p, u) })
     else if (u.k === 'and' || u.k === 'or') for (const m of u.of) go(m, c, bind)
     else if (u.k === 'imp') { if (holds(u.a, c, bind)) { go(u.a, c, bind); go(u.b, c, bind) } }
     else if (u.k === 'ite') { if (holds(u.c, c, bind)) { go(u.c, c, bind); go(u.a, c, bind) } else go(u.b, c, bind) }
