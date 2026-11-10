@@ -30,4 +30,17 @@ describe('examples use the rule\'s names', () => {
     const g = await checkCondition(p, { k: 'and', of: [some('d', door, is(pos, 'open', 'd')), none('x', door, is(lit, 'true', 'x'))] } as never)
     expect(g.status === 'sat' && g.diagram.boxes.some((x) => x.forbidden && x.head === 'no x : Door')).toBe(true)
   })
+  it('asks for another example by excluding the previous one', async () => {
+    const b = projectBuilder()
+    const door = b.add('entity', { title: 'Door', many: true })
+    const pos = b.add('variable', { layer: 'domain', parent: door, title: 'position', type: 'enum', states: ['open', 'closed'] })
+    const p = b.project
+    const e = some('d', door, is(pos, 'open', 'd'))
+    const a = await checkCondition(p, e)
+    expect(a.status).toBe('sat')
+    if (a.status !== 'sat') return
+    const n = await checkCondition(p, e, undefined, () => false, a.instances, [a.block])
+    expect(n.status).toBe('sat')
+    if (n.status === 'sat') expect(JSON.stringify(n.example)).not.toBe(JSON.stringify(a.example))
+  })
 })

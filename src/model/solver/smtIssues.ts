@@ -289,7 +289,7 @@ function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: nu
           return
         }
       }
-    } else if (u.k === 'quant' && u.q === 'none') forbidden.push({ entity: u.entity, head: `no ${u.name} : ${p.items[u.entity]?.title ?? ''}`.trim(), text: say(p, u) })
+    } else if (u.k === 'quant' && u.q === 'none') { const plain = u.name.replace(/\d+$/, '') || u.name; forbidden.push({ entity: u.entity, head: `no ${plain} : ${p.items[u.entity]?.title ?? ''}`.trim(), text: say(p, u).replaceAll(u.name, plain) }) }
     else if (u.k === 'and' || u.k === 'or') for (const m of u.of) go(m, c, bind)
     else if (u.k === 'imp') { if (holds(u.a, c, bind)) { go(u.a, c, bind); go(u.b, c, bind) } }
     else if (u.k === 'ite') { if (holds(u.c, c, bind)) { go(u.c, c, bind); go(u.a, c, bind) } else go(u.b, c, bind) }
@@ -304,41 +304,43 @@ function premises(e: Expr): Expr[] {
   return e.k === 'and' ? e.of.flatMap(premises) : []
 }
 export type Feasibility =
-  | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout }
+  | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'> }[] }
   | { status: 'unknown'; reason: string }
 /** Can the condition hold in some state, given the domain laws? The smallest universe (1–3 instances per many-entity) that has a state is used, and the state is listed (only the variables the condition mentions). `never` is a proof within 3 instances, with the smallest conflict found. */
-export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }, stopped: () => boolean = () => false, min = 1): Promise<Feasibility> {
+export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }, stopped: () => boolean = () => false, min = 1, avoid: string[] = []): Promise<Feasibility> {
   const part = { expr: e, ctx }
   const pre = premises(e)
   const strong = pre.length ? { expr: and(e, ...pre), ctx } : null
+  const blockOn = new Set<string>(varsOf(e, p))
   for (let n = min; n <= Math.max(3, min); n++) {
-    let r = strong ? await satisfiable(p, [strong], { instances: n }) : null
-    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n }) }
+    let r = strong ? await satisfiable(p, [strong], { instances: n, avoid, blockOn }) : null
+    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n, avoid, blockOn }) }
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
       const used = new Set<string>(varsOf(e, p))
       const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('\u2032') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
       const { names, forbidden } = bindNames(p, e, ctx, r.witness, n)
-      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, names, forbidden) }
+      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, names, forbidden), block: r.block }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }
+  if (avoid.length) return { status: 'unknown', reason: 'no other example' }
   const L = computeLabels(p), core = await conflict(p, [part], { instances: 3 })
   const why = because(p, L, core)
   return { status: 'never', why: why || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law })) }
 }
 
 export type OpFeasibility =
-  | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[] }
+  | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[]; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
   | { status: 'unknown'; reason: string }
 /** Can the operation be carried out: some state satisfies its precondition and the laws, the postcondition holds after it (other variables of its instances unchanged), and the laws hold again? The state before and after are drawn (what the operation mentions); `never` names the smallest conflict. */
-export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false, min = 1): Promise<OpFeasibility> {
+export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false, min = 1, avoid: string[] = []): Promise<OpFeasibility> {
   const parts: (SmtPart & { from?: string })[] = [...(o.pre ? [{ expr: o.pre, ctx: preCtx(p, o), from: 'pre' }] : []), ...o.post.map((expr) => ({ expr, ctx: opCtx(p, o), from: 'post' }))]
   for (let n = min; n <= Math.max(3, min); n++) {
-    const r = await satisfiable(p, parts, { instances: n, frame: o })
+    const r = await satisfiable(p, parts, { instances: n, frame: o, avoid, blockOn: new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))]) })
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
@@ -354,10 +356,11 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       for (const x of o.params) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[instanceName(p, x.entity as Id, k % n)] ??= x.name }
       const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
       markDiff(b, a)
-      return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a) }
+      return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a), block: r.block }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }
+  if (avoid.length) return { status: 'unknown', reason: 'no other example' }
   const L = computeLabels(p), core = await conflict(p, parts, { instances: 3, frame: o })
   return { status: 'never', why: because(p, L, core) || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law, from: c.from })) }
 }

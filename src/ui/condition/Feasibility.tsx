@@ -81,11 +81,16 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const [open, setOpen] = useState(false)
   const key = JSON.stringify(e)
   const c = useAutoCheck<Feasibility>(key, (stopped) => checkCondition(ctx.p, e, ctx, stopped))
-  const [alt, setAlt] = useState<{ key: string; r: Feasibility } | null>(null)
+  const [alt, setAlt] = useState<{ key: string; r: Feasibility; seen: string[]; last: boolean } | null>(null)
   const sat0 = c.done?.status === 'sat' ? c.done : null
   const shown = alt?.key === key && alt.r.status === 'sat' ? alt.r : sat0
   const sat = shown?.status === 'sat' ? shown : null
-  const more = async (n: number) => { const r = await checkCondition(ctx.p, e, ctx, () => false, n); setAlt({ key, r }) }
+  const seen = alt?.key === key ? alt.seen : []
+  const next = async () => {
+    if (!sat) return
+    const all = [...seen, sat.block], r = await checkCondition(ctx.p, e, ctx, () => false, sat.instances, all)
+    setAlt(r.status === 'sat' ? { key, r, seen: all, last: false } : { key, r: shown!, seen, last: true })
+  }
   const never = c.done?.status === 'never' ? c.done : null
   return (
     <>
@@ -93,7 +98,7 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
       {sat0 && sat && c.fresh && open && (
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" disabled={sat.instances <= 1} onClick={() => void more(sat.instances - 1)}>Fewer instances</button> <button type="button" className="btn" disabled={sat.instances >= 6} onClick={() => void more(sat.instances + 1)}>More instances</button></p>
+          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === key && <span className="muted"> No other example.</span>}</p>
           <div className="feasible-dia">{sat.diagram.boxes.length ? <DomainSvg layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
@@ -117,11 +122,16 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
   const o = useMemo(() => (rows ? { ...op, post: rows } : op), [op, rows])
   const c = useAutoCheck<OpFeasibility>(JSON.stringify([o.pre, o.post, o.params, o.interrupt]), (stopped) => checkOperation(p, o, stopped))
   const opKey = JSON.stringify([o.pre, o.post, o.params, o.interrupt])
-  const [alt, setAlt] = useState<{ key: string; r: OpFeasibility } | null>(null)
+  const [alt, setAlt] = useState<{ key: string; r: OpFeasibility; seen: string[]; last: boolean } | null>(null)
   const sat0 = c.done?.status === 'sat' ? c.done : null
   const shown = alt?.key === opKey && alt.r.status === 'sat' ? alt.r : sat0
   const sat = shown?.status === 'sat' ? shown : null
-  const more = async (n: number) => { const r = await checkOperation(p, o, () => false, n); setAlt({ key: opKey, r }) }
+  const seen = alt?.key === opKey ? alt.seen : []
+  const next = async () => {
+    if (!sat) return
+    const all = [...seen, sat.block], r = await checkOperation(p, o, () => false, sat.instances, all)
+    setAlt(r.status === 'sat' ? { key: opKey, r, seen: all, last: false } : { key: opKey, r: shown!, seen, last: true })
+  }
   const never = c.done?.status === 'never' ? c.done : null
   if (!o.pre && !o.post.length) return null
   return (
@@ -130,7 +140,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
       {sat && c.fresh && open && (
         <Modal title={`${op.title || 'Operation'}: before and after`} huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. <button type="button" className="btn" disabled={sat.instances <= 1} onClick={() => void more(sat.instances - 1)}>Fewer instances</button> <button type="button" className="btn" disabled={sat.instances >= 6} onClick={() => void more(sat.instances + 1)}>More instances</button> Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
+          <p className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === opKey && <span className="muted"> No other example.</span>} Variables the postcondition does not set stay as they were. <span className="op-key del">Removed</span> <span className="op-key add">Added</span> <span className="op-key chg">Changed value</span></p>
           <div className="op-states">
             <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DomainSvg layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
             <div><h4>After</h4><div className="feasible-dia">{sat.after.boxes.length ? <DomainSvg layout={sat.after} /> : <p className="muted">Nothing visible.</p>}</div></div>
