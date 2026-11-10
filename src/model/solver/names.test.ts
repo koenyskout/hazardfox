@@ -28,7 +28,7 @@ describe('examples use the rule\'s names', () => {
     const r = await checkCondition(p, { k: 'imp', a: some('x', door, is(lit, 'true', 'x')), b: some('burglar', door, is(pos, 'open', 'burglar')) } as never, undefined, () => false, 2)
     expect(r.status === 'sat' && r.diagram.boxes.map((x) => x.head)).toContain('burglar : Door')
     const g = await checkCondition(p, { k: 'and', of: [some('d', door, is(pos, 'open', 'd')), none('x', door, is(lit, 'true', 'x'))] } as never)
-    expect(g.status === 'sat' && g.diagram.boxes.some((x) => x.forbidden && x.head === 'no x : Door')).toBe(true)
+    expect(g.status === 'sat' && g.diagram.notes?.some((t) => t.startsWith('no Door x'))).toBe(true)
   })
   it('asks for another example by excluding the previous one', async () => {
     const b = projectBuilder()

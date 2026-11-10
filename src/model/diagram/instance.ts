@@ -31,7 +31,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
  * Only the variables in `only` are shown (when given). `rename` gives instances the names the condition uses for them.
  */
-export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, forbidden: { entity: Id; head: string; text: string }[] = []): Promise<DomainLayout> {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, notes: string[] = []): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean }[] = []
@@ -61,12 +61,15 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((a) => a.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
     return { id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
   })
-  forbidden.forEach((g, i) => {
-    const head = g.head, w = Math.max(110, (Math.max(head.length + 4, g.text.length)) * DOM.charW + 2 * DOM.pad)
-    boxes.push({ id: `forbidden:${i}` as Id, x: 0, y: 0, w, h: DOM.head + DOM.row + 12, head, title: head, forbidden: true, attrs: [{ id: `forbidden:${i}#0` as Id, text: g.text, detail: '', indent: 0 }] })
-  })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
-  const kept = links.flatMap((l, i) => (by.has(l.a) && by.has(l.b) ? [{ ...l, id: `${l.rel}#${i}` }] : []))
+  // links that do not hold between the same two instances share one crossed edge: "not inside, lives in"
+  const merged: typeof links = []
+  for (const l of links) {
+    const g = l.absent && merged.find((m) => m.absent && m.a === l.a && m.b === l.b)
+    if (g) g.label = `${g.label}, ${l.label.replace(/^not /, '')}`
+    else merged.push({ ...l })
+  }
+  const kept = merged.flatMap((l, i) => (by.has(l.a) && by.has(l.b) ? [{ ...l, id: `${l.rel}#${i}` }] : []))
   const res = await (await elk()).layout(<ElkNode>{
     id: 'root',
     children: boxes.map((b) => ({ id: b.id, width: b.w, height: b.h })),
@@ -76,7 +79,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   for (const c of res.children ?? []) Object.assign(by.get(c.id)!, { x: c.x ?? 0, y: c.y ?? 0 })
   const routes = new Map((res.edges ?? []).map((e) => { const s = (e as ElkExtendedEdge).sections?.[0]; return [e.id, s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : []] }))
   const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
-  return { boxes, edges, width: (res.width ?? 200) + 20, height: res.height ?? 80 }
+  const nh = notes.length * 18 + (notes.length ? 8 : 0), h0 = res.height ?? 80
+  return { boxes, edges, width: Math.max((res.width ?? 200) + 20, ...notes.map((t) => t.length * 6.5 + 30)), height: h0 + nh, ...(notes.length ? { notes } : {}) }
 }
 
 /** What changed between two states drawn by `instanceLayout`: attribute values and links that differ, as short sentences. */
