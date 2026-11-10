@@ -47,6 +47,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     if (!objs.has(key)) objs.set(key, { entity, name: name || (p.items[entity]?.title ?? '').trim().toLowerCase() || 'x', attrs: [] })
     return key
   }
+  // a lane for "any instance" of a repeated entity says nothing about a particular one: not drawn when instances of that entity are named
+  const named = new Set(witness.flatMap((w) => { const v = p.items[w.id ?? ''] as Variable | undefined; return v?.kind === 'variable' && w.names?.[0] ? [v.parent] : [] }))
   for (const w of witness) {
     const v = p.items[w.id ?? ''] as Variable | undefined
     if (!v || v.kind !== 'variable' || (only && !only.has(v.id)) || w.label.includes('′') || w.value === '') continue
@@ -58,7 +60,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
       if (isPredicate(p, v)) { if (!names.some(Boolean) && ends.some((e) => manyEntity(p, e.entity))) continue; if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
-    } else if (owner?.kind === 'entity') objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value })
+    } else if (owner?.kind === 'entity') { if (!names[0] && manyEntity(p, owner.id) && named.has(owner.id)) continue; objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value }) }
   }
   const list = [...objs.entries()]
   const boxes: DomainBox[] = list.map(([key, o]) => {
