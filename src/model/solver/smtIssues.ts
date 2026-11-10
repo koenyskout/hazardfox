@@ -316,8 +316,8 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
   const strong = pre.length ? { expr: and(e, ...pre), ctx } : null
   const blockOn = new Set<string>(varsOf(e, p))
   for (let n = min; n <= Math.max(3, min); n++) {
-    let r = strong ? await satisfiable(p, [strong], { instances: n, avoid, blockOn }) : null
-    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n, avoid, blockOn }) }
+    let r = strong ? await satisfiable(p, [strong], { instances: n, avoid, blockOn, partOf: true }) : null
+    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n, avoid, blockOn, partOf: true }) }
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
@@ -351,7 +351,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     })
     const ctx = opCtx(p, o)
     const withLinks = links.length ? [...parts, ...links.map((l) => ({ expr: is(l.pv.id, 'true', ...l.at), ctx, from: 'link' }))] : parts
-    const opts = { instances: n, frame: o, avoid, blockOn: base }
+    const opts = { instances: n, frame: o, avoid, blockOn: base, partOf: true }
     let r = links.length ? await satisfiable(p, withLinks, opts) : await satisfiable(p, parts, opts)
     if (links.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
