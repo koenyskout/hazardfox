@@ -361,7 +361,10 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     const free = rels.filter((r) => r.rel.part).flatMap((r) => pairs(r.rel.ends.map((e) => shown(e.entity as Id))).map((at) => ({ expr: or(is(r.pv.id, 'true', ...at), is(r.pv.id, 'false', ...at)), ctx, from: 'link' })))
     const opts = { instances: n, frame: o, avoid, blockOn: new Set([...base, ...rels.filter((r) => r.rel.part).map((r) => r.pv.id)]) }
     const links = rels.map((r) => ({ pv: r.pv }))
-    let r = rels.length ? await satisfiable(p, [...parts, ...preferred], opts) : await satisfiable(p, parts, opts)
+    // preferred: a variable the operation sets to a constant is shown changing (the old value differs)
+    const changes = o.post.flatMap((row) => { const a = assignment(row); return a && a.r.k === 'const' ? [{ expr: { k: 'cmp', op: '≠', l: { ...a.l, next: undefined }, r: a.r } as Expr, ctx, from: 'link' }] : [] })
+    let r = changes.length ? await satisfiable(p, [...parts, ...preferred, ...changes], opts) : { status: 'unsat' } as SmtResult
+    if (r.status !== 'sat' && !stopped()) r = rels.length ? await satisfiable(p, [...parts, ...preferred], opts) : await satisfiable(p, parts, opts)
     if (rels.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, [...parts, ...free], opts)
     if (rels.length && r.status !== 'sat' && !stopped()) r = await satisfiable(p, parts, opts)
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
