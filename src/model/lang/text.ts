@@ -35,7 +35,7 @@ function tokens(src: string, names: NameEntry[]): Tok[] {
     if ((m = /^\d+(\.\d+)?/.exec(rest))) { out.push({ ...pos(), t: 'num', v: m[0] }); i += m[0].length; continue }
     if ((m = /^"([^"]*)"/.exec(rest))) { out.push({ ...pos(), t: 'str', v: m[1] }); i += m[0].length; continue }
     if ((m = WORD.exec(rest))) { out.push({ ...pos(), t: 'word', v: m[0] }); i += m[0].length; continue }
-    if ((m = /^(\/\\|\\\/|∧|∨|<=|>=|!=|≠|≤|≥|[=<>+\-−×÷*/(),{}:?@|$'])/.exec(rest))) { out.push({ ...pos(), t: 'op', v: ({ '<=': '≤', '>=': '≥', '!=': '≠', '-': '−', '*': '×', '/': '÷', '/\\': '∧', '\\/': '∨' } as Record<string, string>)[m[1]] ?? m[1] }); i += m[0].length; continue }
+    if ((m = /^(\/\\|\\\/|->|→|∧|∨|<=|>=|!=|≠|≤|≥|[=<>+\-−×÷*/(),{}:;?@|$'])/.exec(rest))) { out.push({ ...pos(), t: 'op', v: ({ '<=': '≤', '>=': '≥', '!=': '≠', '-': '−', '*': '×', '/': '÷', '->': '→', '/\\': '∧', '\\/': '∨' } as Record<string, string>)[m[1]] ?? m[1] }); i += m[0].length; continue }
     throw new Error(`unexpected "${rest[0]}"`)
   }
   return out
@@ -197,17 +197,22 @@ class Parser {
       }
       if (t.v === 'case') {
         const on = this.sum()
-        if (!this.isWord('of')) throw new Error('expected "of"')
-        this.i++
-        const arms: { v: string; e: Expr }[] = []
+        this.eat(':')
+        const arms: { vs: string[]; e: Expr }[] = []
         for (;;) {
-          const s = this.ts[this.i++]
-          if (!s) throw new Error('expression ends too early')
-          if (s.t === 'word' && s.v === 'otherwise') { this.eat(':'); return { k: 'case', on, arms, other: this.or() } }
-          this.eat(':')
-          arms.push({ v: s.t === 'ref' ? (this.p.items[s.v]?.title ?? s.v) : s.v, e: this.or() })
-          if (!this.isOp(',')) throw new Error('expected "otherwise"')
-          this.i++
+          const vs: string[] = []
+          for (;;) {
+            const s = this.ts[this.i++]
+            if (!s || (s.t !== 'word' && s.t !== 'str' && s.t !== 'ref' && s.t !== 'num')) throw new Error('expected a state')
+            vs.push(s.t === 'ref' ? (this.p.items[s.v]?.title ?? s.v) : s.v)
+            if (this.isOp(',')) { this.i++; continue }
+            break
+          }
+          this.eat('→')
+          arms.push({ vs, e: this.or() })
+          if (this.isOp(';')) { this.i++; continue }
+          const n = this.ts[this.i]
+          if (!n || !n.bol || (n.t !== 'word' && n.t !== 'str' && n.t !== 'ref' && n.t !== 'num')) return { k: 'case', on, arms }
         }
       }
       if (t.v === 'true' || t.v === 'false') return { k: 'const', v: t.v }
@@ -390,7 +395,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
     case 'ite': s = `${K('if')} ${sub(e.c, 1)} ${K('then')} ${sub(e.a, 1)} ${K('else')} ${sub(e.b, 1)}`; break
-    case 'case': s = `${K('case')} ${sub(e.on, 5)} ${K('of')} ${e.arms.map((a) => `${constText({ k: 'const', v: a.v })}: ${sub(a.e, 1, false)}`).join(', ')}, ${K('otherwise')}: ${sub(e.other, 1)}`; break
+    case 'case': s = `${K('case')} ${sub(e.on, 5)}: ${e.arms.map((a, i) => `${a.vs.map((v) => constText({ k: 'const', v })).join(', ')} → ${sub(a.e, 1, i === e.arms.length - 1)}`).join('; ')}`; break
     case 'imp': s = `${K('if')} ${sub(e.a, 1)} ${K('then')} ${sub(e.b, 1)}`; break
     case 'iff': s = `${sub(e.a, 1)} ${K('iff')} ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} ${K('between')} ${sub(e.lo, 5)} ${K('and')} ${sub(e.hi, 5)}`; break

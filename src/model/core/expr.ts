@@ -15,7 +15,7 @@ export const children = (e: Expr): Expr[] => {
     case 'and': case 'or': return e.of
     case 'quant': case 'count': return [e.body]
     case 'ite': return [e.c, e.a, e.b]
-    case 'case': return [e.on, ...e.arms.map((a) => a.e), e.other]
+    case 'case': return [e.on, ...e.arms.map((a) => a.e)]
     case 'imp': case 'iff': return [e.a, e.b]
     default: return []
   }
@@ -41,7 +41,7 @@ export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
     case 'and': case 'or': return { ...e, of: e.of.map(f) }
     case 'quant': case 'count': return { ...e, body: f(e.body, 0) }
     case 'ite': return { ...e, c: f(e.c, 0), a: f(e.a, 1), b: f(e.b, 2) }
-    case 'case': return { ...e, on: f(e.on, 0), arms: e.arms.map((a, i) => ({ ...a, e: f(a.e, i + 1) })), other: f(e.other, e.arms.length + 1) }
+    case 'case': return { ...e, on: f(e.on, 0), arms: e.arms.map((a, i) => ({ ...a, e: f(a.e, i + 1) })) }
     case 'imp': case 'iff': return { ...e, a: f(e.a, 0), b: f(e.b, 1) }
     default: return e
   }
@@ -88,7 +88,7 @@ export const variable = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ k
 /** The value after the operation, x' (postconditions). */
 export const primed = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ ...variable(id, ...atNames), next: true } as Expr)
 export const ite = (c: Expr, a: Expr, b: Expr): Expr => ({ k: 'ite', c, a, b })
-export const caseOf = (on: Expr, arms: [string, Expr][], other: Expr): Expr => ({ k: 'case', on, arms: arms.map(([v, e]) => ({ v, e })), other })
+export const caseOf = (on: Expr, arms: [string | string[], Expr][]): Expr => ({ k: 'case', on, arms: arms.map(([v, e]) => ({ vs: [v].flat(), e })) })
 export const implies = (a: Expr, b: Expr): Expr => ({ k: 'imp', a, b })
 export const iff = (a: Expr, b: Expr): Expr => ({ k: 'iff', a, b })
 export const nameRef = (name: string): Expr => ({ k: 'name', name })

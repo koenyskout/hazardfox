@@ -173,7 +173,10 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
         const t = typeOf(ctx, e.on)
         if (t.t !== 'enum') throw new Unsupported('case needs an enumerated value')
         const x = lo(e.on)
-        return e.arms.reduceRight((rest, a) => `(ite (= ${x} ${lo({ k: 'const', v: a.v }, t)}) ${lo(a.e, want)} ${rest})`, lo(e.other, want))
+        if (!e.arms.length) throw new Unsupported('a case needs arms')
+        const last = e.arms.length - 1
+        const hit = (vs: string[]) => { const m = vs.map((v) => `(= ${x} ${lo({ k: 'const', v }, t)})`); return m.length === 1 ? m[0] : `(or ${m.join(' ')})` }
+        return e.arms.reduceRight((rest, a, i) => (i === last ? lo(a.e, want) : `(ite ${hit(a.vs)} ${lo(a.e, want)} ${rest})`), '')
       }
       case 'not': return `(not ${lo(e.e)})`
       case 'imp': return `(=> ${lo(e.a)} ${lo(e.b)})`

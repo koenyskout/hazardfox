@@ -24,7 +24,7 @@ function operand(p: Project, e: Expr): string {
     case 'const': return e.unit ? `${e.v} ${e.unit}` : e.v
     case 'var': return varText(p, e, false)
     case 'ite': return `${say(p, e.c, false)}: ${operand(p, e.a)}, otherwise ${operand(p, e.b)}`
-    case 'case': return `depending on ${operand(p, e.on)}: ${e.arms.map((a) => `${a.v} gives ${operand(p, a.e)}`).join(', ')}, otherwise ${operand(p, e.other)}`
+    case 'case': return `depending on ${operand(p, e.on)}: ${e.arms.map((a) => `${a.vs.join(' or ')} gives ${operand(p, a.e)}`).join(', ')}`
     case 'count': { const t = say(p, e.body, true); const ent = (p.items[e.entity]?.title ?? '').trim() || 'instance'; return `the number of ${ent} ${e.name}${t ? ' where ' + t : ''}` }
     case 'name': return e.name
     case 'param': return e.name

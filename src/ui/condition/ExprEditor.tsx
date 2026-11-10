@@ -589,21 +589,24 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     case 'case': {
       const ts = typeOf(sc, x.on)
       const states = ts.t === 'enum' ? ts.states : []
-      const free = states.filter((s) => !x.arms.some((a) => a.v === s))
-      const setArm = (i: number, a: { v: string; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
+      const used = x.arms.flatMap((a) => a.vs)
+      const free = states.filter((s) => !used.includes(s))
+      const setArm = (i: number, a: { vs: string[]; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
       return (
         <div className="ite-box">
-          <div className="ite-line"><span className="cond-word">case</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">of</span></div>
+          <div className="ite-line"><span className="cond-word">case</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">:</span></div>
           {x.arms.map((a, i) => (
             <div key={i} className="ite-line">
-              <Select value={a.v} onChange={(ev) => setArm(i, { ...a, v: ev.target.value })}><option value="" disabled hidden>state…</option>{states.filter((s) => s === a.v || free.includes(s)).map((s) => <option key={s}>{s}</option>)}</Select>
-              <span className="cond-word">:</span>
+              {a.vs.map((v) => <span key={v} className="cond-word">{v}<button type="button" className="x" title={`Take ${v} out of this case`} onClick={() => setArm(i, { ...a, vs: a.vs.filter((m) => m !== v) })}><Icon name="x" size={10} /></button></span>)}
+              {free.length > 0 && <Select value="" onChange={(ev) => setArm(i, { ...a, vs: [...a.vs, ev.target.value] })}><option value="" disabled hidden>{a.vs.length ? '+ state' : 'state…'}</option>{free.map((s) => <option key={s}>{s}</option>)}</Select>}
+              <span className="cond-word">→</span>
               <Operand env={env} x={a.e} path={[...path, i + 1]} ty={slotType(env.ctx, env.root, [...path, i + 1])} />
               <button type="button" className="x" title="Remove this case" onClick={() => edit(path, { ...x, arms: x.arms.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
             </div>
           ))}
-          <div className="ite-line"><span className="cond-word">otherwise</span><Operand env={env} x={x.other} path={[...path, x.arms.length + 1]} ty={slotType(env.ctx, env.root, [...path, x.arms.length + 1])} />
-            {(ts.t !== 'enum' || free.length > 0) && <button type="button" className="hold-btn" title="Add a case" onClick={() => edit(path, { ...x, arms: [...x.arms, { v: free[0] ?? '', e: HOLE }] })}>+ case</button>}
+          <div className="ite-line">
+            {(ts.t !== 'enum' || free.length > 0) && <button type="button" className="hold-btn" title="Add a case for the states not covered yet" onClick={() => edit(path, { ...x, arms: [...x.arms, { vs: free.slice(0, 1), e: HOLE }] })}>+ case</button>}
+            {x.arms.length > 1 && <button type="button" className="hold-btn" title="Merge the cases that give the same value" onClick={() => edit(path, { ...x, arms: x.arms.reduce<{ vs: string[]; e: Expr }[]>((o, a) => { const m = o.find((q) => printExpr(q.e) === printExpr(a.e)); if (m) m.vs = [...m.vs, ...a.vs]; else o.push({ ...a, vs: [...a.vs] }); return o }, []) })}>merge equal</button>}
           </div>
         </div>
       )

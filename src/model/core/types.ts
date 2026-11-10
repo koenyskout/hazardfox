@@ -485,8 +485,8 @@ export type Expr =
   | { k: 'or'; of: Expr[] }
   /** if c then a else b: both branches of one type; the guard may read old or new values. */
   | { k: 'ite'; c: Expr; a: Expr; b: Expr }
-  /** case on an enum value: the first arm whose state equals `on` gives the result, `other` otherwise; all results of one type. */
-  | { k: 'case'; on: Expr; arms: { v: string; e: Expr }[]; other: Expr }
+  /** case on an enum value: the arm listing the state of `on` gives the result. Every state must be in exactly one arm (validated, so a state added to the enum later is flagged); all results of one type. */
+  | { k: 'case'; on: Expr; arms: { vs: string[]; e: Expr }[] }
   /** if a then b (implication): holds unless a holds and b does not. */
   | { k: 'imp'; a: Expr; b: Expr }
   | { k: 'iff'; a: Expr; b: Expr }

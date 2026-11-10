@@ -193,14 +193,18 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
       const ts = sub(e.on, 0)
       if (ts.t !== 'enum' && ts.t !== 'any') err(`"case" needs an enumerated value, found ${tyName(ts)}`)
       const seen = new Set<string>()
-      e.arms.forEach((a) => {
-        if (ts.t === 'enum' && !ts.states.includes(a.v)) err(`"${a.v}" is not one of ${ts.states.join(', ')}`)
-        if (seen.has(a.v)) err(`"${a.v}" is listed twice`, 'warning')
-        seen.add(a.v)
+      e.arms.forEach((a, i) => {
+        if (!a.vs.length) d.push({ path: [...path, i + 1], msg: 'a case needs at least one state', level: 'error' })
+        a.vs.forEach((v) => {
+          if (ts.t === 'enum' && !ts.states.includes(v)) err(`"${v}" is not one of ${ts.states.join(', ')}`)
+          if (seen.has(v)) err(`"${v}" is in more than one case`)
+          seen.add(v)
+        })
       })
+      if (ts.t === 'enum') { const miss = ts.states.filter((s) => !seen.has(s)); if (miss.length) err(`not covered: ${miss.join(', ')}`) }
       let res: Ty = ANY
-      ;[...e.arms.map((a) => a.e), e.other].forEach((x, i) => {
-        const t = sub(x, i + 1, res)
+      e.arms.forEach((a, i) => {
+        const t = sub(a.e, i + 1, res)
         if (res.t === 'any') res = t
         else if (!assignable(p, t, res) && !assignable(p, res, t)) d.push({ path: [...path, i + 1], msg: `the results differ: ${tyName(res)} and ${tyName(t)}`, level: 'error' })
       })
@@ -270,7 +274,7 @@ export function slotType(ctx: Ctx, root: Expr, path: number[]): Ty {
   switch (parent.k) {
     case 'not': case 'and': case 'or': case 'imp': case 'iff': case 'quant': case 'count': return BOOL
     case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
-    case 'case': return i === 0 ? ANY : i === 1 ? ANY : typeOf(c, parent.arms[0].e)
+    case 'case': return i <= 1 ? ANY : typeOf(c, parent.arms[0].e)
     case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
     case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
     case 'in': return i === 0 ? ANY : typeOf(c, parent.e)
