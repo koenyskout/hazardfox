@@ -48,7 +48,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     return key
   }
   // a lane for "any instance" of a repeated entity says nothing about a particular one: not drawn when instances of that entity are named
-  const named = new Set(witness.flatMap((w) => { const v = p.items[w.id ?? ''] as Variable | undefined; return v?.kind === 'variable' && w.names?.[0] ? [v.parent] : [] }))
+  const named = new Set<string>(Object.keys(rename).filter((k) => !k.endsWith(':')).map((k) => k.split(':')[0]))
+  witness.forEach((w) => { const v = p.items[w.id ?? ''] as Variable | undefined; if (v?.kind === 'variable' && w.names?.[0]) named.add(v.parent as string) })
   for (const w of witness) {
     const v = p.items[w.id ?? ''] as Variable | undefined
     if (!v || v.kind !== 'variable' || (only && !only.has(v.id)) || w.label.includes('′') || w.value === '') continue
