@@ -270,11 +270,12 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
 
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 /** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
-function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): Record<string, string> {
+function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: { entity: Id; head: string; text: string }[] } {
   const vals = new Map<string, string>()
   for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(w.names?.length ? `${w.id}@${w.names.join('|')}` : w.id, w.value.replace(/^#/, ''))
   const env: Env = { get: (l) => vals.get(l), lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) }
-  const out: Record<string, string> = {}, used = new Set<string>()
+  const out: Record<string, string> = {}, used = new Set<string>(), forbidden: { entity: Id; head: string; text: string }[] = []
+  const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }
   const go = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>): void => {
     const u = unfold(p, x, Object.keys(c.scope ?? {}))
     if (u.k === 'quant' && u.q === 'some') {
@@ -288,10 +289,13 @@ function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: nu
           return
         }
       }
-    } else if (u.k === 'and' || u.k === 'or') for (const m of u.of) go(m, c, bind)
+    } else if (u.k === 'quant' && u.q === 'none') forbidden.push({ entity: u.entity, head: `no ${u.name} : ${p.items[u.entity]?.title ?? ''}`.trim(), text: say(p, u) })
+    else if (u.k === 'and' || u.k === 'or') for (const m of u.of) go(m, c, bind)
+    else if (u.k === 'imp') { if (holds(u.a, c, bind)) { go(u.a, c, bind); go(u.b, c, bind) } }
+    else if (u.k === 'ite') { if (holds(u.c, c, bind)) { go(u.c, c, bind); go(u.a, c, bind) } else go(u.b, c, bind) }
   }
   try { go(e, ctx, {}) } catch { /* naming is a nicety */ }
-  return out
+  return { names: out, forbidden }
 }
 /** Conditions an `if` / `if…then` at the top of `e` rests on: an example where they hold is more telling than one where the rule is met by its premise failing. */
 function premises(e: Expr): Expr[] {
@@ -316,7 +320,8 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
     if (r.status === 'sat') {
       const used = new Set<string>(varsOf(e, p))
       const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('\u2032') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
-      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, bindNames(p, e, ctx, r.witness, n)) }
+      const { names, forbidden } = bindNames(p, e, ctx, r.witness, n)
+      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, names, forbidden) }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }

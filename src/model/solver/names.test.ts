@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { is, some } from '../core/expr'
+import { is, some, none } from '../core/expr'
 import { checkCondition } from './smtIssues'
 
 describe('examples use the rule\'s names', () => {
@@ -18,5 +18,16 @@ describe('examples use the rule\'s names', () => {
     expect(q.status).toBe('sat')
     const top = await checkCondition(p, { k: 'imp', a: some('x', door, is(lit, 'true', 'x')), b: some('y', door, is(pos, 'open', 'y')) } as never)
     expect(top.status === 'sat' && top.example.some((e) => e.label.startsWith('lit') && e.value === 'true')).toBe(true)
+  })
+  it('names binders inside the applying branch of if/then and draws a forbidden instance', async () => {
+    const b = projectBuilder()
+    const door = b.add('entity', { title: 'Door', many: true })
+    const pos = b.add('variable', { layer: 'domain', parent: door, title: 'position', type: 'enum', states: ['open', 'closed'] })
+    const lit = b.add('variable', { layer: 'domain', parent: door, title: 'lit', type: 'boolean' })
+    const p = b.project
+    const r = await checkCondition(p, { k: 'imp', a: some('x', door, is(lit, 'true', 'x')), b: some('burglar', door, is(pos, 'open', 'burglar')) } as never, undefined, () => false, 2)
+    expect(r.status === 'sat' && r.diagram.boxes.map((x) => x.head)).toContain('burglar : Door')
+    const g = await checkCondition(p, { k: 'and', of: [some('d', door, is(pos, 'open', 'd')), none('x', door, is(lit, 'true', 'x'))] } as never)
+    expect(g.status === 'sat' && g.diagram.boxes.some((x) => x.forbidden && x.head === 'no x : Door')).toBe(true)
   })
 })

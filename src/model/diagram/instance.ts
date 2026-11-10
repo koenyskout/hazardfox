@@ -31,7 +31,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
  * Only the variables in `only` are shown (when given). `rename` gives instances the names the condition uses for them.
  */
-export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}): Promise<DomainLayout> {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, forbidden: { entity: Id; head: string; text: string }[] = []): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean }[] = []
@@ -60,6 +60,10 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const attrs = o.attrs.map((a, i) => ({ id: `${key}#${i}` as Id, text: `${a.title} = ${a.value}`, detail: '', indent: 0 }))
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((a) => a.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
     return { id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
+  })
+  forbidden.forEach((g, i) => {
+    const head = g.head, w = Math.max(110, (Math.max(head.length + 4, g.text.length)) * DOM.charW + 2 * DOM.pad)
+    boxes.push({ id: `forbidden:${i}` as Id, x: 0, y: 0, w, h: DOM.head + DOM.row + 12, head, title: head, forbidden: true, attrs: [{ id: `forbidden:${i}#0` as Id, text: g.text, detail: '', indent: 0 }] })
   })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
   const kept = links.flatMap((l, i) => (by.has(l.a) && by.has(l.b) ? [{ ...l, id: `${l.rel}#${i}` }] : []))
