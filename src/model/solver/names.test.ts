@@ -124,3 +124,21 @@ describe('a parameter found through a relationship', () => {
     if (r.status === 'sat') expect(r.before.boxes.map((x) => x.head).sort()).toEqual(['h : House', 'o : Opening'])
   })
 })
+
+describe('every variable the operation sets is shown before and after', () => {
+  it('in each example, also after asking for another one', async () => {
+    const { eq, val, primed } = await import('../core/expr')
+    const { checkOperation } = await import('./smtIssues')
+    const b = projectBuilder()
+    const house = b.add('entity', { title: 'House', many: true })
+    const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
+    const op = b.add('operation', { title: 'Force', params: [{ name: 'h', entity: house }], post: [eq(primed(broke, 'h'), val('true'))] })
+    let avoid: string[] = []
+    for (let i = 0; i < 3; i++) {
+      const r = await checkOperation(b.project, b.project.items[op] as never, () => false, 1, avoid)
+      if (r.status !== 'sat') break
+      expect(r.before.boxes.some((x) => x.attrs.some((a) => a.text.startsWith('Broke')))).toBe(true)
+      avoid = [...avoid, r.block]
+    }
+  })
+})

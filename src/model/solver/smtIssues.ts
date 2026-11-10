@@ -344,6 +344,15 @@ export type OpFeasibility =
 /** Can the operation be carried out: some state satisfies its precondition and the laws, the postcondition holds after it (other variables of its instances unchanged), and the laws hold again? The state before and after are drawn (what the operation mentions); `never` names the smallest conflict. */
 export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false, min = 1, avoid: string[] = []): Promise<OpFeasibility> {
   const parts: (SmtPart & { from?: string })[] = [...(o.pre ? [{ expr: o.pre, ctx: preCtx(p, o), from: 'pre' }] : []), ...o.post.map((expr) => ({ expr, ctx: opCtx(p, o), from: 'post' }))]
+  // the old value of every assigned variable is part of the problem (else the solver may leave it out and the 'before' view cannot show it)
+  const mention = o.post.flatMap((row) => {
+    const a = assignment(row), v = a && p.items[a.l.id]
+    if (!a || !v || v.kind !== 'variable') return []
+    const old = { ...a.l, next: undefined } as Expr
+    const vals = v.type === 'boolean' ? ['true', 'false'] : v.type === 'enum' ? v.states : []
+    return vals.length ? [{ expr: or(...vals.map((x) => eq(old, val(x)))), ctx: opCtx(p, o), from: 'link' }] : []
+  })
+  parts.push(...mention)
   for (let n = min; n <= Math.max(3, min); n++) {
     const base = new Set<string>([...varsOf(o.pre, p), ...o.post.flatMap((x) => varsOf(x, p))])
     // prefer an example in which the shown instances are related where the model has a relationship between their entities
