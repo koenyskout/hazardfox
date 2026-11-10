@@ -112,7 +112,14 @@ export const RULES = {
 export type RuleId = keyof typeof RULES
 
 /** Check completeness and consistency of the analysis. */
+/** Findings of the rules, computed once per project value (the UI asks from several places on every edit). */
+const memo = new WeakMap<Project, Issue[]>()
 export function validate(p: Project): Issue[] {
+  let r = memo.get(p)
+  if (!r) { r = validateNow(p); memo.set(p, r) }
+  return r
+}
+function validateNow(p: Project): Issue[] {
   const L = computeLabels(p)
   const out: Issue[] = []
   const add = (severity: Severity, item: Item | null, rule: RuleId, message: string, related?: Id[]) =>

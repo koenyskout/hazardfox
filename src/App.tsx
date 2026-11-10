@@ -1,6 +1,6 @@
 import { Icon } from './render/Icon'
 import { Select } from './ui/common/Select'
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { fsAccess, openProject, saveProject } from './model/core/persist'
 import { newProject } from './model/core/create'
 import { useStore, type View } from './model/core/store'
@@ -40,7 +40,8 @@ export default function App() {
   const setView = useStore((s) => s.setView)
   const { undo, redo, past, future, dirty, fileName, load, setPalette } = useStore()
   const p = useProject()
-  const issues = useMemo(() => validate(p), [p])
+  const lazyP = useDeferredValue(p) // the findings may lag a keystroke behind
+  const issues = useMemo(() => validate(lazyP), [lazyP])
   const aiFindings = useAiIssues()
   useAutoReview()
   const [detailsOpen, setDetailsOpen] = useState(() => window.innerWidth > 860)

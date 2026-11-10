@@ -29,13 +29,14 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
 /**
  * A solver state as an object diagram (like Alloy's instance view), laid out in the class diagram's terms so `DomainSvg` draws it:
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
- * Only the variables in `only` are shown (when given).
+ * Only the variables in `only` are shown (when given). `rename` gives instances the names the condition uses for them.
  */
-export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>): Promise<DomainLayout> {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean }[] = []
   const obj = (entity: Id, name: string) => {
+    name = rename[name] ?? name
     const key = `${entity}:${name}`
     if (!objs.has(key)) objs.set(key, { entity, name: name || (p.items[entity]?.title ?? '').trim().toLowerCase() || 'x', attrs: [] })
     return key

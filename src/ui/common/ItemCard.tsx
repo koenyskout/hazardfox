@@ -1,7 +1,7 @@
 import { Icon, LayerTag } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
 import { useStore } from '../../model/core/store'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useDeferredValue, type ReactNode } from 'react'
 import { effectiveLosses, hazardTrace, upstream } from '../../model/core/derived'
 import { byLabel, DELETED, relName } from '../../model/core/labels'
 import { incoming, refsOf } from '../../model/core/refs'
@@ -157,7 +157,8 @@ function facts(it: Item, c: Ctx): { badges: ReactNode[]; rows: ReactNode[] } {
 
 function Review({ it, c }: { it: Item; c: Ctx }) {
   const { p, labels } = c
-  const issues = validate(p).filter((i) => i.item === it.id)
+  const lazyP = useDeferredValue(p)
+  const issues = validate(lazyP).filter((i) => i.item === it.id)
   const r = freshReview(p, labels, it.id)
   const bad = r?.checks.filter((k) => k.verdict !== 'pass') ?? []
   if (!issues.length && !r) return null

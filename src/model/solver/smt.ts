@@ -25,6 +25,8 @@ type Bind = Record<string, string>
 export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
 /** The formal domain laws: assumptions of role `invariant` with a condition. They hold in every state. */
 export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
+/** Name of the i-th (0-based) solver instance of an entity. */
+export const instanceName = (p: Project, entity: Id, i: number): string => `${(p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'}${i + 1}`
 export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
@@ -80,7 +82,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   }
   const universe = (entity: Id, universeOf: Map<Id, string[]>): string[] => {
     let u = universeOf.get(entity)
-    if (!u) { const t = (p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'; u = Array.from({ length: N }, (_, i) => `${t}${i + 1}`); universeOf.set(entity, u) }
+    if (!u) { u = Array.from({ length: N }, (_, i) => instanceName(p, entity, i)); universeOf.set(entity, u) }
     return u
   }
   const universes = new Map<Id, string[]>()

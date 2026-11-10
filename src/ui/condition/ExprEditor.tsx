@@ -3,7 +3,6 @@ import { Select } from '../common/Select'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { Icon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
-import { ItemHover } from '../common/Ref'
 import { RichText, TextInput } from '../common/Fields'
 import { useLabels, useProject } from '../common/hooks'
 import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
@@ -218,9 +217,8 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
           <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
           <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
           {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
-          <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
+          <button title="If one condition holds, another must hold too (an else branch can be added)" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
           <button title="Two conditions hold together or fail together" onClick={() => put({ k: 'iff', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> iff</button>
-          <button title="If a condition holds, one thing must hold, otherwise another" onClick={() => put({ k: 'ite', c: HOLE, a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if</button>
           <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
           <button title="About instances of an entity with several instances: some / every / no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
         </div>}
@@ -248,6 +246,7 @@ function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number
       <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
         <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
+        <div className="ite-line"><button type="button" className="decl-add" title="Say what must hold when the condition does not" onClick={() => edit(path, { k: 'ite', c: x.a, a: x.b, b: HOLE })}><Icon name="plus" size={12} /> else</button></div>
       </div>
     )
     case 'iff': return (
@@ -260,7 +259,7 @@ function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number
       <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.c} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
         <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
-        <div className="ite-line"><span className="cond-word">else</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 2]} onRemove={() => edit([...path, 2], HOLE)} /></div></div>
+        <div className="ite-line"><span className="cond-word">else</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 2]} onRemove={() => edit(path, { k: 'imp', a: x.c, b: x.a })} /></div></div>
       </div>
     )
     case 'text': return (
@@ -370,7 +369,9 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
     return (
       <div className="cond xr">
-        <ItemHover id={x.def}><span className="chip k-definition">{d?.kind === 'definition' ? d.title || labels[x.def] : '?'}</span></ItemHover>
+        <Select value={x.def} onChange={(ev) => edit(path, { k: 'call', def: ev.target.value as Id<'definition'>, args: [] })}>
+          {itemsOfKind(env.p, 'definition').map((q) => <option key={q.id} value={q.id}>{q.title || labels[q.id]}</option>)}
+        </Select>
         {d?.kind === 'definition' && d.params.map((q, i) => (
           <Select key={i} value={x.args[i] ?? ''} onChange={(ev) => edit(path, { ...x, args: d.params.map((_, j) => (j === i ? ev.target.value : x.args[j] ?? '')) })}>
             <option value="" disabled hidden>{q.name}…</option>

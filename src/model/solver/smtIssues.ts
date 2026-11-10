@@ -4,9 +4,9 @@ import { computeLabels } from '../core/labels'
 import { effectOf, opCtx, preCtx } from '../formal/operations'
 import type { ItemOf } from '../core/types'
 import { satisfiable, type SmtResult } from './smtSolve'
-import { lawsOf, type SmtPart } from './smt'
-import { and, eq, is, mapChildren, quant, val, variable } from '../core/expr'
-import { laneFor } from '../lang/eval'
+import { instanceName, lawsOf, type SmtPart } from './smt'
+import { and, eq, is, mapChildren, quant, unfold, val, variable } from '../core/expr'
+import { evalExpr, laneFor, type Env } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
 import { type Expr } from '../core/types'
 import { assignment } from '../formal/operations'
@@ -267,21 +267,56 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   return out
 }
 
+
+type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
+/** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
+function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): Record<string, string> {
+  const vals = new Map<string, string>()
+  for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(w.names?.length ? `${w.id}@${w.names.join('|')}` : w.id, w.value.replace(/^#/, ''))
+  const env: Env = { get: (l) => vals.get(l), lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) }
+  const out: Record<string, string> = {}, used = new Set<string>()
+  const go = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>): void => {
+    const u = unfold(p, x, Object.keys(c.scope ?? {}))
+    if (u.k === 'quant' && u.q === 'some') {
+      const inner = { ...c, scope: { ...c.scope, [u.name]: u.entity } }
+      for (let i = 0; i < n; i++) {
+        const inst = instanceName(p, u.entity, i)
+        if (used.has(inst) || Object.values(bind).includes(inst)) continue
+        if (evalExpr(inner, u.body, env, { ...bind, [u.name]: inst }) === true) {
+          if (u.name && !(inst in out) && !Object.values(out).includes(u.name)) { out[inst] = u.name; used.add(inst) }
+          go(u.body, inner, { ...bind, [u.name]: inst })
+          return
+        }
+      }
+    } else if (u.k === 'and' || u.k === 'or') for (const m of u.of) go(m, c, bind)
+  }
+  try { go(e, ctx, {}) } catch { /* naming is a nicety */ }
+  return out
+}
+/** Conditions an `if` / `if…then` at the top of `e` rests on: an example where they hold is more telling than one where the rule is met by its premise failing. */
+function premises(e: Expr): Expr[] {
+  if (e.k === 'imp') return [e.a]
+  if (e.k === 'ite') return [e.c]
+  return e.k === 'and' ? e.of.flatMap(premises) : []
+}
 export type Feasibility =
   | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'> }[] }
   | { status: 'unknown'; reason: string }
 /** Can the condition hold in some state, given the domain laws? The smallest universe (1–3 instances per many-entity) that has a state is used, and the state is listed (only the variables the condition mentions). `never` is a proof within 3 instances, with the smallest conflict found. */
-export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }, stopped: () => boolean = () => false): Promise<Feasibility> {
+export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = { p }, stopped: () => boolean = () => false, min = 1): Promise<Feasibility> {
   const part = { expr: e, ctx }
-  for (let n = 1; n <= 3; n++) {
-    const r = await satisfiable(p, [part], { instances: n })
+  const pre = premises(e)
+  const strong = pre.length ? { expr: and(e, ...pre), ctx } : null
+  for (let n = min; n <= Math.max(3, min); n++) {
+    let r = strong ? await satisfiable(p, [strong], { instances: n }) : null
+    if (!r || r.status !== 'sat') { if (stopped()) return { status: 'unknown', reason: 'stopped' }; r = await satisfiable(p, [part], { instances: n }) }
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
     if (r.status === 'sat') {
       const used = new Set<string>(varsOf(e, p))
-      const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('′') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
-      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used) }
+      const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('\u2032') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
+      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, bindNames(p, e, ctx, r.witness, n)) }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }
@@ -295,9 +330,9 @@ export type OpFeasibility =
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
   | { status: 'unknown'; reason: string }
 /** Can the operation be carried out: some state satisfies its precondition and the laws, the postcondition holds after it (other variables of its instances unchanged), and the laws hold again? The state before and after are drawn (what the operation mentions); `never` names the smallest conflict. */
-export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false): Promise<OpFeasibility> {
+export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped: () => boolean = () => false, min = 1): Promise<OpFeasibility> {
   const parts: (SmtPart & { from?: string })[] = [...(o.pre ? [{ expr: o.pre, ctx: preCtx(p, o), from: 'pre' }] : []), ...o.post.map((expr) => ({ expr, ctx: opCtx(p, o), from: 'post' }))]
-  for (let n = 1; n <= 3; n++) {
+  for (let n = min; n <= Math.max(3, min); n++) {
     const r = await satisfiable(p, parts, { instances: n, frame: o })
     if (stopped()) return { status: 'unknown', reason: 'stopped' }
     if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
@@ -310,7 +345,9 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       // the solver omits unconstrained lanes; a variable the operation does not set is the same before as after
       const before = [...r.witness.filter((w) => !w.label.includes('′')), ...r.witness.filter((w) => w.label.includes('′') && !set.has(w.id ?? '') && !old.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))]
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
-      const [b, a] = await Promise.all([instanceLayout(p, before, used), instanceLayout(p, after, used)])
+      const seen = new Map<string, number>(), named: Record<string, string> = {}
+      for (const x of o.params) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[instanceName(p, x.entity as Id, k % n)] ??= x.name }
+      const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
       markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a) }
     }
