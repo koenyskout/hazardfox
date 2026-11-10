@@ -4,12 +4,13 @@ import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { Icon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { RichText, TextInput } from '../common/Fields'
-import { useLabels, useProject } from '../common/hooks'
+import { commit, useLabels, useProject } from '../common/hooks'
+import { updateItem } from '../../model/core/ops'
 import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
 import { isA, isPredicate } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { manyEntity } from '../../model/core/variables'
-import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
+import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
 import { highlight, complete, type Completion } from '../../model/lang/textsyntax'
 import { simplify, HOLE, val, at, children, eq, num, quant, replaceAt, walk, renameName } from '../../model/core/expr'
 import { FeasibilityCheck } from './Feasibility'
@@ -19,7 +20,7 @@ import { type CmpOp, type Expr, type Fn } from '../../model/core/types'
 
 type Q = Extract<Expr, { k: 'quant' }>
 export type Edit = (path: number[], to: Expr) => void
-export interface Env { /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
+export interface Env { /** adds (or finds) a parameter of the operation that is the instance of `entity` related to the instance `from` by `rel`; returns its name (only inside operations) */ navigate?: (from: string, rel: Id<'relationship'>, entity: Id<'entity'>) => string; /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
 
 const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for' }
 
@@ -55,8 +56,23 @@ const freshName = (p: Project, root: Expr, entity: Id): string => {
   return base + n
 }
 
+/** Adds (or finds) a `via` parameter of the operation for "the House of opening": the instance the relationship leads to from the named one. */
+export function useNavigate(op: ItemOf<'operation'>): Env['navigate'] {
+  const p = useProject()
+  return (from, rel, entity) => {
+    const have = op.params.find((q) => q.via?.from === from && q.via.rel === rel && q.entity === entity)
+    if (have) return have.name
+    const taken = new Set(op.params.map((q) => q.name))
+    const base = (p.items[entity]?.title.trim() || 'x').replace(/\W+/g, '').replace(/^./, (c) => c.toLowerCase()) || 'x'
+    let name = base, k = 2
+    while (taken.has(name) || name === from) name = base + k++
+    commit((q) => updateItem(q, op.id, { params: [...(q.items[op.id] as ItemOf<'operation'>).params, { name, entity, via: { from, rel } }] }))
+    return name
+  }
+}
+
 /** The condition (the root, or a sub-condition); `null` while empty. Edits are always well typed: slots offer only what fits. */
-export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar }: { e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx }) {
+export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate }: { e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx; navigate?: Env['navigate'] }) {
   const p = useProject()
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
   const root = e ?? HOLE
@@ -69,7 +85,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar }: { 
   last.current = { e, onChange }
   useEffect(() => () => { const { e, onChange } = last.current; if (e && e !== first.current) { const s = simplify(e); if (JSON.stringify(s) !== JSON.stringify(e)) onChange(s) } }, [])
   const env: Env = {
-    p, root, ctx, vars: all,
+    p, root, ctx, vars: all, navigate,
     edit: (path, to) => set(replaceAt(root, path, to)),
     // a quantifier around the condition (atom) the path is in
     wrap: (path, q) => {
@@ -511,13 +527,20 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       const cand = cands.find((c): c is Extract<Candidate, { k: 'var' }> => c.k === 'var' && c.id === x.id)
       const v = p.items[x.id]
       const rel = v?.kind === 'variable' && isPredicate(p, v) ? (p.items[v.parent!] as Relationship) : null
+      /** instances reachable from an instance in scope through a relationship whose far end is single: "the House that has opening" */
+      const navs = (target: Id<'entity'>) => Object.entries(env.ctx.scope ?? {}).flatMap(([name, ent]) => itemsOfKind(p, 'relationship').flatMap((r) => {
+        const fi = r.ends.findIndex((m) => isA(p, ent, m.entity)), ti = r.ends.findIndex((m, i) => i !== fi && isA(p, target, m.entity))
+        if (fi < 0 || ti < 0 || !['1', '0..1'].includes(r.ends[ti].card)) return []
+        return [{ key: `${name}|${r.id}`, text: `${p.items[target]?.title.trim() || 'instance'} of ${name}` }]
+      }))
       const pick1 = (end: number) => {
         const e = cand?.ends.find((m) => m.end === end)
         if (!e) return null
         return e.many
-          ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; at[end] = ev.target.value; here({ ...x, at }) }}>
+          ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel as Id<'relationship'>, e.entity) }; at[end] = n; here({ ...x, at }) }}>
               <option value="">any {p.items[e.entity]?.title.trim() || 'instance'}</option>
               {e.names.map((n) => <option key={n}>{n}</option>)}
+              {env.navigate && navs(e.entity).map((n) => <option key={n.key} value={'\0' + n.key}>{n.text}</option>)}
             </Select>
           : <EntityPill key={'en' + end} e={p.items[e.entity]} />
       }

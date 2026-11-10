@@ -11,7 +11,7 @@ import { HOLE, children, eq, ite, primed, variable, replaceAt } from '../../mode
 import { isUnchanged } from '../../model/lang/text'
 import { ANY, check, slotType, type Ctx } from '../../model/lang/typing'
 import { type Expr } from '../../model/core/types'
-import { Env, Operand, TextEdit, varOpts } from './ExprEditor'
+import { Env, Operand, useNavigate, TextEdit, varOpts } from './ExprEditor'
 import { OperationCheck } from './Feasibility'
 
 // ---- operation postcondition
@@ -21,6 +21,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => opCtx(p, op), [p, op])
+  const navigate = useNavigate(op)
   const vars = useMemo(() => worldVariables(p), [p])
   const diags = postDiags(p, op, rows)
   const [texts, setTexts] = useState<Set<number>>(new Set())
@@ -47,7 +48,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
         const same = isUnchanged(row)
         const errs = diags.filter((d) => d.row === i && d.level === 'error')
         const env: Env = {
-          p, root: row, ctx, vars,
+          p, root: row, ctx, vars, navigate,
           edit: (path, to) => {
             if (same && path.length === 1 && to.k === 'var') return setRow(i, eq({ ...to, next: true }, { ...to, next: undefined }))
             const x = path.length === 1 && path[0] === 0 && asg && to.k === 'var' ? { ...to, next: true } : to

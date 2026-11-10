@@ -1,6 +1,6 @@
 import { Select } from '../../common/Select'
 import { WhenView } from '../../common/WhenView'
-import { ConditionEditor } from '../../condition/ExprEditor'
+import { ConditionEditor, useNavigate } from '../../condition/ExprEditor'
 import { PostEditor } from '../../condition/PostEditor'
 import { OperationCheck } from '../../condition/Feasibility'
 import { refsOf, renameName, usesNames } from '../../../model/core/expr'
@@ -158,11 +158,12 @@ export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: SetPatch
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => preCtx(p, it), [p, it])
+  const navigate = useNavigate(it)
   const vars = useMemo(() => worldVariables(p), [p])
   return (
     <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…">
       <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>
-      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} bar={<OperationCheck op={it} />} />
+      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} navigate={navigate} bar={<OperationCheck op={it} />} />
     </EditPopup>
   )
 }
