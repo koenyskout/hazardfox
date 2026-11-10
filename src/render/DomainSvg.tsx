@@ -52,7 +52,7 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
   const { row, head, pad } = DOM
   const k = h.scale ?? 1
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width={layout.width * k} height={layout.height * k} viewBox={`0 0 ${layout.width} ${layout.height}`} fontFamily="Helvetica, Arial, sans-serif" fontSize={12} onMouseDown={h.onBackground}>
+    <svg xmlns="http://www.w3.org/2000/svg" width={layout.width * k} height={layout.height * k} viewBox={`0 0 ${layout.width} ${layout.height}`} fontFamily="Helvetica, Arial, sans-serif" fontSize={12} style={{ width: layout.width * k, height: layout.height * k }} onMouseDown={h.onBackground}>
       <defs>
         <marker id="dom-dia" viewBox="0 0 14 10" refX="13" refY="5" markerWidth="12" markerHeight="9" orient="auto"><path d="M1 5L7 1L13 5L7 9z" fill="#374151" stroke="#374151" /></marker>
         <marker id="dom-tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="10" markerHeight="10" orient="auto"><path d="M1 1L11 6L1 11z" fill="#fff" stroke="#374151" /></marker>
@@ -69,6 +69,7 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
             <rect width={b.w} height={head} rx={3} fill={b.mark === 'add' ? '#bbf7d0' : b.mark === 'del' || b.forbidden ? '#fecaca' : b.assoc ? 'hsl(300 85% 92%)' : 'hsl(214 85% 92%)'} stroke={stroke} strokeWidth={on || b.mark ? 2.5 : 1.5} strokeDasharray={b.assoc ? '5 3' : undefined} />
             <g transform={`translate(${Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2)} 6)`} color="#374151"><Icon name={b.assoc ? 'relationship' : 'entity'} size={16} /></g>
             <text x={Math.max(pad, (b.w - 22 - b.title.length * 7.2) / 2) + 22} y={19} fontSize={13} fontWeight={700} fill="#111827">{b.title}</text>
+            {b.mult && <g><path d={`M${b.w - 26} 0.8V${head - 0.8}`} stroke={stroke} strokeOpacity={0.45} strokeWidth={1} /><text x={b.w - 13} y={b.mult === '*' ? 22 : 19} fontSize={b.mult === '*' ? 18 : 13} fontWeight={600} textAnchor="middle" fill="#4b5563">{b.mult}</text></g>}
             {b.attrs.map((a, i) => (
               <g key={a.id}>
                 {a.mark === 'chg' && <rect x={4} y={attrY + i * row - 13} width={b.w - 8} height={row - 1} rx={3} fill="#fde68a" />}
