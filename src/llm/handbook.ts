@@ -117,26 +117,26 @@ export interface Built { p: Project; L: Record<Id, string>; it: Item }
 export function buildExample(ex: Example): Built {
   const b = projectBuilder()
   const { add } = b
-  const mkHazards = (titles: string[] = []) => titles.map((t) => add('hazard', { title: t, lossLinks: [add('loss', { title: LOSSES[0] })] }))
+  const mkHazards = (titles: string[] = []) => titles.map((t) => b.hazard(t, [b.loss(LOSSES[0])]))
   let id: Id
   switch (ex.kind) {
     case 'loss':
-      id = add('loss', { title: ex.text })
+      id = b.loss(ex.text)
       break
     case 'hazard':
-      id = add('hazard', { title: ex.text, lossLinks: (ex.losses ?? []).map((t) => add('loss', { title: t })) })
+      id = b.hazard(ex.text, (ex.losses ?? []).map((t) => b.loss(t)))
       break
     case 'constraint':
-      id = add('constraint', { title: ex.text, hazards: mkHazards(ex.hazards) })
+      id = b.constraint(ex.text, mkHazards(ex.hazards))
       break
     default: {
-      const ctrl = add('node', { title: ex.controller ?? BSCU.controller, role: 'controller' })
-      const act = add('node', { title: 'Aircraft', role: 'process' })
-      const ca = add('ca', { title: ex.action ?? BSCU.action, from: ctrl, to: act, actuator: 'Brakes' })
+      const ctrl = b.node(ex.controller ?? BSCU.controller, 'controller')
+      const act = b.node('Aircraft', 'process')
+      const ca = b.ca(ex.action ?? BSCU.action, ctrl, act, { actuator: 'Brakes' })
       const hazards = mkHazards(ex.hazards)
-      if (ex.kind === 'uca') id = add('uca', { ca, guide: ex.guide ?? 'provided', override: ex.text, hazards, constraint: ex.constraint ?? '' })
+      if (ex.kind === 'uca') id = b.uca(ca, ex.guide ?? 'provided', { override: ex.text, hazards, constraint: ex.constraint ?? '' })
       else if (ex.kind === 'scenario') {
-        const u = ex.scenarioType === 'uca' ? add('uca', { ca, guide: 'not-provided', override: ex.uca ?? '', hazards: mkHazards(['Deceleration is insufficient upon landing, rejected takeoff, or during taxiing']) }) : null
+        const u = ex.scenarioType === 'uca' ? b.uca(ca, 'not-provided', { override: ex.uca ?? '', hazards: mkHazards(['Deceleration is insufficient upon landing, rejected takeoff, or during taxiing']) }) : null
         id = add('scenario', { title: ex.text, scenarioType: ex.scenarioType ?? 'uca', uca: u, ca: ex.scenarioType === 'ca' ? ca : null, hazards: ex.scenarioType === 'ca' ? hazards : [], adversarial: !!ex.adversarial, threat: ex.adversarial ? ex.text : '', stride: [] })
       } else id = add(ex.kind, { title: ex.text })
     }

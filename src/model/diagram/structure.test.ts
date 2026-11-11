@@ -9,12 +9,12 @@ describe('control structure layout', () => {
   it('puts controller above process, nests children, routes feedback', async () => {
     const b = projectBuilder()
     const mk = b.add
-    const sys = mk('node', { title: 'Plant', role: 'external' })
-    const c = mk('node', { title: 'Controller', role: 'controller' })
-    const a = mk('node', { title: 'Valve actuator', role: 'process', parent: sys })
-    const pr = mk('node', { title: 'Process', role: 'process', parent: sys })
-    mk('ca', { title: 'open', from: c, to: a })
-    mk('ca', { title: 'flow', from: a, to: pr })
+    const sys = b.node('Plant', 'external')
+    const c = b.node('Controller', 'controller')
+    const a = b.node('Valve actuator', 'process', { parent: sys })
+    const pr = b.node('Process', 'process', { parent: sys })
+    b.ca('open', c, a)
+    b.ca('flow', a, pr)
     mk('feedback', { title: 'level', from: pr, to: c })
     const p = b.project
     const l = await layoutStructure(p)
@@ -52,11 +52,11 @@ describe('control structure layout', () => {
   it('information flows between controllers leave and arrive at the sides of the boxes', async () => {
     const b = projectBuilder()
     const mk = b.add
-    const a = mk('node', { title: 'Controller A', role: 'controller' })
-    const c = mk('node', { title: 'Controller B', role: 'controller' })
-    const pr = mk('node', { title: 'Process', role: 'process' })
-    mk('ca', { title: 'act A', from: a, to: pr })
-    mk('ca', { title: 'act B', from: c, to: pr })
+    const a = b.node('Controller A', 'controller')
+    const c = b.node('Controller B', 'controller')
+    const pr = b.node('Process', 'process')
+    b.ca('act A', a, pr)
+    b.ca('act B', c, pr)
     const inf = mk('information', { title: 'Current intent and status', from: a, to: c })
     const inf2 = mk('information', { title: 'Acknowledge', from: c, to: a })
     const p = b.project
@@ -221,13 +221,13 @@ describe('information arrows: routing across levels and element types', () => {
     return bad
   }
   const chain = () => {
-    const b = projectBuilder(), mk = b.add
-    const top = mk('node', { title: 'Top', role: 'controller' })
-    const mid = mk('node', { title: 'Mid', role: 'controller' })
-    const low = mk('node', { title: 'Low', role: 'controller' })
-    const pr = mk('node', { title: 'Process', role: 'process' })
-    const ext = mk('node', { title: 'Env', role: 'external' })
-    mk('ca', { title: 'a', from: top, to: mid }); mk('ca', { title: 'b', from: mid, to: low }); mk('ca', { title: 'c', from: low, to: pr })
+    const b = projectBuilder()
+    const top = b.node('Top', 'controller')
+    const mid = b.node('Mid', 'controller')
+    const low = b.node('Low', 'controller')
+    const pr = b.node('Process', 'process')
+    const ext = b.node('Env', 'external')
+    b.ca('a', top, mid); b.ca('b', mid, low); b.ca('c', low, pr)
     return { b, top, mid, low, pr, ext }
   }
 
@@ -243,9 +243,9 @@ describe('information arrows: routing across levels and element types', () => {
 
   it('an external element and a container sibling can exchange information with a controller', async () => {
     const { b, top, mid, ext } = chain()
-    const box = b.add('node', { title: 'Subsystem', role: 'controller' })
-    const inner = b.add('node', { title: 'Inner', role: 'controller', parent: box })
-    b.add('ca', { title: 'd', from: mid, to: box })
+    const box = b.node('Subsystem', 'controller')
+    const inner = b.node('Inner', 'controller', { parent: box })
+    b.ca('d', mid, box)
     b.add('information', { title: 'env-mid', from: ext, to: mid })
     b.add('information', { title: 'mid-inner', from: mid, to: inner })
     b.add('information', { title: 'top-box', from: top, to: box })

@@ -17,10 +17,10 @@ function setup() {
   const e = b.add('entity', { title: 'Pump' })
   const a = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
   const c = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
-  const n = b.add('node', { title: 'Nurse', role: 'controller' })
-  const pr = b.add('node', { title: 'Patient', role: 'process' })
-  const ca = b.add('ca', { from: n, to: pr, title: 'Stop' })
-  const u = b.add('uca', { ca, guide: 'not-provided', when: and(gt(variable(c), val('5')), or(is(a, 'on'), is(a, 'off'))) })
+  const n = b.node('Nurse', 'controller')
+  const pr = b.node('Patient', 'process')
+  const ca = b.ca('Stop', n, pr)
+  const u = b.uca(ca, 'not-provided', { when: and(gt(variable(c), val('5')), or(is(a, 'on'), is(a, 'off'))) })
   return { b, a, c, u, ca }
 }
 

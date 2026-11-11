@@ -58,7 +58,6 @@ describe('moving example boxes', () => {
 
 describe('operation examples show relationships between the shown instances', () => {
   it('draws a link between house and opening', async () => {
-    const { relEnds } = await import('../core/create')
     const { eq, val, primed } = await import('../core/expr')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
@@ -66,7 +65,7 @@ describe('operation examples show relationships between the shown instances', ()
     const opening = b.add('entity', { title: 'Opening' })
     const broke = b.add('variable', { layer: 'domain', parent: house, title: 'Broke', type: 'boolean' })
     const pos = b.add('variable', { layer: 'domain', parent: opening, title: 'Position', type: 'enum', states: ['open', 'closed'] })
-    b.add('relationship', { title: 'has', ends: relEnds(house, opening, '1', '1') })
+    b.relationship('has', house, opening, '1', '1')
     const op = b.add('operation', { title: 'Force', post: [eq(primed(broke), val('true')), eq(primed(pos), val('open'))] })
     const r = await checkOperation(b.project, b.project.items[op] as never)
     expect(r.status).toBe('sat')

@@ -13,10 +13,10 @@ const dose: Param = { name: 'dose', ...typeSpec({ type: 'range', min: 0, max: 10
 const mode: Param = { name: 'mode', ...typeSpec({ states: ['auto', 'manual'] }) }
 function setup() {
   const b = projectBuilder()
-  const n = b.add('node', { title: 'Nurse', role: 'controller' })
-  const pr = b.add('node', { title: 'Patient', role: 'process' })
-  const ca = b.add('ca', { from: n, to: pr, title: 'Set dose', params: [dose, mode] })
-  const u = b.add('uca', { ca, guide: 'provided', args: [{ param: 'dose', op: '>', state: '5' }] })
+  const n = b.node('Nurse', 'controller')
+  const pr = b.node('Patient', 'process')
+  const ca = b.ca('Set dose', n, pr, { params: [dose, mode] })
+  const u = b.uca(ca, 'provided', { args: [{ param: 'dose', op: '>', state: '5' }] })
   return { b, ca, u }
 }
 

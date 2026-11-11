@@ -280,19 +280,19 @@ export function handbookExampleProject(id: string): Project {
   const b = projectBuilder({ name: spec.name, description: spec.description })
   const { add } = b
   const loss: Record<string, Id<'loss'>> = {}
-  for (const [k, t] of spec.losses) loss[k] = add('loss', { title: t })
+  for (const [k, t] of spec.losses) loss[k] = b.loss(t)
   const haz: Record<string, Id<'hazard'>> = {}
-  for (const [k, t, ls, parent] of spec.hazards) haz[k] = add('hazard', { title: t, lossLinks: ls.map((l) => loss[l]), parent: parent ? haz[parent] : null })
+  for (const [k, t, ls, parent] of spec.hazards) haz[k] = b.hazard(t, ls.map((l) => loss[l]), { parent: parent ? haz[parent] : null })
   const ca: Record<string, Id<'ca'>> = {}
   if (spec.nodes) {
     const node: Record<string, Id<'node'>> = {}
-    for (const [k, t, role, parent] of spec.nodes) node[k] = add('node', { title: t, role, parent: parent ? node[parent] : null })
-    for (const [from, to, type, t, dev] of spec.links ?? []) { if (type === 'info') { add('information', { title: t, from: node[from], to: node[to] }); continue }; const id = type === 'fb' ? add('feedback', { title: t, from: node[from], to: node[to], sensor: dev ?? '' }) : add('ca', { title: t, from: node[from], to: node[to], actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
+    for (const [k, t, role, parent] of spec.nodes) node[k] = b.node(t, role, { parent: parent ? node[parent] : null })
+    for (const [from, to, type, t, dev] of spec.links ?? []) { if (type === 'info') { add('information', { title: t, from: node[from], to: node[to] }); continue }; const id = type === 'fb' ? add('feedback', { title: t, from: node[from], to: node[to], sensor: dev ?? '' }) : b.ca(t, node[from], node[to], { actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
   } else if (spec.ucas) {
-    const ctrl = add('node', { title: spec.controller, role: 'controller' })
-    const proc = add('node', { title: spec.process, role: 'process' })
-    for (const t of spec.cas ?? []) ca[t] = add('ca', { title: t, from: ctrl, to: proc })
+    const ctrl = b.node(spec.controller ?? '', 'controller')
+    const proc = b.node(spec.process ?? '', 'process')
+    for (const t of spec.cas ?? []) ca[t] = b.ca(t, ctrl, proc)
   }
-  for (const [c, type, text, hs] of spec.ucas ?? []) add('uca', { ca: ca[c], guide: GUIDE[type], override: text, hazards: hs.map((h) => haz[h]) })
+  for (const [c, type, text, hs] of spec.ucas ?? []) b.uca(ca[c], GUIDE[type], { override: text, hazards: hs.map((h) => haz[h]) })
   return b.project
 }

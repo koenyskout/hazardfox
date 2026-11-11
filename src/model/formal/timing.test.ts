@@ -15,11 +15,11 @@ function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
   const b = projectBuilder()
   const e = b.add('entity', { title: 'Pump' })
   const a = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
-  const n = b.add('node', { title: 'Nurse', role: 'controller' })
-  const pr = b.add('node', { title: 'Patient', role: 'process' })
-  const ca = b.add('ca', { from: n, to: pr, title: 'Stop' })
-  const ev = b.add('ca', { from: n, to: pr, title: 'Start' })
-  const u = b.add('uca', { ca, guide: 'not-provided', when: when(a, ca, ev) })
+  const n = b.node('Nurse', 'controller')
+  const pr = b.node('Patient', 'process')
+  const ca = b.ca('Stop', n, pr)
+  const ev = b.ca('Start', n, pr)
+  const u = b.uca(ca, 'not-provided', { when: when(a, ca, ev) })
   const s = b.add('scenario', { scenarioType: 'uca', uca: u, cause: 'control-algorithm' })
   return { b, a, ca, ev, u, s }
 }

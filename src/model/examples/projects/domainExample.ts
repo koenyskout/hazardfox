@@ -1,5 +1,4 @@
 import { projectBuilder } from '../build'
-import { relEnds } from '../../core/create'
 import type { Project } from '../../core/types'
 
 /** Hospital medication management: an example with a large domain model (entity hierarchy, many attributes and relationships) and a small STPA analysis on top. */
@@ -10,12 +9,12 @@ export function medicationExampleProject(): Project {
   })
   const { add } = b
 
-  const l1 = add('loss', { title: 'Patient injury or death' })
-  const l2 = add('loss', { title: 'Loss of trust in the hospital' })
-  const h1 = add('hazard', { title: 'Patient receives a drug that is not appropriate for them', lossLinks: [l1, l2] })
-  const h2 = add('hazard', { title: 'Patient receives a wrong dose', lossLinks: [l1] })
-  add('constraint', { title: 'A drug must not be administered when the patient is allergic to it', hazards: [h1] })
-  add('constraint', { title: 'The delivered dose must match the verified order', hazards: [h2] })
+  const l1 = b.loss('Patient injury or death')
+  const l2 = b.loss('Loss of trust in the hospital')
+  const h1 = b.hazard('Patient receives a drug that is not appropriate for them', [l1, l2])
+  const h2 = b.hazard('Patient receives a wrong dose', [l1])
+  b.constraint('A drug must not be administered when the patient is allergic to it', h1)
+  b.constraint('The delivered dose must match the verified order', h2)
 
   // --- domain model -------------------------------------------------------------------------
   const person = add('entity', { title: 'Person' })
@@ -70,36 +69,35 @@ export function medicationExampleProject(): Project {
   add('variable', { title: 'Staffing level', parent: place, states: ['adequate', 'short'] })
 
   // relationships
-  const rel = (title: string, from: string, to: string, fromCard = '1', toCard = '1') => add('relationship', { title, ends: relEnds(from, to, fromCard, toCard) })
-  rel('prescribes', physician, order, '1', '*')
-  rel('is for', order, patient, '*', '1')
-  rel('specifies', order, drug, '*', '1')
-  rel('verifies', pharmacist, order, '1', '*')
-  rel('prepares', pharmacist, container, '1', '*')
-  rel('contains', container, drug, '*', '1')
-  const assigned = rel('is assigned to', nurse, patient, '1..*', '*')
+  b.relationship('prescribes', physician, order, '1', '*')
+  b.relationship('is for', order, patient, '*', '1')
+  b.relationship('specifies', order, drug, '*', '1')
+  b.relationship('verifies', pharmacist, order, '1', '*')
+  b.relationship('prepares', pharmacist, container, '1', '*')
+  b.relationship('contains', container, drug, '*', '1')
+  const assigned = b.relationship('is assigned to', nurse, patient, '1..*', '*')
   add('variable', { title: 'Shift', parent: assigned, states: ['day', 'late', 'night'] })
   add('variable', { title: 'Handover done', parent: assigned, type: 'boolean' })
-  rel('programs', nurse, pump, '1', '*')
-  rel('hangs', pump, container, '1', '0..1')
-  const delivers = rel('delivers through', pump, line, '1', '1')
+  b.relationship('programs', nurse, pump, '1', '*')
+  b.relationship('hangs', pump, container, '1', '0..1')
+  const delivers = b.relationship('delivers through', pump, line, '1', '1')
   add('variable', { title: 'Coupling', parent: delivers, states: ['secure', 'loose'] })
-  rel('is connected to', line, patient, '0..1', '1')
-  rel('monitors', monitor, patient, '0..1', '1')
-  rel('is lying in', patient, bed, '0..1', '0..1')
-  rel('is part of', bed, place, '1..*', '1')
-  rel('works on', staff, place, '1..*', '*')
-  rel('is stored in', order, record, '*', '1')
-  rel('constrains', library, pump, '1', '*')
-  rel('lists allergies of', record, patient, '1', '1')
-  rel('supervises', physician, nurse, '1', '*')
+  b.relationship('is connected to', line, patient, '0..1', '1')
+  b.relationship('monitors', monitor, patient, '0..1', '1')
+  b.relationship('is lying in', patient, bed, '0..1', '0..1')
+  b.relationship('is part of', bed, place, '1..*', '1')
+  b.relationship('works on', staff, place, '1..*', '*')
+  b.relationship('is stored in', order, record, '*', '1')
+  b.relationship('constrains', library, pump, '1', '*')
+  b.relationship('lists allergies of', record, patient, '1', '1')
+  b.relationship('supervises', physician, nurse, '1', '*')
 
   // --- small control structure ----------------------------------------------------------------
-  const cNurse = add('node', { title: 'Nurse', role: 'controller', entities: [nurse] })
-  const cPump = add('node', { title: 'Infusion pump controller', role: 'controller', entities: [pump] })
-  const proc = add('node', { title: 'Infusion', role: 'process', entities: [line, patient] })
-  add('ca', { title: 'Program rate', from: cNurse, to: cPump })
-  add('ca', { title: 'Start infusion', from: cPump, to: proc, actuator: 'Pump motor' })
+  const cNurse = b.node('Nurse', 'controller', { entities: [nurse] })
+  const cPump = b.node('Infusion pump controller', 'controller', { entities: [pump] })
+  const proc = b.node('Infusion', 'process', { entities: [line, patient] })
+  b.ca('Program rate', cNurse, cPump)
+  b.ca('Start infusion', cPump, proc, { actuator: 'Pump motor' })
   add('feedback', { title: 'Pump status', from: cPump, to: cNurse })
   add('feedback', { title: 'Patient status', from: proc, to: cNurse, sensor: 'Vital signs monitor' })
   return b.project

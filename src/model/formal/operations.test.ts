@@ -9,7 +9,7 @@ import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, nu
 import { printExpr, parseExpr, formatExpr } from '../lang/text'
 import type { Id, ItemOf, Trace } from '../core/types'
 import { Lane, stateOf, stateRecord } from '../core/lane'
-import { typeSpec, relEnds } from '../core/create'
+import { typeSpec } from '../core/create'
 import { predicateOf } from '../core/relations'
 import { reach, pathTrace } from './reach'
 import { every } from '../core/expr'
@@ -20,11 +20,11 @@ function setup() {
   const b = projectBuilder()
   const e = b.add('entity', { title: 'Pump', many: true })
   const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
-  const n = b.add('node', { title: 'Nurse', role: 'controller' })
-  const pr = b.add('node', { title: 'Patient', role: 'process' })
+  const n = b.node('Nurse', 'controller')
+  const pr = b.node('Patient', 'process')
   const op = b.add('operation', { title: 'Stop', params: [{ name: 'pump', entity: e }], post: [eq(primed(v, 'pump'), val('off'))] })
-  const ca = b.add('ca', { from: n, to: pr, title: 'Stop pump', operation: op })
-  const u = b.add('uca', { ca, guide: 'not-provided' })
+  const ca = b.ca('Stop pump', n, pr, { operation: op })
+  const u = b.uca(ca, 'not-provided')
   const s = b.add('scenario', { scenarioType: 'uca', uca: u, cause: 'control-algorithm' })
   return { b, e, v, op, ca, s }
 }
@@ -214,7 +214,7 @@ describe('parameters found through a relationship', () => {
     const b = projectBuilder()
     const train = b.add('entity', { title: 'Train', many: true })
     const door = b.add('entity', { title: 'Door', many: true })
-    const rel = b.add('relationship', { title: 'has', ends: relEnds(train, door, '*', card) })
+    const rel = b.relationship('has', train, door, '*', card)
     const st = b.add('variable', { layer: 'domain', parent: door, title: 'state', type: 'enum', states: ['closed', 'open'] })
     const op = b.add('operation', { title: 'Open', params: [{ name: 'train', entity: train }], derived: [{ name: 'door', entity: door, from: 'train', rel }], post: [eq(primed(st, 'door'), val('open'))] })
     return { b, rel, st, op }
@@ -355,11 +355,11 @@ describe('UCA against precondition', () => {
     const b = projectBuilder()
     const e = b.add('entity', { title: 'Gate' })
     const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'closed'] })
-    const n = b.add('node', { title: 'Controller', role: 'controller' })
-    const pr = b.add('node', { title: 'Gate', role: 'process' })
+    const n = b.node('Controller', 'controller')
+    const pr = b.node('Gate', 'process')
     const op = b.add('operation', { title: 'Open gate', pre: eq(variable(v), val('closed')), post: [eq(primed(v), val('open'))] })
-    const ca = b.add('ca', { from: n, to: pr, title: 'Open', operation: op })
-    b.add('uca', { ca, guide: 'provided', when: eq(variable(v), val(when)) })
+    const ca = b.ca('Open', n, pr, { operation: op })
+    b.uca(ca, 'provided', { when: eq(variable(v), val(when)) })
     return b.project
   }
   it('flags a context in which the operation is impossible', () => {
