@@ -1,10 +1,10 @@
 import { Select } from '../../common/Select'
 import { typeSpec } from '../../../model/core/create'
-import { type Param, CARDINALITIES, type VariableLayer, type Kind, type Patch, type AssumptionRole } from '../../../model/core/types'
+import { type Param, CARDINALITIES, type VariableLayer, type Kind, type Patch, type AssumptionRole, type Project } from '../../../model/core/types'
 import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
-import { Fragment, useState, type ReactNode } from 'react'
-import type { View } from '../../../model/core/store'
+import { Fragment, useRef, useState, type ReactNode } from 'react'
+import { useStore, type View } from '../../../model/core/store'
 
 /** Kinds that may be selected in a view although they belong to another one. */
 export const SHOWN_ALSO: Partial<Record<View, Kind[]>> = { ucas: ['ca'], scenarios: ['uca', 'ca'], structure: ['variable'], domain: ['node'] }
@@ -32,22 +32,34 @@ export const BLANK_PARAM: Param = { name: '', ...typeSpec({ type: 'range' }) }
 
 /** The parameters of a control action: a name and a type (enum with states / boolean / range with bounds and unit), as for variables. */
 /** Summary lines with a button that opens the editor in a dialog. */
-/** The footer of an editor dialog: an optional check bar (feasibility) and Done. */
-export function DialogFooter({ check, onDone }: { check?: ReactNode; onDone: () => void }) {
-  return <div className="modal-actions foot"><div>{check}</div><button className="primary" onClick={onDone}>Done</button></div>
+/** An edit dialog whose edits apply live: Done keeps them, Cancel (and only Cancel) restores the project as it was when the dialog opened. */
+export function useEditDialog() {
+  const [open, setOpen] = useState(false)
+  const snap = useRef<{ project: Project; past: Project[] } | null>(null)
+  return {
+    open,
+    show: () => { const { project, past } = useStore.getState(); snap.current = { project, past }; setOpen(true) },
+    done: () => setOpen(false),
+    cancel: () => { if (snap.current) useStore.getState().restore(snap.current); setOpen(false) },
+  }
+}
+
+/** The footer of an editor dialog: an optional check bar (feasibility), Cancel and Done. */
+export function DialogFooter({ check, dialog }: { check?: ReactNode; dialog: ReturnType<typeof useEditDialog> }) {
+  return <div className="modal-actions foot"><div>{check}</div><button onClick={dialog.cancel} title="Discard the changes made in this dialog">Cancel</button><button className="primary" onClick={dialog.done}>Done</button></div>
 }
 
 export function EditPopup({ title, lines, empty, button, children, view, check }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode; view?: ReactNode; /** check bar in the footer next to Done */ check?: ReactNode }) {
-  const [open, setOpen] = useState(false)
+  const d = useEditDialog()
   return (
     <div className="ctx-summary">
       {view && view}
       {!view && (lines.length ? <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul> : <span className="muted">{empty}</span>)}
-      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> {button}</button>
-      {open && (
-        <Modal title={title} onClose={() => setOpen(false)} wide>
+      <button type="button" onClick={d.show}><Icon name="pencil" size={12} /> {button}</button>
+      {d.open && (
+        <Modal title={title} onClose={d.done} wide>
           {children}
-          <DialogFooter check={check} onDone={() => setOpen(false)} />
+          <DialogFooter check={check} dialog={d} />
         </Modal>
       )}
     </div>

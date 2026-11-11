@@ -39,6 +39,8 @@ interface State {
   /** Store AI-check results; not an undo step, but the project counts as changed. */
   saveReviews: (r: Record<Id, SavedReview>) => void
   undo: () => void
+  /** Go back to an earlier state (the undo stack as it was then), e.g. when a dialog is cancelled. */
+  restore: (snap: { project: Project; past: Project[] }) => void
   redo: () => void
   load: (p: Project, fileName: string | null, handle?: FileSystemFileHandle | null, markDirty?: boolean) => void
   setFile: (name: string | null, handle: FileSystemFileHandle | null) => void
@@ -84,6 +86,10 @@ export const useStore = create<State>((set, get) => ({
     const s = get()
     const reviews = Object.fromEntries(Object.entries({ ...s.project.reviews, ...r }).filter(([id]) => s.project.items[id]))
     set({ project: { ...s.project, reviews }, dirty: true })
+  },
+  restore(snap) {
+    const s = get()
+    set({ project: { ...snap.project, reviews: s.project.reviews }, past: snap.past, future: [], dirty: true, lastKey: '' })
   },
   undo() {
     const s = get()

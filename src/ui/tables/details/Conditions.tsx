@@ -12,15 +12,14 @@ import { itemsOfKind } from '../../../model/core/tree'
 import { commit, useLabels, useProject } from '../../common/hooks'
 import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
-import { useState } from 'react'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { DialogFooter, SetPatch } from './shared'
+import { DialogFooter, SetPatch, useEditDialog } from './shared'
 
 export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
-  const [open, setOpen] = useState(false)
+  const d = useEditDialog()
   const lines = say(p, it.when) ? [say(p, it.when)] : []
   return (
     <div className="ctx-summary">
@@ -30,14 +29,14 @@ export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }
           {it.context && <ul><li>{renderText(labels, it.context)}</li></ul>}
         </>
       ) : <span className="muted">No context yet</span>}
-      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> Edit context…</button>
-      {open && (
-        <Modal title="Edit context" onClose={() => setOpen(false)} wide>
+      <button type="button" onClick={d.show}><Icon name="pencil" size={12} /> Edit context…</button>
+      {d.open && (
+        <Modal title="Edit context" onClose={d.done} wide>
           <ConditionsEditor it={it} set={set} />
           <Field label="Additional context (free text)">
             <RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" />
           </Field>
-          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} onDone={() => setOpen(false)} />
+          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} dialog={d} />
         </Modal>
       )}
     </div>
@@ -46,16 +45,16 @@ export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }
 
 export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
   const p = useProject()
-  const [open, setOpen] = useState(false)
+  const d = useEditDialog()
   const lines = say(p, it.when) ? [say(p, it.when)] : []
   return (
     <div className="ctx-summary">
       {lines.length ? <WhenView e={it.when} /> : <span className="muted">No condition yet</span>}
-      <button type="button" onClick={() => setOpen(true)}><Icon name="pencil" size={12} /> Edit condition…</button>
-      {open && (
-        <Modal title="Edit hazardous condition" onClose={() => setOpen(false)} wide>
+      <button type="button" onClick={d.show}><Icon name="pencil" size={12} /> Edit condition…</button>
+      {d.open && (
+        <Modal title="Edit hazardous condition" onClose={d.done} wide>
           <ConditionsEditor it={it} set={set} vars={worldVariables(p)} />
-          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} onDone={() => setOpen(false)} />
+          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} dialog={d} />
         </Modal>
       )}
     </div>
