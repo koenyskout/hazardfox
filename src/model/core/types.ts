@@ -1,4 +1,4 @@
-import type { Lane } from './lane'
+import type { Lane, State } from './lane'
 /** Item id; `Id<K>` is an id of an item of kind K (a bare `Id` is any string, converts in freely; an id of another kind does not). */
 export type Id<K extends Kind = never> = [K] extends [never] ? string : string & { readonly __kind?: K }
 /** Display labels per item id (derived, see `labels.ts`). */
@@ -365,10 +365,10 @@ export const TRACE_EVENT_LABELS: Record<TraceEventKind, string> = { occurs: 'sen
 /** `args`: the instance (or, for a value parameter, the value) of each parameter of the operation (by parameter name), e.g. `{ train: 't1' }`; a relationship's two ends are "t1|c1". */
 export interface TraceEvent { on: Id<'ca' | 'feedback' | 'information' | 'operation'>; what: TraceEventKind; args?: Record<string, string> }
 /** `values` sets lanes at this step (unset ones keep their previous value). */
-export interface TraceStep { t: string; note: string; values: Record<string, string>; events: TraceEvent[] }
+export interface TraceStep { t: string; note: string; values: State; events: TraceEvent[] }
 /** A finite run σ of the system (world, signals, beliefs, internal state) that exhibits the scenario. */
 /** `instances`: entity id → instance names the trace declares up front (closed world for `all`/`none`); names in the lanes count too. */
-/** `lanes`: the columns (see `Lane`); `steps[i].values` is keyed by `lane.key`. */
+/** `lanes`: the columns (see `Lane`); `steps[i].values` maps lanes to values (a list of `{lane, value}` in the file). */
 export interface Trace { lanes: Lane[]; steps: TraceStep[]; instances?: Record<string, string[]> }
 
 interface ScenarioBase extends Base<'scenario'> {

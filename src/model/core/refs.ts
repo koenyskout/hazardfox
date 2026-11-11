@@ -1,4 +1,4 @@
-import { Lane, laneEntries, laneKeys } from './lane'
+import { Lane } from './lane'
 import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from './expr'
 import { mention, mentions } from './mention'
 import { rulesOf, computedOf } from './types'
@@ -85,7 +85,7 @@ export function refsOf(it: Item): Id[] {
 }
 
 /** Variables, control actions and feedback a trace mentions. */
-const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...laneKeys(s.values), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id as Id]))
+const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id as Id]))
 
 /** Items that refer to `id` (via parent, refs or mentions). */
 export function incoming(p: Project, id: Id): Item[] {
@@ -135,7 +135,7 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
     const move = (k: Lane): Lane | null => (k.kind === 'text' ? (to ? Lane.text(k.text.split(mention(from)).join(mention(to))) : k) : k.id !== from ? k : to ? k.like(to) : null)
     t.lanes = [...new Set(t.lanes.flatMap((x) => move(x) ?? []))]
     for (const st of t.steps) {
-      st.values = Object.fromEntries(laneEntries(st.values).flatMap(([k, v]) => { const m = move(k); return m ? [[m.key, v]] : [] }))
+      st.values = new Map([...st.values].flatMap(([k, v]) => { const m = move(k); return m ? [[m, v] as [Lane, string]] : [] }))
       st.events = st.events.flatMap((e) => (e.on !== from ? [e] : to ? [{ ...e, on: to }] : []))
     }
   }

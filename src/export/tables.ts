@@ -162,8 +162,8 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       prev = cur
       const ev = st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`)
       const mm = mismatches(p, t, i)
-      const key = (m: { id: string; value: string; actual: string }) => `${m.id}\u0000${m.value}\u0000${m.actual}`
-      const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(Lane.parse(m.id)).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
+      const key = (m: { lane: Lane; value: string; actual: string }) => `${m.lane.key}\u0000${m.value}\u0000${m.actual}`
+      const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(m.lane).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
       seen = new Set(mm.map(key))
       const verdict = wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : []
       return [i ? '' : L[s.id], st.t || String(i), [...ev, ...warn.map((w) => '≠ ' + w), ...verdict].join('\n'), changes.map((c) => `${c.text}: ${c.was !== undefined ? c.was + ' → ' : ''}${c.x}`).join('\n'), T(st.note)]
@@ -184,12 +184,12 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${(owner ? shortName(p, v) : variableName(p, v)) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
     const lanes = [...new Set(states.flatMap((st) => [...st].filter(([, x]) => x !== '').map(([k]) => k)))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
-    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => Lane.parse(m.id))))
+    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.lane)))
     return {
       steps: t.steps.map((st, i) => ({
         t: st.t || String(i), note: T(st.note),
         events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
-        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(Lane.parse(m.id)).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
+        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.lane).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
       })),
       rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st.get(l.k) ?? '', changed: i > 0 && (st.get(l.k) ?? '') !== (states[i - 1].get(l.k) ?? ''), bad: bad[i].has(l.k) })) })),
     }

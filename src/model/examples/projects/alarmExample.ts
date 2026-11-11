@@ -490,10 +490,10 @@ export function alarmExampleProject(): Project {
           // a lane the draft does not have is added
           if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => Lane.variable(v.id, inst ? [inst] : [])); draft.lanes.push(...hit) }
           if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
-          for (const l of hit) vals.split(' ').forEach((x, i) => { if (x === 'x') { delete draft.steps[i].values[l.key]; cut.add(l) } else if (x !== '-') draft.steps[i].values[l.key] = x.replace(/_/g, ' ') })
+          for (const l of hit) vals.split(' ').forEach((x, i) => { if (x === 'x') { draft.steps[i].values.delete(l); cut.add(l) } else if (x !== '-') draft.steps[i].values.set(l, x.replace(/_/g, ' ')) })
         }
       }
-      draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => l.key in st.values))
+      draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => st.values.has(l)))
       items[s.id] = { ...s, trace: syncInstances({ ...p, items } as Project, draft) }
     }
     return { ...p, items } as Project

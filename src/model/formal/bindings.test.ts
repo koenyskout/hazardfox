@@ -3,12 +3,12 @@ import { loadExample } from '../examples/examples'
 import { diagnose } from './traces'
 import { itemsOfKind } from '../core/tree'
 import type { Scenario } from '../core/types'
-import { Lane } from '../core/lane'
+import { Lane, stateOf, stateRecord } from '../core/lane'
 
 const rename = (s: Scenario, map: Record<string, string>): Scenario => {
   const sub = (k: string) => k.replace(/@(.*)$/, (_, n: string) => '@' + n.split('|').map((x) => map[x] ?? x).join('|'))
   const t = s.trace!
-  return { ...s, trace: { ...t, lanes: t.lanes.map((l) => Lane.parse(sub(l.key))), steps: t.steps.map((st) => ({ ...st, values: Object.fromEntries(Object.entries(st.values).map(([k, v]) => [sub(k), v])) })), instances: t.instances && Object.fromEntries(Object.entries(t.instances).map(([e, ns]) => [e, ns.map((n) => map[n] ?? n)])) } }
+  return { ...s, trace: { ...t, lanes: t.lanes.map((l) => Lane.parse(sub(l.key))), steps: t.steps.map((st) => ({ ...st, values: stateOf(Object.fromEntries(Object.entries(stateRecord(st.values)).map(([k, v]) => [sub(k), v]))) })), instances: t.instances && Object.fromEntries(Object.entries(t.instances).map(([e, ns]) => [e, ns.map((n) => map[n] ?? n)])) } }
 }
 
 describe('diagnose resolves instances by binding', () => {

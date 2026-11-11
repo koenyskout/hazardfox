@@ -300,3 +300,20 @@ describe('range types', () => {
     expect((p.items[a] as Variable).max).toBe(200)
   })
 })
+
+describe('trace file format', () => {
+  it('stores lanes and step values as structured objects and revives them', async () => {
+    const { loadExample } = await import('../examples/examples')
+    const p = loadExample('alarm')
+    const sc = Object.values(p.items).find((i) => i.kind === 'scenario' && i.trace?.steps.length)
+    expect(sc).toBeTruthy()
+    const text = serialize(p)
+    const raw = JSON.parse(text).items.find((i: { id: string }) => i.id === sc!.id).trace
+    expect(raw.steps[0].values).toBeInstanceOf(Array)
+    expect(raw.steps[0].values[0]).toHaveProperty('lane')
+    expect(typeof raw.lanes[0]).toBe('object')
+    const back = deserialize(text).items[sc!.id] as typeof sc
+    expect(back!.kind === 'scenario' && back!.trace!.steps[0].values).toBeInstanceOf(Map)
+    expect(serialize(deserialize(text))).toBe(text)
+  })
+})

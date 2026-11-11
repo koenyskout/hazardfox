@@ -1,12 +1,14 @@
 import { syncParts } from './parts'
 import { emptyProject, makeItem } from './create'
 import { groupKey } from './tree'
-import { Lane } from './lane'
+import { Lane, type LaneJSON } from './lane'
 
 import { KINDS, type Item, type Patch, type Project } from './types'
 
 const sortKeys = (_: string, v: unknown) =>
-  v && typeof v === 'object' && !Array.isArray(v)
+  v instanceof Map
+    ? [...v].sort(([a], [b]) => (a.key < b.key ? -1 : 1)).map(([lane, value]) => ({ lane, value }))
+    : v && typeof v === 'object' && !Array.isArray(v)
     ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : 1)))
     : v
 
@@ -28,8 +30,10 @@ export function deserialize(text: string): Project {
   const p = emptyProject()
   p.meta = { ...p.meta, ...raw.meta }
   for (const it of raw.items as Item[]) p.items[it.id] = it.kind === 'scenario' || it.kind === 'hazard' || it.kind === 'node' || it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information' || it.kind === 'uca' || it.kind === 'variable' || it.kind === 'operation' || it.kind === 'definition' ? (makeItem(it.kind, it as Patch<typeof it.kind>) as Item) : it
-  // lanes are written as their key strings
-  for (const it of Object.values(p.items)) if (it.kind === 'scenario') it.trace.lanes = (it.trace.lanes as unknown as string[]).map(Lane.parse)
+  for (const it of Object.values(p.items)) if (it.kind === 'scenario') {
+    it.trace.lanes = (it.trace.lanes as unknown as LaneJSON[]).map(Lane.fromJSON)
+    for (const st of it.trace.steps) st.values = new Map((st.values as unknown as { lane: LaneJSON; value: string }[]).map((x) => [Lane.fromJSON(x.lane), x.value]))
+  }
   if (raw.rangeTypes) p.rangeTypes = raw.rangeTypes
   if (raw.enumTypes) p.enumTypes = raw.enumTypes
   if (raw.symbolicTypes) p.symbolicTypes = raw.symbolicTypes

@@ -1,5 +1,5 @@
 import { normSym } from './variables'
-import { produce } from 'immer'
+import { enableMapSet, produce } from 'immer'
 import { makeItem, typeSpec } from './create'
 import { effectiveLosses } from './derived'
 import { cascadeSet, getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
@@ -7,6 +7,8 @@ import { children, descendants, groupKey, isTreeKind, ownerKinds, parentKinds, s
 import { is, mapChildren, refsOf } from './expr'
 import { isWorld, structOf } from './types'
 import type { EnumType, Expr, Id, Item, ItemOf, Kind, Patch, Project, RangeType, StructField, SymbolicType, StructType, ScenarioType, Variable, WorldVariable } from './types'
+
+enableMapSet()
 
 type Draft = Project
 

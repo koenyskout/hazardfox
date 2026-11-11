@@ -58,6 +58,6 @@ describe('any-of conditions', () => {
     const s = { scenarioType: 'uca', uca: u, cause: 'control-algorithm', trace: { lanes: [], steps: [] } } as unknown as Scenario
     const t = draftTrace(b.project, s)
     expect(t.lanes).toContain(Lane.variable(a))
-    expect(t.steps[1].values[a]).toBe('on')
+    expect(t.steps[1].values.get(Lane.variable(a))).toBe('on')
   })
 })

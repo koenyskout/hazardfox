@@ -159,7 +159,7 @@ describe('per-instance signals and beliefs', () => {
       expect(t.lanes).not.toContain(Lane.variable(sig))
       const withTrace = updateItem(r.project, r.id, { trace: t }) as Project
       const sc2 = withTrace.items[r.id] as Scenario
-      expect(mismatches(withTrace, t, 1).map((m) => m.id)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
+      expect(mismatches(withTrace, t, 1).map((m) => m.lane.key)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
       expect(diagnose(withTrace, sc2)?.cause).toBe(cause)
     }
   })
@@ -213,7 +213,7 @@ describe('closed-world instances of a trace', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     const w = none('t1', s.train, zero(s.speed, 't1'))
-    const step = (values: Record<string, string>) => ({ t: '0', note: '', values, events: [] })
+    const step = (values: Record<string, string>) => ({ t: '0', note: '', values: stateOf(values), events: [] })
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [w])).toEqual([s.train])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({ [`${s.speed}@a`]: '3' })] }, [w])).toEqual([])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], instances: { [s.train]: ['a'] } }, [w])).toEqual([])
@@ -269,7 +269,7 @@ describe('binder names that are also item titles', () => {
 })
 
 describe('trace instance declarations', () => {
-  const trace = (lane: Lane, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: { [lane.key]: '5' }, events: [] }], instances })
+  const trace = (lane: Lane, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: stateOf({ [lane.key]: '5' }), events: [] }], instances })
   it('flags a lane that names an undeclared instance and syncInstances declares it', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })

@@ -137,17 +137,17 @@ export const setStep = (t: Trace, i: number, f: (st: Trace['steps'][number]) => 
   ({ ...t, steps: t.steps.map((st, j) => (j === i ? { ...st, ...f(st) } : st)) })
 
 /** `t` with one more empty step. */
-export const addStep = (t: Trace): Trace => ({ ...t, steps: [...t.steps, { t: 't' + t.steps.length, note: '', values: {}, events: [] }] })
+export const addStep = (t: Trace): Trace => ({ ...t, steps: [...t.steps, { t: 't' + t.steps.length, note: '', values: new Map(), events: [] }] })
 
 export const delStep = (t: Trace, i: number): Trace => ({ ...t, steps: t.steps.filter((_, j) => j !== i) })
 
 /** `t` without lane `id` and its values. */
 export const delLane = (t: Trace, id: Lane): Trace =>
-  ({ ...t, lanes: t.lanes.filter((x) => x !== id), steps: t.steps.map((st) => { const values = { ...st.values }; delete values[id.key]; return { ...st, values } }) })
+  ({ ...t, lanes: t.lanes.filter((x) => x !== id), steps: t.steps.map((st) => { const values = new Map(st.values); values.delete(id); return { ...st, values } }) })
 
 /** `t` with lane `id` set to `v` at step `i` (empty `v` clears it, so the previous value carries forward). */
 export const setValue = (t: Trace, i: number, id: Lane, v: string): Trace =>
-  setStep(t, i, (st) => { const values = { ...st.values }; if (v === '') delete values[id.key]; else values[id.key] = v; return { values } })
+  setStep(t, i, (st) => { const values = new Map(st.values); if (v === '') values.delete(id); else values.set(id, v); return { values } })
 
 /** `t` declaring `names` as the instances of entity `entity` (none removes the declaration). */
 export const withInstances = (t: Trace, entity: Id, names: string[]): Trace => {

@@ -6,7 +6,7 @@ import { clockAt, draftTrace, witness } from './traces'
 import { deleteItems } from '../core/ops'
 import { refsOf } from '../core/refs'
 import { boundSeconds, parseTime } from '../core/variables'
-import { Lane } from '../core/lane'
+import { Lane, stateOf, stateRecord } from '../core/lane'
 import { cmp, ge, lt, heldFor, is, num, since } from '../core/expr'
 import { type Expr } from '../core/types'
 import type { Id, Scenario, Trace, Uca } from '../core/types'
@@ -26,7 +26,7 @@ function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
 const time = (op: '≥' | '<', amount: string, unit: 's' | 'ms' | 'min' | 'h' = 's') => ({ op, amount, unit })
 const trace = (a: Id, ca: Id, ts: string[]): Trace => ({
   lanes: [Lane.variable(a)],
-  steps: ts.map((t, i) => ({ t, note: '', values: i === 1 ? { [a]: 'on' } : {}, events: i === ts.length - 1 ? [{ on: ca, what: 'absent' as const }] : [] })),
+  steps: ts.map((t, i) => ({ t, note: '', values: stateOf(i === 1 ? { [a]: 'on' } : {}), events: i === ts.length - 1 ? [{ on: ca, what: 'absent' as const }] : [] })),
 })
 
 describe('timing conditions', () => {
@@ -56,9 +56,9 @@ describe('timing conditions', () => {
     const { b, a, ca, ev, s } = setup((_, __, e) => ge( since(e), num('2', 's')))
     const sc = b.project.items[s] as Scenario
     const t: Trace = { lanes: [Lane.variable(a)], steps: [
-      { t: '0', note: '', values: {}, events: [{ on: ev, what: 'occurs' }] },
-      { t: '1', note: '', values: {}, events: [] },
-      { t: '4', note: '', values: {}, events: [{ on: ca, what: 'absent' }] },
+      { t: '0', note: '', values: stateOf({}), events: [{ on: ev, what: 'occurs' }] },
+      { t: '1', note: '', values: stateOf({}), events: [] },
+      { t: '4', note: '', values: stateOf({}), events: [{ on: ca, what: 'absent' }] },
     ] }
     expect(clockAt(b.project, t, 2).since(ev)).toBe(4)
     expect(witness(b.project, { ...sc, trace: t })?.ok).toBe(true)
@@ -74,7 +74,7 @@ describe('timing conditions', () => {
     const { b, a, u, s } = setup((v) => ge( heldFor(is(v, 'on')), num('4', 's')))
     const t = draftTrace(b.project, b.project.items[s] as Scenario)
     expect(t.steps.map((x) => x.t)).toEqual(['0', '1', '5'])
-    expect(witness(b.project, { ...(b.project.items[s] as Scenario), trace: { ...t, steps: t.steps.map((x, i) => (i === 2 ? { ...x, values: { ...x.values, [a]: 'on' } } : x)) } })?.ok).toBe(true)
+    expect(witness(b.project, { ...(b.project.items[s] as Scenario), trace: { ...t, steps: t.steps.map((x, i) => (i === 2 ? { ...x, values: stateOf({ ...stateRecord(x.values), [a]: 'on' }) } : x)) } })?.ok).toBe(true)
     expect(u).toBeTruthy()
   })
 })

@@ -19,7 +19,7 @@ import { and, gt, inWords, is, not, or, val, variable } from '../core/expr'
 import { validate } from '../analysis/validate'
 import { rulesOf, aboutOf } from '../core/types'
 import type { Comparison, Id, Kind, Project, Scenario, Trace, Uca, Variable } from '../core/types'
-import { Lane, stateRecord } from '../core/lane'
+import { Lane, stateRecord, stateOf } from '../core/lane'
 
 function base() {
   let p: Project = emptyProject()
@@ -80,7 +80,7 @@ describe('traces', () => {
   })
 
   it('carries values forward', () => {
-    const t: Trace = { lanes: [Lane.variable('a')], steps: [{ t: '0', note: '', values: { a: '1' }, events: [] }, { t: '1', note: '', values: {}, events: [] }] }
+    const t: Trace = { lanes: [Lane.variable('a')], steps: [{ t: '0', note: '', values: stateOf({ a: '1' }), events: [] }, { t: '1', note: '', values: stateOf({}), events: [] }] }
     expect(valueAt(t, 1, Lane.variable('a'))).toEqual({ value: '1', set: false })
   })
 
@@ -192,7 +192,7 @@ describe('refinement', () => {
     p = addBelief(p, ctrl, speed).project
     p = addBelief(p, ctrl, moving).project
     const [bs, bm] = [beliefsAbout(p, ctrl, speed)[0].id, beliefsAbout(p, ctrl, moving)[0].id]
-    const t: Trace = { lanes: [speed, moving, bs, bm].map((x) => Lane.variable(x)), steps: [{ t: '0', note: '', values: { [speed]: '0', [bs]: '0' }, events: [] }, { t: '1', note: '', values: { [speed]: '40', [moving]: 'stopped' }, events: [] }] }
+    const t: Trace = { lanes: [speed, moving, bs, bm].map((x) => Lane.variable(x)), steps: [{ t: '0', note: '', values: stateOf({ [speed]: '0', [bs]: '0' }), events: [] }, { t: '1', note: '', values: stateOf({ [speed]: '40', [moving]: 'stopped' }), events: [] }] }
     expect(stateRecord(traceState(p, t, 0))).toMatchObject({ [moving]: 'stopped', [bm]: 'stopped' })
     expect(stateRecord(traceState(p, t, 1))).toMatchObject({ [moving]: 'moving', [bm]: 'stopped' })
     expect(ruleConflicts(p, t, 1)).toEqual([[Lane.variable(moving), 'stopped', 'moving']])

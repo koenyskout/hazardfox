@@ -7,7 +7,7 @@ import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import { type Expr } from '../model/core/types'
 import { normSym } from '../model/core/variables'
-import { Lane, laneEntries } from '../model/core/lane'
+import { Lane } from '../model/core/lane'
 import { syncInstances } from '../model/formal/traces'
 import { ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
 
@@ -205,7 +205,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
           steps: (t.steps as Rec[]).map((st) => ({
             t: isStr(st.t) ? st.t : '',
             note: isStr(st.note) ? r.internalText(st.note) : '',
-            values: Object.fromEntries(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k).key, String(x)])),
+            values: new Map(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
             events: ((st.events ?? []) as Rec[]).map((e) => {
               const on = r.resolve(e.on)
               if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
@@ -342,7 +342,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     else if (f === 'trace') {
       const t = v as Trace
       if (!t.steps.length) continue
-      out[f] = { lanes: t.lanes.map(lane), steps: t.steps.map((st) => ({ ...st, note: r.externalText(st.note), values: Object.fromEntries(laneEntries(st.values).map(([k, x]) => [lane(k), x])), events: st.events.map((e) => ({ ...e, on: r.label(e.on) })) })) }
+      out[f] = { lanes: t.lanes.map(lane), steps: t.steps.map((st) => ({ ...st, note: r.externalText(st.note), values: Object.fromEntries([...st.values].map(([k, x]) => [lane(k), x])), events: st.events.map((e) => ({ ...e, on: r.label(e.on) })) })) }
     }
     else out[f] = isStr(v) && isText(it.kind, f) ? r.externalText(v) : v
   }

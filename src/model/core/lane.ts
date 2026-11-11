@@ -1,9 +1,12 @@
 /**
  * A column of a trace: a variable (`VarLane`, optionally for named instances) or a condition in words (`TextLane`).
- * Lanes are immutable and interned (one object per key), so `===`, `includes` and `Set` work on them. The `key` string is
- * what states and `TraceStep.values` are indexed by, and what is written to the file (`toJSON`); `Lane.parse` is the only
- * place a key is taken apart. Build lanes with `Lane.variable` / `Lane.text`, never by string concatenation.
+ * Lanes are immutable and interned (one object per key), so `===`, `includes`, `Set` and `Map` work on them. Files hold a lane
+ * as an object (`toJSON`: `{variable, at?}` or `{text}`, revived by `Lane.fromJSON`); the `key` string is only for display,
+ * React keys and MCP input (`Lane.parse`). Build lanes with `Lane.variable` / `Lane.text`, never by string concatenation.
  */
+
+/** A lane in a file. */
+export type LaneJSON = { variable: string; at?: string[] } | { text: string }
 
 /** Canonical string form of a lane: `<variable>`, `<variable>@t1` / `<variable>@t1|c1`, or `text:<words>`. */
 export type LaneKey = string & { readonly __laneKey: true }
@@ -15,7 +18,7 @@ const intern = <L extends Lane>(key: string, make: () => L): L => { let l = inte
 abstract class LaneBase {
   abstract readonly key: LaneKey
   toString(): string { return this.key }
-  toJSON(): string { return this.key }
+  abstract toJSON(): LaneJSON
 }
 
 /** A variable's lane. `at[i]` names the instance of the i-th end of the variable's owner ('' = unnamed); no names = all instances alike. */
@@ -26,6 +29,7 @@ export class VarLane extends LaneBase {
     super()
     this.key = (at.length ? `${id}@${at.join('|')}` : id) as LaneKey
   }
+  toJSON(): LaneJSON { return this.at.length ? { variable: this.id, at: [...this.at] } : { variable: this.id } }
   /** Interned lane of variable `id` for the instances `at` (trailing unnamed ends are dropped). */
   static make(id: string, at: readonly string[] = []): VarLane {
     let n = at.length
@@ -47,6 +51,7 @@ export class TextLane extends LaneBase {
     super()
     this.key = (TEXT_PREFIX + text) as LaneKey
   }
+  toJSON(): LaneJSON { return { text: this.text } }
   static make(text: string): TextLane { const t = text.trim(); return intern(TEXT_PREFIX + t, () => new TextLane(t)) }
 }
 
@@ -55,7 +60,9 @@ export type Lane = VarLane | TextLane
 export const Lane = {
   variable: VarLane.make,
   text: TextLane.make,
-  /** The lane of a key (from a state, a file or MCP input). */
+  /** The lane of a file's object. */
+  fromJSON: (j: LaneJSON): Lane => ('text' in j ? TextLane.make(j.text) : VarLane.make(j.variable, j.at ?? [])),
+  /** The lane of a key (MCP input, display keys). */
   parse(key: string): Lane {
     const hit = interned.get(key)
     if (hit) return hit
@@ -71,14 +78,9 @@ export const Lane = {
 export const idOf = (l: Lane): string => (l.kind === 'var' ? l.id : '')
 /** The values at one trace step: a lane's value, absent when unknown. Lanes are interned, so lookup is by identity. */
 export type State = Map<Lane, string>
-/** A state from plain `key → value` entries (tests, files, MCP). */
+/** A state from plain `key → value` entries (tests, MCP). */
 export const stateOf = (r: Record<string, string>): State => new Map(Object.entries(r).map(([k, v]) => [Lane.parse(k), v]))
-/** The state as plain `key → value` entries (for files). */
+/** The state as plain `key → value` entries (tests). */
 export const stateRecord = (s: State): Record<string, string> => Object.fromEntries([...s].map(([l, v]) => [l.key, v]))
 /** Sets every lane of `from` in `s` (returns `s`). */
 export const setAll = (s: State, from: Iterable<[Lane, string]>): State => { for (const [l, v] of from) s.set(l, v); return s }
-/** The lanes set in a step's `values` (keyed by `lane.key` in the file). */
-export const laneKeys = (r: Record<string, string>): Lane[] => Object.keys(r).map(Lane.parse)
-export const laneEntries = (r: Record<string, string>): [Lane, string][] => Object.entries(r).map(([k, v]) => [Lane.parse(k), v])
-/** Sets the values of a step (keyed by lane key) in `s`. */
-export const setValues = (s: State, values: Record<string, string>): State => setAll(s, laneEntries(values))

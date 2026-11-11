@@ -12,7 +12,7 @@ import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, world
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import { isMany, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
-import { Lane, laneKeys, type LaneKey, type State } from '../../model/core/lane'
+import { Lane, type LaneKey, type State } from '../../model/core/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
@@ -94,7 +94,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     const r = await contextStep(p, s, t)
     if (r.status !== 'found') { setFound(r.reason); return }
     setFound('Added a step in which the context holds.')
-    save(s, { ...withLanes(t, ...laneKeys(r.step.values)), steps: [...t.steps, r.step] })
+    save(s, { ...withLanes(t, ...r.step.values.keys()), steps: [...t.steps, r.step] })
   }
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
   const findPath = (id: Id) => {
@@ -113,7 +113,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   // Conditions in words are boolean lanes keyed by their text.
   const words = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
-  const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.id, m])))
+  const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.lane, m])))
   const computed = t.steps.map((_, i) => traceState(p, t, i))
   const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([l, , x]) => [l.key, x])))
   const actIssues = actuationIssues(p, t)
@@ -123,7 +123,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
       <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>
       {t.steps.map((_, i) => {
         const { value, set } = valueAt(t, i, ln)
-        const m = mm[i].get(key)
+        const m = mm[i].get(ln)
         const c = conflicts[i].get(key)
         const sv = sym.get(`${i}:${key}`)
         const derived = !set && computed[i].get(ln) !== undefined && computed[i].get(ln) !== value
@@ -306,7 +306,7 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
   const after = traceState(p, t, step)
   const fbDone = prog >= 0.5
   const shown = ({ v, lane }: LaneRow): string | undefined => (v.layer === 'domain' || v.layer === 'internal' ? after : fbDone ? after : before).get(lane)
-  const mm = new Map(mismatches(p, t, step).map((m) => [m.id, m]))
+  const mm = new Map(mismatches(p, t, step).map((m) => [m.lane, m]))
   const vars = lanesOf(p, t)
   const uca = ucaItem(p, s)
   const w = witness(p, s)
@@ -389,9 +389,9 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
                   const { v, key } = l
                   const val = shown(l)
                   const changed = val !== before.get(l.lane) && (v.layer === 'domain' || v.layer === 'internal' || fbDone)
-                  const bad = mm.has(key) && (v.layer !== 'belief' && v.layer !== 'signal' ? false : fbDone || v.layer === 'signal')
+                  const bad = mm.has(l.lane) && (v.layer !== 'belief' && v.layer !== 'signal' ? false : fbDone || v.layer === 'signal')
                   return (
-                    <div key={key} className={'cv l-' + v.layer + (changed ? ' changed' : '') + (bad ? ' bad' : '')} title={bad ? `Actual: ${mm.get(key)!.actual}` : undefined}>
+                    <div key={key} className={'cv l-' + v.layer + (changed ? ' changed' : '') + (bad ? ' bad' : '')} title={bad ? `Actual: ${mm.get(l.lane)!.actual}` : undefined}>
                       <span className="layer"><LayerIcon layer={v.layer} size={11} />{v.layer === 'belief' ? 'believes' : v.layer === 'signal' ? 'reports' : v.layer === 'internal' ? 'state' : 'actual'}</span> {v.title || shortName(p, v)}{l.names.length > 0 && <i> {l.names.join(', ')}</i>} = <b>{val ?? '?'}</b>
                     </div>
                   )
@@ -405,7 +405,7 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
         <thead><tr><th>Variable</th><th>Value at {cur.t}</th><th>World</th></tr></thead>
         <tbody>
           {vars.map((l) => {
-            const m = mm.get(l.key)
+            const m = mm.get(l.lane)
             return (
               <tr key={l.key} className={(after.get(l.lane) !== before.get(l.lane) ? 'changed' : '') + (m ? ' bad' : '')}>
                 <th><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></th>

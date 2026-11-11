@@ -10,20 +10,20 @@ import { mention } from '../core/mention'
 import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
 import { manyEndsOf, boundSeconds, parseTime, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
-import { Lane, idOf, laneEntries, laneKeys, setAll, setValues, type State, type VarLane } from '../core/lane'
+import { Lane, idOf, setAll, type State, type VarLane } from '../core/lane'
 import { aboutOf, computedOf, otherwiseOf, rulesOf } from '../core/types'
 import type { Cause, Comparison, ConditionOp, Id, Project, Scenario, Trace, TraceEvent, TraceStep, Uca, Variable } from '../core/types'
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
 export function valueAt(t: Trace, i: number, id: Lane): { value: string | undefined; set: boolean } {
-  for (let k = Math.min(i, t.steps.length - 1); k >= 0; k--) if (id.key in t.steps[k].values) return { value: t.steps[k].values[id.key], set: k === i }
+  for (let k = Math.min(i, t.steps.length - 1); k >= 0; k--) if (t.steps[k].values.has(id)) return { value: t.steps[k].values.get(id), set: k === i }
   return { value: undefined, set: false }
 }
 
 /** All variable values at step i. */
 function stateAt(t: Trace, i: number): State {
   const out: State = new Map()
-  for (const s of t.steps.slice(0, i + 1)) setValues(out, s.values)
+  for (const s of t.steps.slice(0, i + 1)) setAll(out, s.values)
   return out
 }
 
@@ -63,7 +63,7 @@ function universe(p: Project, get: Getter, entity: Id): string[] {
   return [...out]
 }
 /** The lane keys a trace uses: its lanes and the lanes its steps set. */
-const usedLanes = (t: Trace): Lane[] => [...new Set([...t.lanes, ...t.steps.flatMap((st) => laneKeys(st.values))])]
+const usedLanes = (t: Trace): Lane[] => [...new Set([...t.lanes, ...t.steps.flatMap((st) => [...st.values.keys()])])]
 /** The instance names a lane key carries with the entity of the end each one names (the world variable's ends; a signal or belief has those of its world variable); `bad` when it names more instances than there are ends or one of a single-instance end. */
 function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>; end: number }[] | 'bad' {
   if (lane.kind !== 'var') return []
@@ -204,7 +204,7 @@ export function traceState(p: Project, t: Trace, i: number): State {
   const sch = schedule(p, t)
   for (const [k, s] of t.steps.slice(0, i + 1).entries()) {
     for (const { e, phase } of sch[k]) { const st = settle(p, raw); setAll(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st.get(l), phase).assigned) }
-    setValues(raw, s.values)
+    setAll(raw, s.values)
   }
   return settle(p, raw)
 }
@@ -232,13 +232,13 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: ${phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold` })
       for (const [l, c] of r.choices) choices.set(l, c)
     }
-    for (const [lane, v] of laneEntries(s.values)) {
+    for (const [lane, v] of s.values) {
       const ch = choices.get(lane)
       if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[idOf(lane)]?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
       const o = ops.find((x) => !assigned.has(lane) && inFootprint(p, x.o, x.args, lane))
       if (o && raw.get(lane) !== undefined && raw.get(lane) !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[idOf(lane)]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
     }
-    setValues(raw, s.values)
+    setAll(raw, s.values)
   })
   return out
 }
@@ -246,7 +246,7 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
 /** Values set at step i that contradict the rules of a refined variable: [id, set value, computed value]. */
 export function ruleConflicts(p: Project, t: Trace, i: number): [Lane, string, string][] {
   const st = traceState(p, t, i)
-  return laneEntries(t.steps[i]?.values ?? {}).flatMap(([l, x]) => (st.get(l) !== undefined && st.get(l) !== x ? [[l, x, st.get(l)!] as [Lane, string, string]] : []))
+  return [...(t.steps[i]?.values ?? new Map<Lane, string>())].flatMap(([l, x]) => (st.get(l) !== undefined && st.get(l) !== x ? [[l, x, st.get(l)!] as [Lane, string, string]] : []))
 }
 
 /** Steps where a symbolic lane breaks its type's properties: a repeated value (unique), a decrease (monotonic) or a jump (sequential). */
@@ -344,7 +344,7 @@ export function witness(p: Project, s: Scenario): { step: number; ok: boolean | 
   return { step, ok: ctx, why: ctx === false ? 'the UCA context does not hold at that step' : ctx === null ? 'some context conditions have no value at that step' : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
 }
 
-export interface Mismatch { id: Id; world: Id; value: string; actual: string }
+export interface Mismatch { lane: Lane; world: Id; value: string; actual: string }
 
 /** Signals and beliefs whose value differs from the world variable they are about, at step i. */
 export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
@@ -358,7 +358,7 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
     // a per-instance signal or belief is compared with the same instance of the world variable (or the lane for all instances)
     const actual = w ? st.get(lane.like(w.id)) ?? (lane.at.length ? st.get(Lane.variable(w.id)) : undefined) : undefined
     if (!w || w.type !== v.type || actual === undefined) continue
-    if (value !== actual) out.push({ id: lane.key, world: w.id, value, actual })
+    if (value !== actual) out.push({ lane, world: w.id, value, actual })
   }
   return out
 }
@@ -416,7 +416,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
   return anyBelief ? { cause: 'control-algorithm', why: 'the controller believes the actual state and still acts unsafely' } : null
 }
 
-const step = (t: string, note: string, values: Record<Id, string> = {}, events: TraceStep['events'] = []): TraceStep => ({ t, note, values, events })
+const step = (t: string, note: string, values: State = new Map(), events: TraceStep['events'] = []): TraceStep => ({ t, note, values, events })
 
 /** Draft a trace that exhibits the scenario: from the UCA's context and the chosen causal factor (type 'uca'), or from the control action and what goes wrong with it (type 'ca'). */
 export function draftTrace(p: Project, s: Scenario): Trace {
@@ -436,8 +436,8 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       if (c.kind === 'text') {
         const key = Lane.text(c.text), after = String(!c.neg)
         lanes.push(key)
-        init.values[key.key] = k ? after : String(c.neg)
-        ctx.values[key.key] = after
+        init.values.set(key, k ? after : String(c.neg))
+        ctx.values.set(key, after)
         continue
       }
       const w = p.items[c.id]
@@ -445,9 +445,9 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       const o = c.kind === 'var' ? p.items[c.other] : null
       let cc: Comparison = c.kind === 'value' ? c.c : { op: c.op, state: '' }
       if (c.kind === 'var' && o?.kind === 'variable') {
-        const ol = laneOfVar({ id: c.other, at: c.otherAt }), ref = init.values[ol.key] ?? initialValue(o)
+        const ol = laneOfVar({ id: c.other, at: c.otherAt }), ref = init.values.get(ol) ?? initialValue(o)
         lanes.push(ol)
-        init.values[ol.key] = ctx.values[ol.key] = ref
+        init.values.set(ol, ref); ctx.values.set(ol, ref)
         cc = { op: c.op, state: ref }
       }
       // "no instance" holds when the value fails the condition; a named instance gets a lane of its own
@@ -455,23 +455,23 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       const after = pickValue(w, cc, none), before = k ? after : pickValue(w, cc, !none)
       const lane = laneOfVar(c)
       lanes.push(lane)
-      init.values[lane.key] = before
-      ctx.values[lane.key] = after
+      init.values.set(lane, before)
+      ctx.values.set(lane, after)
       if (w.layer !== 'domain') continue
       // signals and beliefs about a named instance get that instance's lane too
       for (const f of fbs) for (const sig of signalsOf(p, f.id).filter((x) => aboutOf(x) === w.id)) {
         lanes.push(lane.like(sig.id))
-        init.values[lane.like(sig.id).key] = before
+        init.values.set(lane.like(sig.id), before)
         // the feedback named as the element is the one that fails; others still report
         const named = fbs.some((g) => g.id === s.element && signalsOf(p, g.id).some((x) => aboutOf(x) === w.id))
         const fails = s.cause === 'feedback' && (!named || s.element === f.id)
         if (fails) lost.add(f.id)
-        else { ctx.values[lane.like(sig.id).key] = after; sent.add(f.id) }
+        else { ctx.values.set(lane.like(sig.id), after); sent.add(f.id) }
       }
       for (const b of beliefsAbout(p, ctrl, w.id)) {
         lanes.push(lane.like(b.id))
-        init.values[lane.like(b.id).key] = before
-        if (s.cause !== 'feedback' && s.cause !== 'process-model') ctx.values[lane.like(b.id).key] = after
+        init.values.set(lane.like(b.id), before)
+        if (s.cause !== 'feedback' && s.cause !== 'process-model') ctx.values.set(lane.like(b.id), after)
       }
     }
     // timing conditions: numeric times, the action sent late enough; an event condition's event occurs as the context starts
@@ -506,15 +506,15 @@ export function draftTrace(p: Project, s: Scenario): Trace {
     const intended = ranked ? ranked[0] ?? '' : w.type === 'symbolic' ? symbolAfter(initialValue(w)) : String(Number(initialValue(w)) + stepOf(w) * 10)
     const a = ranked ? (ranked.find((x) => !score(x) && x !== intended) ?? ranked.find((x) => x !== intended) ?? intended) : initialValue(w)
     lanes.push(Lane.variable(w.id))
-    init.values[Lane.variable(w.id).key] = a
+    init.values.set(Lane.variable(w.id), a)
     const wrong = s.cause === 'controlled-process' || s.cause === 'environment'
-    result.values[Lane.variable(w.id).key] = wrong && vals ? vals.find((x) => x !== a && x !== intended) ?? a : a
+    result.values.set(Lane.variable(w.id), wrong && vals ? vals.find((x) => x !== a && x !== intended) ?? a : a)
     // an ideal action that realizes an operation would change the world when sent; the scenario says it does not
-    if (!wrong) send.values[Lane.variable(w.id).key] = a
+    if (!wrong) send.values.set(Lane.variable(w.id), a)
     for (const b of beliefsAbout(p, ca.from, w.id)) {
       lanes.push(Lane.variable(b.id))
-      init.values[Lane.variable(b.id).key] = a
-      result.values[Lane.variable(b.id).key] = intended
+      init.values.set(Lane.variable(b.id), a)
+      result.values.set(Lane.variable(b.id), intended)
     }
   }
   result.note = s.cause === 'delivery' ? 'The action is lost on the way; the process does not change, yet the controller assumes it did.'
@@ -592,12 +592,12 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: Lane }[
       if (o?.duration && !sch[i].some((y) => y.e === e)) active.push({ e, o, args: resolveArgs(p, o, e.args, envOf(p, getter(settle(p, raw), undefined, t.instances))) })
     }
     ops.push(...active.filter((x) => !ops.some((y) => y.o === x.o)))
-    for (const [lane, v] of laneEntries(s.values)) {
+    for (const [lane, v] of s.values) {
       const w = p.items[idOf(lane)]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
       if (raw.get(lane) !== undefined && raw.get(lane) !== v && !done.has(lane) && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
     }
-    setValues(raw, s.values)
+    setAll(raw, s.values)
   })
   return out
 }

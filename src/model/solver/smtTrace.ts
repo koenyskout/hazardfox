@@ -14,11 +14,11 @@ export async function contextStep(p: Project, s: Scenario, t: Trace, opts: { ins
   const r = await satisfiable(p, [{ expr: u.when, ctx: { p } }], opts)
   if (r.status === 'unsat') return { status: 'never', reason: 'The context can never hold.' }
   if (r.status === 'unknown') return { status: 'unknown', reason: r.reason }
-  const values: TraceStep['values'] = {}
+  const values: TraceStep['values'] = new Map()
   for (const x of r.witness) {
     const v = x.id ? p.items[x.id] : null
     if (v?.kind !== 'variable' || v.layer !== 'domain' || computedOf(v) || rulesOf(v).length || x.value === '' || x.label.includes('′')) continue
-    values[Lane.variable(v.id, x.names ?? []).key] = x.value.replace(/^#/, '')
+    values.set(Lane.variable(v.id, x.names ?? []), x.value.replace(/^#/, ''))
   }
   return { status: 'found', step: { t: 't' + t.steps.length, note: 'The context holds (found by the solver).', values, events: [] } }
 }

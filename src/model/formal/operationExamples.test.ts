@@ -15,7 +15,7 @@ const op = (p: Project, title: string) => itemsOfKind(p, 'operation').find((o) =
 const vr = (p: Project, title: string) => itemsOfKind(p, 'variable').find((v) => v.title === title)!.id
 const trace = (p: Project, init: Record<string, string>, steps: [string, Record<string, string>?][]): Trace => ({
   lanes: [],
-  steps: [{ t: '0', note: '', values: init, events: [] }, ...steps.map(([o, args], i) => ({ t: String(i + 1), note: '', values: {}, events: [{ on: op(p, o), what: 'occurs' as const, args }] }))],
+  steps: [{ t: '0', note: '', values: stateOf(init), events: [] }, ...steps.map(([o, args], i) => ({ t: String(i + 1), note: '', values: stateOf({}), events: [{ on: op(p, o), what: 'occurs' as const, args }] }))],
 })
 const end = (p: Project, t: Trace) => stateRecord(traceState(p, t, t.steps.length - 1))
 const noDiags = (p: Project) => { for (const o of itemsOfKind(p, 'operation')) expect(postDiags(p, o), o.title).toEqual([]) }
@@ -46,7 +46,7 @@ describe('infusion pump operations', () => {
     const t = trace(p, init, [['Set rate'], ['Start infusion'], ['Line becomes occluded'], ['Raise occlusion alarm']])
     t.steps[1].events[0].args = { rate: '80' }
     // flow is not derived from the command (the drive may deviate), so the trace states it in steps of its own
-    const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: { [flow]: v }, events: [] })
+    const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: stateOf({ [flow]: v }), events: [] })
     at(t, 3, '80'); at(t, 5, '0')
     expect(postIssues(p, t)).toEqual([])
     expect(stateRecord(traceState(p, t, 3))[flow]).toBe('80')
@@ -55,7 +55,7 @@ describe('infusion pump operations', () => {
     const over = trace(p, init, [['Set rate']])
     over.steps[1].events[0].args = { rate: '150' }
     expect(postIssues(p, over)).toEqual([])
-    over.steps.push({ t: '2', note: '', values: {}, events: [{ on: op(p, 'Start infusion'), what: 'occurs' }] })
+    over.steps.push({ t: '2', note: '', values: stateOf({}), events: [{ on: op(p, 'Start infusion'), what: 'occurs' }] })
     at(over, 3, '150')
     expect(end(p, over)[flow]).toBe('150')
   })
@@ -71,10 +71,10 @@ describe('train-door operations', () => {
   it('closing on a person leaves the door partly open, and the train can still depart', () => {
     const init = { [mot]: 'stopped', [pos]: 'aligned with platform', [em]: 'no emergency', [dp + '@a']: 'fully closed', [way + '@a']: 'person not in doorway', [dp + '@b']: 'fully closed' }
     const t = trace(p, init, [['Open', { door: 'a' }], ['Person steps into doorway', { door: 'a' }], ['Close', { door: 'a' }]])
-    t.steps.push({ t: '10', note: '', values: {}, events: [] })
+    t.steps.push({ t: '10', note: '', values: stateOf({}), events: [] })
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[dp + '@a']).toBe('partially open')
-    t.steps.push({ t: '11', note: '', values: {}, events: [{ on: op(p, 'Train departs'), what: 'occurs' }] })
+    t.steps.push({ t: '11', note: '', values: stateOf({}), events: [{ on: op(p, 'Train departs'), what: 'occurs' }] })
     expect(postIssues(p, t)).toEqual([])
     expect(end(p, t)[mot]).toBe('moving')
   })

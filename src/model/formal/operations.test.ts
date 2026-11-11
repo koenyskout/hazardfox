@@ -33,9 +33,9 @@ describe('operations', () => {
   it('apply their effects when the control action occurs', () => {
     const { b, v, ca } = setup()
     const t: Trace = { lanes: [Lane.variable(v)], steps: [
-      { t: '0', note: '', values: { [v]: 'on' }, events: [] },
-      { t: '1', note: '', values: {}, events: [{ on: ca, what: 'occurs' }] },
-      { t: '2', note: '', values: { [v]: 'on' }, events: [] },
+      { t: '0', note: '', values: stateOf({ [v]: 'on' }), events: [] },
+      { t: '1', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' }] },
+      { t: '2', note: '', values: stateOf({ [v]: 'on' }), events: [] },
     ] }
     expect(stateRecord(traceState(b.project, t, 0))[v]).toBe('on')
     expect(stateRecord(traceState(b.project, t, 1))[v]).toBe('off')
@@ -43,7 +43,7 @@ describe('operations', () => {
   })
   it('apply effects to the instance named in the event', () => {
     const { b, v, op } = setup()
-    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [v]: 'on', [v + '@p2']: 'on' }, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs', args: { pump: 'p2' } }] }] }
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({ [v]: 'on', [v + '@p2']: 'on' }), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs', args: { pump: 'p2' } }] }] }
     const st = stateRecord(traceState(b.project, t, 1))
     expect(st[v + '@p2']).toBe('off')
     expect(st[v]).toBe('on')
@@ -53,12 +53,12 @@ describe('operations', () => {
     const e = b.add('entity', { title: 'Pump' })
     const v = b.add('variable', { layer: 'domain', parent: e, title: 'rate', type: 'range', min: 0, max: 10 })
     const op = b.add('operation', { title: 'Set rate', params: [{ name: 'r', entity: '', data: typeSpec({ type: 'range', states: [], min: 0, max: 10, unit: 'ml/h' }) }], post: [eq(primed(v), param('r'))] })
-    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: {}, events: [{ on: op, what: 'occurs', args: { r: '7' } }] }] }
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs', args: { r: '7' } }] }] }
     expect(stateRecord(traceState(b.project, t, 0))[v]).toBe('7')
   })
   it('count as events for the control actions that realize them', () => {
     const { b, e, op, ca } = setup()
-    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: {}, events: [{ on: ca, what: 'occurs' }] }, { t: '4', note: '', values: {}, events: [] }] }
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' }] }, { t: '4', note: '', values: stateOf({}), events: [] }] }
     expect(clockAt(b.project, t, 1).since(op)).toBe(4)
     expect(operationOfCa(b.project, ca)?.id).toBe(op)
     expect(operationsOf(b.project, e).length).toBe(1)
@@ -89,7 +89,7 @@ describe('postconditions', () => {
     return { b, e, level, mode, temp }
   }
   const run = (b: ReturnType<typeof pump>['b'], op: string, values: Record<string, string>, args?: Record<string, string>): Record<string, string> =>
-    stateRecord(traceState(b.project, { lanes: [], steps: [{ t: '0', note: '', values, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op as never, what: 'occurs', args }] }] }, 1))
+    stateRecord(traceState(b.project, { lanes: [], steps: [{ t: '0', note: '', values: stateOf(values), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op as never, what: 'occurs', args }] }] }, 1))
   it('later rows read earlier new values; conditionals read the old state', () => {
     const { b, e, level, mode } = pump()
     const op = b.add('operation', { title: 'Fill', params: [{ name: 'p', entity: e }], post: [
@@ -146,7 +146,7 @@ describe('preconditions', () => {
     const level = b.add('variable', { layer: 'domain', parent: e, title: 'level', type: 'range', min: 0, max: 10 })
     return { b, e, mode, level }
   }
-  const trace = (op: string, values: Record<string, string>): Trace => ({ lanes: [], steps: [{ t: '0', note: '', values, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op as never, what: 'occurs' }] }] })
+  const trace = (op: string, values: Record<string, string>): Trace => ({ lanes: [], steps: [{ t: '0', note: '', values: stateOf(values), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op as never, what: 'occurs' }] }] })
   it('is any boolean expression, including or / not / if, over old values', () => {
     const { b, e, mode, level } = pump()
     const pre = and(or(eq(variable(mode), val('idle')), eq(variable(mode), val('full'))), ite(eq(variable(mode), val('idle')), le(variable(level), num(5)), not(eq(variable(level), num(0)))))
@@ -188,14 +188,14 @@ describe('computed variables', () => {
   }
   it('follow from their parts after every step, also inside operations', () => {
     const { b, run, rate, flow, op } = pump()
-    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'stopped', [rate]: '40' }, events: [] }, { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] }, { t: '2', note: '', values: { [rate]: '60' }, events: [] }] }
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({ [run]: 'stopped', [rate]: '40' }), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] }, { t: '2', note: '', values: stateOf({ [rate]: '60' }), events: [] }] }
     expect([0, 1, 2].map((i) => stateRecord(traceState(b.project, t, i))[flow])).toEqual(['0', '40', '60'])
   })
   it('are unknown while a part is unknown, and a set value that disagrees is a conflict', () => {
     const { b, run, flow } = pump()
-    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'running' }, events: [] }] }
+    const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({ [run]: 'running' }), events: [] }] }
     expect(stateRecord(traceState(b.project, t, 0))[flow]).toBeUndefined()
-    const t2: Trace = { lanes: [], steps: [{ t: '0', note: '', values: { [run]: 'stopped', [flow]: '5' }, events: [] }] }
+    const t2: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({ [run]: 'stopped', [flow]: '5' }), events: [] }] }
     expect(stateRecord(traceState(b.project, t2, 0))[flow]).toBe('0')
   })
   it('are type checked, cycles are flagged, and references are cleaned up', () => {
@@ -223,8 +223,8 @@ describe('parameters found through a relationship', () => {
     const { b, rel, st, op } = doors()
     const pred = predicateOf(b.project, rel)!.id
     const t: Trace = { lanes: [], steps: [
-      { t: '0', note: '', values: { [`${pred}@t1|d1`]: 'true', [`${pred}@t2|d2`]: 'true', [`${st}@d1`]: 'closed', [`${st}@d2`]: 'closed' }, events: [] },
-      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs', args: { train: 't1' } }] },
+      { t: '0', note: '', values: stateOf({ [`${pred}@t1|d1`]: 'true', [`${pred}@t2|d2`]: 'true', [`${st}@d1`]: 'closed', [`${st}@d2`]: 'closed' }), events: [] },
+      { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs', args: { train: 't1' } }] },
     ] }
     const s = stateRecord(traceState(b.project, t, 1))
     expect(s[`${st}@d1`]).toBe('open')
@@ -244,11 +244,11 @@ describe('unexplained changes', () => {
     const { b, v, op } = setup()
     const l = v
     const steps = (events: Trace['steps'][number]['events']): Trace => ({ lanes: [], steps: [
-      { t: '0', note: '', values: { [l]: 'on' }, events: [] },
-      { t: '1', note: '', values: { [l]: 'off' }, events },
+      { t: '0', note: '', values: stateOf({ [l]: 'on' }), events: [] },
+      { t: '1', note: '', values: stateOf({ [l]: 'off' }), events },
     ] })
     expect(unexplained(b.project, steps([]))).toEqual([])
-    const withOp: Trace = { lanes: [], steps: [...steps([]).steps, { t: '2', note: '', values: { [l]: 'on' }, events: [] }, { t: '3', note: '', values: {}, events: [{ on: op, what: 'occurs' }] }] }
+    const withOp: Trace = { lanes: [], steps: [...steps([]).steps, { t: '2', note: '', values: stateOf({ [l]: 'on' }), events: [] }, { t: '3', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] }] }
     expect(unexplained(b.project, withOp).map((x) => x.step)).toEqual([1, 2])
     expect(validate(b.project).some((i) => i.rule === 'trace-unexplained')).toBe(false)
   })
@@ -264,8 +264,8 @@ describe('nondeterministic outcomes', () => {
     const op = b.add('operation', { title: 'Settle', params: [{ name: 'pump', entity: e }], post: [oneOf(primed(v, 'pump'), 'on', 'off')] })
     const l = `${v}@p1`
     const trace = (val: string): Trace => ({ lanes: [], steps: [
-      { t: '0', note: '', values: { [l]: 'on' }, events: [] },
-      { t: '1', note: '', values: { [l]: val }, events: [{ on: op, what: 'occurs', args: { pump: 'p1' } }] },
+      { t: '0', note: '', values: stateOf({ [l]: 'on' }), events: [] },
+      { t: '1', note: '', values: stateOf({ [l]: val }), events: [{ on: op, what: 'occurs', args: { pump: 'p1' } }] },
     ] })
     return { b, op, trace }
   }
@@ -293,7 +293,7 @@ describe('duration and interruption', () => {
     const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'partly', 'closed'] })
     const op = b.add('operation', { title: 'Close', duration, params: [{ name: 'd', entity: e }], post: [eq(primed(v, 'd'), val('closed'))], interrupt: [eq(primed(v, 'd'), val('partly'))] })
     const l = `${v}@d1`
-    const trace = (times: string[], events: Record<number, 'occurs' | 'interrupted'>): Trace => ({ lanes: [], steps: times.map((t, i) => ({ t, note: '', values: i === 0 ? { [l]: 'open' } : {}, events: events[i] ? [{ on: op, what: events[i], args: { d: 'd1' } }] : [] })) })
+    const trace = (times: string[], events: Record<number, 'occurs' | 'interrupted'>): Trace => ({ lanes: [], steps: times.map((t, i) => ({ t, note: '', values: stateOf(i === 0 ? { [l]: 'open' } : {}), events: events[i] ? [{ on: op, what: events[i], args: { d: 'd1' } }] : [] })) })
     return { b, op, l, trace }
   }
   it('applies the postcondition after the duration', () => {
@@ -315,7 +315,7 @@ describe('duration and interruption', () => {
   it('explains the change in progress and validates the duration', () => {
     const { b, l, trace } = closing()
     const t = trace(['0', '1', '2', '3'], { 1: 'occurs' })
-    t.steps[2].values = { [l]: 'partly' }
+    t.steps[2].values = stateOf({ [l]: 'partly' })
     expect(unexplained(b.project, t)).toEqual([])
     expect(validate(b.project).some((i) => i.rule === 'op-duration')).toBe(false)
     expect(validate(closing('soon').b.project).some((i) => i.rule === 'op-duration')).toBe(true)
@@ -373,8 +373,8 @@ describe('quantified assignments', () => {
     const { b, e, v } = setup()
     const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
     const t: Trace = { lanes: [], steps: [
-      { t: '0', note: '', values: { [`${v}@p1`]: 'on', [`${v}@p2`]: 'on' }, events: [] },
-      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] },
+      { t: '0', note: '', values: stateOf({ [`${v}@p1`]: 'on', [`${v}@p2`]: 'on' }), events: [] },
+      { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] },
     ] }
     const st = stateRecord(traceState(b.project, t, 1))
     expect(st[`${v}@p1`]).toBe('off')
@@ -390,8 +390,8 @@ describe('quantified assignments', () => {
     const { b, e, v } = setup()
     const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
     const t: Trace = { lanes: [], instances: { [e]: ['p9'] }, steps: [
-      { t: '0', note: '', values: {}, events: [] },
-      { t: '1', note: '', values: {}, events: [{ on: op, what: 'occurs' }] },
+      { t: '0', note: '', values: stateOf({}), events: [] },
+      { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] },
     ] }
     expect(stateRecord(traceState(b.project, t, 1))[`${v}@p9`]).toBe('off')
   })
@@ -401,12 +401,12 @@ describe('quantified assignments', () => {
       const p = { ...x.b.project, items: { ...x.b.project.items, [x.ca]: { ...x.b.project.items[x.ca], actuation: 'explicit', latency } } } as typeof x.b.project
       return { ...x, p }
     }
-    const tr = (steps: [string, ...Id[]][]): Trace => ({ lanes: [], steps: steps.map(([t, ...evs]) => ({ t, note: '', values: {}, events: evs.map((e) => ({ on: e, what: 'occurs' as const })) })) })
+    const tr = (steps: [string, ...Id[]][]): Trace => ({ lanes: [], steps: steps.map(([t, ...evs]) => ({ t, note: '', values: stateOf({}), events: evs.map((e) => ({ on: e, what: 'occurs' as const })) })) })
     it('make the command alone have no effect; the operation applies it', () => {
       const { p, v, ca, op } = explicit()
-      const init = { t: '0', note: '', values: { [v]: 'on' }, events: [] }
-      const cmd = { t: '1', note: '', values: {}, events: [{ on: ca, what: 'occurs' as const }] }
-      const eff = { t: '2', note: '', values: {}, events: [{ on: op, what: 'occurs' as const }] }
+      const init = { t: '0', note: '', values: stateOf({ [v]: 'on' }), events: [] }
+      const cmd = { t: '1', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' as const }] }
+      const eff = { t: '2', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' as const }] }
       expect(stateRecord(traceState(p, { lanes: [Lane.variable(v)], steps: [init, cmd] }, 1))[v]).toBe('on')
       expect(stateRecord(traceState(p, { lanes: [Lane.variable(v)], steps: [init, cmd, eff] }, 2))[v]).toBe('off')
     })
@@ -417,7 +417,7 @@ describe('quantified assignments', () => {
       expect(actuationIssues(p, tr([['0'], ['100 ms', ca], ['500 ms', op]])).map((i) => i.kind)).toEqual(['late'])
       expect(actuationIssues(p, tr([['0'], ['100 ms', op]])).map((i) => i.kind)).toEqual(['uncommanded'])
       expect(actuationIssues(p, tr([['0'], ['100 ms', ca]])).length).toBe(0)
-      const absent: Trace = { lanes: [], steps: [{ t: '0', note: '', values: {}, events: [] }, { t: '1', note: '', values: {}, events: [{ on: ca, what: 'occurs' }] }, { t: '2', note: '', values: {}, events: [{ on: op, what: 'absent' }] }, { t: '3', note: '', values: {}, events: [] }] }
+      const absent: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' }] }, { t: '2', note: '', values: stateOf({}), events: [{ on: op, what: 'absent' }] }, { t: '3', note: '', values: stateOf({}), events: [] }] }
       expect(actuationIssues(p, absent).length).toBe(0)
     })
     it('leave ideal control actions and spontaneous operations alone', () => {

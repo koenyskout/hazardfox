@@ -2,7 +2,7 @@ import { projectBuilder, type Add } from '../build'
 import { mention } from '../../core/mention'
 import type { Cause, Id, Patch, Project } from '../../core/types'
 import { and, between, gt, is, isNot, lt, ge, ne, or, variable, val } from '../../core/expr'
-import { Lane } from '../../core/lane'
+import { Lane, stateOf } from '../../core/lane'
 
 /**
  * End-to-end STPA analyses taken from openly published sources (losses, hazards, constraints, control structure,
@@ -86,7 +86,7 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const lanes = (vs: Id<'variable'>[]) => vs.flatMap((v) => [v, sig[v], bel[v]].map((x) => Lane.variable(x)))
       const w = (v: Id<'variable'>, x: string) => ({ [v]: x, [sig[v]]: x, [bel[v]]: x })
       type Ev = [Id<'ca' | 'feedback' | 'operation'>, 'occurs' | 'absent' | 'lost']
-      const st = (t: string, note: string, values: Record<string, string>, events: Ev[] = []) => ({ t, note, values, events: events.map(([on, what]) => ({ on, what })) })
+      const st = (t: string, note: string, values: Record<string, string>, events: Ev[] = []) => ({ t, note, values: stateOf(values), events: events.map(([on, what]) => ({ on, what })) })
       const set = (s: Id<'scenario'>, vs: Id<'variable'>[], steps: ReturnType<typeof st>[]) => b.set(s, { trace: { lanes: lanes(vs), steps } })
       set(s1, [vWay, vDoor], [
         st('t0', 'The door is open at the platform and the doorway is clear.', { ...w(vWay, 'person not in doorway'), ...w(vDoor, 'fully open') }),

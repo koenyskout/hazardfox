@@ -65,8 +65,8 @@ describe('what the formalization adds', () => {
     const op = itemsOfKind(p, 'operation').find((o) => o.title === 'Release all doors')!
     const pos = itemsOfKind(p, 'variable').find((v) => v.title === 'Door position')!.id
     const t = { lanes: [], steps: [
-      { t: '0', note: '', values: { [`${pos}@do1`]: 'fully closed', [`${pos}@do2`]: 'fully closed' }, events: [] },
-      { t: '1', note: '', values: {}, events: [{ on: op.id, what: 'occurs' as const }] },
+      { t: '0', note: '', values: stateOf({ [`${pos}@do1`]: 'fully closed', [`${pos}@do2`]: 'fully closed' }), events: [] },
+      { t: '1', note: '', values: stateOf({}), events: [{ on: op.id, what: 'occurs' as const }] },
     ] }
     const st = stateRecord(traceState(p, t, 1))
     expect([st[`${pos}@do1`], st[`${pos}@do2`]]).toEqual(['fully open', 'fully open'])
