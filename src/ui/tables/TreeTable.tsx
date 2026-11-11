@@ -97,6 +97,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
     const mod = e.metaKey || e.ctrlKey
     if (e.key === 'Enter') {
       e.preventDefault()
+      if (!e.shiftKey && !String((it as { title?: string }).title ?? '').trim()) return // no new item below an empty one
       e.shiftKey ? add(it.id) : add(it.parent, siblingIndex(it) + 1)
     } else if (e.key === 'Tab') {
       e.preventDefault()
@@ -208,6 +209,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
                 <input
                   ref={(el) => void (refs.current[item.id] = el)}
                   value={item.title}
+                  title={item.title || undefined}
                   placeholder={`${KIND_NAMES[kind]} title`}
                   onFocus={() => select(item.id)}
                   onChange={(e) => commit((q) => updateItem(q, item.id, { title: e.target.value }), 'title:' + item.id)}

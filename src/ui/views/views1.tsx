@@ -46,7 +46,7 @@ export function Overview() {
       <h2>Contents</h2>
       <div className="stats">
         {KINDS.map((k) => (
-          <div key={k} className="stat"><b>{itemsOfKind(p, k).length}</b><span>{k === 'variable' ? 'Variables (all layers)' : KIND_PLURALS[k]}</span></div>
+          <div key={k} className="stat"><b>{k === 'relationship' ? itemsOfKind(p, k).filter((r) => !r.part).length : itemsOfKind(p, k).length}</b><span>{k === 'variable' ? 'Variables (all layers)' : KIND_PLURALS[k]}</span></div>
         ))}
       </div>
       <h2>Assumptions</h2>
@@ -221,7 +221,7 @@ export function Scenarios() {
           { label: 'Scenario for a control action not executed properly', init: { scenarioType: 'ca', ca: null } },
         ]}
         columns={[
-          { head: 'STRIDE', cell: (s) => <span className="muted">{s.stride.map((x) => x[0]).join('') || (s.adversarial ? '?' : '')}</span>, width: '70px' },
+          ...(p.meta.strideEnabled || itemsOfKind(p, 'scenario').some((s) => s.stride.length || s.adversarial) ? [{ head: 'STRIDE', cell: (s: ItemOf<'scenario'>) => <span className="muted">{s.stride.map((x) => x[0]).join('') || (s.adversarial ? '?' : '')}</span>, width: '70px' }] : []),
           { head: 'Risk', cell: (s) => (s.severity && s.likelihood ? <b>{s.severity * s.likelihood}</b> : <span className="muted">—</span>), width: '50px' },
           { head: 'Trace', cell: (s) => <button type="button" className="link-btn" title="Edit and play the trace" onClick={() => setTraceOf(s.id)}>{s.trace.steps.length ? `${s.trace.steps.length} steps` : 'Add…'}</button>, width: '80px' },
         ]} />
