@@ -7,7 +7,7 @@ export const VIEW_OF: Record<Kind, View> = {
   hazard: 'step1',
   constraint: 'step1',
   requirement: 'requirements',
-  assumption: 'overview',
+  assumption: 'domain',
   entity: 'domain',
   operation: 'domain',
   definition: 'domain',

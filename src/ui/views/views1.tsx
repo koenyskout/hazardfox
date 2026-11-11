@@ -1,7 +1,8 @@
 import { StructViewToggle, useStructView } from '../diagram/structView'
 import { structOf } from '../../model/core/types'
 import type { ItemOf } from '../../model/core/types'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useStore } from '../../model/core/store'
 import { operationsOf } from '../../model/formal/operations'
 import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/core/relations'
 import { effectiveLosses } from '../../model/core/derived'
@@ -13,7 +14,7 @@ import { updateItem, updateMeta } from '../../model/core/ops'
 import { scenarioTarget } from '../../model/core/refs'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText, guideApplies } from '../../model/analysis/uca'
-import { GUIDE_WORD_LABELS, GUIDE_WORDS, KINDS, KIND_PLURALS, type GuideWord } from '../../model/core/types'
+import { GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord } from '../../model/core/types'
 import { Field, TextInput } from '../common/Fields'
 import { ItemHover, Ref } from '../common/Ref'
 import { FlatTable } from '../tables/FlatTable'
@@ -43,14 +44,6 @@ export function Overview() {
           STPA-Sec: tag scenarios with STRIDE categories
         </label>
       </div>
-      <h2>Contents</h2>
-      <div className="stats">
-        {KINDS.map((k) => (
-          <div key={k} className="stat"><b>{k === 'relationship' ? itemsOfKind(p, k).filter((r) => !r.part).length : itemsOfKind(p, k).length}</b><span>{k === 'variable' ? 'Variables (all layers)' : KIND_PLURALS[k]}</span></div>
-        ))}
-      </div>
-      <h2>Assumptions</h2>
-      <FlatTable kind="assumption" items={itemsOfKind(p, 'assumption')} columns={[{ head: 'About', cell: (i) => chips(i.about) }]} />
     </div>
   )
 }
@@ -89,8 +82,11 @@ export function Domain() {
   const p = useProject()
   const labels = useLabels()
   const structMode = useStructView()
-  const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'definition' | 'types'>('diagram')
+  const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'definition' | 'assumption' | 'types'>('diagram')
   const vars = worldVariables(p)
+  const selKind = useStore((x) => x.selected && p.items[x.selected]?.kind)
+  // arriving with an item selected (search, links) shows the tab it lives on
+  useEffect(() => { if (selKind && (['entity', 'relationship', 'variable', 'operation', 'definition', 'assumption'] as const).includes(selKind as never)) setTab(selKind as 'entity') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page full">
       <div className="tabs">
@@ -100,9 +96,11 @@ export function Domain() {
         <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}><span className="layer-ico l-domain"><Icon name="layer-domain" size={13} /></span>World variables <i>{vars.length}</i></button>
         <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}><span className="layer-ico l-operation"><Icon name="operation" size={13} /></span>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
         <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: conditions with a name, reusable in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
+        <button className={tab === 'assumption' ? 'on' : ''} onClick={() => setTab('assumption')} title="Assumptions, domain laws (invariants) and the initial condition">Assumptions & laws <i>{itemsOfKind(p, 'assumption').length}</i></button>
         <button className={tab === 'types' ? 'on' : ''} onClick={() => setTab('types')}>Types <i>{Object.keys(p.rangeTypes ?? {}).length + Object.keys(p.enumTypes ?? {}).length + Object.keys(p.structTypes ?? {}).length}</i></button>
       </div>
       {tab === 'diagram' && <DomainDiagram />}
+      {tab === 'assumption' && <FlatTable kind="assumption" items={itemsOfKind(p, 'assumption')} columns={[{ head: 'About', cell: (i) => chips(i.about) }]} />}
       {tab === 'entity' && (
         <TreeTable kind="entity" extraHeader="Attributes (variables) / operations"
           empty="Entities are the things in the domain: controllers, processes, devices, data…"
@@ -148,11 +146,15 @@ export function Ucas() {
   const cas = itemsOfKind(p, 'ca')
   const ucas = itemsOfKind(p, 'uca')
   const addUca = (ca: string, guide: GuideWord) => addItem('uca', { ca, guide })
+  const [tab, setTab] = useState<'grid' | 'list'>('grid')
   return (
     <div className="page full">
-      <h2>Control action × guide word</h2>
-      <p className="hint">For each control action and guide word, ask whether it could be unsafe. Tinted cells have no UCA yet: add one with +, or mark the guide word n/a.</p>
-      {cas.length === 0 ? <p className="empty">Define control actions in the control structure first.</p> : (
+      <div className="tabs">
+        <button className={tab === 'grid' ? 'on' : ''} onClick={() => setTab('grid')}>Control action × guide word</button>
+        <button className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>Unsafe control actions <i>{ucas.length}</i></button>
+      </div>
+      {tab === 'grid' && <p className="hint">For each control action and guide word, ask whether it could be unsafe. Tinted cells have no UCA yet: add one with +, or mark the guide word n/a.</p>}
+      {tab === 'grid' && (cas.length === 0 ? <p className="empty">Define control actions in the control structure first.</p> : (
         <table className="grid">
           <thead><tr><th>Control action</th>{GUIDE_WORDS.map((g) => <th key={g}>{GUIDE_WORD_LABELS[g]}</th>)}</tr></thead>
           <tbody>
@@ -184,14 +186,13 @@ export function Ucas() {
             ))}
           </tbody>
         </table>
-      )}
-      <h2>Unsafe control actions</h2>
-      <FlatTable kind="uca" titleEditable={false} items={[...ucas].sort(byLabel(labels))}
+      ))}
+      {tab === 'list' && <FlatTable kind="uca" titleEditable={false} items={[...ucas].sort(byLabel(labels))}
         addLabel="Add UCA" init={{ ca: cas[0]?.id ?? '' }}
         columns={[
           { head: 'Statement', cell: (u) => generateUcaText(p, labels, u) },
           { head: 'Hazards', cell: (u) => chips(u.hazards), width: '130px' },
-        ]} />
+        ]} />}
     </div>
   )
 }

@@ -28,10 +28,10 @@ export function Welcome() {
 
       <h3>The four steps</h3>
       <div className="steps-row">
-        <div className="step"><span className="num">1</span><b>Losses &amp; hazards</b><p>What must never happen, and which system states could lead to it.</p></div>
-        <div className="step"><span className="num">2</span><b>Control structure</b><p>Controllers, controlled processes, and the control actions and feedback between them.</p></div>
-        <div className="step"><span className="num">3</span><b>Unsafe control actions</b><p>When would providing, not providing or mistiming a control action be hazardous?</p></div>
-        <div className="step"><span className="num">4</span><b>Loss scenarios</b><p>Why could those happen? In STPA-Sec, scenarios can also carry threats (STRIDE).</p></div>
+        <button type="button" className="step" onClick={() => setView('step1')}><span className="num">1</span><b>Losses &amp; hazards</b><p>What must never happen, and which system states could lead to it.</p></button>
+        <button type="button" className="step" onClick={() => setView('structure')}><span className="num">2</span><b>Control structure</b><p>Controllers, controlled processes, and the control actions and feedback between them.</p></button>
+        <button type="button" className="step" onClick={() => setView('ucas')}><span className="num">3</span><b>Unsafe control actions</b><p>When would providing, not providing or mistiming a control action be hazardous?</p></button>
+        <button type="button" className="step" onClick={() => setView('scenarios')}><span className="num">4</span><b>Loss scenarios</b><p>Why could those happen? In STPA-Sec, scenarios can also carry threats (STRIDE).</p></button>
       </div>
 
       <h3>Beyond plain STPA</h3>

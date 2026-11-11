@@ -776,3 +776,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 
 .stale-check { opacity: .45; pointer-events: none; }
 .tb-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+.welcome button.step { text-align: left; font: inherit; color: inherit; cursor: pointer; } .welcome button.step:hover { border-color: var(--accent); }
