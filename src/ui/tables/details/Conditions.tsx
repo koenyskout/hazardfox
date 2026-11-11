@@ -1,6 +1,7 @@
 import { WhenView } from '../../common/WhenView'
 import { worldVariables } from '../../../model/core/relations'
 import { ConditionEditor } from '../../condition/ExprEditor'
+import { FeasibilityCheck } from '../../condition/Feasibility'
 import { requiredAtoms } from '../../../model/lang/atoms'
 import { say } from '../../../model/lang/say'
 import { type Expr } from '../../../model/core/types'
@@ -36,7 +37,7 @@ export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }
           <Field label="Additional context (free text)">
             <RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" />
           </Field>
-          <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+          <div className="modal-actions foot"><CheckFooter it={it} /><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
         </Modal>
       )}
     </div>
@@ -54,11 +55,16 @@ export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: SetPat
       {open && (
         <Modal title="Edit hazardous condition" onClose={() => setOpen(false)} wide>
           <ConditionsEditor it={it} set={set} vars={worldVariables(p)} />
-          <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+          <div className="modal-actions foot"><CheckFooter it={it} /><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
         </Modal>
       )}
     </div>
   )
+}
+
+function CheckFooter({ it }: { it: ItemOf<'uca' | 'hazard'> }) {
+  const p = useProject()
+  return it.when ? <FeasibilityCheck e={it.when} ctx={{ p }} /> : <span />
 }
 
 function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard'>; set: SetPatch; vars?: ItemOf<'variable'>[] }) {
@@ -68,7 +74,7 @@ function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard
   const vars = given ?? itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' || (v.layer === 'internal' && ca?.kind === 'ca' && v.parent === ca.from))
   const label = <b>{useLabels()[it.id]}</b>
   const head = <span>{it.kind === 'uca' ? <>{label} applies when</> : <>The system is in hazard state {label} when</>}</span>
-  return <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={vars} head={head} />
+  return <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={vars} head={head} bar={<></>} />
 }
 
 /** Paths (through `and` members and quantifier bodies) of the required conditions, in the order of `requiredAtoms`. */

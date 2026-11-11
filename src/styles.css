@@ -782,3 +782,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .stale-check { opacity: .45; pointer-events: none; }
 .tb-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
 .welcome button.step { text-align: left; font: inherit; color: inherit; cursor: pointer; } .welcome button.step:hover { border-color: var(--accent); }
+.modal-actions.foot { position: sticky; bottom: -12px; z-index: 6; align-items: center; gap: 12px; margin: 10px -12px -12px; padding: 10px 12px; background: var(--panel, #fff); border-top: 1px solid var(--border, #d0d5dd); }
+.modal-actions.foot > div:first-child { flex: 1; min-width: 0; }
+.modal-actions.foot .feasible { position: static; margin: 0; box-shadow: none; }
+.rule-add button.more { color: var(--muted, #64748b); border-style: dashed; }

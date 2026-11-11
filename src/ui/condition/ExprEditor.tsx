@@ -202,6 +202,9 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
   const members = x.k === 'and' || x.k === 'or' ? x.of : x.k === 'hole' ? [] : [x]
   const kind = x.k === 'or' ? 'any' : 'all'
   const { edit } = env
+  const [more, setMore] = useState(false)
+  const many = firstMany(env.p)
+  const events = useMemo(() => (['ca', 'feedback', 'information', 'operation'] as const).some((k) => itemsOfKind(env.p, k).length > 0), [env.p])
   const setMembers = (of: Expr[]) => edit(path, !of.length && top ? HOLE : of.length === 1 && top ? of[0] : { k: x.k === 'or' ? 'or' : 'and', of })
   const base = x.k === 'and' || x.k === 'or' ? path : null
   const pathOf = (i: number) => (base ? [...path, i] : path)
@@ -234,13 +237,16 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
                   <button title="Add an alternative: at least one must hold" onClick={() => edit(path, { k: 'or', of: [...members, HOLE] })}><Icon name="plus" size={12} /> or</button>
                 </>
               : <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
-          <button title="Time since a control action or feedback occurred. Checked only in traces with step times." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
-          <button title="A condition in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
-          {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
-          <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
-          <button title="Two conditions hold together or fail together" onClick={() => put({ k: 'iff', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> iff</button>
-          <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
-          <button title="About instances of an entity that has several: some, every or no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
+          <button className="more" aria-expanded={more} title="Other kinds of condition" onClick={() => setMore(!more)}>{more ? '▾' : '▸'} more</button>
+          {more && <>
+            {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
+            <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
+            <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
+            <button title="Two conditions hold together or fail together" onClick={() => put({ k: 'iff', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> iff</button>
+            {many && <button title="About instances of an entity that has several: some, every or no instance" onClick={() => put(quant('some', '', many, HOLE))}><Icon name="plus" size={12} /> instance</button>}
+            {events && <button title="Time since a control action or feedback occurred. Checked only in traces with step times." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>}
+            <button title="A condition in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
+          </>}
         </div>}
       </div>
     </>
