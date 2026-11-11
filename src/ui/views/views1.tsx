@@ -187,7 +187,7 @@ export function Ucas() {
       )}
       <h2>Unsafe control actions</h2>
       <FlatTable kind="uca" titleEditable={false} items={[...ucas].sort(byLabel(labels))}
-        addLabel="UCA" init={{ ca: cas[0]?.id ?? '' }}
+        addLabel="Add UCA" init={{ ca: cas[0]?.id ?? '' }}
         columns={[
           { head: 'Statement', cell: (u) => generateUcaText(p, labels, u) },
           { head: 'Hazards', cell: (u) => chips(u.hazards), width: '130px' },

@@ -169,7 +169,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
           {extraHeader && <span className="ext">{extraHeader}</span>}
           {extra2Header && <span className="ext ext2">{extra2Header}</span>}
         </div>
-        {rows.length === 0 && <div className="empty">{empty ?? 'Nothing here yet – add the first item.'}</div>}
+        {rows.length === 0 && <div className="empty">{empty ? empty + ' ' : ''}Start with “Add {KIND_NAMES[kind].toLowerCase()}” above.</div>}
         {rows.map(({ item, depth }, i) => {
           const hasKids = !isLeaf(p, item.id)
           const sel = multi.has(item.id)

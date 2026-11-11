@@ -165,7 +165,7 @@ function Diagram() {
   return (
     <div className="diagram-wrap" tabIndex={-1} onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); setDeleting(sel) } }}>
       <div className="toolbar">
-        <button onClick={addNode}><Icon name="plus" size={12} /> Element</button>
+        <button onClick={addNode}><Icon name="plus" size={12} /> Add element</button>
         <button onClick={fit}>Fit</button>
         <button disabled={!hasNudges} title={hasNudges ? 'Put elements, arrows and labels you moved by hand back to their automatic positions' : 'Nothing has been moved by hand'} onClick={() => commit((q) => {
           let n = q
