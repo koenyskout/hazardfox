@@ -9,7 +9,7 @@ import { loadExample } from './model/examples/examples'
 import { HANDBOOK_EXAMPLES } from './model/examples/projects/handbookExamples'
 import { PUBLISHED_EXAMPLES } from './model/examples/projects/publishedExamples'
 import { Details, EditDialog } from './ui/tables/details/Details'
-import { DialogHost, askConfirm } from './ui/common/dialogs'
+import { DialogHost, askUnsaved } from './ui/common/dialogs'
 import { useProject } from './ui/common/hooks'
 import { Palette } from './ui/common/Palette'
 import { Structure } from './ui/diagram/Structure'
@@ -71,16 +71,24 @@ export default function App() {
   }[view]
   const wideDetails = view !== 'welcome' && view !== 'trace' && view !== 'validation' && view !== 'review' && view !== 'export'
 
+  /** Before replacing the project: true when it is safe to go on (saved, discarded or nothing to lose). */
+  const leave = async () => {
+    if (!useStore.getState().dirty) return true
+    const a = await askUnsaved()
+    if (a === 'save') { try { await saveProject() } catch { return false } return !useStore.getState().dirty }
+    return a === 'discard'
+  }
+
   return (
     <div className="app">
       <header>
         <b className="brand">🦊 HazardFox</b>
         <span className="title" title={p.meta.name}><span className="name">{p.meta.name}{dirty ? ' •' : ''}</span><small className="muted">{fileName ?? 'not saved yet'}</small></span>
         <span className="spacer" />
-        <button onClick={async () => { if (!dirty || (await askConfirm('Your changes have not been saved.', { title: 'Discard unsaved changes?', confirm: 'Discard' }))) load(newProject(), null) }}>New</button>
+        <button onClick={async () => { if (await leave()) load(newProject(), null) }}>New</button>
         <button onClick={() => openProject().catch(() => {})}>Open</button>
         <button onClick={() => saveProject().catch(() => {})} title={fsAccess ? 'Save in place (Ctrl+S)' : 'Download (Ctrl+S)'}><Icon name="save" size={13} /> Save</button>
-        <Select value="" title="Load an example project" onChange={async (e) => { const v = e.target.value; if (v && (!dirty || (await askConfirm('Your changes have not been saved.', { title: 'Discard unsaved changes?', confirm: 'Discard' })))) load(loadExample(v), null, null, true) }}>
+        <Select value="" title="Load an example project" onChange={async (e) => { const v = e.target.value; if (v && (await leave())) load(loadExample(v), null) }}>
           <option value="">Example…</option>
           <option value="pump">Infusion pump (example)</option>
           <option value="medication">Hospital medication (large domain model)</option>

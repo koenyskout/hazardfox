@@ -5,7 +5,7 @@ import { Modal } from './Modal'
 /** In-app replacements for window.prompt / confirm / alert: promise-based, rendered by `<DialogHost />`. */
 type Ask =
   | { kind: 'text'; title: string; label: string; initial: string; confirm: string; done: (v: string | null) => void }
-  | { kind: 'confirm'; title: string; message: ReactNode; confirm: string; done: (v: boolean) => void }
+  | { kind: 'confirm'; title: string; message: ReactNode; confirm: string; alt?: string; done: (v: boolean | 'alt') => void }
   | { kind: 'notice'; title: string; message: ReactNode; done: () => void }
 
 let queue: Ask[] = []
@@ -18,7 +18,11 @@ export const askText = (o: { title: string; label?: string; initial?: string; co
   new Promise<string | null>((res) => push({ kind: 'text', title: o.title, label: o.label ?? '', initial: o.initial ?? '', confirm: o.confirm ?? 'OK', done: (v) => res(v?.trim() || null) }))
 
 export const askConfirm = (message: ReactNode, o: { title?: string; confirm?: string } = {}) =>
-  new Promise<boolean>((res) => push({ kind: 'confirm', title: o.title ?? 'Please confirm', message, confirm: o.confirm ?? 'OK', done: res }))
+  new Promise<boolean>((res) => push({ kind: 'confirm', title: o.title ?? 'Please confirm', message, confirm: o.confirm ?? 'OK', done: (v) => res(v === true) }))
+
+/** Unsaved changes: 'save' (save first, then go on), 'discard' or 'cancel'. */
+export const askUnsaved = () =>
+  new Promise<'save' | 'discard' | 'cancel'>((res) => push({ kind: 'confirm', title: 'Unsaved changes', message: 'Your changes have not been saved.', confirm: 'Discard', alt: 'Save first', done: (v) => res(v === 'alt' ? 'save' : v ? 'discard' : 'cancel') }))
 
 export const showNotice = (message: ReactNode, title = 'Notice') =>
   new Promise<void>((res) => push({ kind: 'notice', title, message, done: res }))
@@ -44,13 +48,14 @@ export function DialogHost() {
   const a = useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => queue[0], () => undefined)
   if (!a) return null
   if (a.kind === 'text') return <TextAsk key={queue.length + a.title} a={a} />
-  const close = (r?: boolean) => { pop(); a.kind === 'confirm' ? a.done(!!r) : a.done() }
+  const close = (r?: boolean | 'alt') => { pop(); a.kind === 'confirm' ? a.done(r === 'alt' ? 'alt' : !!r) : a.done() }
   return (
     <Modal title={a.title} onClose={() => close(false)}>
       <p>{a.message}</p>
       <div className="modal-actions">
         {a.kind === 'confirm' && <button className="btn" onClick={() => close(false)}>Cancel</button>}
-        <button className="primary" autoFocus onClick={() => close(true)}>{a.kind === 'confirm' ? a.confirm : 'OK'}</button>
+        {a.kind === 'confirm' && a.alt && <button className="btn" onClick={() => close('alt')}>{a.alt}</button>}
+        <button className={a.kind === 'confirm' && a.alt ? 'btn' : 'primary'} autoFocus onClick={() => close(true)}>{a.kind === 'confirm' ? a.confirm : 'OK'}</button>
       </div>
     </Modal>
   )
