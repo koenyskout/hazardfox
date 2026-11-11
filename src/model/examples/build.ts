@@ -20,7 +20,7 @@ export type Builder = ReturnType<typeof projectBuilder>
 
 /**
  * `from` continues an existing project (formalizers); `reuse` makes `add` return the existing item of the same kind, title and
- * parent (and layer, for variables) instead of creating a duplicate, so a formalizer may run over a partly formalized project.
+ * parent (and layer, for variables) instead of creating a duplicate (filling the fields it leaves unset), so a formalizer may run over a partly formalized project.
  */
 export function projectBuilder(meta: Partial<Project['meta']> = {}, opts: { from?: Project; reuse?: boolean } = {}) {
   let project: Project = opts.from ?? emptyProject()
@@ -29,7 +29,14 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}, opts: { from
     if (opts.reuse) {
       const i = (init ?? {}) as { title?: string; parent?: Id | null; layer?: string }
       const have = itemsOfKind(project, kind).find((x) => (x as { title: string }).title === i.title && ((x as { parent?: Id | null }).parent ?? null) === (i.parent ?? null) && (kind !== 'variable' || (x as { layer: string }).layer === (i.layer ?? 'domain')))
-      if (have) return have.id as Id<typeof kind>
+      if (have) {
+        // fill what the existing item leaves unset (empty text, list, no link, false), never overwrite
+        const cur = have as unknown as Record<string, unknown>
+        const unset = (v: unknown) => v == null || v === '' || v === false || (Array.isArray(v) && !v.length)
+        const fill = Object.fromEntries(Object.entries(init ?? {}).filter(([k, v]) => k !== 'operations' && unset(cur[k]) && !unset(v)))
+        if (Object.keys(fill).length) project = syncParts(updateItem(project, have.id, fill as Patch))
+        return have.id as Id<typeof kind>
+      }
     }
     const { operations, ...rest } = (init ?? {}) as { operations?: string[] }
     const r = createItem(project, kind, rest as Patch<typeof kind>)
