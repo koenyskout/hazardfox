@@ -71,7 +71,7 @@ export function useNavigate(op: ItemOf<'operation'>): Env['navigate'] {
 }
 
 /** The condition (the root, or a sub-condition); `null` while empty. Edits are always well typed: slots offer only what fits. */
-export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate }: { e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx; navigate?: Env['navigate'] }) {
+export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate, compact }: { /** no Rows/Text tabs (the caller offers text itself) */ compact?: boolean; e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx; navigate?: Env['navigate'] }) {
   const p = useProject()
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
   const [bad, setBad] = useState(false)
@@ -86,6 +86,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
   useEffect(() => () => { const { e, onChange } = last.current; if (e && e !== first.current) { const s = simplify(e); if (JSON.stringify(s) !== JSON.stringify(e)) onChange(s) } }, [])
   const env: Env = {
     p, root, ctx, vars: all, navigate,
+    newOk: ctx.primes ? () => true : undefined,
     edit: (path, to) => set(replaceAt(root, path, to)),
     // a quantifier around the condition (atom) the path is in
     wrap: (path, q) => {
@@ -106,10 +107,10 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
   }
   return (
     <div className="rule">
-      <div className="tx-tabs">
+      {!compact && <div className="tx-tabs">
         <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the condition as text">Text</button>
-      </div>
+      </div>}
       {mode === 'text'
         ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} onInvalid={setBad} /></>
         : <Group env={env} x={root} path={[]} head={head} top />}
@@ -495,8 +496,8 @@ export function Operand(props: OperandProps) {
     <span className={'ov' + (next ? ' new' : '')}>
       {inner}
       <span className="ov-seg" role="group" aria-label="Value read">
-        <button type="button" className={next ? '' : 'on'} title="The value before the operation" onClick={() => next && env.edit(path, old)}>old</button>
-        <button type="button" className={next ? 'on' : ''} title="The value after the rows above set it" onClick={() => !next && env.edit(path, { ...old, next: true })}>new</button>
+        <button type="button" className={next ? '' : 'on'} title="The value before the operation" onClick={() => next && env.edit(path, old)}>before</button>
+        <button type="button" className={next ? 'on' : ''} title="The value after the operation (set by a row above)" onClick={() => !next && env.edit(path, { ...old, next: true })}>after</button>
       </span>
     </span>
   )
