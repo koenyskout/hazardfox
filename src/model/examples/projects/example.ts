@@ -1,6 +1,5 @@
 import { projectBuilder } from '../build'
 import { typeSpec } from '../../core/create'
-import { addBelief, addSignal } from '../../formal/formal'
 import { defineEnumType, defineRangeType, defineSymbolicType } from '../../core/ops'
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from '../../core/expr'
 import { mention } from '../../core/mention'
@@ -148,51 +147,39 @@ export function exampleProject(): Project {
   const infVer = b.information('Order and verification status', his, nurse)
 
   // signals (observations carried by feedback / information), beliefs (process models)
-  const sig = (fb: Id, world: Id<'variable'>, title: string, definition = '') => {
-    let id = '' as Id
-    b.update((p) => { const r = addSignal(p, fb as Id<'feedback'>, world); id = r.id; return r.project })
-    b.set(id, { title, definition })
-    return id as Id<'variable'>
-  }
-  const bel = (node: Id<'node'>, world: Id<'variable'>, definition = '') => {
-    let id = '' as Id
-    b.update((p) => { const r = addBelief(p, node, world); id = r.id; return r.project })
-    if (definition) b.set(id, { definition })
-  }
-  sig(fbFlow, vFlow, 'Measured flow', 'Flow sensor reading, sampled every second.')
-  sig(fbPress, vOcc, 'Occlusion flag', 'Set by the downstream pressure sensor when the pressure exceeds the occlusion threshold.')
-  sig(fbAir, vAir, 'Air flag', 'Set by the ultrasonic sensor when a bubble above the size threshold passes.')
-  sig(fbLevel, vVol, 'Measured volume', 'Remaining volume estimated from the level sensor.')
-  sig(fbStatus, vAlarm, 'Alarm', 'Audible and visual alarm on the pump display.')
-  sig(fbStatus, vRun, 'Status', 'Infusion state shown on the display.')
-  sig(fbStatus, vCmd, 'Displayed rate', 'The programmed rate as echoed on the display.')
-  sig(fbStatus, vOcc, 'Alarm cause: occlusion', 'The cause text shown with the alarm.')
-  sig(fbObs, vCond, 'Observed condition', 'What the nurse sees on the patient and the bedside monitor.')
-  sig(fbTele, vRun, 'Reported state')
-  sig(fbTele, vCmd, 'Reported rate')
-  sig(fbLibRep, vLib, 'Reported library version')
-  sig(fbFw, vSw, 'Firmware check result', 'Result of the boot-time signature check, if the firmware performs one.')
-  sig(fbOrder, vVer, 'Verification status')
-  sig(infOrder, vRx, 'Ordered rate', 'The rate as stated verbally or on paper.')
-  sig(infVer, vVer, 'Verification flag', 'Shown on the nurse workstation next to the order.')
+  b.signal(fbFlow, vFlow, { title: 'Measured flow', definition: 'Flow sensor reading, sampled every second.' })
+  b.signal(fbPress, vOcc, { title: 'Occlusion flag', definition: 'Set by the downstream pressure sensor when the pressure exceeds the occlusion threshold.' })
+  b.signal(fbAir, vAir, { title: 'Air flag', definition: 'Set by the ultrasonic sensor when a bubble above the size threshold passes.' })
+  b.signal(fbLevel, vVol, { title: 'Measured volume', definition: 'Remaining volume estimated from the level sensor.' })
+  b.signal(fbStatus, vAlarm, { title: 'Alarm', definition: 'Audible and visual alarm on the pump display.' })
+  b.signal(fbStatus, vRun, { title: 'Status', definition: 'Infusion state shown on the display.' })
+  b.signal(fbStatus, vCmd, { title: 'Displayed rate', definition: 'The programmed rate as echoed on the display.' })
+  b.signal(fbStatus, vOcc, { title: 'Alarm cause: occlusion', definition: 'The cause text shown with the alarm.' })
+  b.signal(fbObs, vCond, { title: 'Observed condition', definition: 'What the nurse sees on the patient and the bedside monitor.' })
+  b.signal(fbTele, vRun, { title: 'Reported state' })
+  b.signal(fbTele, vCmd, { title: 'Reported rate' })
+  b.signal(fbLibRep, vLib, { title: 'Reported library version' })
+  b.signal(fbFw, vSw, { title: 'Firmware check result', definition: 'Result of the boot-time signature check, if the firmware performs one.' })
+  b.signal(fbOrder, vVer, { title: 'Verification status' })
+  b.signal(infOrder, vRx, { title: 'Ordered rate', definition: 'The rate as stated verbally or on paper.' })
+  b.signal(infVer, vVer, { title: 'Verification flag', definition: 'Shown on the nurse workstation next to the order.' })
   // beliefs the controllers hold without a feedback (inferred from commands, orders, routine)
-  bel(ctrl, vRun, 'Whether the pump believes it is delivering; set by its own start and stop logic.')
-  bel(ctrl, vCmd, 'The rate the pump believes it is driving the motor at.')
-  bel(ctrl, vAlarm, 'Whether an alarm is currently raised.')
-  bel(nurse, vAir, 'Whether the nurse believes the line is air-free; inferred from priming and from the air alarm.')
-  bel(ctrl, vRx, 'The rate of the order the pump was last sent; inferred from the order message.')
-  bel(ctrl, vSrc, 'Whether the last therapy change came from an authenticated, authorised party; inferred from message checks.')
-  bel(ctrl, vLib, 'Library version the pump believes it holds; read from its own storage.')
-  bel(ctrl, vVer, 'Whether the order was marked verified in the message.')
-  bel(ctrl, vLine, 'Line state as derived from the occlusion and air beliefs.')
-  bel(his, vVer, 'Pharmacy verification status as held by the server.')
-  bel(his, vSrc, 'Whether the issuer of an order is believed to be an authorised prescriber.')
-  bel(biomed, vRun, 'Inferred from the ward schedule; not reported by the pump.')
-  bel(nurse, vSrc, 'Whether the nurse believes a change on the pump was made by an authorised person.')
+  b.belief(ctrl, vRun, { definition: 'Whether the pump believes it is delivering; set by its own start and stop logic.' })
+  b.belief(ctrl, vCmd, { definition: 'The rate the pump believes it is driving the motor at.' })
+  b.belief(ctrl, vAlarm, { definition: 'Whether an alarm is currently raised.' })
+  b.belief(nurse, vAir, { definition: 'Whether the nurse believes the line is air-free; inferred from priming and from the air alarm.' })
+  b.belief(ctrl, vRx, { definition: 'The rate of the order the pump was last sent; inferred from the order message.' })
+  b.belief(ctrl, vSrc, { definition: 'Whether the last therapy change came from an authenticated, authorised party; inferred from message checks.' })
+  b.belief(ctrl, vLib, { definition: 'Library version the pump believes it holds; read from its own storage.' })
+  b.belief(ctrl, vVer, { definition: 'Whether the order was marked verified in the message.' })
+  b.belief(ctrl, vLine, { definition: 'Line state as derived from the occlusion and air beliefs.' })
+  b.belief(his, vVer, { definition: 'Pharmacy verification status as held by the server.' })
+  b.belief(his, vSrc, { definition: 'Whether the issuer of an order is believed to be an authorised prescriber.' })
+  b.belief(biomed, vRun, { definition: 'Inferred from the ward schedule; not reported by the pump.' })
+  b.belief(nurse, vSrc, { definition: 'Whether the nurse believes a change on the pump was made by an authorised person.' })
   const vMode = b.variable(ctrl, 'Mode', { layer: 'internal', states: ['priming', 'infusing', 'alarm'], definition: 'Operating mode; occlusion detection is suppressed while priming.' })
 
   // ---------------------------------------------------------------- step 3: unsafe control actions
-  const tag = <T extends Id>(id: T, ...tags: string[]) => b.set(id, { tags })
   // Drive motor (continuous): provided while the line is not usable is a refined UCA (blocked / air)
   const uLine = b.uca(caDrive, 'provided', { hazards: [h11, h14], when: and(isNot(vLine, 'usable')), context: 'the line is blocked or contains air', constraint: 'Controller must not drive the motor while the line is blocked or contains air' })
   let sub: Id[] = []
@@ -232,7 +219,7 @@ export function exampleProject(): Project {
   const uOrderWrong = b.uca(caOrder, 'provided', { hazards: [h11], context: 'with a rate or concentration that is a factor 10 off (decimal point, units)', constraint: 'Order entry must enforce library limits and require confirmation of out-of-range values' })
   b.set(caOrder, { notApplicable: [{ guide: 'stopped-too-soon', reason: 'Entering an order is instantaneous.' }] })
   void [uFast, uStopNot, uTooLate, uStartNot, uStopEarly, uSendNot, uLibOld, uOrderWrong, uWrongPt, uNone, uSoon, uLate, uStale, uStartUnv, uStartAir, uFwRun]
-  tag(uOcc, 'critical')
+  b.set(uOcc, { tags: ['critical'] })
 
   // ---------------------------------------------------------------- step 4: loss scenarios (several follow documented problems with real pumps)
   const sStale = b.scenario(uOcc, 'Occlusion sensor reading is stale after a sensor reconnect', { cause: 'feedback', element: ctrl, adversarial: false, severity: 5, likelihood: 2, notes: 'FDA lists occlusion-detection failures among the reported infusion pump problems (fda.gov, "Examples of reported infusion pump problems").' })

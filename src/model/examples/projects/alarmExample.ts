@@ -3,7 +3,6 @@ import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/say'
 import { draftTrace, syncInstances } from '../../formal/traces'
 import { projectBuilder } from '../build'
-import { addBelief, addSignal } from '../../formal/formal'
 import { Lane } from '../../core/lane'
 import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
@@ -159,33 +158,28 @@ export function alarmExampleProject(): Project {
   const fbShare = b.feedback('Status & event log', cloud, resident, { sensor: 'Phone app', description: 'Shows an app user the arming state, who is home, the event log and a camera-free house status.' })
   const fbReady = b.feedback('Ready light', acu, resident, { sensor: 'Keypad display', description: 'The keypad shows whether the house can be armed: green when all monitored openings are closed.' })
   const fbSeen = b.feedback('Seeing who is home', people, resident, { sensor: 'Eyes' })
-  const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
-  sig(fbContacts, vPos); sig(fbBreach, vCond); sig(fbMotion, vSomeone)
-  sig(fbView, vPos, vSomeone, vCond); sig(fbStatus, vCond, vSomeone); sig(fbViewT, vPos, vSomeone); sig(fbSound, vLoud); sig(fbSeen, vInside); sig(fbReady, vPos); sig(fbAlert, vCond, vSomeone); sig(fbShare, vSomeone)
-  b.update((p) => addBelief(p, resident, vMay).project)
-  b.update((p) => addBelief(p, resident, vLives).project)
-  for (const v of [vMay, vLives]) b.update((p) => addBelief(p, cloud, v).project)
-  b.update((p) => ({ ...p, items: Object.fromEntries(Object.entries(p.items).map(([id, it]) => [id, it.kind === 'variable' && it.layer === 'belief' && (it.about === vMay || it.about === vLives) ? { ...it, definition: it.about === vMay ? 'Inferred from invitations and removals: whom the owner has let in.' : 'Known from the household the owner registered.' } : it])) } as never))
+  b.signal(fbContacts, vPos); b.signal(fbBreach, vCond); b.signal(fbMotion, vSomeone)
+  b.signal(fbView, vPos); b.signal(fbView, vSomeone); b.signal(fbView, vCond); b.signal(fbStatus, vCond); b.signal(fbStatus, vSomeone); b.signal(fbViewT, vPos); b.signal(fbViewT, vSomeone); b.signal(fbSound, vLoud); b.signal(fbSeen, vInside); b.signal(fbReady, vPos); b.signal(fbAlert, vCond); b.signal(fbAlert, vSomeone); b.signal(fbShare, vSomeone)
+  for (const node of [resident, cloud]) {
+    b.belief(node, vMay, { definition: 'Inferred from invitations and removals: whom the owner has let in.' })
+    b.belief(node, vLives, { definition: 'Known from the household the owner registered.' })
+  }
 
   const vOff = b.variable(tech, 'Detection switched off by me', { layer: 'internal', type: 'boolean', definition: 'The technician started service mode and has not ended it.' })
   const vUpd = b.variable(tech, 'Update running', { layer: 'internal', type: 'boolean', definition: 'The maintenance tool shows that an update started by the technician has not finished.' })
   const vArmedSeen = b.variable(tech, 'Unit shows armed', { layer: 'internal', type: 'boolean', definition: 'The panel of the control unit shows an armed mode.' })
   const vPending = b.variable(tech, 'Security update pending', { layer: 'internal', type: 'boolean', definition: 'The manufacturer published a security update that is not installed yet.' })
-  const bel = (node: Id<'node'>, v: Id<'variable'>, definition: string) => {
-    b.update((p) => addBelief(p, node, v).project)
-    b.update((p) => ({ ...p, items: Object.fromEntries(Object.entries(p.items).map(([id, it]) => [id, it.kind === 'variable' && it.layer === 'belief' && it.about === v && it.parent === node ? { ...it, definition } : it])) } as never))
-  }
-  bel(resident, vMeans, 'The resident knows whom they gave a key, code or app account.')
-  bel(tech, vMay, 'From the work order: who may be in the house during the visit.')
-  bel(tech, vMeans, 'The technician knows which codes and accounts exist.')
-  bel(acu, vInside, 'Inferred from the motion detector and the last disarm.')
-  bel(acu, vMay, 'Inferred: whoever disarmed with a valid code or tag is entitled, motion without a preceding disarm is not.')
-  bel(acu, vLives, 'Taken from the list of codes registered for residents.')
-  bel(acu, vLoud, 'Inferred from its own siren commands.')
-  bel(acu, vBreak, 'Inferred from the event log since the last disarm.')
-  bel(cloud, vInside, 'Inferred from the reported events and the phone locations.')
-  bel(cloud, vMeans, 'Known from the accounts and codes it issued.')
-  bel(cloud, vKnows, 'Inferred from who was shown the status and event log.')
+  b.belief(resident, vMeans, { definition: 'The resident knows whom they gave a key, code or app account.' })
+  b.belief(tech, vMay, { definition: 'From the work order: who may be in the house during the visit.' })
+  b.belief(tech, vMeans, { definition: 'The technician knows which codes and accounts exist.' })
+  b.belief(acu, vInside, { definition: 'Inferred from the motion detector and the last disarm.' })
+  b.belief(acu, vMay, { definition: 'Inferred: whoever disarmed with a valid code or tag is entitled, motion without a preceding disarm is not.' })
+  b.belief(acu, vLives, { definition: 'Taken from the list of codes registered for residents.' })
+  b.belief(acu, vLoud, { definition: 'Inferred from its own siren commands.' })
+  b.belief(acu, vBreak, { definition: 'Inferred from the event log since the last disarm.' })
+  b.belief(cloud, vInside, { definition: 'Inferred from the reported events and the phone locations.' })
+  b.belief(cloud, vMeans, { definition: 'Known from the accounts and codes it issued.' })
+  b.belief(cloud, vKnows, { definition: 'Inferred from who was shown the status and event log.' })
 
   /* ---- operations realized by control actions */
   const opOn = b.operation('Loud warning sound starts', { pre: is(vLoud, 'false'), post: [eq(primed(vLoud), val('true'))] })
@@ -424,7 +418,7 @@ export function alarmExampleProject(): Project {
   b.assumption('There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', { about: [person] })
   b.assumption('The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries')
   b.assumption('Cameras and smart locks are outside this analysis')
-  void [caShow, w1, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, v1, v2, v3, t1, t3, t4, t5, p1, p2, p3, l1, l2, s9, t6, isNot, defineRangeType, vIntent, sig]
+  void [caShow, w1, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, v1, v2, v3, t1, t3, t4, t5, p1, p2, p3, l1, l2, s9, t6, isNot, defineRangeType, vIntent]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>

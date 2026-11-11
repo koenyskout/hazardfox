@@ -1,5 +1,4 @@
 import { projectBuilder } from '../build'
-import { addBelief, addSignal } from '../../formal/formal'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../../core/ops'
 import { mention } from '../../core/mention'
@@ -155,20 +154,19 @@ export function eshopExampleProject(): Project {
   void [fbInterests, fbConfirm, fbRetInstr]
 
   // signals (and, through them, beliefs of the receiving controller)
-  const sig = (fb: Id<'feedback'>, ...vars: Id<'variable'>[]) => vars.forEach((v) => b.update((p) => addSignal(p, fb, v).project))
-  sig(fbStatus, oStatus, oDue, oAddr, vPlacedBy, vIncludes)
-  sig(fbPay, pStatus, pAmt, vPays, vCharged, rAmt, vRefunds)
-  sig(fbWeekly, vFul, vContains, sDest)
-  sig(fbReturn, vReturns, rCond)
-  sig(fbLatest, oStatus, oDue, vPays, pStatus, pAmt, vFul, vRefunds)
-  sig(fbTrack, vFul)
-  sig(fbConfirm, vIncludes)
-  sig(fbStock, pStock)
+  b.signal(fbStatus, oStatus); b.signal(fbStatus, oDue); b.signal(fbStatus, oAddr); b.signal(fbStatus, vPlacedBy); b.signal(fbStatus, vIncludes)
+  b.signal(fbPay, pStatus); b.signal(fbPay, pAmt); b.signal(fbPay, vPays); b.signal(fbPay, vCharged); b.signal(fbPay, rAmt); b.signal(fbPay, vRefunds)
+  b.signal(fbWeekly, vFul); b.signal(fbWeekly, vContains); b.signal(fbWeekly, sDest)
+  b.signal(fbReturn, vReturns); b.signal(fbReturn, rCond)
+  b.signal(fbLatest, oStatus); b.signal(fbLatest, oDue); b.signal(fbLatest, vPays); b.signal(fbLatest, pStatus); b.signal(fbLatest, pAmt); b.signal(fbLatest, vFul); b.signal(fbLatest, vRefunds)
+  b.signal(fbTrack, vFul)
+  b.signal(fbConfirm, vIncludes)
+  b.signal(fbStock, pStock)
   // what Marketing lists, promotes and allows is its own decision, not reported by the warehouse; the customer sees the stock in the catalog
-  for (const v of [pListed, pPromo, pAllowed, sOpen]) b.update((p) => addBelief(p, marketing, v).project)
-  b.update((p) => addBelief(p, cust, pStock).project)
-  sig(fbSession, vAuth, vOperated) // the second is what the shop cannot really sense: the signal may be wrong, which is what the H5 scenarios are about
-  sig(fbOwner, vPlacedBy, oStatus)
+  for (const v of [pListed, pPromo, pAllowed, sOpen]) b.belief(marketing, v)
+  b.belief(cust, pStock)
+  b.signal(fbSession, vAuth); b.signal(fbSession, vOperated) // the second is what the shop cannot really sense: the signal may be wrong, which is what the H5 scenarios are about
+  b.signal(fbOwner, vPlacedBy); b.signal(fbOwner, oStatus)
 
   /* ---- operations (what the control actions and the environment do to the domain) */
   const op = (title: string, params: { name: string; entity: Id<'entity'> | '' ; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], spontaneous = false) =>
