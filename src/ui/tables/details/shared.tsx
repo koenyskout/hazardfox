@@ -32,7 +32,12 @@ export const BLANK_PARAM: Param = { name: '', ...typeSpec({ type: 'range' }) }
 
 /** The parameters of a control action: a name and a type (enum with states / boolean / range with bounds and unit), as for variables. */
 /** Summary lines with a button that opens the editor in a dialog. */
-export function EditPopup({ title, lines, empty, button, children, view }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode; view?: ReactNode }) {
+/** The footer of an editor dialog: an optional check bar (feasibility) and Done. */
+export function DialogFooter({ check, onDone }: { check?: ReactNode; onDone: () => void }) {
+  return <div className="modal-actions foot"><div>{check}</div><button className="primary" onClick={onDone}>Done</button></div>
+}
+
+export function EditPopup({ title, lines, empty, button, children, view, check }: { title: string; lines: string[]; empty: string; button: string; children: ReactNode; view?: ReactNode; /** check bar in the footer next to Done */ check?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="ctx-summary">
@@ -42,7 +47,7 @@ export function EditPopup({ title, lines, empty, button, children, view }: { tit
       {open && (
         <Modal title={title} onClose={() => setOpen(false)} wide>
           {children}
-          <div className="modal-actions"><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+          <DialogFooter check={check} onDone={() => setOpen(false)} />
         </Modal>
       )}
     </div>

@@ -17,7 +17,7 @@ import { OperationCheck } from './Feasibility'
 // ---- operation postcondition
 
 /** The postcondition of an operation as rows: "set [variable] to [value]", "[variable] stays unchanged", or a text row (conditions, constraints). Rows run top to bottom. */
-export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'operation'>; rows?: Expr[]; onChange: (post: Expr[]) => void }) {
+export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<'operation'>; rows?: Expr[]; onChange: (post: Expr[]) => void; /** the check bar is shown by the dialog footer */ bare?: boolean }) {
   const p = useProject()
   const labels = useLabels()
   const ctx = useMemo(() => opCtx(p, op), [p, op])
@@ -91,7 +91,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
         <Cascade className="decl-add" groups={[{ key: 'var', label: 'Set a variable', options: opts((v) => v.id) }, { key: 'o', label: 'Other', options: [{ value: '\0text', text: 'constraint in text', node: <>a constraint in text…</> }] }]} onPick={(v) => { if (v === '\0text') { setTexts((t) => new Set(t).add(rows.length)); onChange([...rows, HOLE]) } else onChange([...rows, assign(v as Id<'variable'>)]) }} display={<><Icon name="plus" size={12} /> row</>} />
       </div>
       {rows.length > 0 && frame.length > 0 && <p className="muted post-frame">All other variables of {frame.map((x, i) => <span key={i}>{i > 0 && ', '}<b>{x.name}</b></span>)} stay unchanged.</p>}
-      <OperationCheck op={op} rows={rows} />
+      {!bare && <OperationCheck op={op} rows={rows} />}
     </div>
   )
 }

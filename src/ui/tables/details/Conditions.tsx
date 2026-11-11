@@ -15,7 +15,7 @@ import { Modal } from '../../common/Modal'
 import { useState } from 'react'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { SetPatch } from './shared'
+import { DialogFooter, SetPatch } from './shared'
 
 export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
@@ -37,7 +37,7 @@ export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }
           <Field label="Additional context (free text)">
             <RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" />
           </Field>
-          <div className="modal-actions foot"><CheckFooter it={it} /><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} onDone={() => setOpen(false)} />
         </Modal>
       )}
     </div>
@@ -55,16 +55,11 @@ export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: SetPat
       {open && (
         <Modal title="Edit hazardous condition" onClose={() => setOpen(false)} wide>
           <ConditionsEditor it={it} set={set} vars={worldVariables(p)} />
-          <div className="modal-actions foot"><CheckFooter it={it} /><button className="primary" onClick={() => setOpen(false)}>Done</button></div>
+          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} onDone={() => setOpen(false)} />
         </Modal>
       )}
     </div>
   )
-}
-
-function CheckFooter({ it }: { it: ItemOf<'uca' | 'hazard'> }) {
-  const p = useProject()
-  return it.when ? <FeasibilityCheck e={it.when} ctx={{ p }} /> : <span />
 }
 
 function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard'>; set: SetPatch; vars?: ItemOf<'variable'>[] }) {
