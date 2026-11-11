@@ -15,10 +15,10 @@ export function generateUcaText(p: Project, labels: Record<Id, string>, u: Uca):
   if (u.override) return u.override
   const ca = p.items[u.ca]
   const from = ca && ca.kind === 'ca' ? p.items[ca.from] : null
-  const conds = [renderText(labels, say(p, u.when))]
-  const ctx = [...conds, renderText(labels, u.context).trim()].filter(Boolean).join(' and ')
+  const bare = (t: string) => t.trim().replace(/^when\s+/i, '')
+  const ctx = [say(p, u.when), u.context].map(t => bare(renderText(labels, t))).filter(Boolean).join(' and ')
   const args = argTexts(p, u).join(' and ')
-  return `${from?.title || '⟨controller⟩'} ${PHRASE[u.guide]} ${ca?.title || '⟨control action⟩'}${args ? ` (${args})` : ''}${ctx ? ' when ' + ctx : ''}`
+  return `${from?.title || '⟨controller⟩'} ${PHRASE[u.guide]} ${ca?.title || '⟨control action⟩'}${args ? ` (${args})` : ''}${ctx ? (/^(with|without|while|after|before|if|once|because|in|on|during|until)\b/i.test(ctx) ? ' ' : ' when ') + ctx : ''}`
 }
 
 /** Guide words that can apply to a control action: only continuous ones can be stopped too soon / applied too long. */
