@@ -73,6 +73,7 @@ export function useNavigate(op: ItemOf<'operation'>): Env['navigate'] {
 export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate }: { e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx; navigate?: Env['navigate'] }) {
   const p = useProject()
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
+  const [bad, setBad] = useState(false)
   const root = e ?? HOLE
   const all = vars ?? itemsOfKind(p, 'variable')
   const ctx: Ctx = given ?? { p }
@@ -109,14 +110,15 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
         <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the condition as text">Text</button>
       </div>
       {mode === 'text'
-        ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} /></>
+        ? <><span className="rule-head">{head}</span><TextEdit e={root} ctx={ctx} onChange={set} onInvalid={setBad} /></>
         : <Group env={env} x={root} path={[]} head={head} top />}
-      {bar ?? (e && <FeasibilityCheck e={e} ctx={ctx} />)}
+      {bad && mode === 'text' && <div className="tx-msg">The text has errors; the check below is for the last valid condition.</div>}
+      <div className={bad && mode === 'text' ? 'stale-check' : undefined}>{bar ?? (e && <FeasibilityCheck e={e} ctx={ctx} />)}</div>
     </div>
   )
 }
 
-export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean }) {
+export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean; onInvalid?: (bad: boolean) => void }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
   const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)
@@ -125,14 +127,17 @@ export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onCha
   const [caret, setCaret] = useState(0)
   const [hi, setHi] = useState(0)
   const [shut, setShut] = useState(false)
+  const [kept, setKept] = useState(false)
   const area = useRef<HTMLTextAreaElement>(null)
   const nextCaret = useRef<number | null>(null)
-  useEffect(() => { if (!focus) setDraft(canonical) }, [canonical, focus])
+  useEffect(() => { if (!focus && !kept) setDraft(canonical) }, [canonical, focus, kept])
   useLayoutEffect(() => { if (nextCaret.current !== null && area.current) { area.current.setSelectionRange(nextCaret.current, nextCaret.current); setCaret(nextCaret.current); nextCaret.current = null } })
   let parsed: Expr | null = null
   let error: string | null = null
   if (draft.trim()) { try { parsed = parseExpr(p, draft, namesOf(p), ctx.scope); error = checkError(ctx, parsed) } catch (x) { error = (x as Error).message } }
-  const commit = () => { setFocus(false); if (!draft.trim()) onChange(HOLE); else if (parsed && !error) onChange(parsed) }
+  const commit = () => { setFocus(false); setKept(!!error); if (!draft.trim()) onChange(HOLE); else if (parsed && !error) onChange(parsed) }
+  useEffect(() => { onInvalid?.(!!error) }, [error]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onInvalid?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   const names = useMemo(() => namesOf(p), [p])
   const segs = useMemo(() => highlight(p, draft, names), [p, draft, names])
   const items = focus && !shut ? complete(p, draft, caret, names) : []
@@ -186,7 +191,7 @@ export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onCha
           </ul>
         )}
       </div>
-      {error ? <div className="tx-msg">{error}</div> : brief ? null : <div className="tx-hint">Write variables by name, combined with <code>and</code> / <code>or</code> (aligned lists), <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes; Ctrl+Space suggests.</div>}
+      {error ? <div className="tx-msg">{!focus && 'Not applied, the condition keeps its previous meaning: '}{error}</div> : brief ? null : <div className="tx-hint">Write variables by name, combined with <code>and</code> / <code>or</code> (aligned lists), <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes; Ctrl+Space suggests.</div>}
     </div>
   )
 }

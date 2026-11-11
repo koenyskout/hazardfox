@@ -773,3 +773,5 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .op-key.chg{background:#fde68a;border-color:#fde68a;font-weight:700}
 .mv-box { display: inline-flex; gap: 2px; margin-left: auto; justify-self: end; grid-column: -2; }
 .cond .mv-box .x, .cond.xr > .mv-box .x { margin: 0; grid-column: auto; grid-row: auto; }
+
+.stale-check { opacity: .45; pointer-events: none; }

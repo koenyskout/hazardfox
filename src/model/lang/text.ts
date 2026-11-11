@@ -275,9 +275,14 @@ export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(
   binderWords(p, ts)
   const ps = new Parser(p, ts)
   ps.scope = new Set(Object.keys(scope ?? {}))
-  const e = ps.or()
-  if (ps.peek()) throw new Error(`unexpected "${ps.peek().v}"`)
-  return inferAt(p, e, scope)
+  try {
+    const e = ps.or()
+    if (ps.peek()) throw new Error(`unexpected "${ps.peek().v}"`)
+    return inferAt(p, e, scope)
+  } catch (x) {
+    const before = ts.slice(Math.max(0, ps.i - 3), ps.i).map((t) => t.v).join(' ')
+    throw new Error((x as Error).message + (before ? ` (after “${before}”)` : ' (at the start)'))
+  }
 }
 
 // ---- instance names left out when only one fits
