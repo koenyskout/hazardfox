@@ -600,6 +600,9 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .wv-ver { display: inline-block; width: 18px; height: 18px; border-radius: 50%; font-size: 11px; line-height: 18px; text-align: center; color: #fff; margin-right: 6px; font-weight: 700; vertical-align: 1px; }
 .wv-ver.t { background: var(--ok); } .wv-ver.f { background: var(--danger); } .wv-ver.u { background: var(--muted); }
 .wv-it .wv-ver.f ~ * { color: inherit; }
+.cond.xr > .truth { flex: 0 0 76px; display: inline-flex; align-items: center; gap: 0; height: 28px; padding: 0 8px 0 5px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font: inherit; font-size: 12px; cursor: pointer; justify-content: flex-start; }
+.cond.xr > .truth.t { color: var(--ok); border-color: var(--ok); } .cond.xr > .truth.f { color: var(--danger); border-color: var(--danger); }
+.cond.xr > .truth .wv-ver { margin-right: 5px; }
 /* rows editor */
 /* rows editor: tag over a coloured bar; every member has a dot on the bar and a tick */
 .rule .conds.g-all, .rule .conds.g-any, .rule .conds.g-not { margin: 2px 0 4px 6px; padding-left: 16px; border-left: 3px solid var(--gc); border-top: 0; gap: 0; }

@@ -421,7 +421,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     <div className="cond xr">
       {truth !== null ? <>
         <Operand env={env} x={bvar!} path={x.k === 'var' ? path : lpath} ty={BOOL} />
-        <Select className="cond-op" value={truth ? 'y' : 'n'} onChange={(ev) => edit(path, eq(bvar!, val(ev.target.value === 'y' ? 'true' : 'false')))}><option value="y">holds</option><option value="n">does not hold</option></Select>
+        <button type="button" className={'truth ' + (truth ? 't' : 'f')} title={(truth ? 'Holds' : 'Does not hold') + ' (click to switch)'} onClick={() => edit(path, eq(bvar!, val(truth ? 'false' : 'true')))}><span className={'wv-ver ' + (truth ? 't' : 'f')}>{truth ? '✓' : '✕'}</span>{truth ? 'holds' : 'not'}</button>
       </> : <>
         <Operand env={env} x={l} path={lpath} ty={ANY} />
         {op !== null && (ops.length
