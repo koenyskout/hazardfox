@@ -65,6 +65,8 @@ nav { background: var(--panel); border-right: 1px solid var(--line); padding: 10
 nav button { border: none; background: none; text-align: left; padding: 8px 10px; border-radius: 6px; display: flex; gap: 10px; align-items: center; }
 nav button.on { background: var(--sel); color: var(--accent); font-weight: 600; }
 nav .ic { width: 16px; text-align: center; opacity: .8; }
+.badge.warn { background: var(--warn-fg); }
+@media (prefers-color-scheme: dark) { .badge.warn { color: #2a2000; } }
 .badge { margin-left: auto; background: var(--danger); color: #fff; border-radius: 10px; padding: 0 7px; font-size: 11px; font-style: normal; }
 main { overflow: auto; min-width: 0; }
 .details { width: 340px; overflow: auto; background: var(--bg); border-left: 1px solid var(--line); padding: 14px; }

@@ -45,7 +45,9 @@ export default function App() {
   const aiFindings = useAiIssues()
   useAutoReview()
   const [detailsOpen, setDetailsOpen] = useState(() => window.innerWidth > 860)
-  const errs = issues.concat(aiFindings).filter((i) => i.severity !== 'info').length
+  const found = issues.concat(aiFindings).filter((i) => i.severity !== 'info')
+  const errs = found.length
+  const hasError = found.some((i) => i.severity === 'error')
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -103,7 +105,7 @@ export default function App() {
       <nav>
         {NAV.map(([v, l, ic]) => (
           <button key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)} title={l}>
-            <span className="ic">{ic}</span><span className="nav-l">{l}</span>{v === 'validation' && errs > 0 && <i className="badge" title="Errors and warnings">{errs}</i>}
+            <span className="ic">{ic}</span><span className="nav-l">{l}</span>{v === 'validation' && errs > 0 && <i className={'badge' + (hasError ? '' : ' warn')} title={hasError ? 'Errors and warnings' : 'Warnings only'}>{errs}</i>}
           </button>
         ))}
       </nav>
