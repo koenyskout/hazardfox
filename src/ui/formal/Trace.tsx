@@ -141,6 +141,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
         {uca?.when && <button onClick={solveContext} title="Find world values for which the UCA context holds and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
         <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
+        <span className="tb-group"><span className="muted">Rows:</span>
         <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, Lane.variable(id)))}><span className="muted">+ variable lane…</span></Picker>
         {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, Lane.parse(x))) }}>
           <option value="">+ instance lane…</option>
@@ -149,12 +150,13 @@ export function TraceEditor({ s }: { s: Scenario }) {
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
         {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, withLanes(t, Lane.parse(e.target.value)))}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
+        </span>
         {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
           <option value="">Find a way to a hazard…</option>
           {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
         </Select>}
         {found && <span className="hint">{found}</span>}
-        <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world.</span>
+        <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).</span>
       </div>
       <TraceChecks s={s} />
       {t.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : (
@@ -427,9 +429,11 @@ const Cross = ({ at, scale }: { at: Pt; scale: number }) => (
   </g>
 )
 
-/** Trace editor and animation for the selected scenario. */
+let lastTab: 'play' | 'edit' = 'play'
+/** Trace editor and animation for the selected scenario (remembers the last tab). */
 export function ScenarioTrace({ s }: { s: Scenario }) {
-  const [tab, setTab] = useState<'play' | 'edit'>(s.trace.steps.length ? 'play' : 'edit')
+  const [tab, setTabState] = useState<'play' | 'edit'>(s.trace.steps.length ? lastTab : 'edit')
+  const setTab = (t: 'play' | 'edit') => { lastTab = t; setTabState(t) }
   return (
     <div className="trace-panel">
       <div className="tabs">

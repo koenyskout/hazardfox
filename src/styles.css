@@ -775,3 +775,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .cond .mv-box .x, .cond.xr > .mv-box .x { margin: 0; grid-column: auto; grid-row: auto; }
 
 .stale-check { opacity: .45; pointer-events: none; }
+.tb-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 8px; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
