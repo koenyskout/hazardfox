@@ -4,7 +4,7 @@ import { createItem, defineSymbolicType, updateItem } from '../core/ops'
 import { primed, iff, and, between, cmp, eq, every, ge, heldFor, inWords, is, isNot, lt, num, oneOf, or, not, prev, some, succ, val, variable, add, mul, div, count, since, mapRefs, refsOf, implies, unfold, nameRef, caseOf } from '../core/expr'
 import { elideAt, inferAt, parseExpr, printExpr, formatExpr, plainKw } from './text'
 import { check, checkError, fills, opsFor, tyOfSpec, typeOf, type Ctx, slotType } from './typing'
-import { holds, type Env } from './eval'
+import { evalExpr, holds, type Env } from './eval'
 import { type Expr } from '../core/types'
 import type { Id, Project } from '../core/types'
 
@@ -317,6 +317,12 @@ describe('formatExpr words (report)', () => {
     expect(checkError(c, m)).toBeNull()
     expect(holds(c, m, env('open'))).toBe(true)
     for (const x of [t, m]) expect(parseExpr(s.p, printExpr(x))).toEqual(x)
+    const b = caseOf(variable(s.flag), [['true', num(1)], ['false', num(2)]])
+    expect(checkError(c, b)).toBeNull()
+    expect(checkError(c, caseOf(variable(s.flag), [['true', num(1)]]))).toMatch(/not covered: false/)
+    const env2: Env = { get: (l) => (l.key === s.flag ? 'true' : undefined) }
+    expect(evalExpr(c, b, env2)).toBe(1)
+    expect(parseExpr(s.p, printExpr(b))).toEqual(b)
     expect(parseExpr(s.p, 'match Door with open, closed -> 3; other -> 1')).toBeTruthy()
     expect(printExpr(m)).toContain('open, closed → 3')
   })

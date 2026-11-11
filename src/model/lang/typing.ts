@@ -191,17 +191,18 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
     }
     case 'case': {
       const ts = sub(e.on, 0)
-      if (ts.t !== 'enum' && ts.t !== 'any') err(`"case" needs an enumerated value, found ${tyName(ts)}`)
+      if (ts.t !== 'enum' && ts.t !== 'bool' && ts.t !== 'any') err(`"match" needs an enumerated or yes/no value, found ${tyName(ts)}`)
+      const states = ts.t === 'enum' ? ts.states : ts.t === 'bool' ? ['true', 'false'] : null
       const seen = new Set<string>()
       e.arms.forEach((a, i) => {
         if (!a.vs.length) d.push({ path: [...path, i + 1], msg: 'a case needs at least one state', level: 'error' })
         a.vs.forEach((v) => {
-          if (ts.t === 'enum' && !ts.states.includes(v)) err(`"${v}" is not one of ${ts.states.join(', ')}`)
+          if (states && !states.includes(v)) err(`"${v}" is not one of ${states.join(', ')}`)
           if (seen.has(v)) err(`"${v}" is in more than one case`)
           seen.add(v)
         })
       })
-      if (ts.t === 'enum') { const miss = ts.states.filter((s) => !seen.has(s)); if (miss.length) err(`not covered: ${miss.join(', ')}`) }
+      if (states) { const miss = states.filter((s) => !seen.has(s)); if (miss.length) err(`not covered: ${miss.join(', ')}`) }
       let res: Ty = ANY
       e.arms.forEach((a, i) => {
         const t = sub(a.e, i + 1, res)

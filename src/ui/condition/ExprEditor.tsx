@@ -495,6 +495,12 @@ export function Operand(props: OperandProps) {
     </span>
   )
 }
+/** A match on a yes/no value always has the two arms: filled in once the value is chosen. */
+function BoolArms({ onFill }: { onFill: () => void }) {
+  useEffect(onFill)
+  return null
+}
+
 function OperandBase({ env, x, path, ty }: OperandProps) {
   const { p, edit, vars } = env
   const labels = useLabels()
@@ -594,12 +600,13 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     )
     case 'case': {
       const ts = typeOf(sc, x.on)
-      const states = ts.t === 'enum' ? ts.states : []
+      const states = ts.t === 'enum' ? ts.states : ts.t === 'bool' ? ['true', 'false'] : []
       const used = x.arms.flatMap((a) => a.vs)
       const free = states.filter((s) => !used.includes(s))
       const setArm = (i: number, a: { vs: string[]; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
       return (
         <div className="ite-box">
+          {ts.t === 'bool' && x.arms.length === 1 && !x.arms[0].vs.length && <BoolArms onFill={() => edit(path, { ...x, arms: [{ vs: ['true'], e: x.arms[0].e }, { vs: ['false'], e: HOLE }] })} />}
           <div className="ite-line"><span className="cond-word">match</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">with</span></div>
           {x.arms.map((a, i) => (
             <div key={i} className="ite-line">
@@ -611,7 +618,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
             </div>
           ))}
           <div className="ite-line">
-            {(ts.t !== 'enum' || free.length > 0) && <button type="button" className="hold-btn" title="Add a case for the states not covered yet" onClick={() => edit(path, { ...x, arms: [...x.arms, { vs: free.slice(0, 1), e: HOLE }] })}>+ case</button>}
+            {(states.length === 0 || free.length > 0) && <button type="button" className="hold-btn" title="Add a case for the states not covered yet" onClick={() => edit(path, { ...x, arms: [...x.arms, { vs: free.slice(0, 1), e: HOLE }] })}>+ case</button>}
             {x.arms.length > 1 && <button type="button" className="hold-btn" title="Merge the cases that give the same value" onClick={() => edit(path, { ...x, arms: x.arms.reduce<{ vs: string[]; e: Expr }[]>((o, a) => { const m = o.find((q) => printExpr(q.e) === printExpr(a.e)); if (m) m.vs = [...m.vs, ...a.vs]; else o.push({ ...a, vs: [...a.vs] }); return o }, []) })}>merge equal</button>}
           </div>
         </div>

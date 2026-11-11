@@ -172,7 +172,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       case 'ite': return `(ite ${lo(e.c, { t: 'bool' })} ${lo(e.a, want)} ${lo(e.b, want)})`
       case 'case': {
         const t = typeOf(ctx, e.on)
-        if (t.t !== 'enum') throw new Unsupported('case needs an enumerated value')
+        if (t.t !== 'enum' && t.t !== 'bool') throw new Unsupported('match needs an enumerated or yes/no value')
         const x = lo(e.on)
         if (!e.arms.length) throw new Unsupported('a case needs arms')
         const last = e.arms.length - 1
