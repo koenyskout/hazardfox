@@ -1,13 +1,12 @@
-import { addBelief } from '../../formal/formal'
-import { predicateOf } from '../../core/relations'
-import { relEnds, typeSpec } from '../../core/create'
-import { createItem, defineRangeType, updateItem } from '../../core/ops'
+import { typeSpec } from '../../core/create'
+import { defineRangeType } from '../../core/ops'
+import { projectBuilder } from '../build'
 import { itemsOfKind } from '../../core/tree'
 import { mention } from '../../core/mention'
 import { varsOf } from '../../lang/atoms'
 import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../core/expr'
 import { type CmpOp, type Expr } from '../../core/types'
-import type { Id, Patch, Project } from '../../core/types'
+import type { Id, Project } from '../../core/types'
 
 /**
  * Formalization of the Handbook examples `hb-crew` (Table C.3) and `hb-bscu` (Table C.4): domain model, hazard conditions,
@@ -15,67 +14,59 @@ import type { Id, Patch, Project } from '../../core/types'
  * Gaps (what could not be said) are listed in docs/formalize-crew-bscu.md.
  */
 export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Project {
-  let q = p
-  const add = <K extends 'entity' | 'relationship' | 'variable' | 'operation'>(kind: K, init: Patch<K>): Id<K> => { const r = createItem(q, kind, init); q = r.project; return r.id }
-  const set = (item: Id, patch: Patch) => { q = updateItem(q, item, patch) }
+  const b = projectBuilder({}, { from: p })
 
   // ---- domain model -------------------------------------------------------------------------------------------------
-  const aircraft = add('entity', { title: 'Aircraft', description: 'The aircraft being braked (one instance).' })
-  const wbs = add('entity', { title: 'Wheel braking system', parent: aircraft, description: 'WBS: BSCU, autobrake, anti-skid and the alternate (manual) braking path.' })
-  const wheel = add('entity', { title: 'Wheel', parent: aircraft, many: true, description: 'The braked wheels (main gear), several instances.' })
-  const runway = add('entity', { title: 'Runway', description: 'The runway or taxiway the aircraft is on (the one in use).' })
-  const object = add('entity', { title: 'Object', many: true, description: 'Other objects on the ground: aircraft, vehicles, buildings, people.' })
+  const aircraft = b.entity('Aircraft', { description: 'The aircraft being braked (one instance).' })
+  const wbs = b.entity('Wheel braking system', { parent: aircraft, description: 'WBS: BSCU, autobrake, anti-skid and the alternate (manual) braking path.' })
+  const wheel = b.entity('Wheel', { parent: aircraft, many: true, description: 'The braked wheels (main gear), several instances.' })
+  const runway = b.entity('Runway', { description: 'The runway or taxiway the aircraft is on (the one in use).' })
+  const object = b.entity('Object', { many: true, description: 'Other objects on the ground: aircraft, vehicles, buildings, people.' })
 
-  const en = (title: string, parent: Id<'entity' | 'relationship'>, states: string[], definition = '') => add('variable', { title, parent, states, definition })
-  const bool = (title: string, parent: Id<'entity' | 'relationship'>, definition = '') => add('variable', { title, parent, type: 'boolean', definition })
-  const phase = en('Flight phase', aircraft, ['approach', 'landing roll', 'taxi', 'lined up for takeoff', 'takeoff roll', 'rejected takeoff', 'climb-out'],
-    'approach: airborne before touchdown; landing roll: from touchdown until safe taxi speed; takeoff roll: normal takeoff run; rejected takeoff (RTO): takeoff aborted; climb-out: airborne after takeoff. States, not events: "touchdown", "RTO requested" are transitions between them.')
-  const speed = add('variable', { title: 'Ground speed', parent: aircraft, type: 'range', min: 0, max: null, unit: 'kt' })
-  const accel = add('variable', { title: 'Acceleration', parent: aircraft, type: 'range', min: null, max: null, unit: 'm/s²', definition: 'Longitudinal acceleration (negative = deceleration).' })
-  const v1 = bool('V1 passed', aircraft, 'Ground speed has reached V1, the takeoff decision speed.')
-  const taxiSpeed = bool('Safe taxi speed reached', aircraft, 'Ground speed is at or below the safe taxi speed (TBD: no value in the Handbook).')
-  const thrust = en('Thrust mode', aircraft, ['idle', 'normal', 'TOGA'], 'TOGA: take-off / go-around thrust.')
-  const location = en('Location', aircraft, ['airborne', 'runway', 'active taxiway', 'clear of runway and taxiway'])
-  const gear = en('Landing gear', aircraft, ['extended', 'retracting', 'retracted'])
-  const decelOk = bool('Deceleration sufficient', aircraft, 'Deceleration suffices to stop the aircraft before it comes too close to other objects, given speed, distance, weight and runway condition. Derived quantity; no thresholds.')
-  const accelOk = bool('Acceleration sufficient', aircraft, 'Acceleration suffices to reach V1 / rotation speed within the available runway.')
-  const brakeSym = bool('Braking symmetric', aircraft, 'Left and right brake forces are equal within tolerance.')
-  const accSym = bool('Acceleration symmetric', aircraft, 'No yawing moment from asymmetric thrust or braking drag.')
-  const force = add('variable', { title: 'Brake force', parent: wheel, type: 'range', min: 0, max: 100, unit: '%' })
-  const rotating = bool('Wheel rotating', wheel)
-  const bscu = en('BSCU power', wbs, ['on', 'off'])
-  const behaviour = en('WBS behavior', wbs, ['normal', 'abnormal'], 'Abnormal: e.g. loss of braking, unexpected braking, failure indications.')
-  const setting = en('Autobrake setting', wbs, ['disarmed', 'low', 'medium', 'high', 'maximum'], 'Armed = any setting except disarmed.')
-  const abNeeded = bool('Autobrake needed', wbs, 'Autobrake is, or is about to be, used: selected for landing (spoilers about to deploy) or for a takeoff that may be rejected.')
-  const asNeeded = bool('Anti-skid needed', wbs, 'Anti-skid is, or will be, needed: slippery runway or high braking demand.')
-  const nbNeeded = bool('Normal braking mode needed', wbs)
-  const surface = en('Surface condition', runway, ['dry', 'wet', 'contaminated'])
+  const phase = b.enumeration(aircraft, 'Flight phase', ['approach', 'landing roll', 'taxi', 'lined up for takeoff', 'takeoff roll', 'rejected takeoff', 'climb-out'], { definition: 'approach: airborne before touchdown; landing roll: from touchdown until safe taxi speed; takeoff roll: normal takeoff run; rejected takeoff (RTO): takeoff aborted; climb-out: airborne after takeoff. States, not events: "touchdown", "RTO requested" are transitions between them.' })
+  const speed = b.range(aircraft, 'Ground speed', 'kt')
+  const accel = b.range(aircraft, 'Acceleration', 'm/s²', { min: null, definition: 'Longitudinal acceleration (negative = deceleration).' })
+  const v1 = b.boolean(aircraft, 'V1 passed', { definition: 'Ground speed has reached V1, the takeoff decision speed.' })
+  const taxiSpeed = b.boolean(aircraft, 'Safe taxi speed reached', { definition: 'Ground speed is at or below the safe taxi speed (TBD: no value in the Handbook).' })
+  const thrust = b.enumeration(aircraft, 'Thrust mode', ['idle', 'normal', 'TOGA'], { definition: 'TOGA: take-off / go-around thrust.' })
+  const location = b.enumeration(aircraft, 'Location', ['airborne', 'runway', 'active taxiway', 'clear of runway and taxiway'])
+  const gear = b.enumeration(aircraft, 'Landing gear', ['extended', 'retracting', 'retracted'])
+  const decelOk = b.boolean(aircraft, 'Deceleration sufficient', { definition: 'Deceleration suffices to stop the aircraft before it comes too close to other objects, given speed, distance, weight and runway condition. Derived quantity; no thresholds.' })
+  const accelOk = b.boolean(aircraft, 'Acceleration sufficient', { definition: 'Acceleration suffices to reach V1 / rotation speed within the available runway.' })
+  const brakeSym = b.boolean(aircraft, 'Braking symmetric', { definition: 'Left and right brake forces are equal within tolerance.' })
+  const accSym = b.boolean(aircraft, 'Acceleration symmetric', { definition: 'No yawing moment from asymmetric thrust or braking drag.' })
+  const force = b.range(wheel, 'Brake force', '%', { max: 100 })
+  const rotating = b.boolean(wheel, 'Wheel rotating')
+  const bscu = b.enumeration(wbs, 'BSCU power', ['on', 'off'])
+  const behaviour = b.enumeration(wbs, 'WBS behavior', ['normal', 'abnormal'], { definition: 'Abnormal: e.g. loss of braking, unexpected braking, failure indications.' })
+  const setting = b.enumeration(wbs, 'Autobrake setting', ['disarmed', 'low', 'medium', 'high', 'maximum'], { definition: 'Armed = any setting except disarmed.' })
+  const abNeeded = b.boolean(wbs, 'Autobrake needed', { definition: 'Autobrake is, or is about to be, used: selected for landing (spoilers about to deploy) or for a takeoff that may be rejected.' })
+  const asNeeded = b.boolean(wbs, 'Anti-skid needed', { definition: 'Anti-skid is, or will be, needed: slippery runway or high braking demand.' })
+  const nbNeeded = b.boolean(wbs, 'Normal braking mode needed')
+  const surface = b.enumeration(runway, 'Surface condition', ['dry', 'wet', 'contaminated'])
   // named conditions: abbreviations over the lower-level "needed" variables, only used in UCA contexts
-  const def = (title: string, description: string, body: Expr): Expr => { const r = createItem(q, 'definition', { title, description, params: [], body }); q = r.project; return { k: 'call', def: r.id, args: [] } }
+  const def = (title: string, description: string, body: Expr): Expr => ({ k: 'call', def: b.definition(title, { description, params: [], body }), args: [] })
   const bscuNeeded = def('BSCU function needed', 'Autobrake or Anti-skid behavior is needed.', or(c(abNeeded, 'true'), c(asNeeded, 'true')))
   const brakingNeeded = def('Braking function needed', 'Normal braking mode, Autobrake or Anti-skid is to be used.', or(c(nbNeeded, 'true'), c(abNeeded, 'true'), c(asNeeded, 'true')))
-  set(brakeSym, { definition: `Left and right brake forces (${mention(force)}) are equal within tolerance. Abstraction; two wheels' values cannot be compared in a condition.` })
+  b.set(brakeSym, { definition: `Left and right brake forces (${mention(force)}) are equal within tolerance. Abstraction; two wheels' values cannot be compared in a condition.` })
 
-  const tooClose = add('relationship', { title: 'is too close to', ends: relEnds(aircraft, object, '1', '*') })
-  const collide = add('relationship', { title: 'would collide with', ends: relEnds(aircraft, object, '1', '*') })
-  const closeV = predicateOf(q, tooClose)!.id
-  const collideV = predicateOf(q, collide)!.id
-  set(closeV, { definition: 'Clearance to the object is below the minimum separation (TBD).' })
-  set(collideV, { definition: 'The aircraft would reach the object if braking stayed as it is.' })
+  const tooClose = b.relationship('is too close to', aircraft, object, '1', '*')
+  const collide = b.relationship('would collide with', aircraft, object, '1', '*')
+  const closeV = b.predicate(tooClose)
+  const collideV = b.predicate(collide)
+  b.set(closeV, { definition: 'Clearance to the object is below the minimum separation (TBD).' })
+  b.set(collideV, { definition: 'The aircraft would reach the object if braking stayed as it is.' })
 
   // ---- operations (what the actions do to the world; preconditions say when possible, not when safe) ----------------------
-  const op = (title: string, params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], spontaneous = false) =>
-    add('operation', { title, params, pre, post, spontaneous } as never) as Id<'operation'>
-  q = defineRangeType(q, 'Brake force', { min: 0, max: 100, unit: '%' })
-  const sys: { name: string; entity: Id }[] = []
-  const opArm = op('Arm autobrake', sys, is(setting, 'disarmed'), [oneOf(primed(setting), 'low', 'medium', 'high', 'maximum')])
-  const opDisarm = op('Disarm autobrake', sys, isNot(setting, 'disarmed'), [eq(primed(setting), val('disarmed'))])
-  const opOff = op('Power off BSCU', sys, is(bscu, 'on'), [eq(primed(bscu), val('off'))])
-  const opOn = op('Power on BSCU', sys, is(bscu, 'off'), [eq(primed(bscu), val('on'))])
-  const opBrake = op('Apply brakes', [{ name: 'force', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: 100, unit: '%', rangeType: 'Brake force' }) }], null, [every('w', wheel, eq(primed(force, 'w'), param('force')))])
-  op('Touch down', [], is(phase, 'approach'), [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], true)
-  op('Reach V1', [], is(v1, 'false'), [eq(primed(v1), val('true'))], true)
-  op('Reach safe taxi speed', [], is(taxiSpeed, 'false'), [eq(primed(taxiSpeed), val('true'))], true)
+  b.update((p) => defineRangeType(p, 'Brake force', { min: 0, max: 100, unit: '%' }))
+  const opArm = b.operation('Arm autobrake', { pre: is(setting, 'disarmed'), post: [oneOf(primed(setting), 'low', 'medium', 'high', 'maximum')] })
+  const opDisarm = b.operation('Disarm autobrake', { pre: isNot(setting, 'disarmed'), post: [eq(primed(setting), val('disarmed'))] })
+  const opOff = b.operation('Power off BSCU', { pre: is(bscu, 'on'), post: [eq(primed(bscu), val('off'))] })
+  const opOn = b.operation('Power on BSCU', { pre: is(bscu, 'off'), post: [eq(primed(bscu), val('on'))] })
+  const opBrake = b.operation('Apply brakes', { params: [{ name: 'force', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: 100, unit: '%', rangeType: 'Brake force' }) }], post: [every('w', wheel, eq(primed(force, 'w'), param('force')))] })
+  b.operation('Touch down', { pre: is(phase, 'approach'), post: [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], spontaneous: true })
+  b.operation('Reach V1', { pre: is(v1, 'false'), post: [eq(primed(v1), val('true'))], spontaneous: true })
+  b.operation('Reach safe taxi speed', { pre: is(taxiSpeed, 'false'), post: [eq(primed(taxiSpeed), val('true'))], spontaneous: true })
 
   // ---- conditions ---------------------------------------------------------------------------------------------------
   const decel = ['landing roll', 'rejected takeoff', 'taxi']
@@ -137,25 +128,25 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   ]
 
   // ---- apply --------------------------------------------------------------------------------------------------------
-  for (const h of itemsOfKind(q, 'hazard')) {
+  for (const h of itemsOfKind(b.project, 'hazard')) {
     const conds = hazardConds[h.title]
     if (!conds) continue
-    set(h.id, { when: all(conds), variables: [...new Set(varsOf(all(conds)))] })
+    b.set(h.id, { when: all(conds), variables: [...new Set(varsOf(all(conds)))] })
   }
-  const ctrl = itemsOfKind(q, 'node').find((n) => n.role === 'controller')!.id
+  const ctrl = itemsOfKind(b.project, 'node').find((n) => n.role === 'controller')!.id
   const table = id === 'hb-crew' ? crew : bs
   const affects: Record<string, Id<'variable'>[]> = { 'Manual braking via brake pedals': [force], 'Arm autobrake': [setting], 'Disarm autobrake': [setting], 'Power off BSCU': [bscu], 'Power on BSCU': [bscu], 'Brake command': [force] }
-  for (const ca of itemsOfKind(q, 'ca')) if (affects[ca.title]) set(ca.id, { affects: affects[ca.title] })
+  for (const ca of itemsOfKind(b.project, 'ca')) if (affects[ca.title]) b.set(ca.id, { affects: affects[ca.title] })
   const realizes: Record<string, Id<'operation'>> = { 'Manual braking via brake pedals': opBrake, 'Brake command': opBrake, 'Arm autobrake': opArm, 'Disarm autobrake': opDisarm, 'Power off BSCU': opOff, 'Power on BSCU': opOn }
-  for (const ca of itemsOfKind(q, 'ca')) if (realizes[ca.title]) set(ca.id, { operation: realizes[ca.title] })
-  for (const u of itemsOfKind(q, 'uca')) {
+  for (const ca of itemsOfKind(b.project, 'ca')) if (realizes[ca.title]) b.set(ca.id, { operation: realizes[ca.title] })
+  for (const u of itemsOfKind(b.project, 'uca')) {
     const row = table.find(([key]) => u.override.includes(key))
     if (!row) continue
     const [, conds, context] = row
-    set(u.id, { when: all(conds), context, override: '', description: `Handbook wording: ${u.override}` })
-    for (const v of new Set(varsOf(all(conds)))) q = addBelief(q, ctrl, v).project
+    b.set(u.id, { when: all(conds), context, override: '', description: `Handbook wording: ${u.override}` })
+    for (const v of new Set(varsOf(all(conds)))) b.belief(ctrl, v)
   }
-  return q
+  return b.project
 }
 
 const all = (cs: Expr[]): Expr => (cs.length > 1 ? and(...cs) : cs[0])
