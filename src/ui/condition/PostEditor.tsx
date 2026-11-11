@@ -51,7 +51,7 @@ function RowMenu({ items }: { items: { label: string; onClick: () => void; disab
   )
 }
 
-/** The postcondition of an operation as rows. Each row is one of: set a variable (`x′ = value`), keep it, choose its value from several (`x′ ∈ {a, b}`), a quantified one of those (text), or a free condition over the old and new values (`x′ ≥ x`). Rows run top to bottom. */
+/** The postcondition of an operation as rows. Each row is one of: set a variable (`x′ = value`), keep it, choose its value from several (`x′ ∈ {a, b}`), a quantified one of those (text), or a free condition over the old and new values (`x′ ≥ x`). The order of rows does not matter. */
 export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<'operation'>; rows?: Expr[]; onChange: (post: Expr[]) => void; /** the check bar is shown by the dialog footer */ bare?: boolean }) {
   const p = useProject()
   const labels = useLabels()
@@ -79,7 +79,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
           <button type="button" className={mode === 'rows' ? 'on' : ''} onClick={() => setMode('rows')}>Rows</button>
           <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')} title="Edit the rows as text, one row per line">Text</button>
         </div>
-        <span className="muted post-hint">Rows run top to bottom. <span className="ov-old">before</span> is the value when the operation starts; <span className="ov-new">after</span> is the value a row above has set.</span>
+        <span className="muted post-hint">The order of rows does not matter. <span className="ov-old">before</span> is the value when the operation starts; <span className="ov-new">after</span> is the value another row defines; every after-value that is read must be defined by some row.</span>
       </div>
       {rows.map((row, i) => {
         const kind = rowKind(row)

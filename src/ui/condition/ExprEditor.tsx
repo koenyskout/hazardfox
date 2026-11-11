@@ -497,7 +497,7 @@ export function Operand(props: OperandProps) {
       {inner}
       <span className="ov-seg" role="group" aria-label="Value read">
         <button type="button" className={next ? '' : 'on'} title="The value before the operation" onClick={() => next && env.edit(path, old)}>before</button>
-        <button type="button" className={next ? 'on' : ''} title="The value after the operation (set by a row above)" onClick={() => !next && env.edit(path, { ...old, next: true })}>after</button>
+        <button type="button" className={next ? 'on' : ''} title="The value after the operation (defined by a row `x′ = …` or `x′ in {…}`)" onClick={() => !next && env.edit(path, { ...old, next: true })}>after</button>
       </span>
     </span>
   )

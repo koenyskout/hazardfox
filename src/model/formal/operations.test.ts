@@ -3,7 +3,7 @@ import { projectBuilder } from '../examples/build'
 import { deserialize, serialize } from '../core/serialize'
 import { clockAt, traceState } from './traces'
 import { deleteItems } from '../core/ops'
-import { operationOfCa, operationsOf, postDiags, preDiags } from './operations'
+import { operationOfCa, operationsOf, postDiags, postOrder, preDiags } from './operations'
 import { validate } from '../analysis/validate'
 import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, num } from '../core/expr'
 import { printExpr, parseExpr, formatExpr } from '../lang/text'
@@ -117,16 +117,21 @@ describe('postconditions', () => {
     const none = b.operation('Nothing', { params: [{ name: 'p', entity: e }], post: [] })
     expect(run(b, none, { [mode + '@p1']: 'idle' }, { p: 'p1' })[mode + '@p1']).toBe('idle')
   })
-  it('flags a primed variable read before its assignment, primes outside posts, and double assignment', () => {
+  it('row order does not matter; an undefined primed variable, a cycle and double assignment are flagged', () => {
     const { b, e, level, mode } = pump()
-    const op = b.operation('Bad', { params: [{ name: 'p', entity: e }], post: [
+    const rows = [
       eq(primed(mode, 'p'), ite(eq(primed(level, 'p'), num(10)), val('full'), val('run'))),
       eq(primed(level, 'p'), num(1)),
-      eq(primed(level, 'p'), num(2)),
-    ] })
-    const msgs = postDiags(b.project, b.project.items[op] as never).map((d) => d.msg)
-    expect(msgs.some((m) => m.includes('no row above'))).toBe(true)
-    expect(msgs).toContain('assigned twice')
+    ]
+    const ok = b.operation('Ok', { params: [{ name: 'p', entity: e }], post: rows })
+    expect(postDiags(b.project, b.project.items[ok] as never)).toEqual([])
+    expect(postOrder(rows).order).toEqual([1, 0])
+    const undef = b.operation('Undef', { params: [{ name: 'p', entity: e }], post: [rows[0]] })
+    expect(postDiags(b.project, b.project.items[undef] as never).some((d) => d.msg.includes('no row defines'))).toBe(true)
+    const cyc = [eq(primed(level, 'p'), ite(eq(primed(mode, 'p'), val('run')), num(1), num(2))), rows[0]]
+    expect(postOrder(cyc).cyclic).toEqual([0, 1])
+    const twice = b.operation('Twice', { params: [{ name: 'p', entity: e }], post: [rows[1], eq(primed(level, 'p'), num(2))] })
+    expect(postDiags(b.project, b.project.items[twice] as never).map((d) => d.msg)).toContain('assigned twice')
   })
   it('print and parse x\', if and UNCHANGED', () => {
     const { b, e, level, mode } = pump()

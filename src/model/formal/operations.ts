@@ -97,17 +97,40 @@ export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; i
 }
 const keyOf = (v: Extract<Expr, { k: 'var' }>): Lane => Lane.variable(v.id, v.at)
 export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
-/** Problems of the rows: types, primes only after assignment (TLC's rule), no variable assigned twice. */
+/** The row's defining assignment or choice (also inside `all` quantifiers), else null (a constraint row). */
+const defOf = (row: Expr) => assignment(row) ?? choice(row) ?? (quantAssign(row) ? assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner) : null)
+/** Variables whose new value (x') a row reads, apart from the one it defines. */
+function primedUses(row: Expr): Id[] {
+  const own = defOf(row)?.l, out: Id[] = []
+  walk(row, (x) => { if (x.k === 'var' && x.next && x !== own) out.push(x.id) })
+  return out
+}
+/** The order the rows are evaluated in: every defining row after the rows defining the new values it reads, constraint rows last. Rows are unordered for the author; `cyclic` are the rows left over by a circular dependency (kept in written order). */
+export function postOrder(rows: Expr[]): { order: number[]; cyclic: number[] } {
+  const defs = rows.map((r) => defOf(r)?.l.id)
+  const pending = rows.map((_, i) => i).filter((i) => defs[i])
+  const order: number[] = []
+  while (pending.length) {
+    const k = pending.findIndex((i) => primedUses(rows[i]).every((v) => !pending.some((j) => j !== i && defs[j] === v)))
+    if (k < 0) break
+    order.push(...pending.splice(k, 1))
+  }
+  const rest = rows.map((_, i) => i).filter((i) => !defs[i])
+  return { order: [...order, ...pending, ...rest], cyclic: pending }
+}
+/** Problems of the rows: types, every new value (x') that is read must be defined by some row (`x' = e` or `x' in {…}`), no circular definitions, no variable assigned twice. The order of the rows does not matter. */
 export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] {
   const out: PostDiag[] = []
   const ctx = opCtx(p, o)
-  const done = new Set<Lane>()
+  const defined = new Set(rows.map((r) => defOf(r)?.l.id))
+  const seen = new Set<Lane>()
   rows.forEach((row, i) => {
     for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
-    const asg = assignment(row) ?? choice(row) ?? (quantAssign(row) && (assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner)))
-    walk(row, (x) => { if (x.k === 'var' && x.next && !(asg && x === asg.l) && !done.has(keyOf(x))) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row above sets it. Use the old value, or move the row that sets it up`, level: 'error' }) })
-    if (asg) { if (done.has(keyOf(asg.l))) out.push({ row: i, msg: 'assigned twice', level: 'error' }); done.add(keyOf(asg.l)) }
+    const own = defOf(row)?.l
+    walk(row, (x) => { if (x.k === 'var' && x.next && x !== own && !defined.has(x.id)) out.push({ row: i, msg: `${p.items[x.id]?.title || 'a variable'}′ (the new value) is used, but no row defines it. Add a row \`x′ = …\` or \`x′ in {…}\` for it, or use the old value`, level: 'error' }) })
+    if (own && !quantAssign(row)) { if (seen.has(keyOf(own))) out.push({ row: i, msg: 'assigned twice', level: 'error' }); seen.add(keyOf(own)) }
   })
+  for (const i of postOrder(rows).cyclic) out.push({ row: i, msg: 'its new value depends circularly on other rows that define new values', level: 'error' })
   return out
 }
 /** Whether a variable lane belongs to an instance the operation's parameters name at this occurrence (its frame: unassigned ones stay unchanged, others are not constrained). */
@@ -127,7 +150,7 @@ const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string,
 /** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
 export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
 
-/** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Later rows read earlier new values; constraint rows are not applied. */
+/** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Rows are evaluated in dependency order (a row reading x' after the row defining it); constraint rows are not applied. */
 export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane) => string | undefined, phase: 'post' | 'interrupt' = 'post'): { assigned: State; failed: number[]; choices: Map<Lane, string[]> } {
   const o = operationOf(p, e.on)
   const assigned: State = new Map()
@@ -163,7 +186,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
       assigned.set(laneFor(a.l.id, a.l.at, bind), rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
     } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
   }
-  for (const row of rows) run(row, row, bind, ctx)
+  for (const i of postOrder(rows).order) run(rows[i], rows[i], bind, ctx)
   return { assigned, failed, choices }
 }
 

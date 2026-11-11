@@ -150,7 +150,7 @@ export interface Operation extends Base<'operation'> {
   derived: Derived[]
   /** Precondition: when the operation is possible at all, a boolean condition of any shape (all of / any of / not / quantifiers / if) over the old state and the parameters. Not when it is safe: that is what the analysis finds. null = always possible. */
   pre: Expr | null
-  /** Postcondition, TLA+ style: ordered rows over the old state (x) and the new one (x'). A row `x' = e` assigns (later rows may read it); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
+  /** Postcondition, TLA+ style: unordered rows over the old state (x) and the new one (x'). A row `x' = e` or `x' in {…}` defines x' (any row may read it; evaluated in dependency order, circularity is an error; a read x' that no row defines is an error); any other row (e.g. `x' ≤ 10`) is a constraint that is checked. Empty says nothing; with rows, the variables of the instances named by the parameters that no row assigns stay unchanged, other variables are unconstrained. */
   post: Expr[]
   /** How long it takes, a number with a time unit (`3 s`); empty = instantaneous. Only evaluated when step times are numeric: the postcondition then applies at the first step at or after start + duration, unless the trace has an `interrupted` event on it before. */
   duration: string
