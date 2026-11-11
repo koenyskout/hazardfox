@@ -39,11 +39,12 @@ const EntityPill = ({ e }: { e: Item }) => <span className="chip k-entity"><Chip
 /** Variables for the picker, listed under their owner. */
 export function varOpts(p: Project, labels: ReturnType<typeof useLabels>, vars: Variable[], all: Variable[], value: (v: Variable) => string): COpt[] {
   const owner = (v: Variable) => (v.parent && p.items[v.parent] ? p.items[v.parent] : null)
-  const key = (v: Variable) => owner(v)?.id ?? ''
+  const pred = (v: Variable) => isPredicate(p, v)
+  const key = (v: Variable) => pred(v) ? '\0rel' : owner(v)?.id ?? ''
   const order = [...new Set(vars.map(key))]
   return order.flatMap((k) => vars.filter((v) => key(v) === k).map((v): COpt => {
     const o = owner(v)
-    return { value: value(v), text: `${labels[v.id]} ${o ? labels[o.id] ?? o.title : ''}`, node: <VarPill v={v} vars={all} owned />, section: o ? { key: o.id, node: <span className={'chip k-' + o.kind}><ChipLabel it={o} label={labels[o.id]} /></span> } : { key: '', node: <>Other variables</> } }
+    return { value: value(v), text: `${labels[v.id]} ${o ? labels[o.id] ?? o.title : ''}`, node: <VarPill v={v} vars={all} owned />, section: pred(v) ? { key: '\0rel', node: <>Relationships</> } : o ? { key: o.id, node: <span className={'chip k-' + o.kind}><ChipLabel it={o} label={labels[o.id]} /></span> } : { key: '', node: <>Other variables</> } }
   }))
 }
 

@@ -661,7 +661,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .cond-sentence .select { width: auto; }
 .cond-sentence .cond-var { max-width: 100%; }
 .cond.xr > .select.cond-op { flex: 0 0 90px; }
-.decl .decl-add { width: auto; font-size: 12px; padding: 1px 8px; }
+.decl .decl-add, .post-editor .decl-add { width: auto; font-size: 12px; padding: 1px 8px; background-image: none; }
 .select-pop .chip { font-size: 12px; }
 /* the add bar hangs off its group's line with a dashed "+" circle (not yet a condition) */
 .rule .conds > .rule-add { position: relative; }
@@ -671,7 +671,8 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .cascade-pop ul { list-style: none; margin: 0; padding: 4px; }
 .cascade-pop .cas-kinds { width: 130px; flex: none; border-right: 1px solid var(--line); }
 .cascade-pop .cas-opts { flex: 1; min-width: 0; overflow-y: auto; }
-.cascade-pop li { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.cascade-pop .cas-opts { overflow-x: hidden; } .cascade-pop .chip { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cascade-pop li { white-space: normal; display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .cascade-pop li.cas-in { padding-left: 24px; justify-content: flex-start; }
 .cascade-pop li.grp.cas-sec { justify-content: flex-start; text-transform: none; letter-spacing: 0; }
 .cas-n { color: var(--muted); font-size: 12px; }
