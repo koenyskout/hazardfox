@@ -1,7 +1,7 @@
-import { isA, isPredicate } from '../core/relations'
+import { isA, isPredicate, predicateOf } from '../core/relations'
 import { ARITY, mapChildren } from '../core/expr'
 import { mention } from '../core/mention'
-import { variableName } from '../core/labels'
+import { readRel, variableName } from '../core/labels'
 import { itemsOfKind } from '../core/tree'
 import { TIME_UNITS } from '../core/types'
 import { CMP_OPS, FNS } from '../core/types'
@@ -116,8 +116,9 @@ class Parser {
     return bs.reduceRight<Expr>((e, b) => ({ k: 'quant', q, name: b.name, entity: b.entity, body: e }), body)
   }
   cmp(): Expr {
-    const l = this.sum()
+    let l = this.sum()
     const t = this.peek()
+    if (l === this.sent && t?.t === 'op' && (t.v === '=' || t.v === '≠') && l.k === 'cmp') l = l.l // `s is used by c = false`
     if (t?.t === 'op' && (CMP_OPS as readonly string[]).includes(t.v)) { this.i++; return { k: 'cmp', op: t.v as CmpOp, l, r: this.sum() } }
     const neg = this.isWord('not') && ['between', 'in'].includes(this.ts[this.i + 1]?.v)
     if (neg) this.i++
@@ -146,9 +147,37 @@ class Parser {
     if (this.isOp('−')) { this.i++; return { k: 'app', fn: '−', args: [{ k: 'const', v: '0' }, this.unary()] } }
     return this.atom()
   }
+  /** A relationship written as its sentence (`s is used by c`, ends are instance names or single-instance entities): the predicate is true there. */
+  sent: Expr | null = null
+  sentence(at: number): Expr | null {
+    const text = (t?: Tok) => (t?.t === 'ref' ? this.p.items[t.v]?.title.trim() : t?.v)
+    for (const rel of itemsOfKind(this.p, 'relationship')) {
+      const pv = predicateOf(this.p, rel.id)
+      if (!pv) continue
+      const parts = readRel(rel, rel.ends.map((_, i) => `\0${i}\0`)).split('\0')
+      const names: string[] = []
+      let i = at
+      for (let k = 0; k < parts.length; k++) {
+        if (k % 2) {
+          const t = this.ts[i++]
+          if (t?.t === 'word') names[+parts[k]] = t.v
+          else if (t?.t === 'ref' && this.p.items[t.v]?.kind === 'entity') names[+parts[k]] = ''
+          else { i = -1; break }
+        } else {
+          for (const w of parts[k].trim().split(/\s+/).filter(Boolean)) if (text(this.ts[i++]) !== w) { i = -1; break }
+          if (i < 0) break
+        }
+      }
+      if (i < 0 || names.length < rel.ends.length || !parts.some((x, k) => k % 2 === 0 && x.trim())) continue
+      this.i = i
+      return (this.sent = { k: 'cmp', op: '=', l: { k: 'var', id: pv.id, at: names }, r: { k: 'const', v: 'true' } })
+    }
+    return null
+  }
   atom(): Expr {
-    const t = this.ts[this.i++]
+    const at = this.i, t = this.ts[this.i++]
     if (!t) throw new Error('expression ends too early')
+    if (t.t === 'word' || t.t === 'ref') { const s = this.sentence(at); if (s) return s }
     if (t.t === 'num') {
       const u = this.peek()
       if (u?.t === 'word' && (TIME_UNITS as readonly string[]).includes(u.v)) { this.i++; return { k: 'const', v: t.v, unit: u.v as TimeUnit } }

@@ -74,6 +74,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   forbidden.forEach((g, i) => {
     const key = `ghost:${i}`, attrs: DomainBox['attrs'] = [], plain = g.name.replace(/\d+$/, '') || g.name
     const firstOf = (en: Id) => list.find(([, o]) => o.entity === en)?.[0]
+    let dup = false
     for (const a of requiredAtoms(g.body, { [g.name]: { q: 'some', entity: g.entity } }, p)) {
       const l = a.lit
       if (l?.kind !== 'value') continue
@@ -84,10 +85,13 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       else if (owner.kind === 'relationship' && isPredicate(p, v)) {
         const keys = ownerEnds(p, v).map((e, k) => (l.at[k] === g.name || (!l.at.length && e.entity === g.entity && k === 0) ? key : (l.at[k] && objs.has(`${e.entity}:${l.at[k]}`) ? `${e.entity}:${l.at[k]}` : firstOf(e.entity as Id) ?? '')))
         const absent = (c.op === '=' && c.state === 'false') || (c.op === '≠' && c.state === 'true')
+        // a real instance of that entity already lacks the link (`not operated by`): a crossed-out copy would say the same twice
+        const covered = !absent && links.some((x) => !x.ghost && x.absent && x.rel === owner.id && x.a === keys[0] && objs.get(x.b)?.entity === g.entity)
+        if (covered) { dup = true; continue }
         if (keys[0] && keys.includes(key)) for (let k = 1; k < keys.length; k++) if (keys[k]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[k])}`), a: keys[0], b: keys[k], extra: '', ghost: true })
       }
     }
-    if (!attrs.length && !links.some((x) => x.ghost && (x.a === key || x.b === key))) { notes.push(g.text); return }
+    if (!attrs.length && !links.some((x) => x.ghost && (x.a === key || x.b === key))) { if (!dup) notes.push(g.text); return }
     const head = `${plain} : ${p.items[g.entity]?.title ?? ''}`.trim()
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((x) => x.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
     boxes.push({ id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs, forbidden: true })
