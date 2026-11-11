@@ -1,11 +1,11 @@
-import { addBelief, addSignal } from '../../formal/formal'
-import { relEnds, typeSpec } from '../../core/create'
+import { typeSpec } from '../../core/create'
+import { projectBuilder, type Builder } from '../build'
 import { itemsOfKind } from '../../core/tree'
-import { createItem, defineRangeType, updateItem } from '../../core/ops'
+import { defineRangeType } from '../../core/ops'
 import { varsOf } from '../../lang/atoms'
 import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../core/expr'
 import { type CmpOp, type Expr } from '../../core/types'
-import type { Id, Kind, Patch, Project } from '../../core/types'
+import type { Id, Project } from '../../core/types'
 
 /**
  * Formalizes the Handbook examples hb-autohold (Auto-Hold, Table C.1) and hb-htv (H-II Transfer Vehicle, Table C.2):
@@ -18,105 +18,83 @@ export function formalizeAutoholdHtv(id: 'hb-autohold' | 'hb-htv', p: Project): 
   return id === 'hb-autohold' ? autohold(p) : htv(p)
 }
 
-/** Small mutable builder over an existing project. */
-function kit(p: Project) {
-  let q = p
-  const add = <K extends Kind>(kind: K, init?: Patch<K>): Id<K> => { const r = createItem(q, kind, init); q = r.project; return r.id }
-  const set = (id: Id, patch: Patch) => { q = updateItem(q, id, patch) }
-  const find = <K extends Kind>(kind: K, title: string): Id<K> => {
-    const it = itemsOfKind(q, kind).find((x) => x.title === title)
-    if (!it) throw new Error(`${kind} "${title}" not found`)
-    return it.id as Id<K>
-  }
-  const enumVar = (parent: Id<'entity' | 'relationship'>, title: string, states: string[], extra: Patch<'variable'> = {}) => add('variable', { parent, title, states, ...extra })
-  const bool = (parent: Id<'entity' | 'relationship'>, title: string, extra: Patch<'variable'> = {}) => add('variable', { parent, title, type: 'boolean', ...extra })
-  const range = (parent: Id<'entity' | 'relationship'>, title: string, unit: string, min: number | null = 0, max: number | null = null, extra: Patch<'variable'> = {}) =>
-    add('variable', { parent, title, type: 'range', unit, min, max, ...extra })
-  const internalEnum = (node: Id<'node'>, title: string, states: string[], definition = '') => add('variable', { layer: 'internal', parent: node, title, states, definition })
-  const internalRange = (node: Id<'node'>, title: string, unit: string, definition = '') => add('variable', { layer: 'internal', parent: node, title, type: 'range', unit, min: 0, max: null, definition })
-  const rel = (title: string, from: Id<'entity'>, to: Id<'entity'>, fromCard: string, toCard: string) => { const id = add('relationship', { title, ends: relEnds(from, to, fromCard, toCard) }); return { id, pred: itemsOfKind(q, 'variable').find((v) => v.parent === id)!.id } }
+/** Handbook-specific helpers over a builder. */
+function kit(b: Builder) {
   /** UCA lookup by the Handbook sentence, rewritten with formal conditions; the sentence is kept in the notes. */
   const uca = (text: string, conditions: Expr[], context = '', hazards?: Id<'hazard'>[]) => {
-    const u = itemsOfKind(q, 'uca').find((x) => x.override === text)
+    const u = itemsOfKind(b.project, 'uca').find((x) => x.override === text)
     if (!u) throw new Error(`UCA "${text}" not found`)
-    set(u.id, { when: conditions.length > 1 ? and(...conditions) : conditions[0] ?? null, context, override: '', notes: `Handbook: ${text}`, ...(hazards ? { hazards } : {}) })
+    b.set(u.id, { when: conditions.length > 1 ? and(...conditions) : conditions[0] ?? null, context, override: '', notes: `Handbook: ${text}`, ...(hazards ? { hazards } : {}) })
   }
-  /** Beliefs of the issuing controller about every world variable its UCA contexts mention. */
-  const believe = () => {
-    for (const u of itemsOfKind(q, 'uca')) {
-      const ca = q.items[u.ca]
-      if (ca?.kind !== 'ca') continue
-      for (const v of varsOf(u.when)) {
-        const w = q.items[v]
-        if (w?.kind === 'variable' && w.layer === 'domain') q = addBelief(q, ca.from, v).project
-      }
-    }
-  }
-  const belief = (node: Id<'node'>, world: Id<'variable'>) => itemsOfKind(q, 'variable').find((v) => v.layer === 'belief' && v.parent === node && v.about === world)!.id
-  /** Sets the definition of a controller's belief about a world variable (a text note why it has no feedback source); no-op without such a belief. */
-  const describeBelief = (node: Id<'node'>, world: Id<'variable'>, definition: string) => {
-    const b = itemsOfKind(q, 'variable').find((v) => v.layer === 'belief' && v.parent === node && v.about === world)
-    if (b) set(b.id, { definition })
-  }
-  const signal = (fb: Id<'feedback'>, world: Id<'variable'>) => { q = addSignal(q, fb, world).project }
   const eq = (v: Id<'variable'>, s: string) => is(v, s)
   const ne = (v: Id<'variable'>, s: string) => isNot(v, s)
   const cmp = (v: Id<'variable'>, op: CmpOp, other: Id<'variable'>): Expr => cmpE(op, variable(v), variable(other))
-  const define = (name: string, t: { min: number | null; max: number | null; unit: string }) => { q = defineRangeType(q, name, t) }
-  return { get p() { return q }, define, add, set, find, enumVar, bool, range, internalEnum, internalRange, rel, uca, believe, belief, describeBelief, signal, eq, ne, cmp }
+  return { uca, eq, ne, cmp }
+}
+
+/** Beliefs of the issuing controller about every world variable its UCA contexts mention. */
+function believe(b: Builder) {
+  for (const u of itemsOfKind(b.project, 'uca')) {
+    const ca = b.project.items[u.ca]
+    if (ca?.kind !== 'ca') continue
+    for (const v of varsOf(u.when)) {
+      const w = b.project.items[v]
+      if (w?.kind === 'variable' && w.layer === 'domain') b.belief(ca.from, v)
+    }
+  }
 }
 
 function autohold(p: Project): Project {
-  const k = kit(p)
-  const { add, set, find, enumVar, bool, range, internalEnum, internalRange, rel, uca, eq, ne, cmp } = k
+  const b = projectBuilder({}, { from: p })
+  const { uca, eq, ne, cmp } = kit(b)
 
   // --- domain model -----------------------------------------------------------------------------------------
-  const vehicle = add('entity', { title: 'Vehicle', description: 'The ego vehicle with Auto-Hold.' })
-  const brakes = add('entity', { title: 'Braking system', parent: vehicle })
-  const drive = add('entity', { title: 'Propulsion system', parent: vehicle })
-  const driver = add('entity', { title: 'Driver' })
-  const object = add('entity', { title: 'Nearby object', many: true, description: 'Other vehicles, pedestrians, obstacles around the vehicle.' })
-  const area = add('entity', { title: 'Region', many: true, description: 'Areas the vehicle can be in (road, intersection, crossing, lane of oncoming traffic, ...).' })
+  const vehicle = b.entity('Vehicle', { description: 'The ego vehicle with Auto-Hold.' })
+  const brakes = b.entity('Braking system', { parent: vehicle })
+  const drive = b.entity('Propulsion system', { parent: vehicle })
+  const driver = b.entity('Driver')
+  const object = b.entity('Nearby object', { many: true, description: 'Other vehicles, pedestrians, obstacles around the vehicle.' })
+  const area = b.entity('Region', { many: true, description: 'Areas the vehicle can be in (road, intersection, crossing, lane of oncoming traffic, ...).' })
 
-  const wheelSpeed = range(vehicle, 'Wheel speed', 'km/h', 0, null)
-  const motion = enumVar(vehicle, 'Motion', ['stopped', 'moving'], {
+  const wheelSpeed = b.range(vehicle, 'Wheel speed', 'km/h')
+  const motion = b.enumeration(vehicle, 'Motion', ['stopped', 'moving'], {
     definition: 'The vehicle is moving when its wheel speed exceeds zero.',
     rules: [{ state: 'moving', when: gt(variable(wheelSpeed), num(0)) }], otherwise: 'stopped',
   })
-  const timeAtRest = range(vehicle, 'Time at rest', 's', 0, null, { definition: 'Time since the vehicle came to rest (a timer; zero while moving).' })
-  const slipping = bool(vehicle, 'Slipping', { definition: 'The vehicle moves (rolls) although the brakes hold, e.g. on a steep or slippery slope.' })
-  const slipTime = range(vehicle, 'Time slipping', 's', 0, null, { definition: 'Time since the vehicle started slipping (a timer).' })
-  const safeDistance = range(vehicle, 'Safe distance', 'm', 0, null, { definition: 'Distance to other objects below which the situation is unsafe; depends on speed and surroundings (not derived here).' })
-  const incline = range(vehicle, 'Inclination', 'deg', -30, 30)
-  const accel = enumVar(driver, 'Accelerator pedal', ['released', 'applied'])
-  const brakePedal = enumVar(driver, 'Brake pedal', ['released', 'applied'])
-  const present = bool(driver, 'Present', { definition: 'A driver is in the driver seat.' })
-  const brakeHold = enumVar(brakes, 'Brake hold', ['released', 'holding'])
-  const pressure = range(brakes, 'Brake pressure', 'bar', 0, null)
-  const maxPressure = range(brakes, 'Maximum brake pressure', 'bar', 0, null, { definition: 'Specified limit of the brake system.' })
-  const holdTorque = range(brakes, 'Holding torque', 'Nm', 0, null, { definition: 'Torque at the wheels exerted by the held brakes.' })
-  const wheelTorque = range(drive, 'Propulsive torque', 'Nm', 0, null, { definition: 'Torque at the wheels from the engine / drive train.' })
-  const torqueNeeded = range(vehicle, 'Torque needed to hold', 'Nm', 0, null, { definition: 'Wheel torque needed to keep the vehicle from rolling back; depends on inclination and mass (not derived here).' })
-  const dangerous = bool(area, 'Dangerous', { definition: 'Entering this region is unsafe (e.g. crossing, oncoming lane, a drop).' })
-  const near = rel('is near', vehicle, object, '1', '*')
-  const distance = add('variable', { parent: near.id, title: 'Distance', type: 'range', unit: 'm', min: 0, max: null })
-  const locatedIn = rel('is located in', vehicle, area, '1', '*')
+  const timeAtRest = b.range(vehicle, 'Time at rest', 's', { definition: 'Time since the vehicle came to rest (a timer; zero while moving).' })
+  const slipping = b.boolean(vehicle, 'Slipping', { definition: 'The vehicle moves (rolls) although the brakes hold, e.g. on a steep or slippery slope.' })
+  const slipTime = b.range(vehicle, 'Time slipping', 's', { definition: 'Time since the vehicle started slipping (a timer).' })
+  const safeDistance = b.range(vehicle, 'Safe distance', 'm', { definition: 'Distance to other objects below which the situation is unsafe; depends on speed and surroundings (not derived here).' })
+  const incline = b.range(vehicle, 'Inclination', 'deg', { min: -30, max: 30 })
+  const accel = b.enumeration(driver, 'Accelerator pedal', ['released', 'applied'])
+  const brakePedal = b.enumeration(driver, 'Brake pedal', ['released', 'applied'])
+  const present = b.boolean(driver, 'Present', { definition: 'A driver is in the driver seat.' })
+  const brakeHold = b.enumeration(brakes, 'Brake hold', ['released', 'holding'])
+  const pressure = b.range(brakes, 'Brake pressure', 'bar')
+  const maxPressure = b.range(brakes, 'Maximum brake pressure', 'bar', { definition: 'Specified limit of the brake system.' })
+  const holdTorque = b.range(brakes, 'Holding torque', 'Nm', { definition: 'Torque at the wheels exerted by the held brakes.' })
+  const wheelTorque = b.range(drive, 'Propulsive torque', 'Nm', { definition: 'Torque at the wheels from the engine / drive train.' })
+  const torqueNeeded = b.range(vehicle, 'Torque needed to hold', 'Nm', { definition: 'Wheel torque needed to keep the vehicle from rolling back; depends on inclination and mass (not derived here).' })
+  const dangerous = b.boolean(area, 'Dangerous', { definition: 'Entering this region is unsafe (e.g. crossing, oncoming lane, a drop).' })
+  const near = b.relationship('is near', vehicle, object, '1', '*')
+  const distance = b.range(near, 'Distance', 'm')
+  const locatedIn = b.relationship('is located in', vehicle, area, '1', '*')
 
   // --- control structure ------------------------------------------------------------------------------------
-  const node = { ah: find('node', 'Auto-Hold (AH) Module'), driver: find('node', 'Driver'), vehicle: find('node', 'Physical Vehicle'), env: find('node', 'Environment & Other Drivers') }
-  set(node.driver, { entities: [driver] })
-  set(node.vehicle, { entities: [vehicle, brakes, drive] })
-  set(node.env, { entities: [object, area] })
-  const ahState = internalEnum(node.ah, 'AH state', ['disabled', 'standby', 'active'], 'disabled: switched off by the driver; standby: enabled, not holding; active: holding the vehicle.')
-  const holdDelay = internalRange(node.ah, 'Required time at rest', 's', 'Time the vehicle must be at rest before AH holds (value TBD).')
-  const maxHoldDelay = internalRange(node.ah, 'Maximum time to hold', 's', 'Latest time after the vehicle comes to rest by which AH must hold (value TBD).')
-  const maxSlipDelay = internalRange(node.ah, 'Maximum time to add pressure', 's', 'Latest time after slipping starts by which AH must add pressure (value TBD).')
+  const node = { ah: b.find('node', 'Auto-Hold (AH) Module'), driver: b.find('node', 'Driver'), vehicle: b.find('node', 'Physical Vehicle'), env: b.find('node', 'Environment & Other Drivers') }
+  b.set(node.driver, { entities: [driver] })
+  b.set(node.vehicle, { entities: [vehicle, brakes, drive] })
+  b.set(node.env, { entities: [object, area] })
+  const ahState = b.enumeration(node.ah, 'AH state', ['disabled', 'standby', 'active'], { layer: 'internal', definition: 'disabled: switched off by the driver; standby: enabled, not holding; active: holding the vehicle.' })
+  const holdDelay = b.range(node.ah, 'Required time at rest', 's', { layer: 'internal', definition: 'Time the vehicle must be at rest before AH holds (value TBD).' })
+  const maxHoldDelay = b.range(node.ah, 'Maximum time to hold', 's', { layer: 'internal', definition: 'Latest time after the vehicle comes to rest by which AH must hold (value TBD).' })
+  const maxSlipDelay = b.range(node.ah, 'Maximum time to add pressure', 's', { layer: 'internal', definition: 'Latest time after slipping starts by which AH must add pressure (value TBD).' })
 
   // --- hazards ----------------------------------------------------------------------------------------------
-  const H1 = find('hazard', 'Vehicle does not maintain safe distance from nearby objects')
-  const H2 = find('hazard', 'Vehicle enters dangerous area/region')
-  set(H1, { variables: [distance, safeDistance], when: some('no1', object, cmpE('<', variable(distance, '', 'no1'), variable(safeDistance))) })
-  set(H2, { variables: [dangerous, locatedIn.pred], when: some('ar1', area, and(is(dangerous, 'true', 'ar1'), is(locatedIn.pred, 'true', '', 'ar1'))) })
+  const H1 = b.find('hazard', 'Vehicle does not maintain safe distance from nearby objects')
+  const H2 = b.find('hazard', 'Vehicle enters dangerous area/region')
+  b.set(H1, { variables: [distance, safeDistance], when: some('no1', object, cmpE('<', variable(distance, '', 'no1'), variable(safeDistance))) })
+  b.set(H2, { variables: [dangerous, b.predicate(locatedIn)], when: some('ar1', area, and(is(dangerous, 'true', 'ar1'), is(b.predicate(locatedIn), 'true', '', 'ar1'))) })
 
   // --- UCAs (contexts) --------------------------------------------------------------------------------------
   uca('AH does not provide HOLD when vehicle stops and brake pedal released', [eq(motion, 'stopped'), eq(brakePedal, 'released'), ne(ahState, 'disabled')], 'the vehicle has just stopped')
@@ -136,81 +114,78 @@ function autohold(p: Project): Project {
   uca('AH provides ADDITIONAL PRESSURE too late after vehicle is slipping', [eq(slipping, 'true'), eq(ahState, 'active'), cmp(slipTime, '>', maxSlipDelay)])
 
   // --- operations (what the commands do; preconditions say when possible, not when safe) ----------------------
-  k.define('Pressure', { min: 0, max: null, unit: 'bar' })
-  const op = (title: string, pre: Expr | null, post: Expr[], spontaneous = false, params: { name: string; entity: Id; data?: ReturnType<typeof typeSpec> }[] = []) =>
-    add('operation', { title, pre, post, spontaneous, params } as never)
-  const opHold = op('Hold', is(brakeHold, 'released'), [eqE(primed(brakeHold), val('holding'))])
-  const opRelease = op('Release', is(brakeHold, 'holding'), [eqE(primed(brakeHold), val('released')), eqE(primed(pressure), num(0))])
-  const opPressure = op('Add pressure', is(brakeHold, 'holding'), [eqE(primed(pressure), addE(variable(pressure), param('step')))], false,
-    [{ name: 'step', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }])
-  const opRest = op('Vehicle comes to rest', gt(variable(wheelSpeed), num(0)), [eqE(primed(wheelSpeed), num(0))], true)
-  const opSlip = op('Vehicle starts to slip', is(slipping, 'false'), [eqE(primed(slipping), val('true'))], true)
+  b.update((p) => defineRangeType(p, 'Pressure', { min: 0, max: null, unit: 'bar' }))
+  const opHold = b.operation('Hold', { pre: is(brakeHold, 'released'), post: [eqE(primed(brakeHold), val('holding'))] })
+  const opRelease = b.operation('Release', { pre: is(brakeHold, 'holding'), post: [eqE(primed(brakeHold), val('released')), eqE(primed(pressure), num(0))] })
+  const opPressure = b.operation('Add pressure', { pre: is(brakeHold, 'holding'), post: [eqE(primed(pressure), addE(variable(pressure), param('step')))], params: [{ name: 'step', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }] })
+  const opRest = b.operation('Vehicle comes to rest', { pre: gt(variable(wheelSpeed), num(0)), post: [eqE(primed(wheelSpeed), num(0))], spontaneous: true })
+  const opSlip = b.operation('Vehicle starts to slip', { pre: is(slipping, 'false'), post: [eqE(primed(slipping), val('true'))], spontaneous: true })
   // timers are derived from the events (needs numeric step times), not assigned by every operation
-  set(timeAtRest, { computed: ite(is(motion, 'stopped'), since(opRest), num(0)) })
-  set(slipTime, { computed: ite(is(slipping, 'true'), since(opSlip), num(0)) })
-  op('Driver applies accelerator', is(accel, 'released'), [eqE(primed(accel), val('applied'))], true)
-  op('Driver releases accelerator', is(accel, 'applied'), [eqE(primed(accel), val('released'))], true)
-  op('Driver applies brake pedal', is(brakePedal, 'released'), [eqE(primed(brakePedal), val('applied'))], true)
-  op('Driver releases brake pedal', is(brakePedal, 'applied'), [eqE(primed(brakePedal), val('released'))], true)
+  b.set(timeAtRest, { computed: ite(is(motion, 'stopped'), since(opRest), num(0)) })
+  b.set(slipTime, { computed: ite(is(slipping, 'true'), since(opSlip), num(0)) })
+  b.operation('Driver applies accelerator', { pre: is(accel, 'released'), post: [eqE(primed(accel), val('applied'))], spontaneous: true })
+  b.operation('Driver releases accelerator', { pre: is(accel, 'applied'), post: [eqE(primed(accel), val('released'))], spontaneous: true })
+  b.operation('Driver applies brake pedal', { pre: is(brakePedal, 'released'), post: [eqE(primed(brakePedal), val('applied'))], spontaneous: true })
+  b.operation('Driver releases brake pedal', { pre: is(brakePedal, 'applied'), post: [eqE(primed(brakePedal), val('released'))], spontaneous: true })
 
   // --- signals, beliefs, effects of control actions ---------------------------------------------------------
-  const fb = (title: string) => find('feedback', title)
-  k.signal(fb('Wheel speed'), wheelSpeed)
-  k.signal(fb('Accel pos., PRNDL'), accel)
-  k.signal(fb('Driver presence, Inclination'), present)
-  k.signal(fb('Driver presence, Inclination'), incline)
-  k.believe()
+  const fb = (title: string) => b.find('feedback', title)
+  b.signal(fb('Wheel speed'), wheelSpeed)
+  b.signal(fb('Accel pos., PRNDL'), accel)
+  b.signal(fb('Driver presence, Inclination'), present)
+  b.signal(fb('Driver presence, Inclination'), incline)
+  believe(b)
   for (const w of [timeAtRest, slipping, slipTime, brakePedal, holdTorque, wheelTorque, torqueNeeded, pressure, maxPressure])
-    k.describeBelief(node.ah, w, 'The Handbook figure shows no feedback for this; AH must obtain or derive it (e.g. internal timer, brake pressure sensor, pedal switch).')
-  set(find('ca', 'HOLD command'), { affects: [brakeHold], operation: opHold })
-  set(find('ca', 'RELEASE command'), { affects: [brakeHold], operation: opRelease })
-  set(find('ca', 'ADDITIONAL PRESSURE command'), { affects: [pressure], operation: opPressure })
-  set(find('ca', 'Enable/Disable AH, Brake pedal on/off'), { affects: [ahState, k.belief(node.ah, brakePedal)] })
-  return k.p
+    b.belief(node.ah, w, { definition: 'The Handbook figure shows no feedback for this; AH must obtain or derive it (e.g. internal timer, brake pressure sensor, pedal switch).' })
+  b.set(b.find('ca', 'HOLD command'), { affects: [brakeHold], operation: opHold })
+  b.set(b.find('ca', 'RELEASE command'), { affects: [brakeHold], operation: opRelease })
+  b.set(b.find('ca', 'ADDITIONAL PRESSURE command'), { affects: [pressure], operation: opPressure })
+  b.set(b.find('ca', 'Enable/Disable AH, Brake pedal on/off'), { affects: [ahState, b.belief(node.ah, brakePedal)] })
+  return b.project
 }
 
 function htv(p: Project): Project {
-  const k = kit(p)
-  const { add, set, find, enumVar, bool, range, internalRange, rel, uca, eq, ne, cmp } = k
+  const b = projectBuilder({}, { from: p })
+  const { uca, eq, ne, cmp } = kit(b)
 
   // --- domain model -----------------------------------------------------------------------------------------
-  const htvE = add('entity', { title: 'HTV', description: 'The autonomous H-II Transfer Vehicle.' })
-  const iss = add('entity', { title: 'ISS', description: 'The International Space Station with its robotic arm and crew.' })
-  const box = add('entity', { title: 'Capture box', description: 'Region next to the ISS in which the HTV is stopped and captured.' })
+  const htvE = b.entity('HTV', { description: 'The autonomous H-II Transfer Vehicle.' })
+  const iss = b.entity('ISS', { description: 'The International Space Station with its robotic arm and crew.' })
+  const box = b.entity('Capture box', { description: 'Region next to the ISS in which the HTV is stopped and captured.' })
 
-  const mode = enumVar(htvE, 'Mode', ['approach', 'hold', 'free drift', 'abort', 'retreat'], { definition: 'Operating mode of the HTV: free drift means deactivated (thrusters off); hold means stopped.' })
-  const distance = range(htvE, 'Distance to ISS', 'm', 0, null)
-  const timeHold = range(htvE, 'Time in hold', 'min', 0, null, { definition: 'Time since the HTV stopped (a timer).' })
-  const timeDrift = range(htvE, 'Time in free drift', 'min', 0, null, { definition: 'Time since the HTV was deactivated (a timer).' })
-  const safeSep = range(iss, 'Safe separation', 'm', 0, null, { definition: 'Minimum distance from the ISS; depends on relative speed and trajectory (not derived here).' })
-  const emergency = bool(iss, 'Emergency condition', { definition: 'An emergency exists (e.g. HTV fault or off-nominal trajectory) that requires an abort. Not further defined in the Handbook.' })
-  const inBox = rel('is in', htvE, box, '1', '1')
-  const captured = rel('is captured by', htvE, iss, '1', '1')
-  const inPath = rel('is in the abort path of', iss, htvE, '1', '1')
+  const mode = b.enumeration(htvE, 'Mode', ['approach', 'hold', 'free drift', 'abort', 'retreat'], { definition: 'Operating mode of the HTV: free drift means deactivated (thrusters off); hold means stopped.' })
+  const distance = b.range(htvE, 'Distance to ISS', 'm')
+  const timeHold = b.range(htvE, 'Time in hold', 'min', { definition: 'Time since the HTV stopped (a timer).' })
+  const timeDrift = b.range(htvE, 'Time in free drift', 'min', { definition: 'Time since the HTV was deactivated (a timer).' })
+  const safeSep = b.range(iss, 'Safe separation', 'm', { definition: 'Minimum distance from the ISS; depends on relative speed and trajectory (not derived here).' })
+  const emergency = b.boolean(iss, 'Emergency condition', { definition: 'An emergency exists (e.g. HTV fault or off-nominal trajectory) that requires an abort. Not further defined in the Handbook.' })
+  const inBox = b.relationship('is in', htvE, box, '1', '1')
+  const captured = b.relationship('is captured by', htvE, iss, '1', '1')
+  const inPath = b.relationship('is in the abort path of', iss, htvE, '1', '1')
 
   // --- control structure ------------------------------------------------------------------------------------
-  const nHtv = find('node', 'Autonomous H-II Transfer Vehicle (HTV)')
-  const nIss = find('node', 'International Space Station (ISS)')
-  set(nHtv, { entities: [htvE, box] })
-  set(nIss, { entities: [iss] })
-  const maxHold = internalRange(nIss, 'Maximum time to command Free Drift (X)', 'min', 'X minutes after the HTV stops (value TBD).')
-  const maxDrift = internalRange(nIss, 'Maximum time to capture (X)', 'min', 'X minutes after the HTV is deactivated (value TBD).')
+  const nHtv = b.find('node', 'Autonomous H-II Transfer Vehicle (HTV)')
+  const nIss = b.find('node', 'International Space Station (ISS)')
+  b.set(nHtv, { entities: [htvE, box] })
+  b.set(nIss, { entities: [iss] })
+  const maxHold = b.range(nIss, 'Maximum time to command Free Drift (X)', 'min', { layer: 'internal', definition: 'X minutes after the HTV stops (value TBD).' })
+  const maxDrift = b.range(nIss, 'Maximum time to capture (X)', 'min', { layer: 'internal', definition: 'X minutes after the HTV is deactivated (value TBD).' })
 
   // --- hazard -----------------------------------------------------------------------------------------------
-  const H1 = find('hazard', 'HTV and ISS collide or violate safe separation')
-  set(H1, { variables: [distance, safeSep, captured.pred], when: and(cmp(distance, '<', safeSep), is(captured.pred, 'false')) })
+  const H1 = b.find('hazard', 'HTV and ISS collide or violate safe separation')
+  b.set(H1, { variables: [distance, safeSep, b.predicate(captured)], when: and(cmp(distance, '<', safeSep), is(b.predicate(captured), 'false')) })
 
   // --- UCAs (contexts) --------------------------------------------------------------------------------------
   uca('ISS crew does not provide Abort Cmd when emergency condition exists', [eq(emergency, 'true'), ne(mode, 'abort')])
-  uca('ISS crew provides Abort Cmd when HTV is captured', [eq(captured.pred, 'true')])
-  uca('ISS crew provides Abort Cmd when ISS is in Abort path', [eq(inPath.pred, 'true')])
+  uca('ISS crew provides Abort Cmd when HTV is captured', [eq(b.predicate(captured), 'true')])
+  uca('ISS crew provides Abort Cmd when ISS is in Abort path', [eq(b.predicate(inPath), 'true')])
   uca('ISS crew provides Abort Cmd too late to avoid collision', [eq(emergency, 'true')], 'too late to avoid collision')
-  uca('ISS crew provides Abort Cmd too early before capture is released', [eq(captured.pred, 'true')], 'before the capture is released')
-  uca('ISS crew does not provide Free Drift Cmd when HTV is stopped in capture box', [eq(mode, 'hold'), eq(inBox.pred, 'true')])
+  uca('ISS crew provides Abort Cmd too early before capture is released', [eq(b.predicate(captured), 'true')], 'before the capture is released')
+  uca('ISS crew does not provide Free Drift Cmd when HTV is stopped in capture box', [eq(mode, 'hold'), eq(b.predicate(inBox), 'true')])
   uca('ISS crew provides Free Drift Cmd when HTV is approaching ISS', [eq(mode, 'approach')])
   uca('ISS crew provides Free Drift Cmd too late, more than X minutes after HTV stops', [eq(mode, 'hold'), cmp(timeHold, '>', maxHold)])
   uca('ISS crew provides Free Drift Cmd too early before HTV stops', [eq(mode, 'approach')], 'before the HTV stops')
-  uca('ISS crew does not perform Capture when HTV is in capture box in free drift', [eq(inBox.pred, 'true'), eq(mode, 'free drift')])
+  uca('ISS crew does not perform Capture when HTV is in capture box in free drift', [eq(b.predicate(inBox), 'true'), eq(mode, 'free drift')])
   uca('ISS crew performs Capture when HTV is not in free drift', [ne(mode, 'free drift')])
   uca('ISS crew performs Capture when HTV is aborting', [eq(mode, 'abort')])
   uca('ISS crew performs Capture with excessive/insufficient movement (can impact HTV, cause collision course)', [], 'the movement of the arm is excessive or insufficient (can impact the HTV, cause a collision course)')
@@ -219,28 +194,27 @@ function htv(p: Project): Project {
   uca('ISS crew continues performing Capture too long after emergency condition exists', [eq(emergency, 'true')], 'the capture continues')
 
   // --- operations --------------------------------------------------------------------------------------------
-  const op = (title: string, pre: Expr | null, post: Expr[], spontaneous = false) => add('operation', { title, pre, post, spontaneous } as never)
-  const opAbort = op('Abort', isNot(mode, 'abort'), [eqE(primed(mode), val('abort'))])
-  const opCapture = op('Capture', is(mode, 'free drift'), [eqE(primed(captured.pred), val('true'))])
-  const opDrift = op('Free drift', is(mode, 'hold'), [eqE(primed(mode), val('free drift'))])
-  op('Release capture', is(captured.pred, 'true'), [eqE(primed(captured.pred), val('false'))])
-  const opStops = op('HTV stops', is(mode, 'approach'), [eqE(primed(mode), val('hold'))], true)
-  set(timeHold, { computed: ite(is(mode, 'hold'), since(opStops), num(0)) })
-  set(timeDrift, { computed: ite(is(mode, 'free drift'), since(opDrift), num(0)) })
-  op('HTV retreats', is(mode, 'abort'), [eqE(primed(mode), val('retreat'))], true)
-  op('Emergency arises', is(emergency, 'false'), [eqE(primed(emergency), val('true'))], true)
+  const opAbort = b.operation('Abort', { pre: isNot(mode, 'abort'), post: [eqE(primed(mode), val('abort'))] })
+  const opCapture = b.operation('Capture', { pre: is(mode, 'free drift'), post: [eqE(primed(b.predicate(captured)), val('true'))] })
+  const opDrift = b.operation('Free drift', { pre: is(mode, 'hold'), post: [eqE(primed(mode), val('free drift'))] })
+  b.operation('Release capture', { pre: is(b.predicate(captured), 'true'), post: [eqE(primed(b.predicate(captured)), val('false'))] })
+  const opStops = b.operation('HTV stops', { pre: is(mode, 'approach'), post: [eqE(primed(mode), val('hold'))], spontaneous: true })
+  b.set(timeHold, { computed: ite(is(mode, 'hold'), since(opStops), num(0)) })
+  b.set(timeDrift, { computed: ite(is(mode, 'free drift'), since(opDrift), num(0)) })
+  b.operation('HTV retreats', { pre: is(mode, 'abort'), post: [eqE(primed(mode), val('retreat'))], spontaneous: true })
+  b.operation('Emergency arises', { pre: is(emergency, 'false'), post: [eqE(primed(emergency), val('true'))], spontaneous: true })
 
   // --- signals and beliefs ----------------------------------------------------------------------------------
-  const fb = find('feedback', 'HTV Mode, HTV Fault Status, Position (visual), Speed (visual)')
-  k.signal(fb, mode)
-  k.signal(fb, distance)
-  k.signal(fb, inBox.pred)
-  k.signal(fb, emergency)
-  k.believe()
-  for (const w of [timeHold, timeDrift, captured.pred, inPath.pred])
-    k.describeBelief(nIss, w, 'Not reported by the HTV feedback in the figure; the crew derives it (clock, own operation of the arm, view of the trajectory).')
-  set(find('ca', 'Free Drift'), { affects: [mode], operation: opDrift })
-  set(find('ca', 'Abort'), { affects: [mode], operation: opAbort })
-  set(find('ca', 'Capture'), { operation: opCapture })
-  return k.p
+  const fb = b.find('feedback', 'HTV Mode, HTV Fault Status, Position (visual), Speed (visual)')
+  b.signal(fb, mode)
+  b.signal(fb, distance)
+  b.signal(fb, b.predicate(inBox))
+  b.signal(fb, emergency)
+  believe(b)
+  for (const w of [timeHold, timeDrift, b.predicate(captured), b.predicate(inPath)])
+    b.belief(nIss, w, { definition: 'Not reported by the HTV feedback in the figure; the crew derives it (clock, own operation of the arm, view of the trajectory).' })
+  b.set(b.find('ca', 'Free Drift'), { affects: [mode], operation: opDrift })
+  b.set(b.find('ca', 'Abort'), { affects: [mode], operation: opAbort })
+  b.set(b.find('ca', 'Capture'), { operation: opCapture })
+  return b.project
 }

@@ -2,6 +2,7 @@ import { emptyProject, relEnds } from '../core/create'
 import { createItem, updateItem } from '../core/ops'
 import { itemsOfKind } from '../core/tree'
 import { addBelief, addSignal } from '../formal/formal'
+import { predicateOf } from '../core/relations'
 import { syncParts } from '../core/parts'
 import type { Id, ItemOf, Kind, NodeRole, Patch, Project } from '../core/types'
 
@@ -84,6 +85,8 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}, opts: { from
     if (id && Object.keys(init).length) set(id, init as Patch<'variable'>)
     return id
   }
+  /** The boolean world variable that says whether a relationship holds. */
+  const predicate = (rel: Id<'relationship'>) => predicateOf(project, rel)!.id
   const scenario = (uca: Id<'uca'>, title: string, init: Rest<'scenario', 'uca' | 'title' | 'scenarioType'> = {}) => add('scenario', { uca, title, ...init } as Init<'scenario'>)
-  return { add, find, boolean, enumeration, range, signal, belief, loss, hazard, constraint, requirement, mitigation, relationship, node, ca, uca, scenario, caScenario, entity, variable, operation, feedback, assumption, definition, information, set, update, get project() { return project } }
+  return { add, find, boolean, enumeration, range, signal, belief, predicate, loss, hazard, constraint, requirement, mitigation, relationship, node, ca, uca, scenario, caScenario, entity, variable, operation, feedback, assumption, definition, information, set, update, get project() { return project } }
 }
