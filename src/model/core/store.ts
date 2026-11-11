@@ -102,7 +102,7 @@ export const useStore = create<State>((set, get) => ({
   },
   setFile: (fileName, fileHandle) => set({ fileName, fileHandle }),
   markSaved: () => set({ dirty: false }),
-  setView: (view) => set({ view }),
+  setView: (view) => set((s) => ({ view, selected: view === s.view ? s.selected : null })),
   select: (selected) => set({ selected }),
   goto: (view, selected) => set({ view, selected }),
   setPalette: (paletteOpen) => set({ paletteOpen }),
