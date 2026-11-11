@@ -1,7 +1,5 @@
-import { predicateOf } from '../../core/relations'
-import { relEnds } from '../../core/create'
-import { createItem, updateItem } from '../../core/ops'
-import type { Id, Patch, Project } from '../../core/types'
+import { projectBuilder, type Builder } from '../build'
+import type { Id, Project } from '../../core/types'
 import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../core/expr'
 import { type CmpOp, type Expr, type Quant } from '../../core/types'
 
@@ -10,28 +8,12 @@ import { type CmpOp, type Expr, type Quant } from '../../core/types'
  * a domain model (entities, relationships, typed world variables, `many` where several instances matter) and, for each leaf hazard, `conditions`.
  * Where the model is too weak the closest expressible condition is used; the gaps are listed in docs/formalize-hazards.md.
  */
-class Ctx {
-  constructor(public p: Project) {}
-  private add<K extends 'entity' | 'relationship' | 'variable'>(kind: K, init: Patch<K>): Id<K> { const r = createItem(this.p, kind, init); this.p = r.project; return r.id }
-  entity = (title: string, many = false, description = ''): Id<'entity'> => this.add('entity', { title, description, ...(many ? { many } : {}) })
-  rel = (from: Id<'entity'>, title: string, to: Id<'entity'>, fromCard = '*', toCard = '*'): Id<'relationship'> => this.add('relationship', { title, ends: relEnds(from, to, fromCard, toCard) })
-  /** The boolean predicate R(from, to) of a relationship. */
-  pred = (rel: Id<'relationship'>): Id<'variable'> => predicateOf(this.p, rel)!.id
-  states = (parent: Id<'entity' | 'relationship'>, title: string, states: string[], definition = ''): Id<'variable'> => this.add('variable', { parent, title, states, definition })
-  bool = (parent: Id<'entity' | 'relationship'>, title: string, definition = ''): Id<'variable'> => this.add('variable', { parent, title, type: 'boolean', definition })
-  range = (parent: Id<'entity' | 'relationship'>, title: string, min: number | null, max: number | null, unit: string, definition = ''): Id<'variable'> => this.add('variable', { parent, title, type: 'range', min, max, unit, definition })
-  /** Defines a (refined) enum variable by rules over lower-level world variables: the first state of `rules` whose condition holds, else `otherwise`. */
-  refined = (v: Id<'variable'>, rules: [state: string, when: Expr][], otherwise: string) => { this.p = updateItem(this.p, v, { rules: rules.map(([state, when]) => ({ state, when })), otherwise }) }
-  hazard = (title: string): Id<'hazard'> => {
-    const h = Object.values(this.p.items).find((i) => i.kind === 'hazard' && i.title.startsWith(title))
-    if (!h) throw new Error(`no hazard "${title}"`)
-    return h.id as Id<'hazard'>
-  }
-  /** The conjunction `cs` with the instance names `decls` (name, entity, quantifier) quantified around it, first one outermost. */
-  conditions = (title: string, decls: Decl[], ...cs: Expr[]) => {
-    const body = cs.length === 1 ? cs[0] : and(...cs)
-    this.p = updateItem(this.p, this.hazard(title), { when: decls.reduceRight((e, [name, entity, q = 'some']) => quant(q, name, entity, e), body) })
-  }
+const refined = (b: Builder, v: Id<'variable'>, rules: [state: string, when: Expr][], otherwise: string) => b.set(v, { rules: rules.map(([state, when]) => ({ state, when })), otherwise })
+const hazardTitled = (b: Builder, title: string) => b.find('hazard', (h) => h.title.startsWith(title))
+/** The conjunction `cs` with the instance names `decls` (name, entity, quantifier) quantified around it, first one outermost. */
+const conditions = (b: Builder, title: string, decls: Decl[], ...cs: Expr[]) => {
+  const body = cs.length === 1 ? cs[0] : and(...cs)
+  b.set(hazardTitled(b, title), { when: decls.reduceRight((e, [name, entity, q = 'some']) => quant(q, name, entity, e), body) })
 }
 type Decl = [name: string, entity: Id<'entity'>, q?: Quant]
 
@@ -44,182 +26,182 @@ const cmp = (v: Id<'variable'>, op: CmpOp, other: Id<'variable'>, ...at: string[
 
 const REGIONS = ['head', 'neck', 'thorax', 'abdomen', 'pelvis', 'limbs']
 
-function nuclear(c: Ctx) {
-  const reactor = c.entity('Reactor core')
-  const material = c.entity('Radioactive material', true)
-  const equipment = c.entity('Plant equipment', true)
-  const temp = c.range(reactor, 'temperature', 0, 3000, '°C')
-  const tmax = c.range(reactor, 'maximum safe temperature', 0, 3000, '°C', 'Limit above which fuel or core structures are damaged.')
-  const state = c.states(reactor, 'operating state', ['operating', 'shut down'])
-  const needed = c.bool(reactor, 'shutdown required', 'A condition of the plant (safety demand) requires the reactor to be shut down.')
-  const where = c.states(material, 'location', ['inside containment', 'outside containment'])
-  const util = c.range(equipment, 'utilization', 0, 300, '%', 'Load as a percentage of the rated limit (temperature, pressure, flow, speed, ...).')
-  c.conditions('Release', [['rm1', material]], is(where, 'outside containment', 'rm1'))
-  c.conditions('Reactor temperature', [], cmp(temp, '>', tmax))
-  c.conditions('Equipment operated', [['eq1', equipment]], above(util, 100, 'eq1'))
-  c.conditions('Reactor shut down', [], is(state, 'shut down'), is(needed, 'false'))
+function nuclear(b: Builder) {
+  const reactor = b.entity('Reactor core')
+  const material = b.entity('Radioactive material', { many: true })
+  const equipment = b.entity('Plant equipment', { many: true })
+  const temp = b.range(reactor, 'temperature', '°C', { max: 3000 })
+  const tmax = b.range(reactor, 'maximum safe temperature', '°C', { max: 3000, definition: 'Limit above which fuel or core structures are damaged.' })
+  const state = b.enumeration(reactor, 'operating state', ['operating', 'shut down'])
+  const needed = b.boolean(reactor, 'shutdown required', { definition: 'A condition of the plant (safety demand) requires the reactor to be shut down.' })
+  const where = b.enumeration(material, 'location', ['inside containment', 'outside containment'])
+  const util = b.range(equipment, 'utilization', '%', { max: 300, definition: 'Load as a percentage of the rated limit (temperature, pressure, flow, speed, ...).' })
+  conditions(b, 'Release', [['rm1', material]], is(where, 'outside containment', 'rm1'))
+  conditions(b, 'Reactor temperature', [], cmp(temp, '>', tmax))
+  conditions(b, 'Equipment operated', [['eq1', equipment]], above(util, 100, 'eq1'))
+  conditions(b, 'Reactor shut down', [], is(state, 'shut down'), is(needed, 'false'))
 }
 
-function aircraft(c: Ctx) {
-  const ac = c.entity('Aircraft', true)
-  const person = c.entity('Person', true)
-  const terrain = c.entity('Terrain or obstacle', true)
-  const area = c.entity('Movement area', true, 'Designated taxiway, runway or apron.')
-  const obj = c.entity('Ground object', true, 'Other aircraft, vehicles, buildings, people on the ground.')
-  const near = c.rel(ac, 'flies near', ac)
-  const hsep = c.range(near, 'horizontal separation', 0, null, 'NM')
-  const vsep = c.range(near, 'vertical separation', 0, null, 'ft')
-  const hreq = c.range(near, 'required horizontal separation', 0, null, 'NM', 'Minimum standard for the airspace and aircraft pair.')
-  const vreq = c.range(near, 'required vertical separation', 0, null, 'ft')
-  const over = c.rel(ac, 'flies over', terrain)
-  const clearance = c.range(over, 'clearance', 0, null, 'ft')
-  const minClear = c.range(over, 'minimum safe clearance', 0, null, 'ft')
-  const control = c.states(ac, 'control', ['controlled', 'lost'], 'Aircraft follows the intended trajectory within its flight envelope.')
-  const phase = c.states(ac, 'flight phase', ['ground', 'takeoff', 'climb', 'cruise', 'descent', 'approach', 'landing'])
-  const load = c.range(ac, 'structural load', 0, 300, '%', 'Percentage of the design limit load.')
-  const fire = c.bool(ac, 'fire in airframe')
-  const damage = c.bool(ac, 'structural damage')
-  const integrity = c.states(ac, 'airframe integrity', ['intact', 'lost'])
-  c.refined(integrity, [['lost', or(above(load, 100), is(fire, 'true'), is(damage, 'true'))]], 'intact')
-  const alt = c.range(ac, 'cabin pressure altitude', 0, 50000, 'ft')
-  const smoke = c.bool(ac, 'smoke or toxic fumes in cabin')
-  const ctemp = c.range(ac, 'cabin temperature', -50, 100, '°C')
-  const cabin = c.states(ac, 'cabin air', ['safe', 'harmful'])
-  c.refined(cabin, [['harmful', or(above(alt, 10000), is(smoke, 'true'), outside(ctemp, 5, 40))]], 'safe')
-  const aboard = c.rel(person, 'is aboard', ac, '*', '1')
-  const onArea = c.rel(area, 'carries', ac)
-  const tooClose = c.rel(ac, 'is close to', obj)
-  const dist = c.range(tooClose, 'distance', 0, null, 'm')
-  const minDist = c.range(tooClose, 'minimum safe distance', 0, null, 'm', 'Depends on aircraft size and the object (wingspan, speed, ...).')
-  c.conditions('Aircraft violate', [['ac1', ac], ['ac2', ac]],
-    is(c.pred(near), 'true', 'ac1', 'ac2'),
+function aircraft(b: Builder) {
+  const ac = b.entity('Aircraft', { many: true })
+  const person = b.entity('Person', { many: true })
+  const terrain = b.entity('Terrain or obstacle', { many: true })
+  const area = b.entity('Movement area', { many: true, description: 'Designated taxiway, runway or apron.' })
+  const obj = b.entity('Ground object', { many: true, description: 'Other aircraft, vehicles, buildings, people on the ground.' })
+  const near = b.relationship('flies near', ac, ac, '*', '*')
+  const hsep = b.range(near, 'horizontal separation', 'NM')
+  const vsep = b.range(near, 'vertical separation', 'ft')
+  const hreq = b.range(near, 'required horizontal separation', 'NM', { definition: 'Minimum standard for the airspace and aircraft pair.' })
+  const vreq = b.range(near, 'required vertical separation', 'ft')
+  const over = b.relationship('flies over', ac, terrain, '*', '*')
+  const clearance = b.range(over, 'clearance', 'ft')
+  const minClear = b.range(over, 'minimum safe clearance', 'ft')
+  const control = b.enumeration(ac, 'control', ['controlled', 'lost'], { definition: 'Aircraft follows the intended trajectory within its flight envelope.' })
+  const phase = b.enumeration(ac, 'flight phase', ['ground', 'takeoff', 'climb', 'cruise', 'descent', 'approach', 'landing'])
+  const load = b.range(ac, 'structural load', '%', { max: 300, definition: 'Percentage of the design limit load.' })
+  const fire = b.boolean(ac, 'fire in airframe')
+  const damage = b.boolean(ac, 'structural damage')
+  const integrity = b.enumeration(ac, 'airframe integrity', ['intact', 'lost'])
+  refined(b, integrity, [['lost', or(above(load, 100), is(fire, 'true'), is(damage, 'true'))]], 'intact')
+  const alt = b.range(ac, 'cabin pressure altitude', 'ft', { max: 50000 })
+  const smoke = b.boolean(ac, 'smoke or toxic fumes in cabin')
+  const ctemp = b.range(ac, 'cabin temperature', '°C', { min: -50, max: 100 })
+  const cabin = b.enumeration(ac, 'cabin air', ['safe', 'harmful'])
+  refined(b, cabin, [['harmful', or(above(alt, 10000), is(smoke, 'true'), outside(ctemp, 5, 40))]], 'safe')
+  const aboard = b.relationship('is aboard', person, ac, '*', '1')
+  const onArea = b.relationship('carries', area, ac, '*', '*')
+  const tooClose = b.relationship('is close to', ac, obj, '*', '*')
+  const dist = b.range(tooClose, 'distance', 'm')
+  const minDist = b.range(tooClose, 'minimum safe distance', 'm', { definition: 'Depends on aircraft size and the object (wingspan, speed, ...).' })
+  conditions(b, 'Aircraft violate', [['ac1', ac], ['ac2', ac]],
+    is(b.predicate(near), 'true', 'ac1', 'ac2'),
     cmp(hsep, '<', hreq, 'ac1', 'ac2'),
     cmp(vsep, '<', vreq, 'ac1', 'ac2'))
-  c.conditions('Controlled flight', [['ac3', ac], ['te1', terrain]],
-    is(c.pred(over), 'true', 'ac3', 'te1'),
+  conditions(b, 'Controlled flight', [['ac3', ac], ['te1', terrain]],
+    is(b.predicate(over), 'true', 'ac3', 'te1'),
     cmp(clearance, '<', minClear, 'ac3', 'te1'),
     is(control, 'controlled', 'ac3'),
     notIn(phase, ['ground', 'landing'], 'ac3'))
-  c.conditions('Loss of aircraft control', [['ac4', ac]], isNot(phase, 'ground', 'ac4'), is(control, 'lost', 'ac4'))
-  c.conditions('Aircraft airframe', [['ac8', ac]], is(integrity, 'lost', 'ac8'))
-  c.conditions('Aircraft environment', [['pe1', person], ['ac5', ac]],
-    is(c.pred(aboard), 'true', 'pe1', 'ac5'),
+  conditions(b, 'Loss of aircraft control', [['ac4', ac]], isNot(phase, 'ground', 'ac4'), is(control, 'lost', 'ac4'))
+  conditions(b, 'Aircraft airframe', [['ac8', ac]], is(integrity, 'lost', 'ac8'))
+  conditions(b, 'Aircraft environment', [['pe1', person], ['ac5', ac]],
+    is(b.predicate(aboard), 'true', 'pe1', 'ac5'),
     is(cabin, 'harmful', 'ac5'))
-  c.conditions('Aircraft departs', [['ac6', ac], ['ar1', area, 'none']],
+  conditions(b, 'Aircraft departs', [['ac6', ac], ['ar1', area, 'none']],
     is(phase, 'ground', 'ac6'),
-    is(c.pred(onArea), 'true', 'ar1', 'ac6'))
-  c.conditions('Aircraft comes too close', [['ac7', ac], ['ob1', obj]],
+    is(b.predicate(onArea), 'true', 'ar1', 'ac6'))
+  conditions(b, 'Aircraft comes too close', [['ac7', ac], ['ob1', obj]],
     is(phase, 'ground', 'ac7'),
-    is(c.pred(tooClose), 'true', 'ac7', 'ob1'),
+    is(b.predicate(tooClose), 'true', 'ac7', 'ob1'),
     cmp(dist, '<', minDist, 'ac7', 'ob1'))
 }
 
-function radiation(c: Ctx) {
-  const beam = c.entity('Radiation beam')
-  const patient = c.entity('Patient', true)
-  const nonpatient = c.entity('Nonpatient', true, 'Staff, visitors, other patients.')
-  const equipment = c.entity('Treatment equipment', true)
-  const person = c.entity('Person', true, 'Patient or nonpatient.')
-  const mover = c.entity('Moving equipment part', true, 'Gantry, couch, collimator, ...')
-  const irradiates = c.rel(beam, 'irradiates', patient, '1', '*')
-  const dose = c.range(patient, 'delivered dose', 0, 100, 'Gy')
-  const rx = c.range(patient, 'prescribed dose', 0, 100, 'Gy')
-  const site = c.states(patient, 'irradiated site', REGIONS)
-  const target = c.states(patient, 'target site', REGIONS, 'Body region named in the treatment plan.')
-  const scheduled = c.bool(patient, 'is the scheduled patient', 'The patient the current treatment plan was made for.')
-  const exposes = c.rel(beam, 'irradiates', nonpatient, '1', '*')
-  const stress = c.range(equipment, 'utilization', 0, 300, '%', 'Load as a percentage of the rated limit.')
-  const approach = c.rel(mover, 'is near', person)
-  const gap = c.range(approach, 'distance', 0, null, 'cm')
-  const minGap = c.range(approach, 'minimum safe distance', 0, null, 'cm')
-  const motion = c.states(mover, 'motion', ['stationary', 'moving'])
+function radiation(b: Builder) {
+  const beam = b.entity('Radiation beam')
+  const patient = b.entity('Patient', { many: true })
+  const nonpatient = b.entity('Nonpatient', { many: true, description: 'Staff, visitors, other patients.' })
+  const equipment = b.entity('Treatment equipment', { many: true })
+  const person = b.entity('Person', { many: true, description: 'Patient or nonpatient.' })
+  const mover = b.entity('Moving equipment part', { many: true, description: 'Gantry, couch, collimator, ...' })
+  const irradiates = b.relationship('irradiates', beam, patient, '1', '*')
+  const dose = b.range(patient, 'delivered dose', 'Gy', { max: 100 })
+  const rx = b.range(patient, 'prescribed dose', 'Gy', { max: 100 })
+  const site = b.enumeration(patient, 'irradiated site', REGIONS)
+  const target = b.enumeration(patient, 'target site', REGIONS, { definition: 'Body region named in the treatment plan.' })
+  const scheduled = b.boolean(patient, 'is the scheduled patient', { definition: 'The patient the current treatment plan was made for.' })
+  const exposes = b.relationship('irradiates', beam, nonpatient, '1', '*')
+  const stress = b.range(equipment, 'utilization', '%', { max: 300, definition: 'Load as a percentage of the rated limit.' })
+  const approach = b.relationship('is near', mover, person, '*', '*')
+  const gap = b.range(approach, 'distance', 'cm')
+  const minGap = b.range(approach, 'minimum safe distance', 'cm')
+  const motion = b.enumeration(mover, 'motion', ['stationary', 'moving'])
   const sameDose = (op: '=' | '≠') => cmp(dose, op, rx, 'pa1')
   const sameSite = (op: '=' | '≠') => cmp(site, op, target, 'pa1')
-  const irradiated = is(c.pred(irradiates), 'true', '', 'pa1')
+  const irradiated = is(b.predicate(irradiates), 'true', '', 'pa1')
   const pt: Decl[] = [['pa1', patient]]
-  c.conditions('Right patient, right dose', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('='), sameSite('≠'))
-  c.conditions('Right patient, wrong dose, right', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('≠'), sameSite('='))
-  c.conditions('Right patient, wrong dose, wrong', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('≠'), sameSite('≠'))
-  c.conditions('Wrong patient', pt, irradiated, is(scheduled, 'false', 'pa1'))
-  c.conditions('A nonpatient', [['np1', nonpatient]], is(c.pred(exposes), 'true', '', 'np1'))
-  c.conditions('Equipment is subject', [['eq1', equipment]], above(stress, 100, 'eq1'))
-  c.conditions('Persons are subjected', [['mp1', mover], ['pr1', person]],
+  conditions(b, 'Right patient, right dose', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('='), sameSite('≠'))
+  conditions(b, 'Right patient, wrong dose, right', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('≠'), sameSite('='))
+  conditions(b, 'Right patient, wrong dose, wrong', pt, irradiated, is(scheduled, 'true', 'pa1'), sameDose('≠'), sameSite('≠'))
+  conditions(b, 'Wrong patient', pt, irradiated, is(scheduled, 'false', 'pa1'))
+  conditions(b, 'A nonpatient', [['np1', nonpatient]], is(b.predicate(exposes), 'true', '', 'np1'))
+  conditions(b, 'Equipment is subject', [['eq1', equipment]], above(stress, 100, 'eq1'))
+  conditions(b, 'Persons are subjected', [['mp1', mover], ['pr1', person]],
     is(motion, 'moving', 'mp1'),
-    is(c.pred(approach), 'true', 'mp1', 'pr1'),
+    is(b.predicate(approach), 'true', 'mp1', 'pr1'),
     cmp(gap, '<', minGap, 'mp1', 'pr1'))
 }
 
-function military(c: Ctx) {
-  const ac = c.entity('Own aircraft')
-  const obj = c.entity('Object', true, 'Fixed or moving: terrain, buildings, other aircraft, vehicles.')
-  const ord = c.entity('Ordnance', true, 'Weapons and stores carried by the aircraft.')
-  const asset = c.entity('Protected asset', true, 'Friendly forces, civilians and protected property.')
-  const near = c.rel(ac, 'is near', obj, '1', '*')
-  const sep = c.range(near, 'separation', 0, null, 'm')
-  const minSep = c.range(near, 'minimum separation', 0, null, 'm', 'Depends on the object type and the flight rules.')
-  const control = c.states(ac, 'control', ['controlled', 'lost'])
-  const load = c.range(ac, 'structural load', 0, 300, '%', 'Percentage of the design limit load.')
-  const fire = c.bool(ac, 'fire in airframe')
-  const damage = c.bool(ac, 'structural damage')
-  const integrity = c.states(ac, 'airframe integrity', ['intact', 'lost'])
-  c.refined(integrity, [['lost', or(above(load, 100), is(fire, 'true'), is(damage, 'true'))]], 'intact')
-  const detCmd = c.states(ord, 'detonation command', ['not commanded', 'commanded'])
-  const det = c.states(ord, 'detonation', ['intact', 'detonated'])
-  const launchCmd = c.states(ord, 'launch command', ['not commanded', 'commanded'])
-  const launch = c.states(ord, 'launch state', ['on aircraft', 'launched'])
-  const status = c.states(asset, 'status', ['friendly forces', 'civilians', 'civilian property', 'legitimate target'])
-  const lethal = c.rel(ord, 'detonates within lethal radius of', asset)
-  c.conditions('Violation of minimum', [['ob1', obj]], is(c.pred(near), 'true', '', 'ob1'), cmp(sep, '<', minSep, '', 'ob1'))
-  c.conditions('Inability to control', [], is(control, 'lost'))
-  c.conditions('Loss of airframe', [], is(integrity, 'lost'))
-  c.conditions('Uncommanded detonation', [['or1', ord]], is(det, 'detonated', 'or1'), is(detCmd, 'not commanded', 'or1'))
-  c.conditions('Uncommanded launch', [['or2', ord]], is(launch, 'launched', 'or2'), is(launchCmd, 'not commanded', 'or2'))
-  c.conditions('Collateral damage', [['or3', ord], ['pa1', asset]],
-    is(c.pred(lethal), 'true', 'or3', 'pa1'),
+function military(b: Builder) {
+  const ac = b.entity('Own aircraft')
+  const obj = b.entity('Object', { many: true, description: 'Fixed or moving: terrain, buildings, other aircraft, vehicles.' })
+  const ord = b.entity('Ordnance', { many: true, description: 'Weapons and stores carried by the aircraft.' })
+  const asset = b.entity('Protected asset', { many: true, description: 'Friendly forces, civilians and protected property.' })
+  const near = b.relationship('is near', ac, obj, '1', '*')
+  const sep = b.range(near, 'separation', 'm')
+  const minSep = b.range(near, 'minimum separation', 'm', { definition: 'Depends on the object type and the flight rules.' })
+  const control = b.enumeration(ac, 'control', ['controlled', 'lost'])
+  const load = b.range(ac, 'structural load', '%', { max: 300, definition: 'Percentage of the design limit load.' })
+  const fire = b.boolean(ac, 'fire in airframe')
+  const damage = b.boolean(ac, 'structural damage')
+  const integrity = b.enumeration(ac, 'airframe integrity', ['intact', 'lost'])
+  refined(b, integrity, [['lost', or(above(load, 100), is(fire, 'true'), is(damage, 'true'))]], 'intact')
+  const detCmd = b.enumeration(ord, 'detonation command', ['not commanded', 'commanded'])
+  const det = b.enumeration(ord, 'detonation', ['intact', 'detonated'])
+  const launchCmd = b.enumeration(ord, 'launch command', ['not commanded', 'commanded'])
+  const launch = b.enumeration(ord, 'launch state', ['on aircraft', 'launched'])
+  const status = b.enumeration(asset, 'status', ['friendly forces', 'civilians', 'civilian property', 'legitimate target'])
+  const lethal = b.relationship('detonates within lethal radius of', ord, asset, '*', '*')
+  conditions(b, 'Violation of minimum', [['ob1', obj]], is(b.predicate(near), 'true', '', 'ob1'), cmp(sep, '<', minSep, '', 'ob1'))
+  conditions(b, 'Inability to control', [], is(control, 'lost'))
+  conditions(b, 'Loss of airframe', [], is(integrity, 'lost'))
+  conditions(b, 'Uncommanded detonation', [['or1', ord]], is(det, 'detonated', 'or1'), is(detCmd, 'not commanded', 'or1'))
+  conditions(b, 'Uncommanded launch', [['or2', ord]], is(launch, 'launched', 'or2'), is(launchCmd, 'not commanded', 'or2'))
+  conditions(b, 'Collateral damage', [['or3', ord], ['pa1', asset]],
+    is(b.predicate(lethal), 'true', 'or3', 'pa1'),
     isNot(status, 'legitimate target', 'pa1'),
     is(det, 'detonated', 'or3'))
-  c.conditions('Non-deployment', [['or4', ord]], is(launchCmd, 'commanded', 'or4'), is(launch, 'on aircraft', 'or4'))
+  conditions(b, 'Non-deployment', [['or4', ord]], is(launchCmd, 'commanded', 'or4'), is(launch, 'on aircraft', 'or4'))
 }
 
-function automotive(c: Ctx) {
-  const veh = c.entity('Vehicle')
-  const obj = c.entity('Nearby object', true, 'Other vehicles, pedestrians, cyclists, fixed objects.')
-  const region = c.entity('Region', true, 'Areas of the road environment.')
-  const occupant = c.entity('Occupant', true)
-  const door = c.entity('Door', true)
-  const near = c.rel(veh, 'is near', obj, '1', '*')
-  const dist = c.range(near, 'distance', 0, null, 'm')
-  const safe = c.range(near, 'safe distance', 0, null, 'm', 'Depends on speed, relative speed, road friction and the type of object.')
-  const inside = c.rel(veh, 'is in', region, '1', '*')
-  const danger = c.states(region, 'danger', ['safe', 'dangerous'], 'Opposing lane, railway crossing, pedestrian zone, construction site, ...')
-  const speed = c.range(veh, 'speed', 0, 100, 'm/s')
-  const safeSpeed = c.range(veh, 'maximum safe speed', 0, 100, 'm/s', 'Depends on friction, curvature, visibility, traffic.')
-  const lat = c.range(veh, 'lateral acceleration', 0, 20, 'm/s²')
-  const latMax = c.range(veh, 'maximum safe lateral acceleration', 0, 20, 'm/s²')
-  const lon = c.range(veh, 'longitudinal acceleration', 0, 20, 'm/s²')
-  const lonMax = c.range(veh, 'maximum safe longitudinal acceleration', 0, 20, 'm/s²')
-  const envelope = c.states(veh, 'operating envelope', ['within', 'exceeded'])
-  c.refined(envelope, [['exceeded', or(cmp(speed, '>', safeSpeed), cmp(lat, '>', latMax), cmp(lon, '>', lonMax))]], 'within')
-  const fire = c.bool(veh, 'fire in vehicle')
-  const temp = c.range(veh, 'cabin temperature', -50, 100, '°C')
-  const exit = c.bool(veh, 'occupants can escape')
-  const closing = c.rel(door, 'closes on', occupant)
-  const exposure = c.states(occupant, 'exposure', ['harmless', 'harmful'])
-  c.refined(exposure, [['harmful', or(is(fire, 'true'), outside(temp, 5, 40), is(exit, 'false'), is(c.pred(closing), 'true'))]], 'harmless')
-  c.conditions('Vehicle does not maintain', [['no1', obj]], is(c.pred(near), 'true', '', 'no1'), cmp(dist, '<', safe, '', 'no1'))
-  c.conditions('Vehicle enters', [['re1', region]], is(c.pred(inside), 'true', '', 're1'), is(danger, 'dangerous', 're1'))
-  c.conditions('Vehicle exceeds', [], is(envelope, 'exceeded'))
-  c.conditions('Vehicle occupants', [['oc1', occupant]], is(exposure, 'harmful', 'oc1'))
+function automotive(b: Builder) {
+  const veh = b.entity('Vehicle')
+  const obj = b.entity('Nearby object', { many: true, description: 'Other vehicles, pedestrians, cyclists, fixed objects.' })
+  const region = b.entity('Region', { many: true, description: 'Areas of the road environment.' })
+  const occupant = b.entity('Occupant', { many: true })
+  const door = b.entity('Door', { many: true })
+  const near = b.relationship('is near', veh, obj, '1', '*')
+  const dist = b.range(near, 'distance', 'm')
+  const safe = b.range(near, 'safe distance', 'm', { definition: 'Depends on speed, relative speed, road friction and the type of object.' })
+  const inside = b.relationship('is in', veh, region, '1', '*')
+  const danger = b.enumeration(region, 'danger', ['safe', 'dangerous'], { definition: 'Opposing lane, railway crossing, pedestrian zone, construction site, ...' })
+  const speed = b.range(veh, 'speed', 'm/s', { max: 100 })
+  const safeSpeed = b.range(veh, 'maximum safe speed', 'm/s', { max: 100, definition: 'Depends on friction, curvature, visibility, traffic.' })
+  const lat = b.range(veh, 'lateral acceleration', 'm/s²', { max: 20 })
+  const latMax = b.range(veh, 'maximum safe lateral acceleration', 'm/s²', { max: 20 })
+  const lon = b.range(veh, 'longitudinal acceleration', 'm/s²', { max: 20 })
+  const lonMax = b.range(veh, 'maximum safe longitudinal acceleration', 'm/s²', { max: 20 })
+  const envelope = b.enumeration(veh, 'operating envelope', ['within', 'exceeded'])
+  refined(b, envelope, [['exceeded', or(cmp(speed, '>', safeSpeed), cmp(lat, '>', latMax), cmp(lon, '>', lonMax))]], 'within')
+  const fire = b.boolean(veh, 'fire in vehicle')
+  const temp = b.range(veh, 'cabin temperature', '°C', { min: -50, max: 100 })
+  const exit = b.boolean(veh, 'occupants can escape')
+  const closing = b.relationship('closes on', door, occupant, '*', '*')
+  const exposure = b.enumeration(occupant, 'exposure', ['harmless', 'harmful'])
+  refined(b, exposure, [['harmful', or(is(fire, 'true'), outside(temp, 5, 40), is(exit, 'false'), is(b.predicate(closing), 'true'))]], 'harmless')
+  conditions(b, 'Vehicle does not maintain', [['no1', obj]], is(b.predicate(near), 'true', '', 'no1'), cmp(dist, '<', safe, '', 'no1'))
+  conditions(b, 'Vehicle enters', [['re1', region]], is(b.predicate(inside), 'true', '', 're1'), is(danger, 'dangerous', 're1'))
+  conditions(b, 'Vehicle exceeds', [], is(envelope, 'exceeded'))
+  conditions(b, 'Vehicle occupants', [['oc1', occupant]], is(exposure, 'harmful', 'oc1'))
 }
 
-const FORMALIZERS: Record<string, (c: Ctx) => void> = { 'hb-nuclear': nuclear, 'hb-aircraft': aircraft, 'hb-radiation': radiation, 'hb-military': military, 'hb-automotive': automotive }
+const FORMALIZERS: Record<string, (b: Builder) => void> = { 'hb-nuclear': nuclear, 'hb-aircraft': aircraft, 'hb-radiation': radiation, 'hb-military': military, 'hb-automotive': automotive }
 export const FORMALIZED_HAZARD_EXAMPLES = Object.keys(FORMALIZERS)
 
 /** The hazard-only Handbook example `id` with a domain model and conditions on its leaf hazards (pure; `p` is the unformalized example). */
 export function formalizeHazardExample(id: string, p: Project): Project {
   const f = FORMALIZERS[id]
   if (!f) throw new Error(`no formalization for ${id}`)
-  const c = new Ctx(p)
-  f(c)
-  return c.p
+  const b = projectBuilder({}, { from: p })
+  f(b)
+  return b.project
 }
