@@ -138,9 +138,9 @@ export function Validation({ details }: { details?: boolean }) {
       <h2>Validation <small className="muted" title="The badge in the sidebar counts errors and warnings only">{plural(findings.length, 'finding')} · {count('error') + count('warning')} errors and warnings</small></h2>
       <AiStatus />
       <p className="muted">
-        <button onClick={runSmt} disabled={!!smt && 'running' in smt}>{smt && 'running' in smt ? 'Checking…' : 'Check conditions with solver'}</button>{' '}
-        {!solverAvailable() ? 'The solver needs a cross-origin isolated page: reload once. ' : ''}
-        {smt && 'issues' in smt ? (smt.items === p.items ? `Solver: ${[(n => n ? plural(n, 'condition') + ' can never hold' : 'no condition is contradictory')(smt.issues.filter((i) => i.rule !== 'op-hazard').length), (n => n ? plural(n, 'operation') + ' can lead to a hazard' : '')(smt.issues.filter((i) => i.rule === 'op-hazard').length)].filter(Boolean).join('; ')}.` : 'Solver result is out of date: the project changed.') : smt && 'error' in smt ? `Solver failed: ${smt.error}` : 'Proves hazard and UCA conditions contradictory (with the domain rules), a provided action impossible, or shows an operation that can lead to a hazard.'}
+        <button onClick={runSmt} disabled={!!smt && 'running' in smt}>{smt && 'running' in smt ? 'Checking…' : 'Check conditions'}</button>{' '}
+        {!solverAvailable() ? 'This check needs a page reload first. ' : ''}
+        {smt && 'issues' in smt ? (smt.items === p.items ? `Result: ${[(n => n ? plural(n, 'condition') + ' can never hold' : 'no condition is contradictory')(smt.issues.filter((i) => i.rule !== 'op-hazard').length), (n => n ? plural(n, 'operation') + ' can lead to a hazard' : '')(smt.issues.filter((i) => i.rule === 'op-hazard').length)].filter(Boolean).join('; ')}.` : 'Result is out of date: the project changed.') : smt && 'error' in smt ? `Check failed: ${smt.error}` : 'Finds hazard or UCA conditions that can never hold, actions that cannot be provided, and operations that can lead to a hazard.'}
       </p>
       <div className="tabs">
         <button className={!showDetails ? 'on' : ''} onClick={() => setShowDetails(false)}>Findings</button>

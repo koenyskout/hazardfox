@@ -186,7 +186,7 @@ export function TextEdit({ e, ctx, onChange, brief }: { e: Expr; ctx: Ctx; onCha
           </ul>
         )}
       </div>
-      {error ? <div className="tx-msg">{error}</div> : brief ? null : <div className="tx-hint">Variables by name; <code>and</code> / <code>or</code> (shown as ∧ ∨; <code>/\</code> <code>\/</code> also work), as aligned lists like TLA+, <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes, Ctrl+Space suggests; Enter continues a list, Backspace on an empty bullet goes up a level.</div>}
+      {error ? <div className="tx-msg">{error}</div> : brief ? null : <div className="tx-hint">Write variables by name, combined with <code>and</code> / <code>or</code> (aligned lists), <code>not</code>, <code>some|all|no name in Entity: …</code>, <code>x between a and b</code>, <code>x in {'{a, b}'}</code>, <code>heldFor(c) ≥ 5 s</code>, <code>text("…")</code>. Tab or Enter completes; Ctrl+Space suggests.</div>}
     </div>
   )
 }
@@ -228,13 +228,13 @@ function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path:
                   <button title="Add an alternative: at least one must hold" onClick={() => edit(path, { k: 'or', of: [...members, HOLE] })}><Icon name="plus" size={12} /> or</button>
                 </>
               : <button onClick={() => add(HOLE)}><Icon name="plus" size={12} /> condition</button>}
-          <button title="Time since a control action or feedback occurred. Only checked in traces whose steps have times such as 5 s." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
-          <button title="A condition written in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
+          <button title="Time since a control action or feedback occurred. Checked only in traces with step times." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>
+          <button title="A condition in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
           {x.k !== 'hole' && !lone && <button title="A nested group" onClick={() => add({ k: x.k === 'or' ? 'and' : 'or', of: [HOLE, HOLE] })}><Icon name="plus" size={12} /> {x.k === 'or' ? 'all of' : 'any of'}</button>}
-          <button title="If one condition holds, another must hold too (an else branch can be added)" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
+          <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
           <button title="Two conditions hold together or fail together" onClick={() => put({ k: 'iff', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> iff</button>
           <button title="Holds when the condition does not" onClick={() => put({ k: 'not', e: HOLE })}><Icon name="plus" size={12} /> not</button>
-          <button title="About instances of an entity with several instances: some / every / no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
+          <button title="About instances of an entity that has several: some, every or no instance" onClick={() => put(quant('some', '', firstMany(env.p) ?? ('' as Id<'entity'>), HOLE))}><Icon name="plus" size={12} /> instance</button>
         </div>}
       </div>
     </>
@@ -260,7 +260,7 @@ function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number
       <div className="ite-box">
         <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond"><Row env={env} x={x.a} path={[...path, 0]} onRemove={() => edit([...path, 0], HOLE)} /></div>{remove}</div>
         <div className="ite-line"><span className="cond-word">then</span><div className="ite-cond"><Row env={env} x={x.b} path={[...path, 1]} onRemove={() => edit([...path, 1], HOLE)} /></div></div>
-        <div className="ite-line"><button type="button" className="decl-add" title="Say what must hold when the condition does not" onClick={() => edit(path, { k: 'ite', c: x.a, a: x.b, b: HOLE })}><Icon name="plus" size={12} /> else</button></div>
+        <div className="ite-line"><button type="button" className="decl-add" title="Give the value for when the condition does not hold" onClick={() => edit(path, { k: 'ite', c: x.a, a: x.b, b: HOLE })}><Icon name="plus" size={12} /> else</button></div>
       </div>
     )
     case 'iff': return (
@@ -425,7 +425,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
         {x.k === 'between' && <><Operand env={env} x={x.lo} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /><span className="cond-word">and</span><Operand env={env} x={x.hi} path={[...path, 2]} ty={slotType(env.ctx, env.root, [...path, 2])} /></>}
         {x.k === 'in' && <span className="cond-set">{x.set.map((m, i) => <Operand key={i} env={env} x={m} path={[...path, i + 1]} ty={slotType(env.ctx, env.root, [...path, i + 1])} />)}<button type="button" className="x" title="Add a value" onClick={() => edit(path, { ...x, set: [...x.set, HOLE] })}><Icon name="plus" size={12} /></button></span>}
       </>}
-      {!(path.length > 1 && (parent => parent?.k === 'app' && parent.fn === 'heldFor')(at(env.root, path.slice(0, -1)))) && <button type="button" className="hold-btn" title="Require this to have held for a time (only checked in traces with step times such as 5 s)" onClick={() => edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'heldFor', args: [x] }, r: num('', 's') })} aria-label="Require this to have held for a time">⏱</button>}
+      {!(path.length > 1 && (parent => parent?.k === 'app' && parent.fn === 'heldFor')(at(env.root, path.slice(0, -1)))) && <button type="button" className="hold-btn" title="Require this to have held for a time (checked only in traces with step times)" onClick={() => edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'heldFor', args: [x] }, r: num('', 's') })} aria-label="Require this to have held for a time">⏱</button>}
       {remove}
       <Problems env={env} path={path} />
     </div>

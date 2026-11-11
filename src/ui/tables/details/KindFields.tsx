@@ -74,14 +74,14 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
         )}
         <RefList value={it.lossLinks} options={itemsOfKind(p, 'loss').filter((l) => !eff.includes(l.id) || it.lossLinks.includes(l.id))} onChange={(v) => set({ lossLinks: v })} />
       </Field>
-      <Field label="System / environment state" hint="World variables whose values, in the worst-case environment, make this a hazard.">
+      <Field label="System / environment state" hint="World variables whose values make this a hazard in the worst-case environment.">
         <RefList value={it.variables} options={worldVariables(p)} onChange={(v) => set({ variables: v })} />
       </Field>
-      <Field label="Hazardous condition" hint="Conditions on world variables; the hazard is the state in which all of them hold.">
+      <Field label="Hazardous condition" hint="Conditions on world variables; the hazard is the state where they hold.">
         <HazardCondition it={it} set={set} />
       </Field>
       <label className="check"><input type="checkbox" checked={it.security} onChange={(e) => set({ security: e.target.checked })} /> Security-related (STPA-Sec)</label>
-      {!isLeaf(p, it.id) && <p className="hint">This hazard has sub-hazards. Link UCAs and constraints to the sub-hazards instead.</p>}
+      {!isLeaf(p, it.id) && <p className="hint">This hazard has sub-hazards: link UCAs and constraints to those.</p>}
     </>
   )
 }
@@ -114,15 +114,15 @@ function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: SetPatch
   return (
     <>
       <Field label="About"><RefList value={it.about} options={Object.values(p.items).filter((o) => o.id !== it.id)} onChange={(v) => set({ about: v })} /></Field>
-      <Field single label="Kind" hint="Optional. A note is plain text. A domain law or an initial condition can be made precise, so the solver can use it.">
+      <Field single label="Kind" hint="A note is plain text. A law or an initial condition can be stated as a condition, so checks can use it.">
         <Select value={it.role} onChange={(e) => set({ role: e.target.value as AssumptionRole })}>
           {ASSUMPTION_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
         </Select>
       </Field>
       {it.role !== 'note' && (
         <Field single label={it.role === 'invariant' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
-          {it.role === 'invariant' && <p className="muted"><b>Only domain laws, never goals.</b> A law is something the world guarantees (physics, contract, a rule that cannot be broken), e.g. ‘a door is never open while the train moves’ only if the world enforces it. A goal such as ‘the door must stay closed’ belongs in a hazard or constraint. A law that is too strong hides real findings: the solver will treat violations as impossible.</p>}
-          {it.role === 'initial' && <p className="muted">What is true when the system starts. It is a fact about the start state, not a goal; the solver searches for ways to reach a hazard from it.</p>}
+          {it.role === 'invariant' && <p className="muted"><b>Only laws of the domain, never goals.</b> A law is something the world guarantees, such as physics or a rule that cannot be broken. What the system should achieve belongs in a hazard or constraint. A law that is too strong hides real findings, because violations are then treated as impossible.</p>}
+          {it.role === 'initial' && <p className="muted">What is true when the system starts. It describes the start state, not a goal; checks look for ways to reach a hazard from it.</p>}
           <EditPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.when} />}>
             <p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>
             <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)} />
@@ -138,21 +138,21 @@ function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: SetPatch }) {
   return (
     <>
       {it.parent && (
-        <Field single label="Relation to parent" hint="Specialisation (is-a): this entity is a kind of its parent and inherits its attributes and operations. Part (part-of): it is a component of its parent.">
+        <Field single label="Relation to parent" hint="Specialisation: a kind of its parent, inheriting its attributes and operations. Part: a component of its parent.">
           <Select value={it.relation} onChange={(e) => set({ relation: e.target.value as typeof it.relation })}>
             <option value="specialisation">specialisation (is a kind of {p.items[it.parent]?.title.trim() || 'parent'})</option><option value="part">part (is part of {p.items[it.parent]?.title.trim() || 'parent'})</option>
           </Select>
         </Field>
       )}
-      <Field single label="Instances" hint="Tick if the system contains several of these (e.g. trains). Conditions on its attributes can then say ‘some’, ‘every’ or ‘no’ instance.">
+      <Field single label="Instances" hint="Tick if the system has several of these. Conditions can then say ‘some’, ‘every’ or ‘no’ instance.">
         <label className="check"><input type="checkbox" checked={it.many} onChange={(e) => set({ many: e.target.checked })} /> several instances</label>
       </Field>
-      <Field single label="Attributes" hint="The properties of this entity that can change over time (its world variables).">
+      <Field single label="Attributes" hint="Properties of this entity that can change over time (its world variables).">
         <OwnedVars vars={variablesIn(p, 'domain', it.id)} add="+ new attribute" onNew={() => addItemInDialog('variable', { layer: 'domain', parent: it.id })} />
         {generalisations(p, it.id).length > 0 && <div className="reflist"><span className="muted">inherited:</span>{attributesOf(p, it.id).filter((a) => a.inherited).map((a) => <span key={a.v.id} title={`from ${p.items[a.from]?.title}`}><Ref id={a.v.id} /></span>)}{!attributesOf(p, it.id).some((a) => a.inherited) && <span className="muted">none yet</span>}</div>}
         <ApplyStruct parent={it.id} />
       </Field>
-      <Field single label="Operations" hint="Things this entity can do, or that can happen to it. An operation can change world variables, and a control action can carry it out. Optional.">
+      <Field single label="Operations" hint="What this entity can do, or what can happen to it. An operation changes world variables; a control action can carry it out.">
         <div className="reflist">
           {operationsOf(p, it.id).map((o) => <Ref key={o.id} id={o.id} />)}
           {inheritedOperations(p, it.id).length > 0 && <><span className="muted">inherited:</span>{inheritedOperations(p, it.id).map(({ o, from }) => <span key={o.id} title={`from ${p.items[from]?.title}`}><Ref id={o.id} /></span>)}</>}
@@ -167,23 +167,23 @@ function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }
   const p = useProject()
   return (
     <>
-      <Field single label="Spontaneous" hint="Whether it may occur without a command: exogenous events (a person steps into the doorway) and actuator faults. Other operations happen only when a control action realizing them is sent; in a trace, a change that neither a command nor a spontaneous operation explains is reported.">
+      <Field single label="Spontaneous" hint="Tick if it can occur without a command, such as an event in the environment or a fault. Other operations happen only when a control action that carries them out is sent.">
         <label className="check"><input type="checkbox" checked={it.spontaneous} onChange={(e) => set({ spontaneous: e.target.checked })} /> may occur without a command</label>
       </Field>
-      <Field single label="Parameters" hint="What the operation acts on, e.g. gate: Gate. When the operation occurs in a trace, you choose which instance each parameter refers to.">
+      <Field single label="Parameters" hint="What the operation acts on. When it occurs in a trace, you choose the instance for each parameter.">
         <OpParamsSummary p={p} it={it} set={set} />
       </Field>
-      <Field single label="Precondition" hint="When the operation is possible at all (any all-of / any-of / not / if condition over the state before it, and the parameters). Not when it is safe. Empty: always possible. In a trace an operation that occurs where this is false is flagged. Optional.">
+      <Field single label="Precondition" hint="When the operation is possible, judged on the state before it. Not when it is safe. Empty: always possible.">
         <PreSummary it={it} set={set} />
       </Field>
-      <Field single label="Postcondition" hint="How the operation changes the world: x' = value for the new value. In a trace the rows apply when the operation (or a control action that carries it out) occurs. Optional.">
+      <Field single label="Postcondition" hint="How the operation changes the world: one row per variable, x' = new value. Applied when the operation occurs in a trace.">
         <PostSummary it={it} set={set} />
       </Field>
-      <Field single label="Duration" hint="How long it takes, e.g. 3 s. Empty: instantaneous. With numeric step times in a trace, the postcondition applies at the first step at or after start + duration, unless an 'interrupted' event on the operation comes first. Optional.">
+      <Field single label="Duration" hint="How long it takes, such as 3 s. Empty: instantaneous.">
         <input placeholder="instantaneous" value={it.duration} onChange={(e) => set({ duration: e.target.value })} />
       </Field>
       {it.duration.trim() && (
-        <Field single label="If interrupted" hint="Rows (like the postcondition) that apply instead of it when the operation is interrupted, e.g. the door stays partly open. Empty: the trace says what the state is.">
+        <Field single label="If interrupted" hint="Rows applied instead of the postcondition when the operation is interrupted. Empty: the trace decides.">
           <PostSummary it={it} set={set} field="interrupt" />
         </Field>
       )}
@@ -196,13 +196,13 @@ function DefinitionFields({ it, set }: { it: ItemOf<'definition'>; set: SetPatch
   const p = useProject()
   return (
     <>
-      <Field single label="Parameters" hint="What the condition is about, e.g. o: Order. Inside the body they are instance names; a use passes names in scope for them.">
+      <Field single label="Parameters" hint="What the condition is about. Inside the condition they are instance names; each use supplies instances for them.">
         <DefParamsSummary it={it} set={set} />
       </Field>
-      <Field single label="Holds when" hint="A true / false condition over the parameters, using the same building blocks as any condition. Wherever it is used, it reads as ‘name(arguments)’ and means exactly this.">
+      <Field single label="Holds when" hint="A true / false condition over the parameters. Wherever it is used, it appears as the name with its arguments.">
         <DefBodySummary it={it} set={set} />
       </Field>
-      <Field single label="Convert to variable" hint="A condition is only shorthand. Make it a variable (computed from this condition) when something should sense or believe it, or when a trace should show it. Every use then reads ‘variable = true’.">
+      <Field single label="Convert to variable" hint="A named condition is only shorthand. Make it a variable when a signal, belief or trace should be about it.">
         {promoteBlocker(p, it.id) ? <div style={{ color: 'var(--muted)' }}>Cannot be converted: {promoteBlocker(p, it.id)}</div> : <PromoteDefinition it={it} />}
       </Field>
     </>
@@ -234,12 +234,12 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
         </Field>
       )}
       {it.layer === 'domain' && (
-        <Field label="Definition" hint="Optional: what this variable means, e.g. how it follows from other variables (type @ to refer to one).">
+        <Field label="Definition" hint="What this variable means (type @ to refer to an item).">
           <RichText value={it.definition} onChange={(v) => set({ definition: v }, 'definition')} rows={2} />
         </Field>
       )}
       {it.layer === 'domain' && (
-        <Field label="Computed from parts" hint="The value follows from more detailed world variables. Rules are checked in order; the first one that holds decides the value.">
+        <Field label="Computed from parts" hint="The value follows from more detailed world variables. The first rule that holds decides.">
           <RulesSummary it={it} set={set} />
         </Field>
       )}
@@ -256,7 +256,7 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
         )}
         {it.type === 'range' && <RangeFields v={it} />}
         {it.type === 'symbolic' && (
-          <Field label="Symbolic type" hint="Values without further meaning, written as symbols such as t1 or id7 in traces. They can always be compared with ‘is’ / ‘is not’; if ordered, also with ‘less than’ / ‘greater than’. Compare with a symbol or with another variable of the same type.">
+          <Field label="Symbolic type" hint="Values that are plain symbols, typed freely in traces and conditions. They can be compared with ‘is’ / ‘is not’, and with ‘less than’ / ‘greater than’ if ordered.">
             <SymbolicPicker x={it} onChange={(patch) => commit((q) => updateItem(q, it.id, patch))} />
           </Field>
         )}
@@ -282,14 +282,14 @@ function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: SetP
           </Fragment>
         ))}
       </div>
-      <Field single label="Reads as" hint="How conditions phrase this relationship; the ends are {1}, {2}, …. Use a verb phrase, e.g. ‘{1} is approaching {2}’. Empty: ‘{1} title {2}’.">
+      <Field single label="Reads as" hint="How conditions phrase this relationship, with {1}, {2}, … for its ends. Empty: ‘{1} title {2}’.">
         <input value={it.reading} placeholder={defaultReading(it)} onChange={(ev) => set({ reading: ev.target.value })} />
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
           {it.ends.map((e, i) => <button key={i} type="button" className="chip" onClick={() => set({ reading: `${it.reading}${/\s$/.test(it.reading) || !it.reading ? '' : ' '}{${i + 1}}` })}>{`{${i + 1}}`} {endName(p, e)}</button>)}
         </div>
         <div style={{ color: readingValid(it) || !it.reading.trim() ? 'var(--muted)' : 'var(--warn, #b45309)', marginTop: 4 }}>{readingValid(it) || !it.reading.trim() ? 'Reads: ' : 'Missing an end, default used: '}{readRel(it, it.ends.map((e) => endName(p, e)))}</div>
       </Field>
-      <Field single label="Variables" hint="Properties of the link as a whole, e.g. the distance between the two entities. Whether the relationship holds at all is already available as a yes/no variable in contexts, beliefs and traces. If an end has several instances, conditions can say ‘some’, ‘every’ or ‘no’ link.">
+      <Field single label="Variables" hint="Properties of the link itself. Whether the relationship holds is already available as a yes/no variable.">
         <OwnedVars vars={variablesIn(p, 'domain', it.id).filter((v) => v.id !== predicateOf(p, it.id)?.id)} add="+ new variable" onNew={() => addItemInDialog('variable', { layer: 'domain', parent: it.id })} />
         <ApplyStruct parent={it.id} />
       </Field>
@@ -304,14 +304,14 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
       <Field label="Role">
         <Select value={it.role} onChange={(e) => set({ role: e.target.value as NodeRole })}>{NODE_ROLES.map((r) => <option key={r}>{r}</option>)}</Select>
       </Field>
-      <Field label="Domain entities" hint="The domain entities this element stands for. A physical process may involve several."><RefList value={it.entities} options={itemsOfKind(p, 'entity')} onChange={(v) => set({ entities: v })} /></Field>
+      <Field label="Domain entities" hint="The domain entities this element stands for."><RefList value={it.entities} options={itemsOfKind(p, 'entity')} onChange={(v) => set({ entities: v })} /></Field>
       {it.role === 'controller' && (
         <>
-          <Field label="Process model (beliefs)" hint="What this controller believes about the world. Beliefs are updated by the signals on its incoming feedback.">
+          <Field label="Process model (beliefs)" hint="What this controller believes about the world, updated by signals on its incoming feedback.">
             <OwnedVars vars={beliefsOf(p, it.id)} add="+ belief about…" options={worldVariables(p).filter((v) => !beliefsAbout(p, it.id, v.id).length)} onAdd={(w) => commit((q) => addBelief(q, it.id, w).project)} />
           </Field>
-          <Field single label="Variable editor" hint="Edit beliefs, signals and internal state of this controller in one table."><ControllerEditorButton id={it.id} /></Field>
-          <Field label="Internal state" hint="The controller’s own state: modes, timers and counters.">
+          <Field single label="Variable editor" hint="Edit this controller’s beliefs, signals and internal state together."><ControllerEditorButton id={it.id} /></Field>
+          <Field label="Internal state" hint="The controller’s own state, such as modes, timers and counters.">
             <OwnedVars vars={variablesIn(p, 'internal', it.id)} add="+ new internal variable" onNew={() => addItemInDialog('variable', { layer: 'internal', parent: it.id })} />
           </Field>
         </>
@@ -331,24 +331,24 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
         <Field label="From"><SingleRef value={it.from || null} options={nodes} onChange={(v) => set({ from: v ?? '' })} /></Field>
         <Field label="To"><SingleRef value={it.to || null} options={nodes} onChange={(v) => set({ to: v ?? '' })} /></Field>
       </div>
-      {it.kind === 'information' && <div className="muted">Other information passed between elements (usually controllers, at any level; also processes or the environment) outside a control / feedback relationship (STPA Handbook, Fig. 2.13). Drawn as a sideways arrow.</div>}
+      {it.kind === 'information' && <div className="muted">Information passed between elements, usually controllers, outside control and feedback. Drawn as a sideways arrow.</div>}
       {it.kind === 'feedback' && (
-        <Field label="Sensor" hint="Optional: the sensor that produces this feedback. Shown as a marker on the arrow.">
+        <Field label="Sensor" hint="The sensor that produces this feedback, shown on the arrow.">
           <input value={it.sensor} onChange={(e) => set({ sensor: e.target.value }, 'sensor')} />
         </Field>
       )}
       {it.kind === 'ca' && (
-        <Field label="Actuator" hint="Optional: the actuator that carries out this control action. Shown as a marker on the arrow.">
+        <Field label="Actuator" hint="The actuator that carries out this control action, shown on the arrow.">
           <input value={it.actuator} onChange={(e) => set({ actuator: e.target.value }, 'actuator')} />
         </Field>
       )}
       {(it.kind === 'feedback' || it.kind === 'information') && (
-        <Field label="Signals" hint={it.kind === 'feedback' ? 'What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.' : 'What this information tells the receiver about a world variable (e.g. a peer reporting a state it observed). The receiving controller gets a matching belief and may use it in its process model.'}>
+        <Field label="Signals" hint={it.kind === 'feedback' ? 'What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.' : 'What this information tells the receiver about a world variable. The receiving controller automatically gets a matching belief.'}>
           <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" options={worldVariables(p).filter((v) => !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
         </Field>
       )}
       {it.kind === 'ca' && (
-        <Field label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the internal state and beliefs of the controller that receives the action.">
+        <Field label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the beliefs and internal state of the receiving controller.">
           <RefList value={it.affects} options={[...worldVariables(p), ...affectable(p, it.to)]} onChange={(v) => set({ affects: v })} />
         </Field>
       )}
@@ -368,12 +368,12 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
         </Field>
       )}
       {it.kind === 'ca' && it.operation && (
-        <Field label="Actuation" hint="Ideal: sending the action is the operation occurring. Explicit: the action is only the command; the actuator should answer it with the operation, and a trace can show it failing (no effect, a late one), or the operation occurring without a command.">
+        <Field label="Actuation" hint="Ideal: sending the action is the operation occurring. Explicit: the action is only a command, and the actuator should respond with the operation; a trace can show it failing to.">
           <Select value={it.actuation} onChange={(e) => set({ actuation: e.target.value as Actuation })}>{ACTUATIONS.map((d) => <option key={d} value={d}>{ACTUATION_LABELS[d]}</option>)}</Select>
-          {it.actuation === 'explicit' && <input className="ev-arg" placeholder="latency, e.g. 200 ms" value={it.latency} onChange={(e) => set({ latency: e.target.value })} title="Longest time from command to effect (optional)" />}
+          {it.actuation === 'explicit' && <input className="ev-arg" placeholder="latency, e.g. 200 ms" value={it.latency} onChange={(e) => set({ latency: e.target.value })} title="Longest time from command to effect" />}
         </Field>
       )}
-      {it.kind === 'ca' && <Field label="Parameters" hint="Values the action carries (e.g. a dose); UCAs can refer to them. Optional."><ParamsSummary params={it.params} onChange={(params) => set({ params })} /></Field>}
+      {it.kind === 'ca' && <Field label="Parameters" hint="Values the action carries. UCAs can refer to them."><ParamsSummary params={it.params} onChange={(params) => set({ params })} /></Field>}
       {it.kind === 'ca' && (
         <Field label="Guide words not applicable">
           {GUIDE_WORDS.filter((g) => guideApplies(it, g)).map((g) => {
@@ -406,7 +406,7 @@ function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
         <ContextSummary it={it} set={set} />
       </Field>
       {p.items[it.ca]?.kind === 'ca' && (p.items[it.ca] as ItemOf<'ca'>).params.length > 0 && <Field label="Parameters"><ArgsSummary ca={p.items[it.ca] as ItemOf<'ca'>} uca={it} onChange={(args) => set({ args })} /></Field>}
-      <Field single label="Statement" hint="Written automatically from the fields above. Type to replace it; clear the text to generate it again.">
+      <Field single label="Statement" hint="Generated from the fields above. Type to replace it; clear it to generate it again.">
         <textarea rows={3} value={it.override || generateUcaText(p, labels, it)} onChange={(e) => set({ override: e.target.value }, 'override')} />
       </Field>
       <Field label="Hazards (leaf)">
@@ -435,7 +435,7 @@ function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) 
       ) : (
         <>
           <Field label="Control action"><SingleRef value={it.ca} options={itemsOfKind(p, 'ca')} onChange={(v) => set({ ca: v })} /></Field>
-          <Field label="Hazards (leaf)" hint="The control action is issued but not carried out properly. Which hazards can this lead to?">
+          <Field label="Hazards (leaf)" hint="The control action is issued but not carried out properly. Which hazards can that lead to?">
             <RefList value={it.hazards} options={leafHazards(p, it.hazards)} onChange={(v) => set({ hazards: v })} />
           </Field>
         </>

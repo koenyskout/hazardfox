@@ -42,7 +42,7 @@ export function ExportView() {
           <button disabled={!!busy} onClick={() => run('json', () => saveProject(true))}>Project file (.json)</button>
         </div>
         {err && <p className="err">{err}</p>}
-        <p className="hint">Items are numbered as in the app (H-1, UCA-2, …), so a new export always shows the current numbers.</p>
+        <p className="hint">Items keep their numbers from the app, so each export shows the current ones.</p>
       </div>
     </div>
   )

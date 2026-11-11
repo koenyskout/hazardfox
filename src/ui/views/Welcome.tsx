@@ -34,21 +34,21 @@ export function Welcome() {
       </div>
 
       <h3>Beyond plain STPA</h3>
-      <p className="lead small">Everything works with plain text. Add formalism where it pays off: it is optional, and your text always stays.</p>
+      <p className="lead small">Everything works with plain text. Add formal detail where it helps; your text always stays.</p>
       <div className="cols">
         <div className="card feat"><Icon name="entity" size={22} /><b>Domain model</b><p>Entities, properties and relationships as the vocabulary of your analysis.</p></div>
-        <div className="card feat"><Icon name="layer-domain" size={22} /><b>Precise conditions</b><p>State exactly when a hazard or UCA applies: “some train”, timing, alternatives.</p></div>
-        <div className="card feat"><Icon name="layer-belief" size={22} /><b>Process models</b><p>Beliefs per controller, updated by feedback. See what a controller cannot know.</p></div>
-        <div className="card feat"><Icon name="layer-signal" size={22} /><b>Scenario traces</b><p>Step through a scenario and watch world, signals and beliefs drift apart.</p></div>
+        <div className="card feat"><Icon name="layer-domain" size={22} /><b>Precise conditions</b><p>State exactly when a hazard or UCA applies: “some”, “all”, timing, alternatives.</p></div>
+        <div className="card feat"><Icon name="layer-belief" size={22} /><b>Process models</b><p>Beliefs per controller, updated by feedback: see what a controller cannot know.</p></div>
+        <div className="card feat"><Icon name="layer-signal" size={22} /><b>Scenario traces</b><p>Step through a scenario and watch the world, signals and beliefs drift apart.</p></div>
         <div className="card feat"><Icon name="check" size={22} /><b>Extra checks</b><p>The more you formalize, the more Validation can check for you.</p></div>
-        <div className="card feat"><Icon name="layer-computed" size={22} /><b>Refinement</b><p>Compute a variable from more detailed ones; derive detailed UCAs from a general one.</p></div>
+        <div className="card feat"><Icon name="layer-computed" size={22} /><b>Refinement</b><p>Compute a variable from more detailed ones, and derive detailed UCAs from general ones.</p></div>
       </div>
 
       <h3>And it keeps things tidy</h3>
       <div className="cols">
         <div className="card feat"><Icon name="relationship" size={22} /><b>Linked artifacts</b><p>Numbers like H-2.1 or UCA-3 are assigned automatically and references follow when you move items. Type <code>@</code> to refer to an item.</p></div>
-        <div className="card feat"><Icon name="warn" size={22} /><b>Checks &amp; traceability</b><p>Validation points out gaps; the trace view follows a loss down to requirements. Optional AI review on your own computer.</p></div>
-        <div className="card feat"><Icon name="gear" size={22} /><b>Local &amp; portable</b><p>Everything stays on your computer, in one file you save yourself. Export to Word or Excel, or let an AI agent edit it through MCP.</p></div>
+        <div className="card feat"><Icon name="warn" size={22} /><b>Checks &amp; traceability</b><p>Validation points out gaps; the trace view follows a loss down to requirements. AI review is optional and local.</p></div>
+        <div className="card feat"><Icon name="gear" size={22} /><b>Local &amp; portable</b><p>Everything stays on your computer, in one file you save yourself. Export to Word, Excel or HTML, or let an AI agent edit it.</p></div>
       </div>
 
       <p className="muted tip">

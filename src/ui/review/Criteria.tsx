@@ -44,7 +44,7 @@ function CriteriaPanel({ kind }: { kind: Kind }) {
           </ul>
         </>
       )}
-      <p className="hint">The AI review asks these questions with a small local model; the percentages are hints, never verdicts. Source: STPA Handbook (Leveson &amp; Thomas, 2018).</p>
+      <p className="hint">The AI review asks these questions; the percentages are hints, not verdicts. Source: STPA Handbook (Leveson &amp; Thomas, 2018).</p>
     </div>
   )
 }

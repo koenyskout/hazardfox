@@ -77,12 +77,12 @@ export function TraceEditor({ s }: { s: Scenario }) {
     return related.filter((x) => !t.lanes.includes(k.like(x.id))).map((x) => ({ k: k.like(x.id).key, label: `${shortName(p, x)} · ${tag}` }))
   }) : []
   const manyVars = worldVariables(p).filter((v) => isMany(p, v))
-  const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (e.g. t1 or t1|c1 for both ends)' : ''}`)?.trim(); if (n) save(s, withLanes(t, Lane.variable(id!, n.split('|')))) }
+  const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (separate the ends with |)' : ''}`)?.trim(); if (n) save(s, withLanes(t, Lane.variable(id!, n.split('|')))) }
   const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
   const declare = (id: Id | null) => {
     const en = id ? p.items[id] : null
     if (en?.kind !== 'entity') return
-    const n = prompt(`Instances of ${en.title} in this trace (comma separated, e.g. d1, d2)`, (t.instances?.[en.id] ?? []).join(', '))
+    const n = prompt(`Instances of ${en.title} in this trace (comma separated)`, (t.instances?.[en.id] ?? []).join(', '))
     if (n === null) return
     const names = n.split(',').map((x) => x.trim()).filter(Boolean)
     save(s, withInstances(t, en.id, names))
@@ -90,7 +90,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
   const solveContext = async () => {
-    setFound('Asking the solver…')
+    setFound('Searching…')
     const r = await contextStep(p, s, t)
     if (r.status !== 'found') { setFound(r.reason); return }
     setFound('Added a step in which the context holds.')
@@ -138,23 +138,23 @@ export function TraceEditor({ s }: { s: Scenario }) {
   return (
     <div className="trace">
       <div className="toolbar">
-        {uca?.when && <button onClick={solveContext} title="Let the solver find values of the world variables for which the UCA context holds, and add them as a step">Find a context state</button>}
+        {uca?.when && <button onClick={solveContext} title="Find world values for which the UCA context holds and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
         <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
         <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, Lane.variable(id)))}><span className="muted">+ variable lane…</span></Picker>
-        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times (e.g. one particular train)" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, Lane.parse(x))) }}>
+        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, Lane.parse(x))) }}>
           <option value="">+ instance lane…</option>
           {instPick.map(({ k, label }) => <option key={k} value={k}>{label}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
-        {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so quantifiers (all / none) range over them">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
+        {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, withLanes(t, Lane.parse(e.target.value)))}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
-        {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to a state where the hazard's condition holds, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
+        {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
           <option value="">Find a way to a hazard…</option>
           {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
         </Select>}
         {found && <span className="hint">{found}</span>}
-        <span className="hint">A trace is a sequence of steps. A value stays the same until a later step changes it. Red marks where a signal or belief differs from the actual world.</span>
+        <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world.</span>
       </div>
       <TraceChecks s={s} />
       {t.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : (
@@ -198,7 +198,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                         <button className="x" title="Remove" onClick={() => save(s, setStep(t, i, (o) => ({ events: o.events.filter((_, j) => j !== k) })))}><Icon name="x" size={12} /></button>
                       </div>
                     ))}
-                    {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'eff' + k} className="link" title="The command alone changes nothing: add the operation the actuator should cause" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'occurs' }] })))}>+ effect of {labels[c.id]}</button> : null })}
+                    {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'eff' + k} className="link" title="A command alone changes nothing: add the operation the actuator should cause" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'occurs' }] })))}>+ effect of {labels[c.id]}</button> : null })}
                     {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'abs' + k} className="link" title="Record that the actuator does not respond to the command" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'absent' }] })))}>actuator does not respond</button> : null })}
                     {actIssues.filter((x) => x.step === i).map((x, k) => <div key={k} className="muted" title="The actuator assumption (command, then effect) fails in this trace">⚠ {x.kind === 'uncommanded' ? 'effect without command' : x.kind === 'late' ? 'effect too late' : 'command not answered'}</div>)}
                     <Picker options={events} onPick={(id) => id && save(s, setStep(t, i, (o) => ({ events: [...o.events, { on: id, what: 'occurs' }] })))}><span className="muted">+ event</span></Picker>
@@ -236,7 +236,7 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
       {vals.map((x) => <option key={x}>{x}</option>)}
     </Select>
   )
-  if (v.type === 'symbolic') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : 'symbol, e.g. t1'} onChange={(e) => onChange(e.target.value)} />
+  if (v.type === 'symbolic') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : 'symbol'} onChange={(e) => onChange(e.target.value)} />
   return <input type="number" value={value} step={stepOf(v)} min={v.min ?? undefined} max={v.max ?? undefined} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} onChange={(e) => onChange(e.target.value)} />
 }
 

@@ -42,7 +42,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
       <p className="muted">{mode === 'rows'
         ? <>Each row sets one variable. A variable on the right has its <span className="ov-old">old</span> value (before the operation); switch it to <span className="ov-new">new</span> to use the value set by a row above.</>
         : <>One row per line: <code>x′ = …</code> sets x. A plain <code>x</code> is its old value, <code>x′</code> its new one (only after a row that sets it). <code>UNCHANGED x</code> keeps it.</>}</p>
-      {rows.length === 0 && <div className="muted post-empty">No rows: the operation says nothing about the state.</div>}
+      {rows.length === 0 && <div className="muted post-empty">No rows: the operation changes nothing.</div>}
       {rows.map((row, i) => {
         const asg = assignment(row)
         const same = isUnchanged(row)
@@ -73,7 +73,7 @@ export function PostEditor({ op, rows = op.post, onChange }: { op: ItemOf<'opera
                   <Operand env={env} x={asg.l} path={[0]} ty={ANY} />
                   <span className="cond-word">to</span>
                   <Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} />
-                  {asg.r.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of an enumerated variable" onClick={() => setRow(i, eq(asg.l, caseOf(HOLE, [[[], asg.r]])))}>case…</button>}{asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
+                  {asg.r.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of a variable" onClick={() => setRow(i, eq(asg.l, caseOf(HOLE, [[[], asg.r]])))}>case…</button>}{asg.r.k !== 'ite' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => setRow(i, eq(asg.l, ite(HOLE, asg.r, ((v) => { const { next: _n, ...o } = v; return o })(asg.l))))}>if…then…else</button>}
                 </>
               : <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         return (
@@ -123,7 +123,7 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
                 <span className="cond-word">{name} =</span>
                 <Operand env={env} x={e ?? HOLE} path={[1]} ty={slotType(ctx, row, [1])} />
                 {e && e.k !== 'ite' && e.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by a condition" onClick={() => onChange(ite(HOLE, e, HOLE))}>if…then…else</button>}
-                {e && e.k !== 'ite' && e.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of an enumerated variable" onClick={() => onChange(caseOf(HOLE, [[[], e]]))}>case…</button>}
+                {e && e.k !== 'ite' && e.k !== 'case' && <button type="button" className="hold-btn" title="Choose the value by the state of a variable" onClick={() => onChange(caseOf(HOLE, [[[], e]]))}>case…</button>}
               </>}
         </div>
         {e && <button type="button" className="x" title="Remove" onClick={() => onChange(null)}><Icon name="x" size={12} /></button>}

@@ -41,7 +41,7 @@ export function Structure() {
       </div>
       {tab === 'diagram' && <Diagram />}
       {tab === 'map' && <VariableMap />}
-      {tab === 'nodes' && <TreeTable kind="node" empty="Add controllers, controlled processes and external elements. Nest elements to build the hierarchy. Sensors and actuators are set on the feedback and control action arrows." extraHeader="Role" extra={(n) => (n.kind === 'node' ? <span className="muted">{n.role}</span> : null)} />}
+      {tab === 'nodes' && <TreeTable kind="node" empty="Add controllers, controlled processes and external elements; nest them to build levels. Sensors and actuators are set on feedback and control actions." extraHeader="Role" extra={(n) => (n.kind === 'node' ? <span className="muted">{n.role}</span> : null)} />}
       {tab === 'ca' && (
         <FlatTable kind="ca" items={itemsOfKind(p, 'ca')} init={{ from: sel ?? '', to: nodes[1]?.id ?? '' }}
           columns={[{ head: 'From → To', cell: (c) => (c.kind === 'ca' ? <span className="ends">{end(p, c.from)} → {end(p, c.to)}</span> : null) }]} />
@@ -179,7 +179,7 @@ function Diagram() {
         })}>Auto-arrange arrows</button>
         <button title="Show or hide the sensors and actuators drawn on the arrows" onClick={toggleDevices}>{devices ? 'Hide' : 'Show'} sensors/actuators</button>
         <button onClick={async () => { const s = await structureSvg(p); if (s) download('control-structure.svg', s.svg, 'image/svg+xml') }}>Export SVG</button>
-        <span className="hint">Add control actions, feedback and other information in their tabs · select an element and press Delete to remove it · drag elements, arrows or labels to move them · scroll to zoom · drag the background to pan</span>
+        <span className="hint">Add arrows in their tabs · drag elements, arrows or labels to move them · Delete removes the selection · scroll to zoom, drag the background to pan</span>
       </div>
       <div className="canvas" ref={box} onMouseDown={(e) => down(e, 'pan')} onMouseMove={move} onMouseUp={up} onMouseLeave={up} onWheel={wheel}>
         {err && <div className="empty">{err}</div>}

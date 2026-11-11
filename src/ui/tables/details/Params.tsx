@@ -97,7 +97,7 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
           )
         })}
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
-        <h4 className="derived-head" title="Instances found from a parameter through a relationship. Callers never supply them, and they are not part of the signature.">Derived</h4>
+        <h4 className="derived-head" title="Instances found from a parameter through a relationship. They are never supplied by the caller.">Derived</h4>
         {it.derived.map((d, i) => {
           const options = derivedOptions(p, it)
           const cur = `${d.from}|${d.rel}|${d.entity}`
@@ -175,7 +175,7 @@ export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: SetPatch
   const vars = useMemo(() => worldVariables(p), [p])
   return (
     <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…">
-      <p className="muted">When the operation is <em>possible</em> at all, in the state before it: a law of the domain, not a goal. <b>Do not put safety conditions here</b> (‘only if the door is closed’ because opening would be hazardous): that hides the very UCAs the analysis should find. Safe guards come from the findings.</p>
+      <p className="muted">When the operation is <em>possible</em>, judged on the state before it. <b>Do not put safety conditions here</b>: that hides the unsafe control actions the analysis should find. Guards come from the findings.</p>
       <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} navigate={navigate} />
     </EditPopup>
   )

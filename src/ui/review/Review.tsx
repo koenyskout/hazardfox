@@ -201,7 +201,7 @@ export function ReviewView({ embedded }: { embedded?: boolean }) {
   return (
     <div className={embedded ? undefined : 'page'}>
       {!embedded && <h2>AI review <span className="hint">runs on your computer via Ollama</span></h2>}
-      <p className="hint">A small AI model running on your computer estimates, for each item, how likely it is that it contains a common mistake described in the STPA Handbook (for example, a hazard that describes a component failure). The percentages are rough estimates, not verdicts: always judge for yourself. <CriteriaButton kind={kind} /></p>
+      <p className="hint">A small AI model on your computer estimates how likely each item is to contain a common mistake from the STPA Handbook. The percentages are rough estimates: always judge for yourself. <CriteriaButton kind={kind} /></p>
       <Settings value={settings} onChange={setSettings} />
       <div className="tabs">
         {REVIEW_KINDS.map((k) => (

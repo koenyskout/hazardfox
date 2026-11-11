@@ -51,7 +51,7 @@ function CheckBar<R extends { status: string }>({ c, what, sat, never, onOpen }:
       <span className="feasible-icon"><Icon name={state === 'sat' ? 'check' : state === 'never' ? 'x' : 'search'} size={14} /></span>
       <div className="feasible-text">
         <b>{busy || !done ? `Checking whether ${what}…` : state === 'off' ? 'Automatic check is off' : done.status === 'sat' ? sat : done.status === 'never' ? never : 'Not decided'}</b>
-        <span>{busy ? 'Asking the solver, given the domain laws (gives up after a few seconds).' : state === 'off' ? `Check whether ${what}, given the domain laws.` : !done ? 'Asking the solver, given the domain laws.' : done.status === 'unknown' ? (done as unknown as { reason: string }).reason : ''}</span>
+        <span>{busy ? 'Checking against the domain laws (gives up after a few seconds).' : state === 'off' ? `Check whether ${what}, given the domain laws.` : !done ? 'Checking against the domain laws.' : done.status === 'unknown' ? (done as unknown as { reason: string }).reason : ''}</span>
       </div>
       {busy && <button type="button" onClick={c.interrupt}>Stop</button>}
       {!busy && !auto && !fresh && <button type="button" onClick={c.run}>Check now</button>}
@@ -74,7 +74,7 @@ function WhyCore({ core }: { core: { text: string; law?: Id<'assumption'>; from?
         </li>
       ))}
     </ul>
-  ) : <p className="muted">It contradicts itself or the domain rules (the smallest conflicting set was too large to isolate).</p>
+  ) : <p className="muted">It contradicts itself or the domain rules.</p>
 }
 
 /** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
@@ -108,8 +108,8 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
           <EscapeFirst onEscape={() => setOpen(false)} />
           <p>No state satisfies this condition together with the domain laws{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
           <WhyCore core={never.core} />
-          {never.core.length > 0 && !never.core.some((x) => x.law) && <p className="muted">The laws are not involved: the condition contradicts itself (or the domain's typing).</p>}
-          {never.core.some((x) => x.law) && <p className="muted">Relax or remove one of the laws, or change the condition, to make it possible. Laws state facts of the domain, never goals.</p>}
+          {never.core.length > 0 && !never.core.some((x) => x.law) && <p className="muted">The laws are not involved: the condition contradicts itself.</p>}
+          {never.core.some((x) => x.law) && <p className="muted">Relax a law or change the condition. Laws state facts of the domain, never goals.</p>}
         </Modal>
       )}
     </>
@@ -170,7 +170,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
           <EscapeFirst onEscape={() => setOpen(false)} />
           <p>No state allows it{never.core.length > 1 ? '. These parts contradict each other, and none can be left out:' : '.'}</p>
           <WhyCore core={never.core} />
-          <p className="muted">A precondition says when the operation is possible, a postcondition what it does; both must fit the laws of the domain, before and after.</p>
+          <p className="muted">The precondition says when the operation is possible, the postcondition what it does; both must fit the domain laws.</p>
         </Modal>
       )}
     </>

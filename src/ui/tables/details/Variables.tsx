@@ -43,12 +43,12 @@ export function RulesSummary({ it, set }: { it: Variable; set: SetPatch }) {
         <Modal title={`Compute ${it.title || 'variable'} from other variables`} onClose={() => setOpen(false)} wide>
           {computed
             ? <>
-                <p className="muted">The value follows from other world variables in every state, also after an operation; operations need not repeat it.</p>
+                <p className="muted">The value always follows from other world variables, also after an operation.</p>
                 <ComputedEditor v={it} e={computed} onChange={(e) => set({ computed: e })} />
                 <div className="rule-add"><button onClick={() => set({ computed: null })}>Use rules instead</button></div>
               </>
             : <>
-                <p className="muted">Rules are checked in order; the first one whose condition holds decides the value.</p>
+                <p className="muted">Rules are checked in order; the first whose condition holds decides the value.</p>
                 <RulesEditor it={it} set={set} />
                 {!rulesOf(it).length && <div className="rule-add"><button onClick={() => set({ computed: HOLE })}><Icon name="plus" size={12} /> defined value (an expression)</button></div>}
               </>}
@@ -102,7 +102,7 @@ export function RangeFields({ v }: { v: Variable }) {
   const p = useProject()
   const [open, setOpen] = useState(false)
   const save = async () => {
-    const n = await askText({ title: 'Save range as a type', label: 'Name for this numeric range (e.g. Percentage)', initial: v.title, confirm: 'Save' })
+    const n = await askText({ title: 'Save range as a type', label: 'Name for this numeric range', initial: v.title, confirm: 'Save' })
     if (n && !p.rangeTypes?.[n]) { commit((q) => defineRangeType(q, n, { min: v.min, max: v.max, unit: v.unit })); commit((q) => updateItem(q, v.id, { rangeType: n })) }
   }
   return (
@@ -140,7 +140,7 @@ export function EnumTypePicker({ x, name, onChange, children }: { x: { enumType:
   const [edit, setEdit] = useState(false)
   const names = Object.keys(p.enumTypes ?? {}).sort()
   const save = async () => {
-    const n = await askText({ title: 'Save states as a type', label: 'Name for this state list (e.g. On/Off, Severity)', initial: name, confirm: 'Save' })
+    const n = await askText({ title: 'Save states as a type', label: 'Name for this state list', initial: name, confirm: 'Save' })
     if (n && !p.enumTypes?.[n]) { commit((q) => defineEnumType(q, n, x.states, !!x.ordered)); onChange({ enumType: n }) }
   }
   return (
@@ -148,7 +148,7 @@ export function EnumTypePicker({ x, name, onChange, children }: { x: { enumType:
       {children}
       {x.enumType && <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="muted">{x.states.join(x.ordered ? ' < ' : ' | ')}</span><button className="icon-btn" aria-label="Edit type" title="Edit this type" onClick={() => setEdit(true)}><Icon name="pencil" size={13} /></button></div>}
       {edit && <EnumTypeDialog edit={x.enumType} onClose={() => setEdit(false)} />}
-      {!x.enumType && x.states.length > 1 && <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The order of the states is the order of the values (first = lowest), e.g. s, m, l, xl; conditions may then compare them with less than / at least …"><input type="checkbox" checked={!!x.ordered} onChange={(e) => onChange({ ordered: e.target.checked })} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>}
+      {!x.enumType && x.states.length > 1 && <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The order of the states is their ranking (first = lowest), so conditions can use ‘less than’ and ‘at least’."><input type="checkbox" checked={!!x.ordered} onChange={(e) => onChange({ ordered: e.target.checked })} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>}
       {!x.enumType && (x.states.length > 0
         ? <div><button className="btn" onClick={save} title="Share these states with other variables"><Icon name="save" size={12} /> Save as shared type</button></div>
         : names.length === 0 && <div><button className="btn" onClick={() => setNew(true)} title="Define a shared state list">New shared type…</button></div>)}

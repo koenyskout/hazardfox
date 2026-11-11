@@ -74,7 +74,7 @@ export function Step1() {
           extra={(l) => chips(itemsOfKind(p, 'hazard').filter((h) => effectiveLosses(p, h.id).includes(l.id)).map((h) => h.id))} />
       )}
       {sub === 'hazard' && (
-        <TreeTable kind="hazard" extraHeader="Losses" empty="A hazard is a system state that, together with worst-case environmental conditions, can lead to a loss."
+        <TreeTable kind="hazard" extraHeader="Losses" empty="A hazard is a system state that, in the worst-case environment, can lead to a loss."
           extra={(h) => chips(effectiveLosses(p, h.id))}
           extra2Header="Condition" extra2={(h) => h.when ? <span className="muted">{renderText(labels, say(p, h.when))}</span> : null} />
       )}
@@ -99,13 +99,13 @@ export function Domain() {
         <button className={tab === 'relationship' ? 'on' : ''} onClick={() => setTab('relationship')}><span className="layer-ico l-relationship"><Icon name="relationship" size={13} /></span>Relationships <i>{itemsOfKind(p, 'relationship').filter((r) => !r.part).length}</i></button>
         <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}><span className="layer-ico l-domain"><Icon name="layer-domain" size={13} /></span>World variables <i>{vars.length}</i></button>
         <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}><span className="layer-ico l-operation"><Icon name="operation" size={13} /></span>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
-        <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: a condition you give a name so you can reuse it in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
+        <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: conditions with a name, reusable in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
         <button className={tab === 'types' ? 'on' : ''} onClick={() => setTab('types')}>Types <i>{Object.keys(p.rangeTypes ?? {}).length + Object.keys(p.enumTypes ?? {}).length + Object.keys(p.structTypes ?? {}).length}</i></button>
       </div>
       {tab === 'diagram' && <DomainDiagram />}
       {tab === 'entity' && (
         <TreeTable kind="entity" extraHeader="Attributes (variables) / operations"
-          empty="Entities model the things in the domain: controllers, controlled processes, devices, data…"
+          empty="Entities are the things in the domain: controllers, processes, devices, data…"
           extra={(e) => <span className="muted">{itemsOfKind(p, 'variable').filter((v) => v.parent === e.id).length} attr · {operationsOf(p, e.id).length} ops</span>} />
       )}
       {tab === 'variable' && (
@@ -151,7 +151,7 @@ export function Ucas() {
   return (
     <div className="page full">
       <h2>Control action × guide word</h2>
-      <p className="hint">For each control action, ask for each guide word whether it could be unsafe. Tinted cells have no UCA yet: add one with +, or mark the guide word n/a if it cannot apply.</p>
+      <p className="hint">For each control action and guide word, ask whether it could be unsafe. Tinted cells have no UCA yet: add one with +, or mark the guide word n/a.</p>
       {cas.length === 0 ? <p className="empty">Define control actions in the control structure first.</p> : (
         <table className="grid">
           <thead><tr><th>Control action</th>{GUIDE_WORDS.map((g) => <th key={g}>{GUIDE_WORD_LABELS[g]}</th>)}</tr></thead>

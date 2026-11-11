@@ -90,12 +90,12 @@ export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: SetPatch })
   return (
     <>
       {it.refines && (
-        <Field label="Refines" hint="The more general UCA that this one makes more detailed, using more detailed variables in its context.">
+        <Field label="Refines" hint="The more general UCA that this one makes more detailed.">
           <SingleRef value={it.refines} options={itemsOfKind(p, 'uca').filter((u) => u.id !== it.id)} onChange={(v) => set({ refines: v })} />
         </Field>
       )}
       {(refinable.length > 0 || kids.length > 0) && (
-        <Field label="Refined into" hint="Replaces a computed variable in the context by its rules: one more detailed UCA for each way the condition can hold.">
+        <Field label="Refined into" hint="Replaces a computed variable in the context by its rules: one more detailed UCA per case.">
           <div className="reflist">
             {kids.map((u) => <Ref key={u.id} id={u.id} />)}
             {refinable.map(([c, i]) => <button key={i} className="link" onClick={() => commit((q) => refineUca(q, it.id, atomPath(it.when, i)).project)}>Refine on {p.items[c.id].title}</button>)}

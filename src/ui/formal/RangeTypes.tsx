@@ -31,11 +31,11 @@ function RangeTypeDialog({ name, init, onClose, then }: { name: string | null; i
   }
   return (
     <Modal title={name ? `Numeric range type ${name}` : 'New numeric range type'} onClose={onClose}>
-      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="e.g. Percentage, Temperature" /></Field>
+      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <div className="two">
         <Field single label="Min"><NumberInput value={t.min} onChange={(min) => setT({ ...t, min })} /></Field>
         <Field single label="Max"><NumberInput value={t.max} onChange={(max) => setT({ ...t, max })} /></Field>
-        <Field single label="Unit"><TextInput value={t.unit} onChange={(unit) => setT({ ...t, unit })} placeholder="e.g. %, mL/h" /></Field>
+        <Field single label="Unit"><TextInput value={t.unit} onChange={(unit) => setT({ ...t, unit })} placeholder="Unit" /></Field>
       </div>
       {users > 1 && <p className="muted">Used by {users} variables; they all follow this change.</p>}
       {bad && <p className="muted">{bad}</p>}
@@ -75,7 +75,7 @@ function RangeDialog({ title, value, onClose, onApply }: { title: string; value:
         <div className="two">
           <Field single label="Min"><NumberInput value={t.min} onChange={(min) => setT({ ...t, min })} /></Field>
           <Field single label="Max"><NumberInput value={t.max} onChange={(max) => setT({ ...t, max })} /></Field>
-          <Field single label="Unit"><TextInput value={t.unit} onChange={(unit) => setT({ ...t, unit })} placeholder="e.g. %, mL/h" /></Field>
+          <Field single label="Unit"><TextInput value={t.unit} onChange={(unit) => setT({ ...t, unit })} placeholder="Unit" /></Field>
         </div>
       )}
       <div className="modal-actions">
@@ -126,7 +126,7 @@ const CreateActions = ({ name, bad, onClose, onCreate, label = 'Create' }: { nam
 export function TypesPage() {
   return (
     <div className="page types-page">
-      <p className="hint">Named types are shared by variables and control-action parameters: change a type once and every variable using it follows. <b>Numeric range</b>: numbers with bounds and a unit. <b>Enum</b>: a fixed list of states. <b>Symbolic</b>: opaque identifiers such as t1 or id7, optionally ordered. <b>Struct</b>: a group of fields, each with its own type.</p>
+      <p className="hint">Named types are shared by variables and control-action parameters: change one and all users follow. <b>Numeric range</b>: numbers with bounds and a unit. <b>Enum</b>: a fixed list of states. <b>Symbolic</b>: plain symbols, optionally ordered. <b>Struct</b>: a group of fields.</p>
       <RangeTypes /><EnumTypes /><SymbolicTypes /><StructTypes />
     </div>
   )
@@ -138,8 +138,8 @@ function RangeTypes() {
   const [edit, setEdit] = useState<string | null | undefined>(undefined)
   const names = Object.keys(p.rangeTypes ?? {}).sort()
   return (
-    <Section title="Numeric range types" hint="A numeric range with a unit that several variables can share (e.g. Percentage 0–100 %)." onNew={() => setEdit(null)}>
-      {!names.length && <p className="empty">No numeric range types. Create one, or give a variable its own bounds.</p>}
+    <Section title="Numeric range types" hint="A numeric range with a unit that several variables share." onNew={() => setEdit(null)}>
+      {!names.length && <p className="empty">No numeric range types yet.</p>}
       {names.map((n) => <TypeRow key={n} name={n} def={show(p.rangeTypes![n])} vars={usersOf(p.items, 'rangeType', n)} onEdit={() => setEdit(n)} onDelete={() => commit((q) => deleteRangeType(q, n))} deleteTip="Delete type (variables keep their bounds)" />)}
       {edit !== undefined && <RangeTypeDialog name={edit} onClose={() => setEdit(undefined)} />}
     </Section>
@@ -170,9 +170,9 @@ export function EnumTypeDialog({ init, ordInit, edit, onClose, then }: { init?: 
   return (
     <Modal title={edit ? `Edit enumeration type “${edit}”` : 'New enumeration type'} onClose={onClose}>
       {edit && <p className="hint">A shared type: changes apply to all {usersOf(p.items, 'enumType', edit).length} variable(s) that use it.</p>}
-      <Field single label="Type name"><TextInput autoFocus value={n} onChange={setN} placeholder="e.g. On/Off, Severity" /></Field>
+      <Field single label="Type name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <Field single label="States"><StringList bullet value={states} onChange={setStates} placeholder="State" addLabel="Add state" /></Field>
-      <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The order of the list is the order of the values (first = lowest), e.g. s, m, l, xl; conditions may then say ‘less than’, ‘at least’ …"><input type="checkbox" checked={ordered} onChange={(e) => setOrdered(e.target.checked)} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>
+      <label className="check" style={{ gap: 6, alignItems: 'center' }} title="The list order is the ranking (first = lowest), so conditions can use ‘less than’ and ‘at least’."><input type="checkbox" checked={ordered} onChange={(e) => setOrdered(e.target.checked)} /><Icon name="ordered" size={14} /> <b>ordered</b> <span className="muted">first = lowest</span></label>
       <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={save} />
     </Modal>
   )
@@ -185,9 +185,9 @@ function EnumTypes() {
   const [editing, setEditing] = useState<string | null>(null)
   const names = Object.keys(p.enumTypes ?? {}).sort()
   return (
-    <Section title="Enum types" hint="Shared state lists (e.g. On / Off). A variable can also keep its own states." onNew={() => setCreating(true)}>
+    <Section title="Enum types" hint="Shared lists of states. A variable can also keep its own." onNew={() => setCreating(true)}>
       {creating && <EnumTypeDialog onClose={() => setCreating(false)} />}
-      {!names.length && <p className="empty">No enum types yet. Create one here, or in a variable’s States field with “Save as type…”.</p>}
+      {!names.length && <p className="empty">No enum types yet. Create one here, or from a variable’s States with “Save as type…”.</p>}
       {editing && <EnumTypeDialog edit={editing} onClose={() => setEditing(null)} />}
       {names.map((n) => <TypeRow key={n} name={n} def={p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ', ') || 'no states'} vars={usersOf(p.items, 'enumType', n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteEnumType(q, n))} deleteTip="Delete type (variables keep their states)" />)}
     </Section>
@@ -209,7 +209,7 @@ function StructFields({ self, fields, onChange }: { self: string; fields: Struct
                 const en = patch.enumType ? p.enumTypes?.[patch.enumType] : null, r = patch.rangeType ? p.rangeTypes?.[patch.rangeType] : null
                 set(i, { ...patch, ...(r ?? {}), ...(en ? { states: [...en.states], ordered: en.ordered } : {}) } as Partial<StructField>)
               }} />
-            {!f.structType && f.type === 'enum' && !f.enumType && <><StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" /><label className="check" style={{ gap: 6 }} title="The order of the list is the order of the values (first = lowest)"><input type="checkbox" checked={!!f.ordered} onChange={(e) => set(i, { ordered: e.target.checked })} /> ordered</label></>}
+            {!f.structType && f.type === 'enum' && !f.enumType && <><StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" /><label className="check" style={{ gap: 6 }} title="The list order is the ranking (first = lowest)"><input type="checkbox" checked={!!f.ordered} onChange={(e) => set(i, { ordered: e.target.checked })} /> ordered</label></>}
           </td>
           <td><button className="icon-btn danger" aria-label="Remove field" title="Remove field" onClick={() => onChange(fields.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></td>
         </tr>
@@ -229,7 +229,7 @@ function StructTypeDialog({ edit, onClose }: { edit?: string; onClose: () => voi
   const save = () => { commit((q) => defineStructType(edit && nm !== edit ? renameStructType(q, edit, nm) : q, nm, { fields: fields.filter((f) => f.name.trim()) })); onClose() }
   return (
     <Modal title={edit ? `Edit struct type “${edit}”` : 'New struct type'} onClose={onClose} wide>
-      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="e.g. Position" /></Field>
+      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <table className="grid"><thead><tr><th>Field</th><th>Type</th><th /></tr></thead><tbody><StructFields self={edit ?? nm} fields={fields} onChange={setFields} /></tbody></table>
       <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={save} />
     </Modal>
@@ -243,7 +243,7 @@ function StructTypes() {
   const [editing, setEditing] = useState<string | null>(null)
   const names = Object.keys(p.structTypes ?? {}).sort()
   return (
-    <Section title="Struct types" hint="Groups of fields (e.g. Position: x, y). Applying one to an entity adds a world variable for each field." onNew={() => setCreating(true)}>
+    <Section title="Struct types" hint="Groups of fields. Applying one to an entity adds a world variable per field." onNew={() => setCreating(true)}>
       {creating && <StructTypeDialog onClose={() => setCreating(false)} />}
       {editing && <StructTypeDialog edit={editing} onClose={() => setEditing(null)} />}
       {!names.length && <p className="empty">No struct types yet.</p>}
@@ -260,7 +260,7 @@ export function ApplyStruct({ parent }: { parent: string }) {
   return (
     <Select value="" onChange={async (e) => {
       const t = e.target.value
-      const n = t && await askText({ title: `Add ${t}`, label: `Name of the ${t} (e.g. ${t.toLowerCase()})`, confirm: 'Add' })
+      const n = t && await askText({ title: `Add ${t}`, label: `Name of the ${t}`, confirm: 'Add' })
       if (n) commit((q) => applyStructType(q, t, n, parent))
     }}>
       <option value="">+ struct…</option>
@@ -275,10 +275,10 @@ const symbolicText = (t: SymbolicType) => {
 }
 
 const PROPS: { key: 'ordered' | 'unique' | 'monotonic' | 'sequential'; tip: string; info: string }[] = [
-  { key: 'ordered', tip: 'Values have an order (is less than / at least …); natural order of the symbols, t2 before t10', info: 'Values have an order: conditions may say “less than” / “at least” (t2 comes before t10).' },
-  { key: 'unique', tip: 'Every new value differs from all earlier ones (IDs, nonces); a repeat in a trace is a replay', info: 'Every new value differs from all earlier ones, like an ID or nonce. A repeat in a trace is flagged as a replay.' },
-  { key: 'monotonic', tip: 'The value never decreases over time (timestamps, counters); implies ordered', info: 'The value never decreases over time, like a timestamp or counter. A decrease in a trace is flagged as stale data.' },
-  { key: 'sequential', tip: 'Each change goes to the direct successor (sequence numbers: t3 → t4); a jump is a lost value; implies ordered', info: 'Each change goes to the direct successor, like a sequence number (t3 → t4). A jump in a trace is flagged as a lost value.' },
+  { key: 'ordered', tip: 'Values have an order (is less than / at least …); natural order of the symbols, t2 before t10', info: 'Values have an order, so conditions can use “less than” and “at least”.' },
+  { key: 'unique', tip: 'Every new value differs from all earlier ones (IDs, nonces); a repeat in a trace is a replay', info: 'Every new value differs from all earlier ones. A repeat in a trace is flagged as a replay.' },
+  { key: 'monotonic', tip: 'The value never decreases over time (timestamps, counters); implies ordered', info: 'The value never decreases. A decrease in a trace is flagged as stale data.' },
+  { key: 'sequential', tip: 'Each change goes to the direct successor (sequence numbers: t3 → t4); a jump is a lost value; implies ordered', info: 'Each change goes to the next value. A jump in a trace is flagged as a lost value.' },
 ]
 type PropKey = (typeof PROPS)[number]['key']
 /** What each property implies (shown nested in the detailed list). */
@@ -318,7 +318,7 @@ function SymbolicTypeDialog({ init, edit, onClose, then }: { init?: SymbolicType
   const bad = !nm ? 'Name required' : nm !== edit && p.symbolicTypes?.[nm] ? 'Name already used' : ''
   return (
     <Modal title={edit ? `Edit symbolic type “${edit}”` : 'New symbolic type'} onClose={onClose}>
-      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="e.g. Timestamp, ID" /></Field>
+      <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <Field label="Properties"><SymbolicProps detailed t={t} onChange={setT} /></Field>
       <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={() => { commit((q) => defineSymbolicType(edit && nm !== edit ? renameSymbolicType(q, edit, nm) : q, nm, t)); then?.(nm); onClose() }} />
     </Modal>
@@ -343,7 +343,7 @@ function SymbolicTypes() {
   const [editing, setEditing] = useState<string | null>(null)
   const names = Object.keys(p.symbolicTypes ?? {}).sort()
   return (
-    <Section title="Symbolic types" hint="Types whose values have no further meaning (e.g. Timestamp: ordered; ID: no properties). Values are symbols such as t1 or id7; the properties decide which comparisons are allowed." onNew={() => setCreating(true)}>
+    <Section title="Symbolic types" hint="Types whose values are plain symbols. The properties decide which comparisons and checks apply." onNew={() => setCreating(true)}>
       {creating && <SymbolicTypeDialog onClose={() => setCreating(false)} />}
       {!names.length && <p className="empty">No symbolic types yet.</p>}
       {editing && <SymbolicTypeDialog edit={editing} onClose={() => setEditing(null)} />}

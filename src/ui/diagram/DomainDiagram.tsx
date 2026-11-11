@@ -72,7 +72,7 @@ export function DomainDiagram() {
         <button className={zoom === 1 ? 'on' : ''} onClick={() => setZoom(1)}>Actual size</button>
         <span className="muted">{Math.round(scale * 100)}%</span>
         <button disabled={!nudged.length} title={nudged.length ? 'Put the boxes you moved by hand back at their automatic positions' : 'Nothing has been moved by hand'} onClick={() => commit((q) => nudged.reduce((n, i) => updateItem(n, i.id, { nudge: null }), q))}>Auto layout</button>
-        <span className="hint">Attributes are the entity’s world variables; lines are relationships; a hollow triangle marks a specialisation, a diamond a part. Click an element to select it; add entities, relationships and variables in their tabs.</span>
+        <span className="hint">Attributes are world variables, lines are relationships; a hollow triangle marks a specialisation, a diamond a part. Add elements in their tabs.</span>
       </div>
       <div className="stage" ref={box} style={{ overflow: 'auto', maxHeight: 'calc(100vh - 200px)' }}>
         <DomainSvg layout={layout} h={{ selected, scale, onBackground: () => select(null), onDown }} />

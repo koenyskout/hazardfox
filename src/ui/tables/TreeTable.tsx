@@ -155,8 +155,8 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
         <button disabled={!one} onClick={() => one && add(one.id)}><Icon name="plus" /> Child</button>
         <span className="sep" />
         <button disabled={ids.length < 1} onClick={() => askGroup()} title="Put the selected items under a new parent (Ctrl+G)"><Icon name="group" /> Group…</button>
-        <button disabled={!one} title="Replace the selected item by several, each taking over some of its links" onClick={() => one && setDialog({ type: 'split', id: one.id })}><Icon name="split" /> Split…</button>
-        <button disabled={ids.length < 2} title="Combine the selected items into one that keeps all their links" onClick={() => askMerge()}><Icon name="merge" /> Merge…</button>
+        <button disabled={!one} title="Replace the selected item by several, dividing its links" onClick={() => one && setDialog({ type: 'split', id: one.id })}><Icon name="split" /> Split…</button>
+        <button disabled={ids.length < 2} title="Combine the selected items into one with all their links" onClick={() => askMerge()}><Icon name="merge" /> Merge…</button>
         <span className="sep" />
         <button disabled={ids.length < 1} className="icon-btn danger" aria-label="Delete" onClick={() => setDialog({ type: 'delete', ids })} title="Delete (Ctrl+Backspace)"><Icon name="trash" size={16} /></button>
         <span className="hint">Enter: new item · Tab / ⇧Tab: indent / outdent · Alt+↑↓: move up / down · or drag to reorder</span>
@@ -257,7 +257,7 @@ function SplitDialog({ id, onClose }: { id: Id; onClose: () => void }) {
       {refs.length > 0 && (
         <>
           <h4>Reassign links</h4>
-          <p className="hint">Links you don’t assign stay on the parent; Validation will point them out.</p>
+          <p className="hint">Links you don’t assign stay on the parent.</p>
           <table className="plain">
             <tbody>
               {refs.map((r) => (

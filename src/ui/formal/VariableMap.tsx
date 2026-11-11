@@ -44,7 +44,7 @@ export function VariableMap({ only }: { only?: string } = {}) {
   return (
     <div className="varmap-wrap">
       <p className="hint">
-        Each row is a world variable; each column a controller. A cell shows what that controller believes about the variable and which feedback signals update that belief.
+        Rows are world variables, columns are controllers. A cell shows what the controller believes about the variable and which feedback updates it.
         <span className="legend"><span><i className="sw red" /><b>Red</b>: a UCA context uses the variable, but the controller has no belief about it.</span> <span><i className="sw amber" /><b>Amber</b>: the controller has a belief, but no feedback updates it.</span></span>
       </p>
       {world.some((w) => structOf(w)) && <div style={{ textAlign: 'right', marginBottom: 6 }}><StructViewToggle /></div>}
@@ -81,7 +81,7 @@ export function VariableMap({ only }: { only?: string } = {}) {
             </tr>
             )]}),
           ])}
-          <tr className="group"><th colSpan={2 + ctrls.length}><LayerIcon layer="internal" /> Internal state <small className="muted">modes, timers, counters – owned by each controller, not about the world</small></th></tr>
+          <tr className="group"><th colSpan={2 + ctrls.length}><LayerIcon layer="internal" /> Internal state <small className="muted">the controller’s own modes, timers and counters</small></th></tr>
           <tr>
             <th><small className="muted">per controller</small></th>
             <td />
