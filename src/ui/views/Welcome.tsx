@@ -16,6 +16,7 @@ export function Welcome() {
         <p className="lead">
           Find how a system can get into <b>unsafe or insecure states</b>, and turn that into requirements.
           A workspace for <b>STPA</b> and <b>STPA-Sec</b> that keeps everything linked.
+          Plain text is enough; if you want, you can also go <b>formal</b> for more precise conditions and extra checks.
         </p>
         <div className="actions">
           {hasWork && <button className="primary" onClick={() => setView('overview')}>Continue “{p.meta.name}”{fileName ? ` (${fileName})` : ''}</button>}
