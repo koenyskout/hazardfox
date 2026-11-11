@@ -22,7 +22,7 @@ const mid = (pts: Pt[]): Pt => {
 const near = (a: Pt, b: Pt): Pt => {
   const d = Math.hypot(b.x - a.x, b.y - a.y) || 1
   const ux = (b.x - a.x) / d, uy = (b.y - a.y) / d
-  return { x: a.x + ux * 14 - uy * 10, y: a.y + uy * 14 + ux * 10 }
+  return { x: a.x + ux * 17 - uy * 12, y: a.y + uy * 17 + ux * 12 + 4 }
 }
 
 function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDown?: (ev: React.MouseEvent, id: Id) => void }) {
@@ -38,8 +38,8 @@ function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDow
       {!part && e.label && (
         <text x={m.x} y={m.y - (e.absent ? 10 : 4)} textAnchor="middle" fontSize={11} fontStyle="italic" fill={c} stroke="#fff" strokeWidth={3} paintOrder="stroke">{e.label}</text>
       )}
-      {!part && e.fromCard && <text {...near(first, e.pts[1])} fontSize={10} fill="#6b7280" textAnchor="middle">{e.fromCard}</text>}
-      {!part && e.toCard && <text {...near(last, e.pts[e.pts.length - 2])} fontSize={10} fill="#6b7280" textAnchor="middle">{e.toCard}</text>}
+      {!part && e.fromCard && <text {...near(first, e.pts[1])} fontSize={13} fontWeight={600} fill="#1f2937" stroke="#fff" strokeWidth={3} paintOrder="stroke" textAnchor="middle">{e.fromCard}</text>}
+      {!part && e.toCard && <text {...near(last, e.pts[e.pts.length - 2])} fontSize={13} fontWeight={600} fill="#1f2937" stroke="#fff" strokeWidth={3} paintOrder="stroke" textAnchor="middle">{e.toCard}</text>}
     </g>
   )
 }
