@@ -13,6 +13,8 @@ const many = <T,>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x])
 export type Add = <K extends Kind>(kind: K, init?: Init<K>) => Id<K>
 
 /** Build a project item by item (examples, tests): `add` creates an item and returns its id. */
+export type Builder = ReturnType<typeof projectBuilder>
+
 export function projectBuilder(meta: Partial<Project['meta']> = {}) {
   let project: Project = emptyProject()
   project.meta = { ...project.meta, ...meta }
@@ -39,6 +41,14 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}) {
   const node = (title: string, role: NodeRole, init: Rest<'node', 'title' | 'role'> = {}) => add('node', { title, role, ...init })
   const ca = (title: string, from: Id<'node'>, to: Id<'node'>, init: Rest<'ca', 'title' | 'from' | 'to'> = {}) => add('ca', { title, from, to, ...init })
   const uca = (ca: Id<'ca'>, guide: ItemOf<'uca'>['guide'], init: Rest<'uca', 'ca' | 'guide'> = {}) => add('uca', { ca, guide, ...init })
+  const entity = (title: string, init: Rest<'entity'> = {}) => add('entity', { title, ...init })
+  const variable = (parent: Id, title: string, init: Rest<'variable', 'parent' | 'title'> = {}) => add('variable', { parent, title, ...init } as Init<'variable'>)
+  const assumption = (title: string, init: Rest<'assumption'> = {}) => add('assumption', { title, ...init })
+  const definition = (title: string, init: Rest<'definition'> = {}) => add('definition', { title, ...init })
+  const information = (title: string, from: Id<'node'>, to: Id<'node'>, init: Rest<'information', 'title' | 'from' | 'to'> = {}) => add('information', { title, from, to, ...init })
+  const operation = (title: string, init: Rest<'operation'> = {}) => add('operation', { title, ...init })
+  const feedback = (title: string, from: Id<'node'>, to: Id<'node'>, init: Rest<'feedback', 'title' | 'from' | 'to'> = {}) => add('feedback', { title, from, to, ...init })
+  const caScenario = (ca: Id<'ca'>, hazards: Id<'hazard'>[], title: string, init: Rest<'scenario', 'ca' | 'hazards' | 'title' | 'scenarioType'> = {}) => add('scenario', { scenarioType: 'ca', ca, hazards, title, ...init } as Init<'scenario'>)
   const scenario = (uca: Id<'uca'>, title: string, init: Rest<'scenario', 'uca' | 'title' | 'scenarioType'> = {}) => add('scenario', { uca, title, ...init } as Init<'scenario'>)
-  return { add, loss, hazard, constraint, requirement, mitigation, relationship, node, ca, uca, scenario, set, update, get project() { return project } }
+  return { add, loss, hazard, constraint, requirement, mitigation, relationship, node, ca, uca, scenario, caScenario, entity, variable, operation, feedback, assumption, definition, information, set, update, get project() { return project } }
 }

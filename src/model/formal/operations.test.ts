@@ -18,11 +18,11 @@ import { actuationIssues, postIssues, unexplained } from './traces'
 
 function setup() {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump', many: true })
-  const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
+  const e = b.entity('Pump', { many: true })
+  const v = b.variable(e, 'power', { layer: 'domain', type: 'enum', states: ['on', 'off'] })
   const n = b.node('Nurse', 'controller')
   const pr = b.node('Patient', 'process')
-  const op = b.add('operation', { title: 'Stop', params: [{ name: 'pump', entity: e }], post: [eq(primed(v, 'pump'), val('off'))] })
+  const op = b.operation('Stop', { params: [{ name: 'pump', entity: e }], post: [eq(primed(v, 'pump'), val('off'))] })
   const ca = b.ca('Stop pump', n, pr, { operation: op })
   const u = b.uca(ca, 'not-provided')
   const s = b.add('scenario', { scenarioType: 'uca', uca: u, cause: 'control-algorithm' })
@@ -50,9 +50,9 @@ describe('operations', () => {
   })
   it('set a variable to the value argument of a value parameter', () => {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump' })
-    const v = b.add('variable', { layer: 'domain', parent: e, title: 'rate', type: 'range', min: 0, max: 10 })
-    const op = b.add('operation', { title: 'Set rate', params: [{ name: 'r', entity: '', data: typeSpec({ type: 'range', states: [], min: 0, max: 10, unit: 'ml/h' }) }], post: [eq(primed(v), param('r'))] })
+    const e = b.entity('Pump')
+    const v = b.variable(e, 'rate', { layer: 'domain', type: 'range', min: 0, max: 10 })
+    const op = b.operation('Set rate', { params: [{ name: 'r', entity: '', data: typeSpec({ type: 'range', states: [], min: 0, max: 10, unit: 'ml/h' }) }], post: [eq(primed(v), param('r'))] })
     const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs', args: { r: '7' } }] }] }
     expect(stateRecord(traceState(b.project, t, 0))[v]).toBe('7')
   })
@@ -65,7 +65,7 @@ describe('operations', () => {
   })
   it('round-trip', () => {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Gate', operations: ['Lower'] })
+    const e = b.entity('Gate', { operations: ['Lower'] })
     const p = deserialize(serialize(b.project))
     expect(operationsOf(p, e).map((o) => o.title)).toEqual(['Lower'])
     expect(operationsOf(p, e)[0].params).toEqual([{ name: 'gate', entity: e }])
@@ -81,18 +81,18 @@ describe('operations', () => {
 describe('postconditions', () => {
   function pump() {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump', many: true })
-    const level = b.add('variable', { layer: 'domain', parent: e, title: 'level', type: 'range', min: 0, max: 10 })
-    const mode = b.add('variable', { layer: 'domain', parent: e, title: 'mode', type: 'enum', states: ['idle', 'run', 'full'] })
-    const other = b.add('entity', { title: 'Tank' })
-    const temp = b.add('variable', { layer: 'domain', parent: other, title: 'temp', type: 'range', min: 0, max: 100 })
+    const e = b.entity('Pump', { many: true })
+    const level = b.variable(e, 'level', { layer: 'domain', type: 'range', min: 0, max: 10 })
+    const mode = b.variable(e, 'mode', { layer: 'domain', type: 'enum', states: ['idle', 'run', 'full'] })
+    const other = b.entity('Tank')
+    const temp = b.variable(other, 'temp', { layer: 'domain', type: 'range', min: 0, max: 100 })
     return { b, e, level, mode, temp }
   }
   const run = (b: ReturnType<typeof pump>['b'], op: string, values: Record<string, string>, args?: Record<string, string>): Record<string, string> =>
     stateRecord(traceState(b.project, { lanes: [], steps: [{ t: '0', note: '', values: stateOf(values), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op as never, what: 'occurs', args }] }] }, 1))
   it('later rows read earlier new values; conditionals read the old state', () => {
     const { b, e, level, mode } = pump()
-    const op = b.add('operation', { title: 'Fill', params: [{ name: 'p', entity: e }], post: [
+    const op = b.operation('Fill', { params: [{ name: 'p', entity: e }], post: [
       eq(primed(level, 'p'), ite(le(variable(level, 'p'), num(8)), add(variable(level, 'p'), num(2)), variable(level, 'p'))),
       eq(primed(mode, 'p'), ite(eq(primed(level, 'p'), num(10)), val('full'), val('run'))),
     ] })
@@ -103,7 +103,7 @@ describe('postconditions', () => {
   })
   it('leave other instances and entities alone, and unassigned footprint variables unchanged', () => {
     const { b, e, level, mode, temp } = pump()
-    const op = b.add('operation', { title: 'Run', params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), val('run'))] })
+    const op = b.operation('Run', { params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), val('run'))] })
     const st = run(b, op, { [level + '@p1']: '3', [level + '@p2']: '4', [mode + '@p2']: 'idle', [temp]: '20' }, { p: 'p1' })
     expect(st[mode + '@p1']).toBe('run')
     expect(st[level + '@p1']).toBe('3')
@@ -112,14 +112,14 @@ describe('postconditions', () => {
   })
   it('an unknown guard gives an unknown value; an empty post says nothing', () => {
     const { b, e, level, mode } = pump()
-    const op = b.add('operation', { title: 'Run', params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), ite(le(variable(level, 'p'), num(8)), val('run'), val('idle')))] })
+    const op = b.operation('Run', { params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), ite(le(variable(level, 'p'), num(8)), val('run'), val('idle')))] })
     expect(run(b, op, {}, { p: 'p1' })[mode + '@p1']).toBe('')
-    const none = b.add('operation', { title: 'Nothing', params: [{ name: 'p', entity: e }], post: [] })
+    const none = b.operation('Nothing', { params: [{ name: 'p', entity: e }], post: [] })
     expect(run(b, none, { [mode + '@p1']: 'idle' }, { p: 'p1' })[mode + '@p1']).toBe('idle')
   })
   it('flags a primed variable read before its assignment, primes outside posts, and double assignment', () => {
     const { b, e, level, mode } = pump()
-    const op = b.add('operation', { title: 'Bad', params: [{ name: 'p', entity: e }], post: [
+    const op = b.operation('Bad', { params: [{ name: 'p', entity: e }], post: [
       eq(primed(mode, 'p'), ite(eq(primed(level, 'p'), num(10)), val('full'), val('run'))),
       eq(primed(level, 'p'), num(1)),
       eq(primed(level, 'p'), num(2)),
@@ -141,16 +141,16 @@ describe('postconditions', () => {
 describe('preconditions', () => {
   function pump() {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump' })
-    const mode = b.add('variable', { layer: 'domain', parent: e, title: 'mode', type: 'enum', states: ['idle', 'run', 'full'] })
-    const level = b.add('variable', { layer: 'domain', parent: e, title: 'level', type: 'range', min: 0, max: 10 })
+    const e = b.entity('Pump')
+    const mode = b.variable(e, 'mode', { layer: 'domain', type: 'enum', states: ['idle', 'run', 'full'] })
+    const level = b.variable(e, 'level', { layer: 'domain', type: 'range', min: 0, max: 10 })
     return { b, e, mode, level }
   }
   const trace = (op: string, values: Record<string, string>): Trace => ({ lanes: [], steps: [{ t: '0', note: '', values: stateOf(values), events: [] }, { t: '1', note: '', values: stateOf({}), events: [{ on: op as never, what: 'occurs' }] }] })
   it('is any boolean expression, including or / not / if, over old values', () => {
     const { b, e, mode, level } = pump()
     const pre = and(or(eq(variable(mode), val('idle')), eq(variable(mode), val('full'))), ite(eq(variable(mode), val('idle')), le(variable(level), num(5)), not(eq(variable(level), num(0)))))
-    const op = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre, post: [eq(primed(mode), val('run'))] })
+    const op = b.operation('Start', { params: [{ name: 'p', entity: e }], pre, post: [eq(primed(mode), val('run'))] })
     const o = b.project.items[op] as never
     expect(preDiags(b.project, o)).toEqual([])
     const ok = (v: Record<string, string>) => postIssues(b.project, trace(op, v)).map((x) => x.msg)
@@ -163,14 +163,14 @@ describe('preconditions', () => {
   })
   it('may not use new values, and must be true / false', () => {
     const { b, e, mode, level } = pump()
-    const op = b.add('operation', { title: 'X', params: [{ name: 'p', entity: e }], pre: eq(primed(mode), val('run')) })
+    const op = b.operation('X', { params: [{ name: 'p', entity: e }], pre: eq(primed(mode), val('run')) })
     expect(preDiags(b.project, b.project.items[op] as never).length).toBeGreaterThan(0)
-    const op2 = b.add('operation', { title: 'Y', params: [], pre: variable(level) })
+    const op2 = b.operation('Y', { params: [], pre: variable(level) })
     expect(preDiags(b.project, b.project.items[op2] as never).length).toBeGreaterThan(0)
   })
   it('follows renames in cascade deletes and round-trips', () => {
     const { b, e, mode } = pump()
-    const op = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre: eq(variable(mode), val('idle')), post: [] })
+    const op = b.operation('Start', { params: [{ name: 'p', entity: e }], pre: eq(variable(mode), val('idle')), post: [] })
     expect(deserialize(serialize(b.project)).items[op]).toMatchObject({ pre: eq(variable(mode), val('idle')) })
     expect(deleteItems(b.project, [mode]).items[op]).toMatchObject({ pre: null })
   })
@@ -179,11 +179,11 @@ describe('preconditions', () => {
 describe('computed variables', () => {
   function pump() {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump' })
-    const run = b.add('variable', { layer: 'domain', parent: e, title: 'run', type: 'enum', states: ['stopped', 'running'] })
-    const rate = b.add('variable', { layer: 'domain', parent: e, title: 'rate', type: 'range', min: 0, max: 500, unit: 'ml/h' })
-    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 500, unit: 'ml/h', computed: ite(eq(variable(run), val('running')), variable(rate), num(0)) })
-    const op = b.add('operation', { title: 'Start', params: [], post: [eq(primed(run), val('running'))] })
+    const e = b.entity('Pump')
+    const run = b.variable(e, 'run', { layer: 'domain', type: 'enum', states: ['stopped', 'running'] })
+    const rate = b.variable(e, 'rate', { layer: 'domain', type: 'range', min: 0, max: 500, unit: 'ml/h' })
+    const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 500, unit: 'ml/h', computed: ite(eq(variable(run), val('running')), variable(rate), num(0)) })
+    const op = b.operation('Start', { params: [], post: [eq(primed(run), val('running'))] })
     return { b, run, rate, flow, op }
   }
   it('follow from their parts after every step, also inside operations', () => {
@@ -212,11 +212,11 @@ describe('computed variables', () => {
 describe('parameters found through a relationship', () => {
   function doors(card = '1') {
     const b = projectBuilder()
-    const train = b.add('entity', { title: 'Train', many: true })
-    const door = b.add('entity', { title: 'Door', many: true })
+    const train = b.entity('Train', { many: true })
+    const door = b.entity('Door', { many: true })
     const rel = b.relationship('has', train, door, '*', card)
-    const st = b.add('variable', { layer: 'domain', parent: door, title: 'state', type: 'enum', states: ['closed', 'open'] })
-    const op = b.add('operation', { title: 'Open', params: [{ name: 'train', entity: train }], derived: [{ name: 'door', entity: door, from: 'train', rel }], post: [eq(primed(st, 'door'), val('open'))] })
+    const st = b.variable(door, 'state', { layer: 'domain', type: 'enum', states: ['closed', 'open'] })
+    const op = b.operation('Open', { params: [{ name: 'train', entity: train }], derived: [{ name: 'door', entity: door, from: 'train', rel }], post: [eq(primed(st, 'door'), val('open'))] })
     return { b, rel, st, op }
   }
   it('are filled in from the relationship when the event does not name them', () => {
@@ -261,7 +261,7 @@ describe('unexplained changes', () => {
 describe('nondeterministic outcomes', () => {
   function stop() {
     const { b, e, v } = setup()
-    const op = b.add('operation', { title: 'Settle', params: [{ name: 'pump', entity: e }], post: [oneOf(primed(v, 'pump'), 'on', 'off')] })
+    const op = b.operation('Settle', { params: [{ name: 'pump', entity: e }], post: [oneOf(primed(v, 'pump'), 'on', 'off')] })
     const l = `${v}@p1`
     const trace = (val: string): Trace => ({ lanes: [], steps: [
       { t: '0', note: '', values: stateOf({ [l]: 'on' }), events: [] },
@@ -289,9 +289,9 @@ describe('nondeterministic outcomes', () => {
 describe('duration and interruption', () => {
   function closing(duration = '3 s') {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Door', many: true })
-    const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'partly', 'closed'] })
-    const op = b.add('operation', { title: 'Close', duration, params: [{ name: 'd', entity: e }], post: [eq(primed(v, 'd'), val('closed'))], interrupt: [eq(primed(v, 'd'), val('partly'))] })
+    const e = b.entity('Door', { many: true })
+    const v = b.variable(e, 'position', { layer: 'domain', type: 'enum', states: ['open', 'partly', 'closed'] })
+    const op = b.operation('Close', { duration, params: [{ name: 'd', entity: e }], post: [eq(primed(v, 'd'), val('closed'))], interrupt: [eq(primed(v, 'd'), val('partly'))] })
     const l = `${v}@d1`
     const trace = (times: string[], events: Record<number, 'occurs' | 'interrupted'>): Trace => ({ lanes: [], steps: times.map((t, i) => ({ t, note: '', values: stateOf(i === 0 ? { [l]: 'open' } : {}), events: events[i] ? [{ on: op, what: events[i], args: { d: 'd1' } }] : [] })) })
     return { b, op, l, trace }
@@ -325,10 +325,10 @@ describe('duration and interruption', () => {
 describe('reachability', () => {
   function plant() {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump', many: true })
-    const v = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['off', 'on', 'broken'] })
-    const start = b.add('operation', { title: 'Start', params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('off')), post: [eq(primed(v, 'p'), val('on'))] })
-    const brk = b.add('operation', { title: 'Break', spontaneous: true, params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('on')), post: [oneOf(primed(v, 'p'), 'on', 'broken')] })
+    const e = b.entity('Pump', { many: true })
+    const v = b.variable(e, 'power', { layer: 'domain', type: 'enum', states: ['off', 'on', 'broken'] })
+    const start = b.operation('Start', { params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('off')), post: [eq(primed(v, 'p'), val('on'))] })
+    const brk = b.operation('Break', { spontaneous: true, params: [{ name: 'p', entity: e }], pre: eq(variable(v, 'p'), val('on')), post: [oneOf(primed(v, 'p'), 'on', 'broken')] })
     return { b, e, v, start, brk }
   }
   it('finds a shortest sequence of operations to a state', () => {
@@ -353,11 +353,11 @@ describe('reachability', () => {
 describe('UCA against precondition', () => {
   function gate(when: string) {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Gate' })
-    const v = b.add('variable', { layer: 'domain', parent: e, title: 'position', type: 'enum', states: ['open', 'closed'] })
+    const e = b.entity('Gate')
+    const v = b.variable(e, 'position', { layer: 'domain', type: 'enum', states: ['open', 'closed'] })
     const n = b.node('Controller', 'controller')
     const pr = b.node('Gate', 'process')
-    const op = b.add('operation', { title: 'Open gate', pre: eq(variable(v), val('closed')), post: [eq(primed(v), val('open'))] })
+    const op = b.operation('Open gate', { pre: eq(variable(v), val('closed')), post: [eq(primed(v), val('open'))] })
     const ca = b.ca('Open', n, pr, { operation: op })
     b.uca(ca, 'provided', { when: eq(variable(v), val(when)) })
     return b.project
@@ -371,7 +371,7 @@ describe('UCA against precondition', () => {
 describe('quantified assignments', () => {
   it('set every instance the trace names, without a parameter', () => {
     const { b, e, v } = setup()
-    const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
+    const op = b.operation('Stop all', { post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
     const t: Trace = { lanes: [], steps: [
       { t: '0', note: '', values: stateOf({ [`${v}@p1`]: 'on', [`${v}@p2`]: 'on' }), events: [] },
       { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] },
@@ -388,7 +388,7 @@ describe('quantified assignments', () => {
   })
   it('also reach instances only declared', () => {
     const { b, e, v } = setup()
-    const op = b.add('operation', { title: 'Stop all', post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
+    const op = b.operation('Stop all', { post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
     const t: Trace = { lanes: [], instances: { [e]: ['p9'] }, steps: [
       { t: '0', note: '', values: stateOf({}), events: [] },
       { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] },

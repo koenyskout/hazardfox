@@ -1,6 +1,6 @@
-import { projectBuilder, type Add } from '../build'
+import { projectBuilder, type Builder } from '../build'
 import { mention } from '../../core/mention'
-import type { Cause, Id, Patch, Project } from '../../core/types'
+import type { Id, Project } from '../../core/types'
 import { and, between, gt, is, isNot, lt, ge, ne, or, variable, val } from '../../core/expr'
 import { Lane, stateOf } from '../../core/lane'
 
@@ -9,14 +9,14 @@ import { Lane, stateOf } from '../../core/lane'
  * UCAs, loss scenarios, requirements). Where the source only shows a figure or an excerpt, the gap is noted in the
  * item notes / project description rather than filled with invented content.
  */
-type Build = (add: Add, b: ReturnType<typeof projectBuilder>) => void
+type Build = (b: Builder) => void
 
 export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; description: string; build: Build }[] = [
   {
     id: 'pub-train-door', label: 'Automated train door controller (Thomas)',
     name: 'Automated train door controller (Thomas example)',
     description: 'Train door example of J. Thomas, "Extending and Automating a Systems-Theoretic Hazard Analysis for Requirements Generation and Analysis", PhD thesis, MIT (2013), also used in the STPA tutorials: an automated door controller opens and closes the door through a door actuator, gets door position and "door clear" feedback from door sensors and train motion, train position and emergency indicator as other inputs. Losses, hazards, control structure and process model follow the source; the process-model beliefs have an extra "unknown" state. UCA contexts, scenarios, traces and requirements are worded by us after the source\'s context tables. The upstream controller and its commands/status are left open ("?") as in the figure.',
-    build(add, b) {
+    build(b) {
       const L1 = b.loss('Death or injury of passengers or people on the platform')
       const H1 = b.hazard('Doors close on a person in the doorway', [L1])
       const H2 = b.hazard('Doors open when the train is moving or not aligned with a platform', [L1])
@@ -25,39 +25,39 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       b.constraint('Doors must not open while the train is moving or not aligned with a platform, unless an evacuation is required', H2)
       b.constraint('Doors must allow passengers and personnel to exit during an emergency', H3)
 
-      const train = add('entity', { title: 'Train' })
-      const door = add('entity', { title: 'Door', parent: train, relation: 'part', operations: ['Open', 'Close'] })
-      const vMotion = add('variable', { title: 'Train motion', parent: train, states: ['stopped', 'moving'], definition: 'The train is moving when its speed exceeds a small threshold.' })
-      const vPos = add('variable', { title: 'Train position', parent: train, states: ['aligned with platform', 'not aligned with platform'], definition: 'All doors on the platform side are within the platform edges.' })
-      const hazardsOnBoard = ['Fire', 'Smoke', 'Toxic gas'].map((title) => add('variable', { title, parent: train, type: 'boolean' }))
-      const vEm = add('variable', { title: 'Emergency', parent: train, states: ['no emergency', 'evacuation required'], definition: 'A condition on board requires passengers to leave the train.', rules: [{ state: 'evacuation required', when: and(or(...hazardsOnBoard.map((v) => is(v, 'true')))) }], otherwise: 'no emergency' })
-      const vDoor = add('variable', { title: 'Door position', parent: door, states: ['fully open', 'fully closed', 'partially open'] })
-      const vWay = add('variable', { title: 'Door state', parent: door, states: ['person not in doorway', 'person in doorway'], definition: 'A person or object is in the path of the door.' })
+      const train = b.entity('Train')
+      const door = b.entity('Door', { parent: train, relation: 'part', operations: ['Open', 'Close'] })
+      const vMotion = b.variable(train, 'Train motion', { states: ['stopped', 'moving'], definition: 'The train is moving when its speed exceeds a small threshold.' })
+      const vPos = b.variable(train, 'Train position', { states: ['aligned with platform', 'not aligned with platform'], definition: 'All doors on the platform side are within the platform edges.' })
+      const hazardsOnBoard = ['Fire', 'Smoke', 'Toxic gas'].map((title) => b.variable(train, title, { type: 'boolean' }))
+      const vEm = b.variable(train, 'Emergency', { states: ['no emergency', 'evacuation required'], definition: 'A condition on board requires passengers to leave the train.', rules: [{ state: 'evacuation required', when: and(or(...hazardsOnBoard.map((v) => is(v, 'true')))) }], otherwise: 'no emergency' })
+      const vDoor = b.variable(door, 'Door position', { states: ['fully open', 'fully closed', 'partially open'] })
+      const vWay = b.variable(door, 'Door state', { states: ['person not in doorway', 'person in doorway'], definition: 'A person or object is in the path of the door.' })
 
       const ops = b.node('Train operations (?)', 'controller', { description: 'Upstream controller; its commands and status are left open in the source figure.' })
       const ctrl = b.node('Automated door controller', 'controller')
       const phys = b.node('Physical door', 'process', { entities: [door] })
       const trainNode = b.node('Train', 'external', { entities: [train] })
       const cmd = b.ca('Control commands (?)', ops, ctrl)
-      const fbStatus = add('feedback', { title: 'Status (?)', from: ctrl, to: ops })
+      const fbStatus = b.feedback('Status (?)', ctrl, ops)
       const open = b.ca('Open door', ctrl, phys, { actuator: 'Door actuator', affects: [vDoor], description: 'Open door, stop opening door (mechanical force on the door).' })
       const close = b.ca('Close door', ctrl, phys, { actuator: 'Door actuator', affects: [vDoor], description: 'Close door, stop closing door (mechanical force on the door).' })
-      const fbDoor = add('feedback', { title: 'Door feedback', from: phys, to: ctrl, sensor: 'Door sensors', description: 'Door position, door clear? (from the mechanical position of the door).' })
-      const fbOther = add('feedback', { title: 'Other inputs', from: trainNode, to: ctrl })
+      const fbDoor = b.feedback('Door feedback', phys, ctrl, { sensor: 'Door sensors', description: 'Door position, door clear? (from the mechanical position of the door).' })
+      const fbOther = b.feedback('Other inputs', trainNode, ctrl)
       const states = (v: Id<'variable'>) => (b.project.items[v] as { states: string[] }).states
-      add('variable', { layer: 'signal', parent: fbStatus, about: vDoor, title: 'Door status', states: states(vDoor) })
+      b.variable(fbStatus, 'Door status', { layer: 'signal', about: vDoor, states: states(vDoor) })
       const sig: Record<string, Id<'variable'>> = {}, bel: Record<string, Id<'variable'>> = {}
-      sig[vDoor] = add('variable', { layer: 'signal', parent: fbDoor, about: vDoor, title: 'Door position', states: states(vDoor), definition: 'Door end-position switches.' })
-      sig[vWay] = add('variable', { layer: 'signal', parent: fbDoor, about: vWay, title: 'Door clear?', states: states(vWay), definition: 'Light curtain and door-edge force sensor.' })
-      sig[vMotion] = add('variable', { layer: 'signal', parent: fbOther, about: vMotion, title: 'Train motion', states: states(vMotion), definition: 'From the speed sensors.' })
-      sig[vPos] = add('variable', { layer: 'signal', parent: fbOther, about: vPos, title: 'Train position', states: states(vPos), definition: 'From the platform alignment sensors.' })
-      sig[vEm] = add('variable', { layer: 'signal', parent: fbOther, about: vEm, title: 'Emergency indicator', states: states(vEm) })
-      for (const v of [vDoor, vWay, vPos, vMotion, vEm]) bel[v] = add('variable', { layer: 'belief', parent: ctrl, about: v, title: (b.project.items[v] as { title: string }).title, states: [...states(v), 'unknown'] })
-      const num = (title: string, unit: string, max: number) => add('variable', { title, parent: train, type: 'range', min: 0, max, unit })
+      sig[vDoor] = b.variable(fbDoor, 'Door position', { layer: 'signal', about: vDoor, states: states(vDoor), definition: 'Door end-position switches.' })
+      sig[vWay] = b.variable(fbDoor, 'Door clear?', { layer: 'signal', about: vWay, states: states(vWay), definition: 'Light curtain and door-edge force sensor.' })
+      sig[vMotion] = b.variable(fbOther, 'Train motion', { layer: 'signal', about: vMotion, states: states(vMotion), definition: 'From the speed sensors.' })
+      sig[vPos] = b.variable(fbOther, 'Train position', { layer: 'signal', about: vPos, states: states(vPos), definition: 'From the platform alignment sensors.' })
+      sig[vEm] = b.variable(fbOther, 'Emergency indicator', { layer: 'signal', about: vEm, states: states(vEm) })
+      for (const v of [vDoor, vWay, vPos, vMotion, vEm]) bel[v] = b.variable(ctrl, (b.project.items[v] as { title: string }).title, { layer: 'belief', about: v, states: [...states(v), 'unknown'] })
+      const num = (title: string, unit: string, max: number) => b.variable(train, title, { type: 'range', min: 0, max, unit })
       const vSpeed = num('Train speed', 'km/h', 200), vLimit = num('Speed limit', 'km/h', 200), vBrake = num('Braking distance', 'm', 1000), vRest = num('Distance to platform end', 'm', 1000)
-      for (const v of [vSpeed, vLimit, vBrake, vRest]) sig[v] = add('variable', { layer: 'signal', parent: fbOther, about: v, title: (b.project.items[v] as { title: string }).title, type: 'range', min: 0, max: 1000, unit: (b.project.items[v] as { unit: string }).unit })
-      for (const v of [vSpeed, vLimit, vBrake, vRest]) bel[v] = add('variable', { layer: 'belief', parent: ctrl, about: v, title: (b.project.items[v] as { title: string }).title, type: 'range', min: 0, max: 1000, unit: (b.project.items[v] as { unit: string }).unit })
-      add('variable', { layer: 'belief', parent: ops, about: vDoor, title: 'Door position', states: [...states(vDoor), 'unknown'] })
+      for (const v of [vSpeed, vLimit, vBrake, vRest]) sig[v] = b.variable(fbOther, (b.project.items[v] as { title: string }).title, { layer: 'signal', about: v, type: 'range', min: 0, max: 1000, unit: (b.project.items[v] as { unit: string }).unit })
+      for (const v of [vSpeed, vLimit, vBrake, vRest]) bel[v] = b.variable(ctrl, (b.project.items[v] as { title: string }).title, { layer: 'belief', about: v, type: 'range', min: 0, max: 1000, unit: (b.project.items[v] as { unit: string }).unit })
+      b.variable(ops, 'Door position', { layer: 'belief', about: vDoor, states: [...states(vDoor), 'unknown'] })
 
       const c = (v: Id<'variable'>, state: string, op: '=' | '≠' = '=') => (op === '=' ? is : isNot)(v, state)
       const u1 = b.uca(open, 'provided', { hazards: [H2], when: and(c(vMotion, 'moving'), c(vEm, 'evacuation required', '≠')), constraint: 'Controller must not open the doors while the train is moving, unless an evacuation is required' })
@@ -75,13 +75,13 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const s1 = b.scenario(u7, 'Door-clear sensor does not detect a small child or a trapped bag strap in the doorway, so the controller believes the doorway is clear and closes the door', { cause: 'feedback', element: phys, severity: 4, likelihood: 3 })
       const s2 = b.scenario(u2, 'Controller believes the train is aligned with the platform: after an overrun it keeps the alignment from the previous stop because the position input is not re-read before opening', { cause: 'process-model', element: ctrl, severity: 5, likelihood: 2 })
       const s3 = b.scenario(u1, 'Control algorithm accepts an open request from the operator while the train is still moving (no interlock on train motion)', { cause: 'control-algorithm', element: ctrl, severity: 5, likelihood: 1 })
-      const s4 = add('scenario', { scenarioType: 'ca', ca: open, hazards: [H3], cause: 'actuator', title: 'Door actuator has no power after a fire damaged the supply, so "Open door" is sent but the door does not move during an evacuation' })
+      const s4 = b.caScenario(open, [H3], 'Door actuator has no power after a fire damaged the supply, so "Open door" is sent but the door does not move during an evacuation', { cause: 'actuator' })
       const s5 = b.scenario(u4, 'Emergency indicator is not connected for the affected car, so the controller does not know that an evacuation is required', { cause: 'feedback', element: trainNode, adversarial: false, severity: 5, likelihood: 2 })
       b.requirement('Detect any object of 10 mm or more in the doorway over the full door height', s1, { notes: 'Value illustrative.' })
       b.requirement('Re-read and validate the train position input at every door-open decision; treat stale input as "unknown"', s2)
       b.requirement('Inhibit door opening while train motion is "moving" or "unknown", unless an evacuation is required', s3)
       b.mitigation('Provide a manual emergency door release independent of the door actuator power', s4)
-      add('assumption', { title: 'Train speed and platform alignment sensors are independent of the door controller', about: [trainNode] })
+      b.assumption('Train speed and platform alignment sensors are independent of the door controller', { about: [trainNode] })
       // Hand-written traces. A lane triple is world variable, the controller's signal and belief about it; `w(v, x)` sets all three, `world`/`belief` one.
       const lanes = (vs: Id<'variable'>[]) => vs.flatMap((v) => [v, sig[v], bel[v]].map((x) => Lane.variable(x)))
       const w = (v: Id<'variable'>, x: string) => ({ [v]: x, [sig[v]]: x, [bel[v]]: x })
@@ -123,7 +123,7 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
     id: 'pub-vtt-am', label: 'Autonomous machine, traffic control (VTT)',
     name: 'Autonomous machine in an industrial area (VTT STPA Guide example)',
     description: 'Continuous example of J. Berger, "STPA Guide", VTT Research Report VTT-R-00848-23 (2023), chapter 4. Narrow use case: traffic and mission control system, one autonomous machine (AM), tagged people and vehicles, human supervisor. The control structure (Fig. 11) is only a figure in the source; the nodes and flows here are reconstructed from the text of Tables 5-8. The source shows a selection of two control actions and of the loss scenarios; this is the complete published chain, not a complete analysis of the system.',
-    build(add, b) {
+    build(b) {
       const L1 = b.loss('Loss of life or injury to people')
       const L2 = b.loss('Loss of, or damage to vehicle (AM or others)')
       const L3 = b.loss('Loss of, or damage to objects outside the AM')
@@ -147,11 +147,11 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       b.ca('Mission plans', sup, tmcs)
       b.ca('Remote control', remote, am)
       b.ca('Movement', am, proc)
-      add('feedback', { title: 'Status / diagnostic data', from: am, to: tmcs })
-      add('feedback', { title: 'Machine location', from: am, to: tmcs })
-      add('feedback', { title: 'System status', from: tmcs, to: sup })
-      add('feedback', { title: 'Locations of tagged entities within range', from: world, to: tmcs, sensor: 'Infra tag reader', description: 'Tags worn by people or attached to vehicles are read by the infra tag reader.' })
-      add('feedback', { title: 'Environmental conditions', from: weather, to: tmcs, sensor: 'Environmental condition sensors' })
+      b.feedback('Status / diagnostic data', am, tmcs)
+      b.feedback('Machine location', am, tmcs)
+      b.feedback('System status', tmcs, sup)
+      b.feedback('Locations of tagged entities within range', world, tmcs, { sensor: 'Infra tag reader', description: 'Tags worn by people or attached to vehicles are read by the infra tag reader.' })
+      b.feedback('Environmental conditions', weather, tmcs, { sensor: 'Environmental condition sensors' })
 
       const HS = [H1, H2, H3]
       const u11 = b.uca(caDrive, 'provided', { hazards: HS, override: 'Traffic and mission control system provides drive command but to an incorrect route point', constraint: 'The drive command must go to the intended route point (SC: AM shall not leave the area where it is intended to operate)' })
@@ -161,48 +161,47 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const u22 = b.uca(caEnv, 'not-provided', { hazards: [H1, H2], override: 'Traffic and mission control system does not provide environmental data during extraordinary environmental conditions, so the AM operates without complying with required parameters' })
       const u23 = b.uca(caEnv, 'too-early-late', { hazards: [H1, H2], override: 'Traffic and mission control system provides environmental data too late to adjust accordingly while AM is driving, so the AM operates without complying with required parameters' })
 
-      const S = (uca: Id<'uca'>, title: string, cause: Cause, init: Patch<'scenario'> = {}) => add('scenario', { uca, title, cause, ...init })
       // UCA-1.1
-      S(u11, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u11, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
-      S(u11, 'Traffic and mission control system receives incorrect data', 'feedback')
+      b.scenario(u11, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u11, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
+      b.scenario(u11, 'Traffic and mission control system receives incorrect data', { cause: 'feedback' })
       // UCA-1.2 (source also lists scenarios about tags and entity dimensions under a "UCA-1.4" that Table 5 does not define; attached here)
-      S(u12, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u12, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
-      const sNoTag = S(u12, 'Failure in the tag of the entity', 'feedback', { element: world, notes: 'Listed under UCA-1.4 in the source, which Table 5 does not define.' })
-      const sDim = S(u12, 'Entity has different dimensions than assumed by Traffic and mission control system', 'process-model', { element: tmcs, notes: 'Listed under UCA-1.4 in the source.' })
-      const sBrake = S(u12, 'Traffic and mission control system does not consider environmental parameters affecting the length of brake path', 'process-model', { element: tmcs, notes: 'Listed under UCA-1.4 in the source.' })
-      S(u12, 'Failure in the connection of the traffic and mission control system and the entity', 'other-controller', { notes: 'Listed under UCA-1.4 in the source.' })
-      const sSensor = S(u12, 'Failure in the tag sensors', 'feedback')
-      const sNotWorn = S(u12, 'Tag is not worn by person', 'feedback', { element: world })
-      const sNotAtt = S(u12, 'Tag is not attached to AM', 'feedback', { element: world })
-      S(u12, 'Tag battery is empty and does not send signal anymore', 'feedback', { element: world })
+      b.scenario(u12, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u12, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
+      const sNoTag = b.scenario(u12, 'Failure in the tag of the entity', { cause: 'feedback', element: world, notes: 'Listed under UCA-1.4 in the source, which Table 5 does not define.' })
+      const sDim = b.scenario(u12, 'Entity has different dimensions than assumed by Traffic and mission control system', { cause: 'process-model', element: tmcs, notes: 'Listed under UCA-1.4 in the source.' })
+      const sBrake = b.scenario(u12, 'Traffic and mission control system does not consider environmental parameters affecting the length of brake path', { cause: 'process-model', element: tmcs, notes: 'Listed under UCA-1.4 in the source.' })
+      b.scenario(u12, 'Failure in the connection of the traffic and mission control system and the entity', { cause: 'other-controller', notes: 'Listed under UCA-1.4 in the source.' })
+      const sSensor = b.scenario(u12, 'Failure in the tag sensors', { cause: 'feedback' })
+      const sNotWorn = b.scenario(u12, 'Tag is not worn by person', { cause: 'feedback', element: world })
+      const sNotAtt = b.scenario(u12, 'Tag is not attached to AM', { cause: 'feedback', element: world })
+      b.scenario(u12, 'Tag battery is empty and does not send signal anymore', { cause: 'feedback', element: world })
       // UCA-1.3
-      const sNoInfo = S(u13, 'Traffic and mission control system does not receive any information about entities', 'feedback', { element: tmcs })
-      S(u13, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u13, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
-      S(u13, 'Failure in the infra tag reader itself', 'feedback')
-      S(u13, 'Infra tag reader parameters are set too high / low', 'feedback')
-      S(u13, 'Infra tag reader is not installed at optimal location', 'feedback')
-      S(u13, 'Infra tag reader battery is empty and does not receive / send signal anymore', 'feedback')
-      S(u13, 'Tags are swapped: the infra tag reader believes an item is an AM when it is a human and vice versa', 'process-model')
+      const sNoInfo = b.scenario(u13, 'Traffic and mission control system does not receive any information about entities', { cause: 'feedback', element: tmcs })
+      b.scenario(u13, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u13, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
+      b.scenario(u13, 'Failure in the infra tag reader itself', { cause: 'feedback' })
+      b.scenario(u13, 'Infra tag reader parameters are set too high / low', { cause: 'feedback' })
+      b.scenario(u13, 'Infra tag reader is not installed at optimal location', { cause: 'feedback' })
+      b.scenario(u13, 'Infra tag reader battery is empty and does not receive / send signal anymore', { cause: 'feedback' })
+      b.scenario(u13, 'Tags are swapped: the infra tag reader believes an item is an AM when it is a human and vice versa', { cause: 'process-model' })
       // UCA-2.x
-      const sEnvMix = S(u21, 'Traffic and mission control system fails in combining drive command with environmental condition', 'control-algorithm', { element: tmcs })
-      const sEnvBad = S(u21, 'Traffic and mission control system receives inaccurate information about environmental condition', 'feedback')
-      S(u21, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
-      S(u21, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u22, 'The parameters to define extraordinary environmental conditions are set too low', 'control-algorithm', { element: tmcs })
-      S(u22, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u22, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
-      S(u23, 'The parameters to define extraordinary environmental conditions are set too low', 'control-algorithm', { element: tmcs })
-      S(u23, 'The parameters to define normal environmental conditions are set too high', 'control-algorithm', { element: tmcs })
-      S(u23, 'Failure in the traffic and mission control system itself', 'controller-failure')
-      S(u23, 'Failure in the connection of the traffic and mission control system and the AM', 'other-controller')
+      const sEnvMix = b.scenario(u21, 'Traffic and mission control system fails in combining drive command with environmental condition', { cause: 'control-algorithm', element: tmcs })
+      const sEnvBad = b.scenario(u21, 'Traffic and mission control system receives inaccurate information about environmental condition', { cause: 'feedback' })
+      b.scenario(u21, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
+      b.scenario(u21, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u22, 'The parameters to define extraordinary environmental conditions are set too low', { cause: 'control-algorithm', element: tmcs })
+      b.scenario(u22, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u22, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
+      b.scenario(u23, 'The parameters to define extraordinary environmental conditions are set too low', { cause: 'control-algorithm', element: tmcs })
+      b.scenario(u23, 'The parameters to define normal environmental conditions are set too high', { cause: 'control-algorithm', element: tmcs })
+      b.scenario(u23, 'Failure in the traffic and mission control system itself', { cause: 'controller-failure' })
+      b.scenario(u23, 'Failure in the connection of the traffic and mission control system and the AM', { cause: 'other-controller' })
       // Element-based scenarios of the source (feedback, controller, external input)
-      const sDiag = S(u12, 'Failure in machine automation decision making', 'controller-failure', { element: am })
-      const sDiagP = S(u12, 'The parameters of status / diagnostic data are set too low', 'feedback', { element: am })
-      const sOp = S(u13, 'Remote operator is not aware what consequences the command to stop providing mission plans has, when operation is already ongoing', 'process-model', { element: remote })
-      S(u13, 'Traffic and mission control system suffers a data overload and freezes', 'controller-failure', { element: tmcs })
+      const sDiag = b.scenario(u12, 'Failure in machine automation decision making', { cause: 'controller-failure', element: am })
+      const sDiagP = b.scenario(u12, 'The parameters of status / diagnostic data are set too low', { cause: 'feedback', element: am })
+      const sOp = b.scenario(u13, 'Remote operator is not aware what consequences the command to stop providing mission plans has, when operation is already ongoing', { cause: 'process-model', element: remote })
+      b.scenario(u13, 'Traffic and mission control system suffers a data overload and freezes', { cause: 'controller-failure', element: tmcs })
 
       b.requirement('Traffic and mission control system may not cause a hazard even if it does not receive information about entities; other safety measures must take over if an object is in the way of the AM', sNoInfo)
       b.requirement('The tag must function at all times and must not be affected by weather; it must be maintained regularly', sNoTag)
@@ -216,16 +215,16 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       b.requirement('The status / diagnostic data parameters must be adjusted to cause the correct reactions', sDiagP)
       b.requirement('Remote operator must receive proper training', sOp)
       void sEnvMix
-      add('assumption', { title: 'The safety functionalities of the AM system (sensors, motion control, stop functions) work correctly and are not part of this analysis', about: [am] })
-      add('assumption', { title: 'Only one AM moves within the operating area, during daytime; pedestrians in the area are aware of the autonomous function', about: [am] })
-      add('assumption', { title: 'Some obstacles or persons may not carry a tag', about: [world] })
+      b.assumption('The safety functionalities of the AM system (sensors, motion control, stop functions) work correctly and are not part of this analysis', { about: [am] })
+      b.assumption('Only one AM moves within the operating area, during daytime; pedestrians in the area are aware of the autonomous function', { about: [am] })
+      b.assumption('Some obstacles or persons may not carry a tag', { about: [world] })
     },
   },
   {
     id: 'pub-aeb', label: 'Autonomous emergency braking, L4 vehicle (Waterloo)',
     name: 'Autonomous emergency braking of an L4 vehicle (Sharma et al. example)',
     description: 'From S. Sharma, A. Flores, C. Hobbs, J. Stafford, S. Fischmeister, "Safety and Security Analysis of AEB for L4 Autonomous Vehicle Using STPA", OASIcs ASD 2019, article 5 (CC BY). Combined safety and security analysis; the paper presents an excerpt (assumptions 1 and 5, 3 accidents and hazards, 2 UCAs with constraints, one causal factor, spoofing example). Source accidents are modelled as losses; the system constraints are the inverse of the hazards (the paper does not list their wording).',
-    build(add, b) {
+    build(b) {
       const A1 = b.loss('The AV collides with a mobile object')
       const A2 = b.loss('The AV collides with an immobile object')
       const A3 = b.loss('The AV passengers are injured without collision')
@@ -241,9 +240,9 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const est = b.node('State estimator', 'controller')
       const env = b.node('Environment', 'external')
       const bfc = b.ca('Braking force command (BFC)', aeb, veh, { actuator: 'Brakes', description: 'Two states: BFC disengaged (0%) and BFC engaged (modulated 0-100%).' })
-      add('feedback', { title: 'Vehicle sensor data', from: veh, to: est, sensor: 'Vehicle sensors' })
-      add('feedback', { title: 'AD sensor data', from: env, to: est, sensor: 'AD sensors' })
-      add('feedback', { title: 'State estimate (distance, speed, object predicted path)', from: est, to: aeb })
+      b.feedback('Vehicle sensor data', veh, est, { sensor: 'Vehicle sensors' })
+      b.feedback('AD sensor data', env, est, { sensor: 'AD sensors' })
+      b.feedback('State estimate (distance, speed, object predicted path)', est, aeb)
 
       const u1 = b.uca(bfc, 'not-provided', { hazards: [H1, H2], override: 'AEB does not provide BFC when AV is at a closer distance than the collision imminent braking distance (CIBd)', constraint: 'AEB shall provide BFC when AV is at a closer distance than the CIBd (SC 1)' })
       const u3 = b.uca(bfc, 'provided', { hazards: [H1, H2], override: 'AEB provides BFC with a braking force below the required deceleration rate (RDR) when AV is at a closer distance than the CIBd', constraint: 'AEB shall provide the required braking force value when AV is at a closer distance than the CIBd (SC 3)' })
@@ -252,15 +251,15 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       b.scenario(u1, 'EPS sensor information is delayed, so BFC is not set to 0% after the earlier hazard has gone, causing an unnecessary halt from which occupants\' personal information could be inferred', { cause: 'feedback', element: veh, adversarial: true, stride: ['Information disclosure'], threat: 'Inference of personal identifiable information of occupants from unnecessary halts', notes: 'Security-affects-safety example from the paper; it concerns the opposite failure (BFC held too long).' })
       b.requirement('Object path prediction shall be verified against the sensor data, with a fault in image processing detected and handled so that BFC is still provided', cf, { notes: 'Technical safety requirement wording is ours; the paper only describes the rationale for causal factor CF1.1a.' })
       b.mitigation('Speed sensor information shall be authenticated and plausibility-checked against redundant sources', sp, { notes: 'Wording is ours; the paper names spoofing as the security threat only.' })
-      add('assumption', { title: 'AEB works for collisions from all angles, not just forward collisions (no lateral manoeuvring or acceleration commanded, only brake actuation)', about: [aeb] })
-      add('assumption', { title: 'Path prediction of surrounding mobile objects is available to the AEB system', about: [est] })
+      b.assumption('AEB works for collisions from all angles, not just forward collisions (no lateral manoeuvring or acceleration commanded, only brake actuation)', { about: [aeb] })
+      b.assumption('Path prediction of surrounding mobile objects is available to the AEB system', { about: [est] })
     },
   },
   {
     id: 'pub-thomas-msiv', label: 'Nuclear plant, MSIV closure (Thomas PhD)',
     name: 'Nuclear power plant: closing the Main Steam Isolation Valve (Thomas, Appendix A)',
     description: 'Worked example of J. P. Thomas, "Extending and Automating a Systems-Theoretic Hazard Analysis for Requirements Generation and Analysis", PhD thesis, MIT (2013), Appendix A (case study of a generalized EPR/PWR, from an NRC-funded study). Covers closing the MSIV: losses A-1..A-4, hazards H-1..H-4, control structure of Fig. 40, the six unsafe control actions of the Operator (Tables 26-29) with their safety constraints, a selection of the Operator causal factors (A.8.1) and of the factors that keep a correct Close MSIV from being followed. The thesis repeats the analysis for the PS and DAS and gives full 16-row context tables (Tables 27-28); those are summarised here, not reproduced. The source states no requirements; the three listed come from its own recommendations (A.10, A.11).',
-    build(add, b) {
+    build(b) {
       const A1 = b.loss('People injured or killed', { description: 'Employees and general population; radiation exposure, explosion or any other mechanism.' })
       const A2 = b.loss('Environment contaminated', { description: 'Radiation or other harmful release to air, ground, groundwater or any other part of the environment.' })
       const A3 = b.loss('Equipment damage (economic loss)', { description: 'Regardless of whether any radiation is released.' })
@@ -270,9 +269,9 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const H3 = b.hazard('Equipment operated beyond limits', [A3, A4], { description: 'Beyond safe limits (reactor damage) or beyond design limits (damage to other equipment).' })
       const H4 = b.hazard('Reactor shut down', [A4], { description: 'Any unplanned shutdown that may result in loss of electrical power generation.' })
 
-      const eSg = add('entity', { title: 'Steam generator system' })
+      const eSg = b.entity('Steam generator system')
       const world: [Id<'variable'>, string, string[]][] = []
-      const wv = (title: string, states: string[], description = '') => { const id = add('variable', { title, parent: eSg, states, description }); world.push([id, title, states]); return id }
+      const wv = (title: string, states: string[], description = '') => { const id = b.variable(eSg, title, { states, description }); world.push([id, title, states]); return id }
       const vSgtr = wv('Steam generator tube', ['ruptured', 'not ruptured'])
       const vFw = wv('Main feedwater pipe', ['leak', 'no leak'])
       const vSl = wv('Main steam line', ['leak', 'no leak'])
@@ -280,7 +279,7 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       const vP = wv('SG pressure', ['high', 'normal'])
 
       const op = b.node('Operator', 'controller', { description: 'Validates/inhibits permissives; brings the plant to a controlled shutdown on AOO / postulated accidents; activates the engineered safety features; starts main steam line isolation when necessary; monitors parameters; operates the plant during start-up and programmed shutdown; follows written guides in transients and emergencies.' })
-      for (const [v, title, states] of world) add('variable', { layer: 'belief', parent: op, about: v, title, states })
+      for (const [v, title, states] of world) b.variable(op, title, { layer: 'belief', about: v, states })
       const nssc = b.node('NSSC (Non-Safety System Controller)', 'controller', { description: 'Provides manual control for the MSIV: forwards an operator open/close command to the PM and the PM feedback to the operator.' })
       const ps = b.node('PS (Protection System)', 'controller', { description: 'Brings the plant to a controlled shutdown on AOO / postulated accidents, activates the engineered safety features and starts main steam line isolation when necessary. Inputs: SIS actuation, low pressurizer pressure, partial cooldown, high main steam line activity, high SG level, start-up/shutdown, SG pressure drop rate, low SG pressure, containment compartment.' })
       const das = b.node('DAS (Diverse Automation System)', 'controller', { description: 'Backup protection system for the PS, same responsibilities.' })
@@ -298,17 +297,17 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       b.ca('Permissives, Reset ESF', op, das)
       const caPmMsiv = b.ca('Close MSIV', pm, msiv, { duration: 'instantaneous', actuator: 'MSIV actuator' })
       b.ca('Stop flow', msiv, sec)
-      add('feedback', { title: 'Actuator operational conditions', from: nssc, to: op })
-      add('feedback', { title: 'Actuator operational conditions', from: pm, to: nssc })
-      add('feedback', { title: 'Actuator operational conditions', from: pm, to: op })
-      add('feedback', { title: 'Actuator operational conditions', from: pm, to: ps })
-      add('feedback', { title: 'MSIV check-back: operational conditions of actuators, status of operation, position', from: msiv, to: pm, sensor: 'MSIV sensor', description: 'Senses the torque applied to the valve (and upper/lower chamber pressure, solenoid valves energised, valve position) to detect that the valve has closed. It does not sense process variables.' })
-      add('feedback', { title: 'SG pressure, SG water level, main steam line radioactivity level', from: sec, to: op, sensor: 'Process sensors' })
-      add('feedback', { title: 'SG pressure, SG water level, main steam line radioactivity level', from: sec, to: ps, sensor: 'Process sensors' })
-      add('feedback', { title: 'SG pressure, SG water level, main steam line radioactivity level', from: sec, to: das, sensor: 'Process sensors' })
-      add('feedback', { title: 'Outside information (pressurizer pressure/level, SI status, CVCS status, start-up/shutdown, partial cooldown, ...)', from: plant, to: op })
-      add('feedback', { title: 'Outside information (pressurizer pressure, SI status, start-up/shutdown, partial cooldown, ...)', from: plant, to: ps })
-      add('feedback', { title: 'Outside information (pressurizer pressure, SI status, start-up/shutdown, partial cooldown, ...)', from: plant, to: das })
+      b.feedback('Actuator operational conditions', nssc, op)
+      b.feedback('Actuator operational conditions', pm, nssc)
+      b.feedback('Actuator operational conditions', pm, op)
+      b.feedback('Actuator operational conditions', pm, ps)
+      b.feedback('MSIV check-back: operational conditions of actuators, status of operation, position', msiv, pm, { sensor: 'MSIV sensor', description: 'Senses the torque applied to the valve (and upper/lower chamber pressure, solenoid valves energised, valve position) to detect that the valve has closed. It does not sense process variables.' })
+      b.feedback('SG pressure, SG water level, main steam line radioactivity level', sec, op, { sensor: 'Process sensors' })
+      b.feedback('SG pressure, SG water level, main steam line radioactivity level', sec, ps, { sensor: 'Process sensors' })
+      b.feedback('SG pressure, SG water level, main steam line radioactivity level', sec, das, { sensor: 'Process sensors' })
+      b.feedback('Outside information (pressurizer pressure/level, SI status, CVCS status, start-up/shutdown, partial cooldown, ...)', plant, op)
+      b.feedback('Outside information (pressurizer pressure, SI status, start-up/shutdown, partial cooldown, ...)', plant, ps)
+      b.feedback('Outside information (pressurizer pressure, SI status, start-up/shutdown, partial cooldown, ...)', plant, das)
 
       const leak = 'a rupture in the SG tube, a leak in the main feedwater or a leak in the main steam line'
       const u1 = b.uca(caOpPm, 'not-provided', { hazards: [H1, H2, H3, H4], when: and(is(vSup, 'adequate')), override: `Operator does not provide Close MSIV when there is ${leak} and the support systems are adequate`, constraint: 'MSIV must be closed when there is a leak (rupture in the SG tube, leak in main feedwater, or leak in main steam line) and the support systems are adequate (SC 1)' })
@@ -329,44 +328,42 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
       ] as const) b.constraint(t, [...hs], { description: `Safety constraint SC ${u} (Table 29).` })
 
       // Operator causal factors (A.8.1.1): a selection per UCA
-      const S = (uca: Id<'uca'>, title: string, cause: Cause, init: Patch<'scenario'> = {}) => add('scenario', { uca, title, cause, ...init })
-      S(u1, 'A concurrent situation masks another, e.g. a feedwater problem during a SGTR keeps the SG water level practically stable', 'process-model', { element: op })
-      S(u1, 'The event progresses too slowly to detect', 'feedback')
-      const s1fb = S(u1, 'SG level or pressure feedback is missing, delayed or incorrect; main steam line activity is not correctly indicated', 'feedback')
-      S(u1, 'The voting system does not operate properly and gives wrong measures; sensors, communication lines or power fail', 'feedback')
-      S(u1, 'The PM reports both MSIV actuators inoperable when they are, or the MSIV already closed when it is not; the NSSC is reported operational when it is not', 'feedback', { element: pm })
-      S(u1, 'Pressurizer pressure delayed or missing; no or delayed indication of SI initiated; inappropriate permissives in effect', 'feedback', { element: plant })
-      S(u1, 'Operator believes the SG is not ruptured (or the steam line / feedwater has no leak) when it is', 'process-model', { element: op })
-      const s1wait = S(u1, 'Operator recognises a possible SGTR but believes the PS will handle it, or waits for stronger evidence to avoid a spurious reactor trip under pressure not to trip', 'other-controller', { element: op })
-      S(u1, 'Operator recognises the rupture/leak but believes other support systems are inadequate and keeps the MSIV open to maintain cooling', 'process-model', { element: op })
-      S(u1, 'Operator is confused about the procedure to be followed or by conflicting indicators', 'control-algorithm', { element: op })
-      S(u1, 'Operator believes the NSSC is operational when it is not and sends the command to a disabled NSSC instead of directly to the PM', 'process-model', { element: op })
-      S(u2, 'Operator believes there is an SGTR that does not require MSIV closure when it is actually a main steam line or feedwater leak that does', 'process-model', { element: op })
-      S(u2, 'Operator waits for the PS to handle the situation, or is not aware of the problem because the screen is frozen or the NSSC provides inadequate information', 'feedback', { element: op })
-      S(u3, 'Operator thinks the support systems are working when they are not, e.g. believes a partial cooldown was initiated by the automation because SI engaged at the same time as high main steam line radioactivity', 'process-model', { element: op })
-      S(u3, 'Operator believes there is a main steam line or feedwater leak when there is actually a SGTR', 'process-model', { element: op })
-      S(u3, 'Operator knows the support systems are working but does not realise they are inadequate, or does not realise they are not operative (e.g. in maintenance)', 'process-model', { element: op })
-      S(u3, 'False SI signal, wrong combination of indicators from the 4 divisions, or loss of power', 'feedback')
-      S(u4, 'Operator believes it is already safe to act after the indications confirm the SGTR / steam line break / feedwater break', 'process-model', { element: op })
-      S(u4, 'SG pressure feedback is incorrect or missing, or the NSSC actuation (e.g. pressurizer heaters making up for lost RCS pressure) confuses the operator', 'feedback')
-      S(u5, 'Operator is not aware of the problem or waits for stronger evidence of the real problem (e.g. pressed to avoid spurious shutdowns, or relies on automatic protection)', 'other-controller', { element: op })
+      b.scenario(u1, 'A concurrent situation masks another, e.g. a feedwater problem during a SGTR keeps the SG water level practically stable', { cause: 'process-model', element: op })
+      b.scenario(u1, 'The event progresses too slowly to detect', { cause: 'feedback' })
+      const s1fb = b.scenario(u1, 'SG level or pressure feedback is missing, delayed or incorrect; main steam line activity is not correctly indicated', { cause: 'feedback' })
+      b.scenario(u1, 'The voting system does not operate properly and gives wrong measures; sensors, communication lines or power fail', { cause: 'feedback' })
+      b.scenario(u1, 'The PM reports both MSIV actuators inoperable when they are, or the MSIV already closed when it is not; the NSSC is reported operational when it is not', { cause: 'feedback', element: pm })
+      b.scenario(u1, 'Pressurizer pressure delayed or missing; no or delayed indication of SI initiated; inappropriate permissives in effect', { cause: 'feedback', element: plant })
+      b.scenario(u1, 'Operator believes the SG is not ruptured (or the steam line / feedwater has no leak) when it is', { cause: 'process-model', element: op })
+      const s1wait = b.scenario(u1, 'Operator recognises a possible SGTR but believes the PS will handle it, or waits for stronger evidence to avoid a spurious reactor trip under pressure not to trip', { cause: 'other-controller', element: op })
+      b.scenario(u1, 'Operator recognises the rupture/leak but believes other support systems are inadequate and keeps the MSIV open to maintain cooling', { cause: 'process-model', element: op })
+      b.scenario(u1, 'Operator is confused about the procedure to be followed or by conflicting indicators', { cause: 'control-algorithm', element: op })
+      b.scenario(u1, 'Operator believes the NSSC is operational when it is not and sends the command to a disabled NSSC instead of directly to the PM', { cause: 'process-model', element: op })
+      b.scenario(u2, 'Operator believes there is an SGTR that does not require MSIV closure when it is actually a main steam line or feedwater leak that does', { cause: 'process-model', element: op })
+      b.scenario(u2, 'Operator waits for the PS to handle the situation, or is not aware of the problem because the screen is frozen or the NSSC provides inadequate information', { cause: 'feedback', element: op })
+      b.scenario(u3, 'Operator thinks the support systems are working when they are not, e.g. believes a partial cooldown was initiated by the automation because SI engaged at the same time as high main steam line radioactivity', { cause: 'process-model', element: op })
+      b.scenario(u3, 'Operator believes there is a main steam line or feedwater leak when there is actually a SGTR', { cause: 'process-model', element: op })
+      b.scenario(u3, 'Operator knows the support systems are working but does not realise they are inadequate, or does not realise they are not operative (e.g. in maintenance)', { cause: 'process-model', element: op })
+      b.scenario(u3, 'False SI signal, wrong combination of indicators from the 4 divisions, or loss of power', { cause: 'feedback' })
+      b.scenario(u4, 'Operator believes it is already safe to act after the indications confirm the SGTR / steam line break / feedwater break', { cause: 'process-model', element: op })
+      b.scenario(u4, 'SG pressure feedback is incorrect or missing, or the NSSC actuation (e.g. pressurizer heaters making up for lost RCS pressure) confuses the operator', { cause: 'feedback' })
+      b.scenario(u5, 'Operator is not aware of the problem or waits for stronger evidence of the real problem (e.g. pressed to avoid spurious shutdowns, or relies on automatic protection)', { cause: 'other-controller', element: op })
 
       // Why a correct "Close MSIV" is not followed (A.8.1.2); the thesis states these for SC 1 and 2, and SC 3-6
-      const CS = (title: string, cause: Cause, hazards: Id<'hazard'>[], element: Id<'node' | 'ca' | 'feedback'>, init: Patch<'scenario'> = {}) => add('scenario', { scenarioType: 'ca', ca: caPmMsiv, title, cause, hazards, element, ...init })
-      const c1 = CS('The PM ignores the close command: wrong priority settings, a previous interlock from the PS (e.g. to prevent closure during start-up), two conflicting commands arriving at nearly the same time, or a status check of the MSIV actuators taking longer than expected', 'receiver', [H1, H2, H3], pm)
-      CS('Valve position or operability is reported incorrectly by the MSIV sensor, so the PM does not or cannot forward the close command', 'delivery', [H1, H2, H3], msiv)
-      CS('The MSIV actuator cannot close the valve: dump valves do not open, nitrogen pressure in the upper chamber is insufficient, upper chamber in maintenance, loss of oil pump power', 'actuator', [H1, H2, H3], msiv)
-      CS('The valve itself does not close: pressure in the lower chamber does not drop, the gate is stuck, or debris keeps it open', 'controlled-process', [H1, H2, H3], msiv)
-      CS('Valve closes without an operator command: de-energised pilots open the dump valve, mechanical failure dumps the hydraulic oil, or a closure test inadvertently closes it', 'actuator', [H2, H3, H4], msiv)
-      CS('Valve closes too late: leakage in the upper chamber, or the oil pump keeps the valve open', 'actuator', [H1, H2, H3], msiv)
+      const c1 = b.caScenario(caPmMsiv, [H1, H2, H3], 'The PM ignores the close command: wrong priority settings, a previous interlock from the PS (e.g. to prevent closure during start-up), two conflicting commands arriving at nearly the same time, or a status check of the MSIV actuators taking longer than expected', { cause: 'receiver', element: pm })
+      b.caScenario(caPmMsiv, [H1, H2, H3], 'Valve position or operability is reported incorrectly by the MSIV sensor, so the PM does not or cannot forward the close command', { cause: 'delivery', element: msiv })
+      b.caScenario(caPmMsiv, [H1, H2, H3], 'The MSIV actuator cannot close the valve: dump valves do not open, nitrogen pressure in the upper chamber is insufficient, upper chamber in maintenance, loss of oil pump power', { cause: 'actuator', element: msiv })
+      b.caScenario(caPmMsiv, [H1, H2, H3], 'The valve itself does not close: pressure in the lower chamber does not drop, the gate is stuck, or debris keeps it open', { cause: 'controlled-process', element: msiv })
+      b.caScenario(caPmMsiv, [H2, H3, H4], 'Valve closes without an operator command: de-energised pilots open the dump valve, mechanical failure dumps the hydraulic oil, or a closure test inadvertently closes it', { cause: 'actuator', element: msiv })
+      b.caScenario(caPmMsiv, [H1, H2, H3], 'Valve closes too late: leakage in the upper chamber, or the oil pump keeps the valve open', { cause: 'actuator', element: msiv })
 
       b.requirement('Simplify the indicators for a SGTR: make the radioactivity level in the main steam line a major indication to isolate the affected SG, so that the PS can detect the event earlier', s1fb, { notes: 'Recommendation in A.11.' })
       b.requirement('The priority settings of the PM must be fixed and not programmable, and the PM logic and PLD design must ensure that MSIV close commands are never ignored regardless of the current priority', c1, { notes: 'Option named in A.10; wording ours.' })
       b.mitigation('Reduce the reliance on the operator and on the PS to act on each other: design the PS to alert the operator when it takes no action instead of assuming the operator will resolve the problem', s1wait, { notes: 'Derived from the discussion of "crediting the operator" in A.11; wording ours.' })
 
-      add('assumption', { title: 'In a SG tube rupture with inadequate support systems (Table 27/28 row 10) it is best to keep the MSIV open to maximise cooling, even though this contaminates the secondary cooling system', about: [op], notes: 'Consensus after consultation with nuclear engineers and regulators; to be reviewed by domain experts.' })
-      add('assumption', { title: 'With a feedwater or steam line leak and inadequate support systems (rows 11-16) it is best to keep the MSIV closed', about: [op], notes: 'Differs from current MSIV controller designs, which do not consider the state of other support systems.' })
-      add('assumption', { title: 'The analysis considers a single steam generator and a single MSIV and the systems that close the MSIV; backup cooling systems are included only as far as they influence the decision', about: [pm] })
+      b.assumption('In a SG tube rupture with inadequate support systems (Table 27/28 row 10) it is best to keep the MSIV open to maximise cooling, even though this contaminates the secondary cooling system', { about: [op], notes: 'Consensus after consultation with nuclear engineers and regulators; to be reviewed by domain experts.' })
+      b.assumption('With a feedwater or steam line leak and inadequate support systems (rows 11-16) it is best to keep the MSIV closed', { about: [op], notes: 'Differs from current MSIV controller designs, which do not consider the state of other support systems.' })
+      b.assumption('The analysis considers a single steam generator and a single MSIV and the systems that close the MSIV; backup cooling systems are included only as far as they influence the decision', { about: [pm] })
     },
   },
 ]
@@ -374,6 +371,6 @@ export const PUBLISHED_EXAMPLES: { id: string; label: string; name: string; desc
 export function publishedExampleProject(id: string): Project {
   const e = PUBLISHED_EXAMPLES.find((x) => x.id === id)!
   const b = projectBuilder({ name: e.name, description: e.description })
-  e.build(b.add, b)
+  e.build(b)
   return b.project
 }

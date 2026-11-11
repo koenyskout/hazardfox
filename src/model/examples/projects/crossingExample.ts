@@ -9,7 +9,6 @@ export function crossingExampleProject(): Project {
     name: 'Level crossing (several trains)',
     description: 'A gate controller closes a level crossing for road traffic when trains approach. Several trains share the line, so the conditions say "some", "every" or "no" train (entity Train is marked as having several instances; relationship "approaches" is many-to-one).',
   })
-  const { add } = b
 
   const L1 = b.loss('Collision between a train and a road vehicle or pedestrian')
   const L2 = b.loss('Road traffic is blocked unnecessarily')
@@ -18,39 +17,39 @@ export function crossingExampleProject(): Project {
   b.constraint('Gate must be closed whenever some train is approaching or on the crossing', H1)
   b.constraint('Gate must open when no train is near the crossing', H2)
 
-  const train = add('entity', { title: 'Train', many: true })
-  const crossing = add('entity', { title: 'Crossing' })
-  const gate = add('entity', { title: 'Gate', parent: crossing, relation: 'part' })
-  const vPos = add('variable', { title: 'Position', parent: train, states: ['far', 'approaching', 'on crossing'], definition: 'Where the train is relative to the crossing.' })
+  const train = b.entity('Train', { many: true })
+  const crossing = b.entity('Crossing')
+  const gate = b.entity('Gate', { parent: crossing, relation: 'part' })
+  const vPos = b.variable(train, 'Position', { states: ['far', 'approaching', 'on crossing'], definition: 'Where the train is relative to the crossing.' })
   const rel = b.relationship('approaches', train, crossing, '*', '1')
   const vNear = predicateOf(b.project, rel)!.id
-  const track = add('entity', { title: 'Track', many: true })
-  const vOcc = add('variable', { title: 'Occupied', parent: track, type: 'boolean', definition: 'A train is on the crossing part of this track.' })
+  const track = b.entity('Track', { many: true })
+  const vOcc = b.variable(track, 'Occupied', { type: 'boolean', definition: 'A train is on the crossing part of this track.' })
   const runsOn = b.relationship('runs on', train, track, '*', '1')
-  const vGate = add('variable', { title: 'Gate position', parent: gate, states: ['open', 'closed'] })
+  const vGate = b.variable(gate, 'Gate position', { states: ['open', 'closed'] })
 
   // Operations: a row without a prime is a precondition (checked against the old state; only what makes the operation possible, never what makes it safe: the analysis finds that), rows `x' = e` the postcondition.
   const tp = [{ name: 'train', entity: train }]
-  const opLower = add('operation', { title: 'Lower', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
-  const opRaise = add('operation', { title: 'Raise', params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
-  add('operation', { title: 'Train approaches', spontaneous: true, params: tp, pre: is(vPos, 'far', 'train'), post: [eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
+  const opLower = b.operation('Lower', { params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
+  const opRaise = b.operation('Raise', { params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
+  b.operation('Train approaches', { spontaneous: true, params: tp, pre: is(vPos, 'far', 'train'), post: [eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
   // The track is not named in an event: it is the one the train runs on (a derived instance found through the relationship).
   const tt = [{ name: 'track', entity: track, from: 'train', rel: runsOn }]
-  add('operation', { title: 'Train enters crossing', spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing')), eq(primed(vOcc, 'track'), val('true'))] })
-  add('operation', { title: 'Train leaves crossing', spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false')), eq(primed(vOcc, 'track'), val('false'))] })
+  b.operation('Train enters crossing', { spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'approaching', 'train'), post: [eq(primed(vPos, 'train'), val('on crossing')), eq(primed(vOcc, 'track'), val('true'))] })
+  b.operation('Train leaves crossing', { spontaneous: true, params: tp, derived: tt, pre: is(vPos, 'on crossing', 'train'), post: [eq(primed(vPos, 'train'), val('far')), eq(primed(vNear, 'train'), val('false')), eq(primed(vOcc, 'track'), val('false'))] })
 
   const ctrl = b.node('Gate controller', 'controller')
   const gateNode = b.node('Crossing gate', 'process', { entities: [gate, crossing] })
   const trains = b.node('Trains', 'external', { entities: [train] })
   const lower = b.ca('Lower gate', ctrl, gateNode, { actuator: 'Gate motor', affects: [vGate], operation: opLower, duration: 'instantaneous' })
   const raise = b.ca('Raise gate', ctrl, gateNode, { actuator: 'Gate motor', affects: [vGate], operation: opRaise, duration: 'instantaneous' })
-  const fbTrain = add('feedback', { title: 'Train detection', from: trains, to: ctrl, sensor: 'Track sensors' })
-  add('feedback', { title: 'Gate position', from: gateNode, to: ctrl, sensor: 'Gate end switches' })
-  const sPos = add('variable', { layer: 'signal', parent: fbTrain, about: vPos, title: 'Train detected', states: ['far', 'approaching', 'on crossing'] })
+  const fbTrain = b.feedback('Train detection', trains, ctrl, { sensor: 'Track sensors' })
+  b.feedback('Gate position', gateNode, ctrl, { sensor: 'Gate end switches' })
+  const sPos = b.variable(fbTrain, 'Train detected', { layer: 'signal', about: vPos, states: ['far', 'approaching', 'on crossing'] })
   void sPos
-  add('variable', { layer: 'belief', parent: ctrl, about: vPos, title: 'Train position', states: ['far', 'approaching', 'on crossing', 'unknown'] })
-  add('variable', { layer: 'belief', parent: ctrl, about: vNear, title: 'Train approaching', type: 'boolean' })
-  add('variable', { layer: 'belief', parent: ctrl, about: vGate, title: 'Gate position', states: ['open', 'closed', 'unknown'] })
+  b.variable(ctrl, 'Train position', { layer: 'belief', about: vPos, states: ['far', 'approaching', 'on crossing', 'unknown'] })
+  b.variable(ctrl, 'Train approaching', { layer: 'belief', about: vNear, type: 'boolean' })
+  b.variable(ctrl, 'Gate position', { layer: 'belief', about: vGate, states: ['open', 'closed', 'unknown'] })
 
   const t = (q: typeof some, ...body: Parameters<typeof and>) => q(q === some ? 'tr1' : 't1', train, and(...body))
   b.set(H1, { when: t(some, is(vGate, 'open'), is(vNear, 'true', 'tr1')) })

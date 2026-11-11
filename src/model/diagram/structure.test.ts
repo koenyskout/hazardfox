@@ -233,10 +233,10 @@ describe('information arrows: routing across levels and element types', () => {
 
   it('cross-level, skip-level and controller-to-process arrows stay on the sides without crossing boxes', async () => {
     const { b, top, mid, low, pr } = chain()
-    b.add('information', { title: 'top-low', from: top, to: low })
-    b.add('information', { title: 'low-top', from: low, to: top })
-    b.add('information', { title: 'mid-pr', from: mid, to: pr })
-    b.add('information', { title: 'pr-top', from: pr, to: top })
+    b.information('top-low', top, low)
+    b.information('low-top', low, top)
+    b.information('mid-pr', mid, pr)
+    b.information('pr-top', pr, top)
     const l = await layoutStructure(b.project)
     expect(check(applyOverrides(b.project, l))).toEqual([])
   })
@@ -246,24 +246,24 @@ describe('information arrows: routing across levels and element types', () => {
     const box = b.node('Subsystem', 'controller')
     const inner = b.node('Inner', 'controller', { parent: box })
     b.ca('d', mid, box)
-    b.add('information', { title: 'env-mid', from: ext, to: mid })
-    b.add('information', { title: 'mid-inner', from: mid, to: inner })
-    b.add('information', { title: 'top-box', from: top, to: box })
+    b.information('env-mid', ext, mid)
+    b.information('mid-inner', mid, inner)
+    b.information('top-box', top, box)
     const l = await layoutStructure(b.project)
     expect(check(applyOverrides(b.project, l))).toEqual([])
   })
 
   it('several arrows between the same pair, both directions, and a self-level chain', async () => {
     const { b, top, mid, low } = chain()
-    for (const [i, [f, t]] of ([[mid, low], [low, mid], [mid, low], [top, mid], [mid, top]] as const).entries()) b.add('information', { title: `i${i}`, from: f, to: t })
+    for (const [i, [f, t]] of ([[mid, low], [low, mid], [mid, low], [top, mid], [mid, top]] as const).entries()) b.information(`i${i}`, f, t)
     const l = await layoutStructure(b.project)
     expect(check(applyOverrides(b.project, l))).toEqual([])
   })
 
   it('stays valid when nodes are nudged around (cross-level arrows)', async () => {
     const { b, top, mid, low } = chain()
-    b.add('information', { title: 'top-low', from: top, to: low })
-    b.add('information', { title: 'low-mid', from: low, to: mid })
+    b.information('top-low', top, low)
+    b.information('low-mid', low, mid)
     const l = await layoutStructure(b.project)
     const bad: string[] = []
     for (let dx = -200; dx <= 200; dx += 50) for (let dy = -120; dy <= 120; dy += 60)

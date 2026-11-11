@@ -278,7 +278,6 @@ export const HANDBOOK_EXAMPLES: { id: string; label: string; spec: Spec }[] = [
 export function handbookExampleProject(id: string): Project {
   const spec = HANDBOOK_EXAMPLES.find((e) => e.id === id)!.spec
   const b = projectBuilder({ name: spec.name, description: spec.description })
-  const { add } = b
   const loss: Record<string, Id<'loss'>> = {}
   for (const [k, t] of spec.losses) loss[k] = b.loss(t)
   const haz: Record<string, Id<'hazard'>> = {}
@@ -287,7 +286,7 @@ export function handbookExampleProject(id: string): Project {
   if (spec.nodes) {
     const node: Record<string, Id<'node'>> = {}
     for (const [k, t, role, parent] of spec.nodes) node[k] = b.node(t, role, { parent: parent ? node[parent] : null })
-    for (const [from, to, type, t, dev] of spec.links ?? []) { if (type === 'info') { add('information', { title: t, from: node[from], to: node[to] }); continue }; const id = type === 'fb' ? add('feedback', { title: t, from: node[from], to: node[to], sensor: dev ?? '' }) : b.ca(t, node[from], node[to], { actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
+    for (const [from, to, type, t, dev] of spec.links ?? []) { if (type === 'info') { b.information(t, node[from], node[to]); continue }; const id = type === 'fb' ? b.feedback(t, node[from], node[to], { sensor: dev ?? '' }) : b.ca(t, node[from], node[to], { actuator: dev ?? '' }); if (type === 'ca') ca[t] ??= id as Id<'ca'> }
   } else if (spec.ucas) {
     const ctrl = b.node(spec.controller ?? '', 'controller')
     const proc = b.node(spec.process ?? '', 'process')

@@ -13,8 +13,8 @@ import type { Id, Scenario, Trace, Uca } from '../core/types'
 
 function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
-  const a = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
+  const e = b.entity('Pump')
+  const a = b.variable(e, 'power', { layer: 'domain', type: 'enum', states: ['on', 'off'] })
   const n = b.node('Nurse', 'controller')
   const pr = b.node('Patient', 'process')
   const ca = b.ca('Stop', n, pr)

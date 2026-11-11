@@ -6,12 +6,12 @@ import { lower } from './smt'
 
 function setup() {
   const b = projectBuilder()
-  const door = b.add('entity', { title: 'Door', many: true })
-  const train = b.add('entity', { title: 'Train' })
-  const pos = b.add('variable', { layer: 'domain', parent: door, title: 'position', type: 'enum', states: ['open', 'closed'] })
-  const moving = b.add('variable', { layer: 'domain', parent: train, title: 'moving', type: 'boolean' })
-  const speed = b.add('variable', { layer: 'domain', parent: train, title: 'speed', type: 'range', min: 0, max: 100, unit: 'km/h' })
-  const size = b.add('variable', { layer: 'domain', parent: train, title: 'size', type: 'enum', states: ['s', 'm', 'l'], ordered: true })
+  const door = b.entity('Door', { many: true })
+  const train = b.entity('Train')
+  const pos = b.variable(door, 'position', { layer: 'domain', type: 'enum', states: ['open', 'closed'] })
+  const moving = b.variable(train, 'moving', { layer: 'domain', type: 'boolean' })
+  const speed = b.variable(train, 'speed', { layer: 'domain', type: 'range', min: 0, max: 100, unit: 'km/h' })
+  const size = b.variable(train, 'size', { layer: 'domain', type: 'enum', states: ['s', 'm', 'l'], ordered: true })
   return { b, door, train, pos, moving, speed, size }
 }
 const sat = (s: Awaited<ReturnType<typeof satisfiable>>) => s.status
@@ -39,8 +39,8 @@ describe('SMT lowering and solving', () => {
   it('keeps the domain rules: computed and refined variables', async () => {
     const { b, moving, speed } = setup()
     const train = b.project.items[moving].parent as never
-    const stopped = b.add('variable', { layer: 'domain', parent: train, title: 'stopped', type: 'boolean', computed: eq(variable(speed), num(0)) })
-    const state = b.add('variable', { layer: 'domain', parent: train, title: 'state', type: 'enum', states: ['fast', 'slow', 'still'], rules: [{ state: 'fast', when: ge(variable(speed), num(60)) }, { state: 'still', when: eq(variable(speed), num(0)) }], otherwise: 'slow' })
+    const stopped = b.variable(train, 'stopped', { layer: 'domain', type: 'boolean', computed: eq(variable(speed), num(0)) })
+    const state = b.variable(train, 'state', { layer: 'domain', type: 'enum', states: ['fast', 'slow', 'still'], rules: [{ state: 'fast', when: ge(variable(speed), num(60)) }, { state: 'still', when: eq(variable(speed), num(0)) }], otherwise: 'slow' })
     const p = b.project, ctx = { p }
     const run = (e: Parameters<typeof satisfiable>[1][0]['expr']) => satisfiable(p, [{ expr: e, ctx }])
     expect(sat(await run(and(is(stopped, 'true'), ge(variable(speed), num(1)))))).toBe('unsat')
@@ -104,9 +104,9 @@ it('names the conflicting conjuncts of a condition that can never hold', async (
 describe('UCA pair checks', () => {
   function pairs() {
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump' })
-    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
-    const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
+    const e = b.entity('Pump')
+    const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
+    const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
     const n = b.node('Nurse', 'controller'), pr = b.node('Patient', 'process')
     const ca = b.ca('Stop', n, pr)
     return { b, ca, flow, on }
@@ -135,8 +135,8 @@ describe('UCA pair checks', () => {
 
 it('hazard-refine: a sub-hazard whose condition escapes its parent is flagged', async () => {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
-  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const e = b.entity('Pump')
+  const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
   const par = b.hazard('Too much', [], { when: gt(variable(flow), num(5)) })
   const ok = b.hazard('Way too much', [], { parent: par, when: gt(variable(flow), num(8)) })
   const bad = b.hazard('Some', [], { parent: par, when: gt(variable(flow), num(3)) })
@@ -147,8 +147,8 @@ it('hazard-refine: a sub-hazard whose condition escapes its parent is flagged', 
 
 it('hazard-incomplete: sub-hazards that leave a state of the parent uncovered are flagged', async () => {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
-  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const e = b.entity('Pump')
+  const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
   const par = b.hazard('Too much', [], { when: gt(variable(flow), num(5)) })
   b.hazard('Way too much', [], { parent: par, when: gt(variable(flow), num(8)) })
   expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-incomplete').map((i) => i.item)).toEqual([par])
@@ -175,11 +175,11 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
 it('op-hazard suggests a guard that the solver confirms', async () => {
   const { primed } = await import('../core/expr')
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
-  const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
-  const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const e = b.entity('Pump')
+  const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
+  const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
   b.hazard('Overflow', [], { when: and(is(on, 'true'), gt(variable(flow), num(5))) })
-  const op = b.add('operation', { title: 'Start', post: [eq(primed(on), val('true'))] })
+  const op = b.operation('Start', { post: [eq(primed(on), val('true'))] })
   const f = (await smtIssues(b.project)).filter((i) => i.rule === 'op-hazard')
   expect(f).toHaveLength(1)
   expect(f[0].guard).toBeTruthy()
@@ -191,10 +191,10 @@ it('op-hazard suggests a guard that the solver confirms', async () => {
 it('op-hazard: an operation on a named instance can break a hazard quantified over its entity', async () => {
   const { primed } = await import('../core/expr')
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Order', many: true })
-  const paid = b.add('variable', { layer: 'domain', parent: e, title: 'paid', type: 'boolean' })
+  const e = b.entity('Order', { many: true })
+  const paid = b.variable(e, 'paid', { layer: 'domain', type: 'boolean' })
   b.hazard('Paid order', [], { when: some('o', e, is(paid, 'true', 'o')) })
-  b.add('operation', { title: 'Pay', params: [{ name: 'order', entity: e }], post: [eq(primed(paid, 'order'), val('true'))] })
+  b.operation('Pay', { params: [{ name: 'order', entity: e }], post: [eq(primed(paid, 'order'), val('true'))] })
   expect((await smtIssues(b.project)).filter((i) => i.rule === 'op-hazard')).toHaveLength(1)
 })
 
@@ -208,10 +208,10 @@ describe('domain laws and initial condition', () => {
   async function pump() {
     const { primed } = await import('../core/expr')
     const b = projectBuilder()
-    const e = b.add('entity', { title: 'Pump' })
-    const on = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'boolean' })
-    const flow = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
-    const law = b.add('assumption', { title: 'No flow without power', role: 'invariant', when: or(le(variable(flow), num(0)), is(on, 'true')) })
+    const e = b.entity('Pump')
+    const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
+    const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
+    const law = b.assumption('No flow without power', { role: 'invariant', when: or(le(variable(flow), num(0)), is(on, 'true')) })
     return { b, on, flow, law, primed }
   }
   it('a condition that contradicts a law can never hold, and the message cites the law', async () => {
@@ -224,21 +224,21 @@ describe('domain laws and initial condition', () => {
   })
   it('flags laws that contradict each other', async () => {
     const { b, on } = await pump()
-    b.add('assumption', { title: 'Always off', role: 'invariant', when: is(on, 'false') })
-    b.add('assumption', { title: 'Always on', role: 'invariant', when: is(on, 'true') })
+    b.assumption('Always off', { role: 'invariant', when: is(on, 'false') })
+    b.assumption('Always on', { role: 'invariant', when: is(on, 'true') })
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-inconsistent').length).toBeGreaterThan(0)
   })
   it('flags an operation that breaks a law', async () => {
     const { b, on, primed } = await pump()
-    b.add('operation', { title: 'Stop', post: [eq(primed(on), val('false'))] })
+    b.operation('Stop', { post: [eq(primed(on), val('false'))] })
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-preserved')).toHaveLength(1)
   })
   it('finds a hazard path from the initial condition, shortest first', async () => {
     const { b, on, flow, primed } = await pump()
-    b.add('assumption', { title: 'Starts idle', role: 'initial', when: and(is(on, 'false'), eq(variable(flow), num(0))) })
+    b.assumption('Starts idle', { role: 'initial', when: and(is(on, 'false'), eq(variable(flow), num(0))) })
     b.hazard('Too much flow', [], { when: gt(variable(flow), num(5)) })
-    const start = b.add('operation', { title: 'Start', post: [eq(primed(on), val('true'))] })
-    const fill = b.add('operation', { title: 'Fill', pre: is(on, 'true'), post: [eq(primed(flow), num(8))] })
+    const start = b.operation('Start', { post: [eq(primed(on), val('true'))] })
+    const fill = b.operation('Fill', { pre: is(on, 'true'), post: [eq(primed(flow), num(8))] })
     const f = await smtIssues(b.project)
     expect(f.filter((i) => i.rule === 'hazard-initial')).toHaveLength(0)
     const path = f.filter((i) => i.rule === 'hazard-path')
@@ -247,7 +247,7 @@ describe('domain laws and initial condition', () => {
   }, 60000)
   it('flags a hazard that holds initially', async () => {
     const { b, flow } = await pump()
-    b.add('assumption', { title: 'Starts full', role: 'initial', when: eq(variable(flow), num(9)) })
+    b.assumption('Starts full', { role: 'initial', when: eq(variable(flow), num(9)) })
     b.hazard('Too much flow', [], { when: gt(variable(flow), num(5)) })
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-initial')).toHaveLength(1)
   })

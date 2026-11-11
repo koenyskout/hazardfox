@@ -6,8 +6,8 @@ import { computeLabels } from './labels'
 describe('implicit has-part relationships', () => {
   it('follow the entity hierarchy', () => {
     const b = projectBuilder()
-    const house = b.add('entity', { title: 'House' })
-    const opening = b.add('entity', { title: 'Opening', parent: house, relation: 'part' })
+    const house = b.entity('House')
+    const opening = b.entity('Opening', { parent: house, relation: 'part' })
     const rels = () => itemsOfKind(b.project, 'relationship')
     expect(rels().map((r) => r.title)).toEqual(['has opening'])
     expect(rels()[0].ends.map((e) => e.entity)).toEqual([house, opening])

@@ -14,9 +14,9 @@ import { and, gt, is, lt, or, val, variable } from '../core/expr'
 
 function setup() {
   const b = projectBuilder()
-  const e = b.add('entity', { title: 'Pump' })
-  const a = b.add('variable', { layer: 'domain', parent: e, title: 'power', type: 'enum', states: ['on', 'off'] })
-  const c = b.add('variable', { layer: 'domain', parent: e, title: 'flow', type: 'range', min: 0, max: 10 })
+  const e = b.entity('Pump')
+  const a = b.variable(e, 'power', { layer: 'domain', type: 'enum', states: ['on', 'off'] })
+  const c = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
   const n = b.node('Nurse', 'controller')
   const pr = b.node('Patient', 'process')
   const ca = b.ca('Stop', n, pr)
