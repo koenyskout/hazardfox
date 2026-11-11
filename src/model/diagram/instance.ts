@@ -73,7 +73,8 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   const notes: string[] = []
   forbidden.forEach((g, i) => {
     const key = `ghost:${i}`, attrs: DomainBox['attrs'] = [], plain = g.name.replace(/\d+$/, '') || g.name
-    const firstOf = (en: Id) => list.find(([, o]) => o.entity === en)?.[0]    for (const a of requiredAtoms(g.body, { [g.name]: { q: 'some', entity: g.entity } }, p)) {
+    const firstOf = (en: Id) => list.find(([, o]) => o.entity === en)?.[0]
+    for (const a of requiredAtoms(g.body, { [g.name]: { q: 'some', entity: g.entity } }, p)) {
       const l = a.lit
       if (l?.kind !== 'value') continue
       const v = p.items[l.id] as Variable | undefined, owner = p.items[v?.parent ?? '']
