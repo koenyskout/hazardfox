@@ -195,9 +195,10 @@ class Parser {
         this.i++
         return { k: 'ite', c, a, b: this.or() }
       }
-      if (t.v === 'case') {
+      if (t.v === 'match') {
         const on = this.sum()
-        this.eat(':')
+        if (!this.isWord('with')) throw new Error('expected "with"')
+        this.i++
         const arms: { vs: string[]; e: Expr }[] = []
         for (;;) {
           const vs: string[] = []
@@ -395,7 +396,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
       }
       s = `${sub(e.l, 5)} ${e.op} ${e.r.k === 'ite' && last ? sub(e.r, 0) : sub(e.r, 5)}`; break
     case 'ite': s = `${K('if')} ${sub(e.c, 1)} ${K('then')} ${sub(e.a, 1)} ${K('else')} ${sub(e.b, 1)}`; break
-    case 'case': s = `${K('case')} ${sub(e.on, 5)}: ${e.arms.map((a, i) => `${a.vs.map((v) => constText({ k: 'const', v })).join(', ')} → ${sub(a.e, 1, i === e.arms.length - 1)}`).join('; ')}`; break
+    case 'case': s = `${K('match')} ${sub(e.on, 5)} ${K('with')} ${e.arms.map((a, i) => `${a.vs.map((v) => constText({ k: 'const', v })).join(', ')} → ${sub(a.e, 1, i === e.arms.length - 1)}`).join('; ')}`; break
     case 'imp': s = `${K('if')} ${sub(e.a, 1)} ${K('then')} ${sub(e.b, 1)}`; break
     case 'iff': s = `${sub(e.a, 1)} ${K('iff')} ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} ${K('between')} ${sub(e.lo, 5)} ${K('and')} ${sub(e.hi, 5)}`; break

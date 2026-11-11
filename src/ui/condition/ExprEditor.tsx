@@ -594,7 +594,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       const setArm = (i: number, a: { vs: string[]; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
       return (
         <div className="ite-box">
-          <div className="ite-line"><span className="cond-word">case</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">:</span></div>
+          <div className="ite-line"><span className="cond-word">match</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">with</span></div>
           {x.arms.map((a, i) => (
             <div key={i} className="ite-line">
               {a.vs.map((v) => <span key={v} className="cond-word">{v}<button type="button" className="x" title={`Take ${v} out of this case`} onClick={() => setArm(i, { ...a, vs: a.vs.filter((m) => m !== v) })}><Icon name="x" size={10} /></button></span>)}

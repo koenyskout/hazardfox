@@ -317,7 +317,7 @@ describe('formatExpr words (report)', () => {
     expect(checkError(c, m)).toBeNull()
     expect(holds(c, m, env('open'))).toBe(true)
     for (const x of [t, m]) expect(parseExpr(s.p, printExpr(x))).toEqual(x)
-    expect(parseExpr(s.p, 'case Door: open, closed -> 3; other -> 1')).toBeTruthy()
+    expect(parseExpr(s.p, 'match Door with open, closed -> 3; other -> 1')).toBeTruthy()
     expect(printExpr(m)).toContain('open, closed → 3')
   })
 })
