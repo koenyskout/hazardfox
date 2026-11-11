@@ -18,6 +18,7 @@ import { say } from '../lang/say'
 import { replaceMentions } from '../core/mention'
 import { DELETED } from '../core/labels'
 import { itemsOfKind } from '../core/tree'
+import { Lane } from '../core/lane'
 import type { Id } from '../core/types'
 import { varsOf } from '../lang/atoms'
 import type { Issue } from '../analysis/validate'
@@ -58,12 +59,12 @@ function wp(o: ItemOf<'operation'>, h: Expr): Expr | null {
   for (const row of o.post) {
     const a = assignment(row)
     if (!a || next(a.r)) return null
-    rows.set(laneFor(a.l.id, a.l.at, identity), a.r)
+    rows.set(laneFor(a.l.id, a.l.at, identity).key, a.r)
   }
   const ids = new Set([...rows.keys()].map((k) => k.split('@')[0]))
   let bad = false
   const go = (e: Expr, bound: boolean): Expr => {
-    if (e.k === 'var') { const r = rows.get(laneFor(e.id, e.at, identity)); if (r && !bound) return r; if (ids.has(e.id)) bad = true; return e }
+    if (e.k === 'var') { const r = rows.get(laneFor(e.id, e.at, identity).key); if (r && !bound) return r; if (ids.has(e.id)) bad = true; return e }
     return mapChildren(e, (c) => go(c, bound || e.k === 'quant' || e.k === 'count'))
   }
   const out = go(h, false)
@@ -274,8 +275,8 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 /** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
 function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: Forbidden[] } {
-  const vals = new Map<string, string>()
-  for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(w.names?.length ? `${w.id}@${w.names.join('|')}` : w.id, w.value.replace(/^#/, ''))
+  const vals = new Map<Lane, string>()
+  for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(Lane.variable(w.id as Id, w.names ?? []), w.value.replace(/^#/, ''))
   const env: Env = { get: (l) => vals.get(l), lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) }
   const out: Record<string, string> = {}, used = new Set<string>(), forbidden: Forbidden[] = []
   const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }

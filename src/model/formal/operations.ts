@@ -7,7 +7,7 @@ import { check, tyOfSpec, type Ctx } from '../lang/typing'
 import { evalExpr, laneFor, secs, type Env } from '../lang/eval'
 import { type Expr } from '../core/types'
 import { walk } from '../core/expr'
-import { varOf } from '../core/lane'
+import { Lane, type State } from '../core/lane'
 import { manyEntity } from '../core/variables'
 import { generalisations, isA, predicateOf } from '../core/relations'
 import type { Derived, Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
@@ -72,7 +72,7 @@ export function resolveArgs(p: Project, o: Op, args: Record<string, string> | un
     const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
     const pred = predicateOf(p, rel.id)
     if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity as Id<'entity'>)) continue
-    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, at: names } = varOf(l) ?? { id: '', at: [] as string[] }; return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
+    const hits = (env.lanes?.() ?? []).flatMap((l) => { const { id, at: names } = l.kind === 'var' ? l : { id: '', at: [] as string[] }; return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
     if (hits.length === 1) out[x.name] = hits[0]
   }
   return out
@@ -95,13 +95,13 @@ export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; i
   while (x.k === 'quant' && x.q === 'all') { qs.push(x); x = x.body }
   return qs.length && (assignment(x) || choice(x)) ? { qs, inner: x } : null
 }
-const keyOf = (v: Extract<Expr, { k: 'var' }>) => v.id + '@' + (v.at ?? []).join('|')
+const keyOf = (v: Extract<Expr, { k: 'var' }>): Lane => Lane.variable(v.id, v.at)
 export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
 /** Problems of the rows: types, primes only after assignment (TLC's rule), no variable assigned twice. */
 export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] {
   const out: PostDiag[] = []
   const ctx = opCtx(p, o)
-  const done = new Set<string>()
+  const done = new Set<Lane>()
   rows.forEach((row, i) => {
     for (const d of check(ctx, row)) out.push({ row: i, msg: d.msg, level: d.level })
     const asg = assignment(row) ?? choice(row) ?? (quantAssign(row) && (assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner)))
@@ -111,9 +111,9 @@ export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] 
   return out
 }
 /** Whether a variable lane belongs to an instance the operation's parameters name at this occurrence (its frame: unassigned ones stay unchanged, others are not constrained). */
-export function inFootprint(p: Project, o: Op, args: Record<string, string> | undefined, lane: string): boolean {
-  const l = varOf(lane), names = l?.at ?? []
-  const v = p.items[l?.id ?? ''] as Variable | undefined
+export function inFootprint(p: Project, o: Op, args: Record<string, string> | undefined, lane: Lane): boolean {
+  const names = lane.kind === 'var' ? lane.at : []
+  const v = p.items[lane.kind === 'var' ? lane.id : ''] as Variable | undefined
   if (v?.kind !== 'variable' || !v.parent) return false
   return allParams(o).some((x) => {
     if (!x.entity || x.data) return false
@@ -128,17 +128,17 @@ const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string,
 export const rawOf = (v: Variable, x: ReturnType<typeof evalExpr>): string => (x === null ? '' : typeof x === 'boolean' ? String(x) : typeof x === 'number' ? String(v.type === 'range' ? x / secs(v.unit.trim()) : x) : x)
 
 /** Apply the postcondition of an occurrence on the old state: the lanes the rows assign, with their new value ('' when unknown). Later rows read earlier new values; constraint rows are not applied. */
-export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: string) => string | undefined, phase: 'post' | 'interrupt' = 'post'): { assigned: Record<string, string>; failed: number[]; choices: Record<string, string[]> } {
+export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane) => string | undefined, phase: 'post' | 'interrupt' = 'post'): { assigned: State; failed: number[]; choices: Map<Lane, string[]> } {
   const o = operationOf(p, e.on)
-  const assigned: Record<string, string> = {}
+  const assigned: State = new Map()
   const failed: number[] = []
-  const choices: Record<string, string[]> = {}
+  const choices = new Map<Lane, string[]>()
   const rows = phase === 'post' ? o?.post : o?.interrupt
   if (!o || !rows?.length) return { assigned, failed, choices }
   const ctx = opCtx(p, o)
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
-  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (l in assigned ? assigned[l] : inFootprint(p, o, args, l) ? old(l) : undefined) }
+  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : inFootprint(p, o, args, l) ? old(l) : undefined) }
   const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: Ctx) => {
     const qa = quantAssign(row)
     if (qa) {
@@ -155,12 +155,12 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: strin
       if (v?.kind !== 'variable') return
       const lane = laneFor(c.l.id, c.l.at, bind)
       const vals = c.set.map((x) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
-      choices[lane] = vals
-      assigned[lane] = vals.length === 1 ? vals[0] : ''
+      choices.set(lane, vals)
+      assigned.set(lane, vals.length === 1 ? vals[0] : '')
     } else if (a) {
       const v = p.items[a.l.id]
       if (v?.kind !== 'variable') return
-      assigned[laneFor(a.l.id, a.l.at, bind)] = rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null))
+      assigned.set(laneFor(a.l.id, a.l.at, bind), rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
     } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
   }
   for (const row of rows) run(row, row, bind, ctx)

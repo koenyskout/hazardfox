@@ -10,7 +10,7 @@ import { mention } from '../core/mention'
 import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
 import { manyEndsOf, boundSeconds, parseTime, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
-import { Lane, laneEntries, laneKeys, varOf, type VarLane } from '../core/lane'
+import { Lane, idOf, laneEntries, laneKeys, setAll, setValues, type State, type VarLane } from '../core/lane'
 import { aboutOf, computedOf, otherwiseOf, rulesOf } from '../core/types'
 import type { Cause, Comparison, ConditionOp, Id, Project, Scenario, Trace, TraceEvent, TraceStep, Uca, Variable } from '../core/types'
 
@@ -21,26 +21,26 @@ export function valueAt(t: Trace, i: number, id: Lane): { value: string | undefi
 }
 
 /** All variable values at step i. */
-function stateAt(t: Trace, i: number): Record<string, string> {
-  const out: Record<string, string> = {}
-  for (const s of t.steps.slice(0, i + 1)) Object.assign(out, s.values)
+function stateAt(t: Trace, i: number): State {
+  const out: State = new Map()
+  for (const s of t.steps.slice(0, i + 1)) setValues(out, s.values)
   return out
 }
 
 /** Reads trace values; `lanes` lists the lanes with a value (variable lanes "<variable>@t1" per instance). */
 /** Timing at one trace step: seconds since an event last occurred (null when step times are not numeric or it never did), the step before and the step time. */
 export interface Clock { since(on: Id): number | null; /** value at the previous step */ prev(id: Id): string | undefined; back(): Getter | null; now: number | null; /** instances the trace declares per entity */ declared?: Record<string, string[]> }
-export type Getter = ((id: Id) => string | undefined) & { lanes?: () => string[]; clock?: Clock; declared?: Record<string, string[]> }
+export type Getter = ((lane: Lane) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock; declared?: Record<string, string[]> }
 
 /** The clock at step i: needs numeric step times ("5", "200 ms"; `parseTime`) from step 0 to i. */
 export function clockAt(p: Project, t: Trace, i: number): Clock {
   const times = t.steps.slice(0, i + 1).map((s) => parseTime(s.t))
   const ok = times.length > 0 && times.every((x) => x !== null)
-  const states: Record<number, Record<Id, string>> = {}
+  const states: Record<number, State> = {}
   const st = (k: number) => (states[k] ??= traceState(p, t, k))
   return {
     declared: t.instances,
-    prev: (id) => (i > 0 ? st(i - 1)[id] : undefined),
+    prev: (id) => (i > 0 ? st(i - 1).get(Lane.variable(id)) : undefined),
     back: () => (i > 0 ? getter(st(i - 1), clockAt(p, t, i - 1)) : null),
     now: ok ? times[i]! : null,
     since(on) {
@@ -50,16 +50,15 @@ export function clockAt(p: Project, t: Trace, i: number): Clock {
     },
   }
 }
-export const getter = (state: Record<Id, string>, clock?: Clock, declared?: Record<string, string[]>): Getter => Object.assign((id: Id) => state[id], { clock, declared: declared ?? clock?.declared, lanes: () => Object.keys(state).filter((k) => state[k] !== '') })
+export const getter = (state: State, clock?: Clock, declared?: Record<string, string[]>): Getter => Object.assign((l: Lane) => state.get(l), { clock, declared: declared ?? clock?.declared, lanes: () => [...state].filter(([, v]) => v !== '').map(([l]) => l) })
 
 /** The instances of an entity a trace talks about: those it declares (`Trace.instances`) and those named in its domain lanes, or the one undistinguished instance ('') when there are none. */
 function universe(p: Project, get: Getter, entity: Id): string[] {
   const out = new Set<string>()
   for (const [en, names] of Object.entries(get.declared ?? {})) if (sameInstance(p, en as Id<'entity'>, entity as Id<'entity'>)) names.forEach((n) => n && out.add(n))
-  for (const l of get.lanes?.() ?? []) {
-    const lane = varOf(l)
-    const v = lane && p.items[lane.id]
-    if (lane && v?.kind === 'variable' && v.layer === 'domain') for (const e of manyEndsOf(p, v)) if (lane.at[e.end] && sameInstance(p, e.entity, entity)) out.add(lane.at[e.end])
+  for (const lane of get.lanes?.() ?? []) {
+    const v = lane.kind === 'var' && p.items[lane.id]
+    if (lane.kind === 'var' && v && v.kind === 'variable' && v.layer === 'domain') for (const e of manyEndsOf(p, v)) if (lane.at[e.end] && sameInstance(p, e.entity, entity)) out.add(lane.at[e.end])
   }
   return [...out]
 }
@@ -119,7 +118,7 @@ export function whenHolds(p: Project, e: Expr | null, get: Getter): Tri {
 export function envOf(p: Project, get: Getter): Env {
   const c = get.clock
   return {
-    get: (l) => get(l as Id),
+    get: (l) => get(l),
     before: () => { const b = c?.back?.(); return b ? envOf(p, b) : null },
     time: c?.now ?? null,
     since: (id) => c?.since(id) ?? null,
@@ -139,12 +138,12 @@ export function ruleValue(p: Project, v: Variable, get: Getter): string | undefi
 }
 
 /** Raw values with the computed ones filled in: world variables with a defined value (`computed`) or refinement rules, and a controller's beliefs about refined variables (from its beliefs about the parts). */
-export function settle(p: Project, raw: Record<Id, string>): Record<Id, string> {
-  const out = { ...raw }
+export function settle(p: Project, raw: State): State {
+  const out: State = new Map(raw)
   const vars = itemsOfKind(p, 'variable')
   if (!vars.some((v) => rulesOf(v).length || computedOf(v))) return out
   const busy = new Set<Id>()
-  const derive = (id: Id, get: (id: Id) => string | undefined, own: string | undefined): string | undefined => {
+  const derive = (id: Id, get: (l: Lane) => string | undefined, own: string | undefined): string | undefined => {
     const v = p.items[id]
     if (v?.kind !== 'variable' || !(rulesOf(v).length || computedOf(v)) || busy.has(id)) return own
     busy.add(id)
@@ -152,20 +151,24 @@ export function settle(p: Project, raw: Record<Id, string>): Record<Id, string> 
     busy.delete(id)
     return x ?? own
   }
-  const world = (id: Id): string | undefined => derive(id, world, raw[id])
-  for (const v of vars) if (rulesOf(v).length || computedOf(v)) { const x = world(v.id); if (x !== undefined) out[v.id] = x }
+  const world = (l: Lane): string | undefined => (l.kind === 'var' && !l.at.length ? derive(l.id as Id, world, raw.get(l)) : raw.get(l))
+  for (const v of vars) if (rulesOf(v).length || computedOf(v)) { const x = world(Lane.variable(v.id)); if (x !== undefined) out.set(Lane.variable(v.id), x) }
   for (const b of vars) {
     if (b.layer !== 'belief' || !b.parent || !b.about) continue
     const ctrl = b.parent
-    const belief = (id: Id): string | undefined => { const x = beliefsAbout(p, ctrl as Id<'node'>, id)[0]; return x ? derive(id, belief, raw[x.id]) : derive(id, belief, undefined) }
+    const belief = (l: Lane): string | undefined => {
+      if (l.kind !== 'var' || l.at.length) return undefined
+      const x = beliefsAbout(p, ctrl as Id<'node'>, l.id as Id)[0]
+      return derive(l.id as Id, belief, x ? raw.get(Lane.variable(x.id)) : undefined)
+    }
     const x = derive(b.about, belief, undefined)
-    if (x !== undefined) out[b.id] = x
+    if (x !== undefined) out.set(Lane.variable(b.id), x)
   }
   return out
 }
 
 /** The value a variable's defined expression gives (undefined while a needed value is unknown). */
-function computedValue(p: Project, v: Variable, get: (id: Id) => string | undefined): string | undefined {
+function computedValue(p: Project, v: Variable, get: (l: Lane) => string | undefined): string | undefined {
   const e = computedOf(v)
   if (!e) return undefined
   const x = evalExpr({ p }, e, envOf(p, get), {}, v.type === 'range' ? v.unit.trim() : null)
@@ -196,12 +199,12 @@ function schedule(p: Project, t: Trace): { e: TraceEvent; phase: 'post' | 'inter
 }
 
 /** State at step i: operations that occurred apply their effects before the values set at the same step; computed variables follow from the rest. */
-export function traceState(p: Project, t: Trace, i: number): Record<Id, string> {
-  const raw: Record<Id, string> = {}
+export function traceState(p: Project, t: Trace, i: number): State {
+  const raw: State = new Map()
   const sch = schedule(p, t)
   for (const [k, s] of t.steps.slice(0, i + 1).entries()) {
-    for (const { e, phase } of sch[k]) { const st = settle(p, raw); Object.assign(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st[l], phase).assigned) }
-    Object.assign(raw, s.values)
+    for (const { e, phase } of sch[k]) { const st = settle(p, raw); setAll(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st.get(l), phase).assigned) }
+    setValues(raw, s.values)
   }
   return settle(p, raw)
 }
@@ -209,11 +212,11 @@ export function traceState(p: Project, t: Trace, i: number): Record<Id, string> 
 /** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
 export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string; pre?: boolean }[] {
   const out: ReturnType<typeof postIssues> = []
-  const raw: Record<string, string> = {}
+  const raw: State = new Map()
   const sch = schedule(p, t)
   t.steps.forEach((s, i) => {
-    const assigned: Record<string, string> = {}
-    const choices: Record<string, string[]> = {}
+    const assigned: State = new Map()
+    const choices = new Map<Lane, string[]>()
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args?: Record<string, string> }[] = []
     for (const e of s.events) {
       const o = e.what === 'occurs' ? operationOf(p, e.on) : null
@@ -223,27 +226,27 @@ export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: s
       const o = operationOf(p, e.on)
       if (!o || !(phase === 'post' ? o.post : o.interrupt).length) continue
       const st = settle(p, raw)
-      const r = applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st[l], phase)
-      Object.assign(assigned, r.assigned); Object.assign(raw, r.assigned)
+      const r = applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st.get(l), phase)
+      setAll(assigned, r.assigned); setAll(raw, r.assigned)
       ops.push({ o, args: resolveArgs(p, o, e.args, envOf(p, getter(st, undefined, t.instances))) })
       for (const k of r.failed) out.push({ step: i, op: o.id, msg: `${o.title || 'operation'}: ${phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold` })
-      Object.assign(choices, r.choices)
+      for (const [l, c] of r.choices) choices.set(l, c)
     }
-    for (const [lane, v] of Object.entries(s.values)) {
-      const ch = choices[lane]
-      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[varOf(lane)?.id ?? '']?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
-      const o = ops.find((x) => !(lane in assigned) && inFootprint(p, x.o, x.args, lane))
-      if (o && raw[lane] !== undefined && raw[lane] !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[varOf(lane)?.id ?? '']?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
+    for (const [lane, v] of laneEntries(s.values)) {
+      const ch = choices.get(lane)
+      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: ops[0]?.o.id ?? ('' as Id), msg: `${p.items[idOf(lane)]?.title || 'a variable'} is ${v}, but ${ops.find((x) => inFootprint(p, x.o, x.args, lane))?.o.title || 'the operation'} allows only ${ch.join(', ')}` })
+      const o = ops.find((x) => !assigned.has(lane) && inFootprint(p, x.o, x.args, lane))
+      if (o && raw.get(lane) !== undefined && raw.get(lane) !== v) out.push({ step: i, op: o.o.id, msg: `${p.items[idOf(lane)]?.title || 'a variable'} changes although ${o.o.title || 'the operation'} does not assign it` })
     }
-    Object.assign(raw, s.values)
+    setValues(raw, s.values)
   })
   return out
 }
 
 /** Values set at step i that contradict the rules of a refined variable: [id, set value, computed value]. */
-export function ruleConflicts(p: Project, t: Trace, i: number): [Id, string, string][] {
+export function ruleConflicts(p: Project, t: Trace, i: number): [Lane, string, string][] {
   const st = traceState(p, t, i)
-  return Object.entries(t.steps[i]?.values ?? {}).flatMap(([id, x]) => (st[id] !== undefined && st[id] !== x ? [[id, x, st[id]] as [Id, string, string]] : []))
+  return laneEntries(t.steps[i]?.values ?? {}).flatMap(([l, x]) => (st.get(l) !== undefined && st.get(l) !== x ? [[l, x, st.get(l)!] as [Lane, string, string]] : []))
 }
 
 /** Steps where a symbolic lane breaks its type's properties: a repeated value (unique), a decrease (monotonic) or a jump (sequential). */
@@ -255,7 +258,7 @@ export function symbolViolations(p: Project, t: Trace): { step: number; id: Id; 
     if (v?.kind !== 'variable' || v.type !== 'symbolic' || !(v.unique || v.monotonic || v.sequential)) continue
     const seen: string[] = []
     t.steps.forEach((_, i) => {
-      const x = stateAt(t, i)[id]
+      const x = stateAt(t, i).get(lane)
       const prev = seen[seen.length - 1]
       if (x === undefined || x === prev) return
       if (prev !== undefined) {
@@ -270,7 +273,7 @@ export function symbolViolations(p: Project, t: Trace): { step: number; id: Id; 
 }
 
 /** Whether the UCA's context holds in a state: false if a condition fails, null if one is unknown. */
-export function contextHolds(p: Project, u: Uca, state: Record<Id, string>, clock?: Clock): boolean | null {
+export function contextHolds(p: Project, u: Uca, state: State, clock?: Clock): boolean | null {
   const h = whenHolds(p, u.when, getter(state, clock))
   return h === undefined ? true : h
 }
@@ -347,13 +350,13 @@ export interface Mismatch { id: Id; world: Id; value: string; actual: string }
 export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
   const st = traceState(p, t, i)
   const out: Mismatch[] = []
-  for (const [lane, value] of laneEntries(st)) {
+  for (const [lane, value] of st) {
     if (lane.kind !== 'var') continue
     const v = p.items[lane.id]
     if (v?.kind !== 'variable' || v.layer === 'domain' || v.layer === 'internal') continue
     const w = worldOf(p, v)
     // a per-instance signal or belief is compared with the same instance of the world variable (or the lane for all instances)
-    const actual = w ? st[lane.like(w.id).key] ?? (lane.at.length ? st[w.id] : undefined) : undefined
+    const actual = w ? st.get(lane.like(w.id)) ?? (lane.at.length ? st.get(Lane.variable(w.id)) : undefined) : undefined
     if (!w || w.type !== v.type || actual === undefined) continue
     if (value !== actual) out.push({ id: lane.key, world: w.id, value, actual })
   }
@@ -361,7 +364,7 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
 }
 
 /** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
-export function bindings(p: Project, e: Expr | null, state: Record<Id, string>, clock?: Clock): Record<string, string> | null {
+export function bindings(p: Project, e: Expr | null, state: State, clock?: Clock): Record<string, string> | null {
   if (!e) return {}
   e = unfold(p, e)
   const names: { name: string; entity: Id<'entity'> }[] = []
@@ -395,7 +398,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
     if (w?.kind !== 'variable' || w.layer !== 'domain') continue
     // per-instance lanes of a named instance ("<variable>@t1"), else the lanes for all instances
     const il = laneOfVar({ id: c.id as Id<'variable'>, at: (c.at ?? []).map((n) => (n && bind[a.binders[n]?.of ?? n]) || n) })
-    const rd = (id: Id) => st[il.like(id).key] ?? st[id]
+    const rd = (id: Id) => st.get(il.like(id)) ?? st.get(Lane.variable(id))
     if (rd(w.id) === undefined) continue
     // Signals about the variable or one of its parts, each compared with the world variable it is about.
     const about = [w.id, ...partsOf(p, w.id)]
@@ -564,22 +567,22 @@ export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | 
   return out.sort((a, b) => a.step - b.step)
 }
 
-export function unexplained(p: Project, t: Trace): { step: number; lane: string }[] {
-  const out: { step: number; lane: string }[] = []
+export function unexplained(p: Project, t: Trace): { step: number; lane: Lane }[] {
+  const out: { step: number; lane: Lane }[] = []
   if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
   if (!t.steps.some((s) => s.events.some((e) => e.what === 'occurs' && operationOf(p, e.on)))) return out
-  const raw: Record<string, string> = {}
+  const raw: State = new Map()
   const sch = schedule(p, t)
   const active: { e: TraceEvent; o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
   t.steps.forEach((s, i) => {
     const ops: { o: NonNullable<ReturnType<typeof operationOf>>; args: Record<string, string> }[] = []
-    const done = new Set<string>()
+    const done = new Set<Lane>()
     for (const { e, phase } of sch[i]) {
       const o = operationOf(p, e.on)
       if (!o) continue
       const st = settle(p, raw), env = envOf(p, getter(st, undefined, t.instances))
-      const asg = applyPost(p, e, env, (l) => st[l], phase).assigned
-      Object.assign(raw, asg); Object.keys(asg).forEach((l) => done.add(l))
+      const asg = applyPost(p, e, env, (l) => st.get(l), phase).assigned
+      setAll(raw, asg); asg.forEach((_, l) => done.add(l))
       ops.push({ o, args: resolveArgs(p, o, e.args, env) })
       const k = active.findIndex((x) => x.e === e)
       if (k >= 0) active.splice(k, 1)
@@ -589,12 +592,12 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: string 
       if (o?.duration && !sch[i].some((y) => y.e === e)) active.push({ e, o, args: resolveArgs(p, o, e.args, envOf(p, getter(settle(p, raw), undefined, t.instances))) })
     }
     ops.push(...active.filter((x) => !ops.some((y) => y.o === x.o)))
-    for (const [lane, v] of Object.entries(s.values)) {
-      const w = p.items[varOf(lane)?.id ?? '']
+    for (const [lane, v] of laneEntries(s.values)) {
+      const w = p.items[idOf(lane)]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
-      if (raw[lane] !== undefined && raw[lane] !== v && !done.has(lane) && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
+      if (raw.get(lane) !== undefined && raw.get(lane) !== v && !done.has(lane) && !ops.some((x) => x.o.post.length && inFootprint(p, x.o, x.args, lane))) out.push({ step: i, lane })
     }
-    Object.assign(raw, s.values)
+    setValues(raw, s.values)
   })
   return out
 }

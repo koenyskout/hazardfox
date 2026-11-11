@@ -1,6 +1,6 @@
 import { isA, predicateOf } from '../core/relations'
 import { variableName } from '../core/labels'
-import { varOf } from '../core/lane'
+import { Lane, idOf } from '../core/lane'
 import { compareSymbols, manyEntity } from '../core/variables'
 import { allParams, assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'
@@ -108,7 +108,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       case 'var': {
         const v = p.items[e.id]
         if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
-        const key = laneFor(e.id, e.at, bind)
+        const key = laneFor(e.id, e.at, bind).key
         return scaled(v, varLane(v, key, e.next ? cur + 1 : cur))
       }
       case 'param': {
@@ -254,7 +254,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       for (const row of op.post) {
         const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
         if (qa) { const l = (assignment(qa.inner) ?? choice(qa.inner))!.l; assigned.add(l.id) }
-        else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity))
+        else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity).key)
       }
     }
     return assigned
@@ -266,7 +266,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       for (const st of [step, step + 1]) for (const keys of [...stepLanes(st).values()]) for (const key of [...keys]) {
         if (framed.has(step + ':' + key)) continue
         framed.add(step + ':' + key)
-        const id = varOf(key)?.id ?? '', v = p.items[id]
+        const id = idOf(Lane.parse(key)), v = p.items[id]
         if (v?.kind !== 'variable') continue
         const b = varLane(v, key, step), a = varLane(v, key, step + 1)
         if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) asserts.push(`(= ${b} ${a})`)

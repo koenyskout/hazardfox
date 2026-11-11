@@ -12,7 +12,7 @@ import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, world
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import { isMany, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
-import { Lane, laneKeys } from '../../model/core/lane'
+import { Lane, laneKeys, type LaneKey, type State } from '../../model/core/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
@@ -28,7 +28,7 @@ import { Icon, LayerIcon, LayerTag } from '../../render/Icon'
 import { StructureSvg } from '../../render/StructureSvg'
 
 /** A trace lane: a variable (all instances alike), a variable's single instance(s) ("<variable>@t1"), or a condition in words. */
-interface LaneRow { lane: Lane; key: string; v: Variable; names: string[] }
+interface LaneRow { lane: Lane; key: LaneKey; v: Variable; names: string[] }
 const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((lane) => { const v = lane.kind === 'var' ? p.items[lane.id] : undefined; return lane.kind === 'var' && v?.kind === 'variable' ? [{ lane, key: lane.key, v, names: lane.named }] : [] })
 const InstTag = ({ l }: { l: LaneRow }) => (l.names.length ? <span className="inst-name" title="Lane of one instance">{l.names.join(', ')}</span> : null)
 
@@ -101,7 +101,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     const h = p.items[id]
     if (h?.kind !== 'hazard' || !h.when) return
     if (!t.steps.length) { setFound('Add a start state first: the search starts from the last step.'); return }
-    const start = Object.fromEntries(Object.entries(traceState(p, t, t.steps.length - 1)).filter(([, v]) => v !== ''))
+    const start = new Map([...traceState(p, t, t.steps.length - 1)].filter(([, v]) => v !== ''))
     const r = reach(p, start, h.when)
     if (!r.found) { setFound(`No way found within 6 operations (${r.explored} states tried${r.truncated ? ', search cut off' : ''}).`); return }
     const add = pathTrace(p, start, r.path, r.chosen)
@@ -115,7 +115,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
   const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.id, m])))
   const computed = t.steps.map((_, i) => traceState(p, t, i))
-  const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([id, , x]) => [id, x])))
+  const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([l, , x]) => [l.key, x])))
   const actIssues = actuationIssues(p, t)
   const sym = new Map(symbolViolations(p, t).map((x) => [`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`]))
   const lane = ({ lane: ln, key, v }: LaneRow, head: ReactNode) => (
@@ -126,10 +126,10 @@ export function TraceEditor({ s }: { s: Scenario }) {
         const m = mm[i].get(key)
         const c = conflicts[i].get(key)
         const sv = sym.get(`${i}:${key}`)
-        const derived = !set && computed[i][key] !== undefined && computed[i][key] !== value
+        const derived = !set && computed[i].get(ln) !== undefined && computed[i].get(ln) !== value
         return (
           <td key={i} className={(set ? 'set' : 'carried') + (derived ? ' computed' : '') + (m ? ' mm' : '') + (c || sv ? ' conflict' : '') + (i === actionAt ? ' act' : '')} title={sv ?? (c ? `Contradicts its parts, which give ${c}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)}>
-            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i][key] : value} onChange={(x) => save(s, setValue(t, i, ln, x), `${i}:${key}`)} />
+            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i].get(ln) : value} onChange={(x) => save(s, setValue(t, i, ln, x), `${i}:${key}`)} />
           </td>
         )
       })}
@@ -302,10 +302,10 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
   if (!t.steps.length) return null
   if (!d) return <p className="empty">Laying out the control structure…</p>
   const cur = t.steps[step]
-  const before = step > 0 ? traceState(p, t, step - 1) : {}
+  const before: State = step > 0 ? traceState(p, t, step - 1) : new Map()
   const after = traceState(p, t, step)
   const fbDone = prog >= 0.5
-  const shown = ({ v, key }: LaneRow): string | undefined => (v.layer === 'domain' || v.layer === 'internal' ? after : fbDone ? after : before)[key]
+  const shown = ({ v, lane }: LaneRow): string | undefined => (v.layer === 'domain' || v.layer === 'internal' ? after : fbDone ? after : before).get(lane)
   const mm = new Map(mismatches(p, t, step).map((m) => [m.id, m]))
   const vars = lanesOf(p, t)
   const uca = ucaItem(p, s)
@@ -388,7 +388,7 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
                 {g.vars.map((l) => {
                   const { v, key } = l
                   const val = shown(l)
-                  const changed = val !== before[key] && (v.layer === 'domain' || v.layer === 'internal' || fbDone)
+                  const changed = val !== before.get(l.lane) && (v.layer === 'domain' || v.layer === 'internal' || fbDone)
                   const bad = mm.has(key) && (v.layer !== 'belief' && v.layer !== 'signal' ? false : fbDone || v.layer === 'signal')
                   return (
                     <div key={key} className={'cv l-' + v.layer + (changed ? ' changed' : '') + (bad ? ' bad' : '')} title={bad ? `Actual: ${mm.get(key)!.actual}` : undefined}>
@@ -407,9 +407,9 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
           {vars.map((l) => {
             const m = mm.get(l.key)
             return (
-              <tr key={l.key} className={(after[l.key] !== before[l.key] ? 'changed' : '') + (m ? ' bad' : '')}>
+              <tr key={l.key} className={(after.get(l.lane) !== before.get(l.lane) ? 'changed' : '') + (m ? ' bad' : '')}>
                 <th><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></th>
-                <td>{after[l.key] ?? '—'}</td>
+                <td>{after.get(l.lane) ?? '—'}</td>
                 <td>{m ? <>actual <b>{m.actual}</b></> : ''}</td>
               </tr>
             )

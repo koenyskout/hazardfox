@@ -15,7 +15,7 @@ import { varsOf } from '../lang/atoms'
 import { check } from '../lang/typing'
 import { type Expr } from '../core/types'
 import { eq, refsOf as refsOf2, variable } from '../core/expr'
-import { varOf } from '../core/lane'
+import { idOf } from '../core/lane'
 import { parseTime, valuesOf } from '../core/variables'
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
@@ -274,16 +274,16 @@ function validateNow(p: Project): Issue[] {
     }
     if (s.trace.steps.length) {
       const c = s.trace.steps.map((_, i) => ruleConflicts(p, s.trace, i)).find((x) => x.length)?.[0]
-      if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[c[0]]?.title || L[c[0]]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [c[0]])
+      if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[idOf(c[0])]?.title || L[idOf(c[0])]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [idOf(c[0]) as Id])
       const pi = postIssues(p, s.trace)[0]
       if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
       const conds = [ucaItem(p, s)?.when ?? null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
       const eu = emptyUniverses(p, s.trace, conds)[0]
       if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
       const li0 = laneInstanceIssues(p, s.trace)[0]
-      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[(varOf(li0.lane.key)?.id ?? '') as Id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[(varOf(li0.lane.key)?.id ?? '') as Id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [(varOf(li0.lane.key)?.id ?? '') as Id])
+      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[idOf(li0.lane) as Id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[idOf(li0.lane) as Id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [idOf(li0.lane) as Id])
       const un = unexplained(p, s.trace)[0]
-      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[(varOf(un.lane)?.id ?? '') as Id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [(varOf(un.lane)?.id ?? '') as Id])
+      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[idOf(un.lane) as Id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [idOf(un.lane) as Id])
       const ai = actuationIssues(p, s.trace)[0]
       if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
       const li = lawIssues(p, s.trace)[0]

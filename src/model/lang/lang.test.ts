@@ -24,7 +24,7 @@ const setup = () => {
   return { p, train: train as Id<'entity'>, speed, el, gap, door, flag, n, ca: ca.id as Id<'ca'> }
 }
 const steps = (rows: { t?: number; v: Record<string, string>; since?: Record<string, number> }[], i: number): Env => ({
-  get: (l) => rows[i].v[l],
+  get: (l) => rows[i].v[l.key],
   before: () => (i > 0 ? steps(rows, i - 1) : null),
   time: rows[i].t ?? null,
   since: (id) => rows[i].since?.[id] ?? null,
@@ -172,7 +172,7 @@ describe('typed expression language', () => {
     const e = ge(count('t', s.train, lt(variable(s.speed, 't'), num(20))), num(2))
     expect(checkError(c, e)).toBeNull()
     expect(checkError(c, count('t', s.train, variable(s.speed)))).toMatch(/true \/ false/)
-    const env = (vals: Record<string, string>): Env => ({ get: (l) => vals[l], before: () => null, time: null, instances: () => ['a', 'b', 'c'] })
+    const env = (vals: Record<string, string>): Env => ({ get: (l) => vals[l.key], before: () => null, time: null, instances: () => ['a', 'b', 'c'] })
     const at = (x: string) => s.speed + '@' + x
     expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '9', [at('c')]: '30' }))).toBe(true)
     expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '25', [at('c')]: '30' }))).toBe(false)
@@ -309,7 +309,7 @@ describe('formatExpr words (report)', () => {
     expect(checkError(c, cmp('>', caseOf(variable(s.door), [['open', num(1)]]), num(1)))).toMatch(/not covered: closed/)
     expect(checkError(c, cmp('>', caseOf(variable(s.door), [['open', num(1)], [['open', 'closed'], num(1)]]), num(1)))).toMatch(/more than one/)
     expect(checkError(c, caseOf(variable(s.door), [['open', variable(s.flag)], ['closed', variable(s.speed)]]))).toBeTruthy()
-    const env = (door: string): Env => ({ get: (l) => (l === s.door ? door : undefined) })
+    const env = (door: string): Env => ({ get: (l) => (l.key === s.door ? door : undefined) })
     expect(holds(c, t, env('closed'))).toBe(true)
     expect(holds(c, t, env('open'))).toBe(false)
     expect(holds(c, t, { get: () => undefined })).toBeNull()

@@ -9,7 +9,7 @@ import { deleteItems } from '../core/ops'
 import { say } from './say'
 import { varsOf } from './atoms'
 import type { Scenario, Uca } from '../core/types'
-import { Lane } from '../core/lane'
+import { Lane, stateOf } from '../core/lane'
 import { and, gt, is, lt, or, val, variable } from '../core/expr'
 
 function setup() {
@@ -34,10 +34,10 @@ describe('any-of conditions', () => {
   it('holds when one branch holds', () => {
     const { b, a, c, u } = setup()
     const p = b.project, uca = p.items[u] as Uca
-    expect(contextHolds(p, uca, { [c]: '7', [a]: 'off' })).toBe(true)
-    expect(contextHolds(p, { ...uca, when: or(is(a, 'on'), lt(variable(c), val('3'))) }, { [c]: '7', [a]: 'off' })).toBe(false)
-    expect(contextHolds(p, uca, { [c]: '2', [a]: 'on' })).toBe(false)
-    expect(contextHolds(p, uca, { [c]: '7' })).toBeNull()
+    expect(contextHolds(p, uca, stateOf({ [c]: '7', [a]: 'off' }))).toBe(true)
+    expect(contextHolds(p, { ...uca, when: or(is(a, 'on'), lt(variable(c), val('3'))) }, stateOf({ [c]: '7', [a]: 'off' }))).toBe(false)
+    expect(contextHolds(p, uca, stateOf({ [c]: '2', [a]: 'on' }))).toBe(false)
+    expect(contextHolds(p, uca, stateOf({ [c]: '7' }))).toBeNull()
   })
   it('keeps groups through save / load and finds the variables inside', () => {
     const { b, a, u } = setup()

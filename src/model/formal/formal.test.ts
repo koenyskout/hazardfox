@@ -19,7 +19,7 @@ import { and, gt, inWords, is, not, or, val, variable } from '../core/expr'
 import { validate } from '../analysis/validate'
 import { rulesOf, aboutOf } from '../core/types'
 import type { Comparison, Id, Kind, Project, Scenario, Trace, Uca, Variable } from '../core/types'
-import { Lane } from '../core/lane'
+import { Lane, stateRecord } from '../core/lane'
 
 function base() {
   let p: Project = emptyProject()
@@ -148,9 +148,9 @@ describe('refinement', () => {
     p = updateItem(p, em, { rules: [{ state: 'evacuation', when: and(gt(variable(speed), val('100')), or(is(fire, 'true'), is(smoke, 'true'))) }] })
     const v = p.items[em] as Variable
     expect(say(p, rulesOf(v)[0].when)).toBe('Speed is greater than 100 km/h and (Fire is true or Smoke is true)')
-    expect(ruleValue(p, v, (id) => ({ [speed]: '120', [fire]: 'false', [smoke]: 'true' })[id])).toBe('evacuation')
-    expect(ruleValue(p, v, (id) => ({ [speed]: '50' })[id])).toBe('none')
-    expect(ruleValue(p, v, (id) => ({ [speed]: '120', [fire]: 'false' })[id])).toBeUndefined()
+    expect(ruleValue(p, v, (l) => ({ [speed]: '120', [fire]: 'false', [smoke]: 'true' })[l.key])).toBe('evacuation')
+    expect(ruleValue(p, v, (l) => ({ [speed]: '50' })[l.key])).toBe('none')
+    expect(ruleValue(p, v, (l) => ({ [speed]: '120', [fire]: 'false' })[l.key])).toBeUndefined()
     const alts = expand(p, v, { op: '=', state: 'evacuation' })!.map((e) => say(p, e))
     expect(alts).toEqual(['Speed is greater than 100 km/h and Fire is true', 'Speed is greater than 100 km/h and Smoke is true'])
     expect(expand(p, v, { op: '=', state: 'none' })!.map((e) => say(p, e))).toEqual(['Speed is at most 100 km/h', 'Fire is false and Smoke is false'])
@@ -162,8 +162,8 @@ describe('refinement', () => {
     p = updateItem(p, em, { rules: [{ state: 'evacuation', when: or(is(fire, 'true'), words) }] })
     const v = p.items[em] as Variable
     expect(say(p, rulesOf(v)[0].when)).toBe('Fire is true or Passengers are boarding')
-    expect(ruleValue(p, v, (id) => ({ [fire]: 'false', 'text:Passengers are boarding': 'true' })[id])).toBe('evacuation')
-    expect(ruleValue(p, v, (id) => ({ [fire]: 'false' })[id])).toBeUndefined()
+    expect(ruleValue(p, v, (l) => ({ [fire]: 'false', 'text:Passengers are boarding': 'true' })[l.key])).toBe('evacuation')
+    expect(ruleValue(p, v, (l) => ({ [fire]: 'false' })[l.key])).toBeUndefined()
     expect(expand(p, v, { op: '=', state: 'none' })!.map((e) => say(p, e))).toEqual(['Fire is false and not (Passengers are boarding)'])
     p = updateItem(p, uca, { when: not(words) })
     const r = createItem(p, 'scenario', { scenarioType: 'uca', uca, cause: 'control-algorithm' })
@@ -193,9 +193,9 @@ describe('refinement', () => {
     p = addBelief(p, ctrl, moving).project
     const [bs, bm] = [beliefsAbout(p, ctrl, speed)[0].id, beliefsAbout(p, ctrl, moving)[0].id]
     const t: Trace = { lanes: [speed, moving, bs, bm].map((x) => Lane.variable(x)), steps: [{ t: '0', note: '', values: { [speed]: '0', [bs]: '0' }, events: [] }, { t: '1', note: '', values: { [speed]: '40', [moving]: 'stopped' }, events: [] }] }
-    expect(traceState(p, t, 0)).toMatchObject({ [moving]: 'stopped', [bm]: 'stopped' })
-    expect(traceState(p, t, 1)).toMatchObject({ [moving]: 'moving', [bm]: 'stopped' })
-    expect(ruleConflicts(p, t, 1)).toEqual([[moving, 'stopped', 'moving']])
+    expect(stateRecord(traceState(p, t, 0))).toMatchObject({ [moving]: 'stopped', [bm]: 'stopped' })
+    expect(stateRecord(traceState(p, t, 1))).toMatchObject({ [moving]: 'moving', [bm]: 'stopped' })
+    expect(ruleConflicts(p, t, 1)).toEqual([[Lane.variable(moving), 'stopped', 'moving']])
     p = updateItem(p, fire, { rules: [{ state: 'true', when: is(moving, 'moving') }] })
     p = updateItem(p, moving, { rules: [{ state: 'moving', when: is(fire, 'true') }] })
     expect(validate(p).some((i) => i.rule === 'refinement-cycle')).toBe(true)

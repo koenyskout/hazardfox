@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { stateRecord, stateOf } from '../core/lane'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { exampleProject } from '../examples/projects/example'
 import { formalizeTrainVtt } from '../examples/formalize/train-vtt'
@@ -16,7 +17,7 @@ const trace = (p: Project, init: Record<string, string>, steps: [string, Record<
   lanes: [],
   steps: [{ t: '0', note: '', values: init, events: [] }, ...steps.map(([o, args], i) => ({ t: String(i + 1), note: '', values: {}, events: [{ on: op(p, o), what: 'occurs' as const, args }] }))],
 })
-const end = (p: Project, t: Trace) => traceState(p, t, t.steps.length - 1)
+const end = (p: Project, t: Trace) => stateRecord(traceState(p, t, t.steps.length - 1))
 const noDiags = (p: Project) => { for (const o of itemsOfKind(p, 'operation')) expect(postDiags(p, o), o.title).toEqual([]) }
 
 describe('crossing operations', () => {
@@ -48,7 +49,7 @@ describe('infusion pump operations', () => {
     const at = (tr: typeof t, i: number, v: string) => tr.steps.splice(i, 0, { t: '', note: '', values: { [flow]: v }, events: [] })
     at(t, 3, '80'); at(t, 5, '0')
     expect(postIssues(p, t)).toEqual([])
-    expect(traceState(p, t, 3)[flow]).toBe('80')
+    expect(stateRecord(traceState(p, t, 3))[flow]).toBe('80')
     const s = end(p, t)
     expect([s[flow], s[run], s[al]]).toEqual(['0', 'paused', 'active'])
     const over = trace(p, init, [['Set rate']])
@@ -86,7 +87,7 @@ describe('reachability in the crossing example', () => {
     const hz = itemsOfKind(p, 'hazard').filter((h) => h.when)
     expect(hz.length).toBeGreaterThan(0)
     const start = { [gate]: 'open', [pos + '@t1']: 'far', [near + '@t1']: 'false' }
-    const rs = hz.map((h) => ({ h: h.title, r: reach(p, start, h.when!) }))
+    const rs = hz.map((h) => ({ h: h.title, r: reach(p, stateOf(start), h.when!) }))
     console.log(rs.map((x) => `${x.h}: ${x.r.found} ${x.r.path.map((e) => p.items[e.on].title).join(' > ')} (${x.r.explored})`).join('\n'))
     expect(rs.some((x) => x.r.found)).toBe(true)
   })

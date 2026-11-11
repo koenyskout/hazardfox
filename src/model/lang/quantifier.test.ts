@@ -14,7 +14,7 @@ import { generateUcaText } from '../analysis/uca'
 import { computeLabels } from '../core/labels'
 import { validate } from '../analysis/validate'
 import { isMany } from '../core/variables'
-import { Lane } from '../core/lane'
+import { Lane, stateOf } from '../core/lane'
 import { mention } from '../core/mention'
 import { refsOf } from '../core/refs'
 import type { Id, Project, Scenario } from '../core/types'
@@ -53,11 +53,11 @@ describe('instance quantification', () => {
   it('none flips a trace value', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
-    const get = getter({ [`${s.speed}@a`]: '0' })
+    const get = getter(stateOf({ [`${s.speed}@a`]: '0' }))
     const w = (q: 'some' | 'none') => (q === 'some' ? some : none)('t1', s.train, zero(s.speed, 't1'))
     expect(whenHolds(s.p, w('some'), get)).toBe(true)
     expect(whenHolds(s.p, w('none'), get)).toBe(false)
-    expect(whenHolds(s.p, w('none'), getter({}))).toBeNull()
+    expect(whenHolds(s.p, w('none'), getter(stateOf({})))).toBeNull()
   })
   it('round-trips and plain projects carry no quantifier data', () => {
     const s = setup()
@@ -79,7 +79,7 @@ describe('instance quantification', () => {
     const open = s.add('variable', { layer: 'domain', parent: crossing, title: 'open', type: 'boolean' })
     const w = every('t1', s.train, some('c1', crossing, and(is(pred, 'true', 't1', 'c1'), is(open, 'true', 'c1'))))
     const lane = (t: string, c: string) => `${pred}@${t}|${c}`
-    const holds = (v: Record<string, string>) => whenHolds(s.p, w, getter(v))
+    const holds = (v: Record<string, string>) => whenHolds(s.p, w, getter(stateOf(v)))
     expect(holds({ [lane('t1', 'c1')]: 'true', [lane('t2', 'c1')]: 'true', [`${open}@c1`]: 'true' })).toBe(true)
     expect(holds({ [lane('t1', 'c1')]: 'true', [lane('t1', 'c2')]: 'false', [lane('t2', 'c1')]: 'false', [lane('t2', 'c2')]: 'true', [`${open}@c1`]: 'true', [`${open}@c2`]: 'false' })).toBe(false)
     expect(holds({ [lane('t1', 'c1')]: 'true', [lane('t1', 'c2')]: 'false', [lane('t2', 'c2')]: 'true', [`${open}@c1`]: 'true', [`${open}@c2`]: 'true' })).toBe(true)
@@ -88,9 +88,9 @@ describe('instance quantification', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     const w = some('t1', s.train, some('t2', s.train, and(zero(s.speed, 't1'), zero(s.speed, 't2'))))
-    expect(whenHolds(s.p, w, getter({ [s.speed]: '0' }))).toBeNull()
-    expect(whenHolds(s.p, w, getter({ [`${s.speed}@a`]: '0' }))).toBe(false)
-    expect(whenHolds(s.p, w, getter({ [`${s.speed}@a`]: '0', [`${s.speed}@b`]: '0' }))).toBe(true)
+    expect(whenHolds(s.p, w, getter(stateOf({ [s.speed]: '0' })))).toBeNull()
+    expect(whenHolds(s.p, w, getter(stateOf({ [`${s.speed}@a`]: '0' })))).toBe(false)
+    expect(whenHolds(s.p, w, getter(stateOf({ [`${s.speed}@a`]: '0', [`${s.speed}@b`]: '0' })))).toBe(true)
   })
   it('a named instance can be used again, in a comparison with another variable', () => {
     const s = setup()
@@ -103,7 +103,7 @@ describe('instance quantification', () => {
     const uca = s.add('uca', { when: w })
     expect(txt(s.p, w)).toBe('some Train t1: t1 approaches Crossing and speed of t1 is greater than minimum speed')
     expect(validate(s.p).filter((i) => i.rule === 'expr-type' && i.item === uca)).toEqual([])
-    const get = (id: Id) => ({ [pred]: 'true', [s.speed]: '60', [min]: '40' } as Record<Id, string>)[id]
+    const get = getter(stateOf({ [pred]: 'true', [s.speed]: '60', [min]: '40' }))
     expect(whenHolds(s.p, (s.p.items[uca] as unknown as { when: never }).when, get)).toBe(true)
   })
 })
@@ -219,10 +219,10 @@ describe('closed-world instances of a trace', () => {
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], instances: { [s.train]: ['a'] } }, [w])).toEqual([])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [some('t1', s.train, zero(s.speed, 't1'))])).toEqual([])
     // a declared instance without a value: still undecided, not true
-    const get = getter({}, undefined, { [s.train]: ['a'] })
+    const get = getter(stateOf({}), undefined, { [s.train]: ['a'] })
     expect(whenHolds(s.p, w, get)).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter({ [`${s.speed}@a`]: '5' }, undefined, { [s.train]: ['a', 'b'] }))).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }, undefined, { [s.train]: ['a', 'b'] }))).toBe(true)
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter(stateOf({ [`${s.speed}@a`]: '5' }), undefined, { [s.train]: ['a', 'b'] }))).toBeNull()
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), getter(stateOf({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }), undefined, { [s.train]: ['a', 'b'] }))).toBe(true)
   })
 })
 

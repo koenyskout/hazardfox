@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { stateOf, stateRecord } from '../../core/lane'
 import { computeLabels, renderText } from '../../core/labels'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { deserialize, serialize } from '../../core/serialize'
@@ -67,12 +68,12 @@ describe('what the formalization adds', () => {
       { t: '0', note: '', values: { [`${pos}@do1`]: 'fully closed', [`${pos}@do2`]: 'fully closed' }, events: [] },
       { t: '1', note: '', values: {}, events: [{ on: op.id, what: 'occurs' as const }] },
     ] }
-    const st = traceState(p, t, 1)
+    const st = stateRecord(traceState(p, t, 1))
     expect([st[`${pos}@do1`], st[`${pos}@do2`]]).toEqual(['fully open', 'fully open'])
     expect(postIssues(p, t)).toEqual([])
     const h2 = itemsOfKind(p, 'hazard').find((h) => h.title.startsWith('Doors open when the train is moving'))!
     const motion = itemsOfKind(p, 'variable').find((v) => v.title === 'Train motion')!.id
-    const r = reach(p, { [motion]: 'moving', [`${pos}@do1`]: 'fully closed' }, h2.when!)
+    const r = reach(p, stateOf({ [motion]: 'moving', [`${pos}@do1`]: 'fully closed' }), h2.when!)
     console.log(r.found, r.path.map((e) => p.items[e.on]?.title).join(' > '))
     expect(r.found).toBe(true)
   })

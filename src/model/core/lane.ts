@@ -67,8 +67,18 @@ export const Lane = {
   isText: (l: Lane): l is TextLane => l.kind === 'text',
 }
 
-/** The variable lane of a key known to name a variable (a state key of a variable); null for a condition in words. */
-export const varOf = (key: string): VarLane | null => { const l = Lane.parse(key); return l.kind === 'var' ? l : null }
-/** The lanes set in a state or step. */
+/** The variable a lane reads ('' for a condition in words). */
+export const idOf = (l: Lane): string => (l.kind === 'var' ? l.id : '')
+/** The values at one trace step: a lane's value, absent when unknown. Lanes are interned, so lookup is by identity. */
+export type State = Map<Lane, string>
+/** A state from plain `key → value` entries (tests, files, MCP). */
+export const stateOf = (r: Record<string, string>): State => new Map(Object.entries(r).map(([k, v]) => [Lane.parse(k), v]))
+/** The state as plain `key → value` entries (for files). */
+export const stateRecord = (s: State): Record<string, string> => Object.fromEntries([...s].map(([l, v]) => [l.key, v]))
+/** Sets every lane of `from` in `s` (returns `s`). */
+export const setAll = (s: State, from: Iterable<[Lane, string]>): State => { for (const [l, v] of from) s.set(l, v); return s }
+/** The lanes set in a step's `values` (keyed by `lane.key` in the file). */
 export const laneKeys = (r: Record<string, string>): Lane[] => Object.keys(r).map(Lane.parse)
 export const laneEntries = (r: Record<string, string>): [Lane, string][] => Object.entries(r).map(([k, v]) => [Lane.parse(k), v])
+/** Sets the values of a step (keyed by lane key) in `s`. */
+export const setValues = (s: State, values: Record<string, string>): State => setAll(s, laneEntries(values))

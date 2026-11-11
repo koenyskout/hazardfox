@@ -3,21 +3,21 @@ import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
 import type { Expr } from '../core/types'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traces'
-import { Lane, varOf } from '../core/lane'
+import { setAll, stateRecord, type State } from '../core/lane'
 import { manyEntity } from '../core/variables'
 import type { Id, Project, Trace, TraceEvent } from '../core/types'
 
 export interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
 /** `chosen`: per occurrence, the values taken for choice rows. */
-export interface ReachResult { found: boolean; path: TraceEvent[]; chosen: Record<string, string>[]; explored: number; truncated: boolean }
+export interface ReachResult { found: boolean; path: TraceEvent[]; chosen: State[]; explored: number; truncated: boolean }
 
 /** Instance names of an entity (or relationship tuples) that the lanes of a state talk about; [''] for the undistinguished instance of a non-many entity. */
-function instancesOf(p: Project, state: Record<string, string>, entity: Id): string[] {
+function instancesOf(p: Project, state: State, entity: Id): string[] {
   const out = new Set<string>()
   const rel = p.items[entity]?.kind === 'relationship'
-  for (const l of Object.keys(state)) {
-    const lane = varOf(l), names = lane?.at ?? []
-    const v = p.items[lane?.id ?? '']
+  for (const lane of state.keys()) {
+    if (lane.kind !== 'var') continue
+    const names = lane.at, v = p.items[lane.id]
     if (v?.kind !== 'variable' || !names.length) continue
     if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity as Id<'entity'>, v.parent as Id<'entity'>)) out.add(rel ? names.join('|') : names[0])
   }
@@ -33,15 +33,15 @@ function valueChoices(x: { data?: { type: string; states: string[]; min: number 
   return [d.min, d.max].filter((v): v is number => v !== null).map(String)
 }
 
-const keyOf = (s: Record<string, string>) => JSON.stringify(Object.entries(s).sort(([a], [b]) => (a < b ? -1 : 1)))
+const keyOf = (s: State) => JSON.stringify([...s].map(([l, v]) => [l.key, v]).sort(([a], [b]) => (a < b ? -1 : 1)))
 
 /** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (those named in the state's lanes); a choice row branches over its values. Sound for what it finds (the path is a real run of the model); not complete beyond the depth and state limits. */
-export function reach(p: Project, start: Record<string, string>, target: Expr, o: ReachOptions = {}): ReachResult {
+export function reach(p: Project, start: State, target: Expr, o: ReachOptions = {}): ReachResult {
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
   const ops = itemsOfKind(p, 'operation').filter((x) => x.post.length)
-  const holds = (s: Record<string, string>) => whenHolds(p, target, getter(settle(p, s))) === true
+  const holds = (s: State) => whenHolds(p, target, getter(settle(p, s))) === true
   const seen = new Set([keyOf(start)])
-  let layer: { s: Record<string, string>; path: TraceEvent[]; chosen: Record<string, string>[] }[] = [{ s: start, path: [], chosen: [] }]
+  let layer: { s: State; path: TraceEvent[]; chosen: State[] }[] = [{ s: start, path: [], chosen: [] }]
   let explored = 1, truncated = false
   if (holds(start)) return { found: true, path: [], chosen: [], explored, truncated }
   for (let d = 0; d < depth && layer.length; d++) {
@@ -57,12 +57,12 @@ export function reach(p: Project, start: Record<string, string>, target: Expr, o
           const e: TraceEvent = { on: op.id, what: 'occurs', ...(c.length ? { args: Object.fromEntries(c.filter(([, v]) => v !== '')) } : {}) }
           const env = envOf(p, getter(st))
           if (preHolds(p, e, env) === false || (op.pre && preHolds(p, e, env) === null)) continue
-          const r = applyPost(p, e, env, (l) => st[l])
+          const r = applyPost(p, e, env, (l) => st.get(l))
           if (r.failed.length) continue
-          let outs: { a: Record<string, string>; pick: Record<string, string> }[] = [{ a: r.assigned, pick: {} }]
-          for (const [lane, vals] of Object.entries(r.choices)) outs = outs.flatMap((x) => vals.filter((v) => v !== '').map((v) => ({ a: { ...x.a, [lane]: v }, pick: { ...x.pick, [lane]: v } }))).slice(0, maxChoices)
+          let outs: { a: State; pick: State }[] = [{ a: r.assigned, pick: new Map() }]
+          for (const [lane, vals] of r.choices) outs = outs.flatMap((x) => vals.filter((v) => v !== '').map((v) => ({ a: new Map(x.a).set(lane, v), pick: new Map(x.pick).set(lane, v) }))).slice(0, maxChoices)
           for (const { a, pick } of outs) {
-            const ns = { ...s, ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '')) }
+            const ns = setAll(new Map(s), [...a].filter(([, v]) => v !== ''))
             const k = keyOf(ns)
             if (seen.has(k)) continue
             seen.add(k); explored++
@@ -82,8 +82,8 @@ export function reach(p: Project, start: Record<string, string>, target: Expr, o
 }
 
 /** A trace that starts in `start` and runs `path` (each occurrence at its own step; the state follows from the operations). */
-export function pathTrace(p: Project, start: Record<string, string>, path: TraceEvent[], chosen: Record<string, string>[] = []): Trace {
-  const step = (t: string, note: string, values: Record<string, string>, events: TraceEvent[]) => ({ t, note, values: values as Trace['steps'][number]['values'], events })
-  const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? {}, [e]))] }
-  return syncInstances(p, { ...t, lanes: Object.keys(traceState(p, t, t.steps.length - 1)).map(Lane.parse) })
+export function pathTrace(p: Project, start: State, path: TraceEvent[], chosen: State[] = []): Trace {
+  const step = (t: string, note: string, values: State, events: TraceEvent[]) => ({ t, note, values: stateRecord(values), events })
+  const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? new Map(), [e]))] }
+  return syncInstances(p, { ...t, lanes: [...traceState(p, t, t.steps.length - 1).keys()] })
 }

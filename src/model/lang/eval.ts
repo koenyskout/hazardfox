@@ -1,5 +1,6 @@
 import { isA } from '../core/relations'
 import { unfold } from '../core/expr'
+import { Lane, type VarLane } from '../core/lane'
 import { UNIT_S } from '../core/types'
 import type { CmpOp, EventId, Expr, Id, TimeUnit } from '../core/types'
 import { compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
@@ -8,11 +9,11 @@ import { type Ctx, infer, isConst, isTime } from './typing'
 // ---- evaluation
 
 export type Val = number | string | boolean | null
-/** One trace step as seen by an expression. `get` reads a lane (`<variable>` or `<variable>@<instances>`, `text:<words>`). */
+/** One trace step as seen by an expression. `get` reads a lane. */
 export interface Env {
-  get(lane: string): string | undefined
+  get(lane: Lane): string | undefined
   /** Value after an operation (x'): the lane's new value (postconditions only). */
-  next?(lane: string): string | undefined
+  next?(lane: Lane): string | undefined
   /** The step before (for `prev`, `heldFor`). */
   before?(): Env | null
   /** Step time in seconds (null: unknown). */
@@ -23,15 +24,12 @@ export interface Env {
   instances?(entity: Id<'entity'>): string[]
   param?(name: string): string | undefined
   /** Lane keys (with instance names) that carry a value at this step: an unnamed variable stands for any of its instances. */
-  lanes?(): string[]
+  lanes?(): Lane[]
 }
 type Bind = Record<string, string>
 
-export const laneFor = (id: Id, at: string[] | undefined, bind: Bind): string => {
-  const names = (at ?? []).map((n) => (n ? bind[n] ?? '' : ''))
-  while (names.length && !names[names.length - 1]) names.pop()
-  return names.length ? `${id}@${names.join('|')}` : id
-}
+/** The lane a variable reads once its instance names are bound. */
+export const laneFor = (id: Id, at: string[] | undefined, bind: Bind): VarLane => Lane.variable(id, (at ?? []).map((n) => (n ? bind[n] ?? '' : '')))
 const tyUnit = (ctx: Ctx, e: Expr): string | null => { const t = infer(ctx, e, [], []); return t.t === 'num' ? t.unit : null }
 export const secs = (unit: string | null | undefined) => (isTime(unit ?? null) ? UNIT_S[unit as TimeUnit] : 1)
 const numeric = (x: Val): number | null => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : null)
@@ -45,7 +43,7 @@ function alts(ctx: Ctx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] 
   if (e.k !== 'var' || e.next || e.at?.some((n) => n && n in bind) || !env.lanes) return [one]
   const v = ctx.p.items[e.id]
   if (v?.kind !== 'variable') return [one]
-  const more = env.lanes().filter((l) => l.startsWith(e.id + '@')).map((l) => env.get(l)).filter((x): x is string => x !== undefined && x !== '')
+  const more = env.lanes().filter((l) => l.kind === 'var' && l.id === e.id && l.at.length > 0).map((l) => env.get(l)).filter((x): x is string => x !== undefined && x !== '')
     .map((raw): Val => (v.type === 'range' ? (numeric(raw) === null ? null : numeric(raw)! * secs(v.unit.trim())) : v.type === 'boolean' ? raw === 'true' : raw))
   return one === null ? (more.length ? more : [null]) : [one, ...more]
 }
@@ -65,9 +63,9 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     case 'var': {
       const v = p.items[e.id]
       if (v?.kind !== 'variable') return null
-      const read = (l: string) => (e.next ? env.next?.(l) : env.get(l))
+      const read = (l: Lane) => (e.next ? env.next?.(l) : env.get(l))
       let raw = read(laneFor(e.id, e.at, bind))
-      if ((raw === undefined || raw === '') && e.at?.some(Boolean)) raw = read(e.id)
+      if ((raw === undefined || raw === '') && e.at?.some(Boolean)) raw = read(Lane.variable(e.id))
       if (raw === undefined || raw === '') return null
       if (v.type === 'range') { const n = numeric(raw); return n === null ? null : n * secs(v.unit.trim()) }
       return v.type === 'boolean' ? raw === 'true' : raw
@@ -76,7 +74,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     case 'param': return env.param?.(e.name) ?? null
     case 'event': return null
     case 'hole': return null
-    case 'text': { const raw = env.get('text:' + e.text.trim()); return raw === 'true' ? true : raw === 'false' ? false : null }
+    case 'text': { const raw = env.get(Lane.text(e.text)); return raw === 'true' ? true : raw === 'false' ? false : null }
     case 'app': {
       const a = e.args[0]
       switch (e.fn) {

@@ -2,7 +2,7 @@ import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../m
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, shortName, variableName } from '../model/core/labels'
 import { inheritedOperations, opCtx, operationsOf } from '../model/formal/operations'
 import { mismatches, traceState, witness } from '../model/formal/traces'
-import { Lane } from '../model/core/lane'
+import { Lane, type State } from '../model/core/lane'
 import { scenarioTarget } from '../model/core/refs'
 import { flatten, itemsOfKind } from '../model/core/tree'
 import { generateUcaText } from '../model/analysis/uca'
@@ -148,23 +148,22 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const t = s.trace
     const wit = witness(p, s)
     const LAYERS = ['domain', 'signal', 'belief', 'internal']
-    const lane = (k: string) => {
-      const l = Lane.parse(k)
+    const lane = (l: Lane) => {
       if (l.kind === 'text') return { rank: 0, text: `“${l.text}”` }
       const { id, at: names } = l
       const v = p.items[id]
       return v?.kind === 'variable' ? { rank: LAYERS.indexOf(v.layer), text: `${v.layer === 'domain' ? '' : LAYER_SHORT[v.layer] + ' '}${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { rank: 0, text: DELETED }
     }
-    let prev: Record<string, string> = {}
+    let prev: State = new Map()
     let seen = new Set<string>()
     return t.steps.map((st, i) => {
-      const cur = traceState(p, t, i) as Record<string, string>
-      const changes = Object.entries(cur).filter(([k, x]) => x !== '' && x !== prev[k]).map(([k, x]) => ({ ...lane(k), x, was: prev[k] })).sort((a, b) => a.rank - b.rank || a.text.localeCompare(b.text, undefined, { numeric: true }))
+      const cur = traceState(p, t, i)
+      const changes = [...cur].filter(([k, x]) => x !== '' && x !== prev.get(k)).map(([k, x]) => ({ ...lane(k), x, was: prev.get(k) })).sort((a, b) => a.rank - b.rank || a.text.localeCompare(b.text, undefined, { numeric: true }))
       prev = cur
       const ev = st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`)
       const mm = mismatches(p, t, i)
       const key = (m: { id: string; value: string; actual: string }) => `${m.id}\u0000${m.value}\u0000${m.actual}`
-      const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
+      const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(Lane.parse(m.id)).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
       seen = new Set(mm.map(key))
       const verdict = wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : []
       return [i ? '' : L[s.id], st.t || String(i), [...ev, ...warn.map((w) => '≠ ' + w), ...verdict].join('\n'), changes.map((c) => `${c.text}: ${c.was !== undefined ? c.was + ' → ' : ''}${c.x}`).join('\n'), T(st.note)]
@@ -174,9 +173,8 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const t = s.trace
     const wit = witness(p, s)
     const GROUPS = ['World', 'Signals', 'Beliefs', 'Internal state']
-    const states = t.steps.map((_, i) => traceState(p, t, i) as Record<string, string>)
-    const info = (k: string) => {
-      const l = Lane.parse(k)
+    const states = t.steps.map((_, i) => traceState(p, t, i))
+    const info = (l: Lane) => {
       if (l.kind === 'text') return { g: 0, group: GROUPS[0], text: `“${l.text}”` }
       const { id, at: names } = l
       const v = p.items[id]
@@ -185,15 +183,15 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       const owner = g >= 2 && v.parent ? name(v.parent as Id) : ''
       return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${(owner ? shortName(p, v) : variableName(p, v)) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
-    const lanes = [...new Set(states.flatMap((st) => Object.keys(st).filter((k) => st[k] !== '')))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
-    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.id as string)))
+    const lanes = [...new Set(states.flatMap((st) => [...st].filter(([, x]) => x !== '').map(([k]) => k)))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
+    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => Lane.parse(m.id))))
     return {
       steps: t.steps.map((st, i) => ({
         t: st.t || String(i), note: T(st.note),
         events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
-        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.id).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
+        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(Lane.parse(m.id)).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
       })),
-      rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st[l.k] ?? '', changed: i > 0 && (st[l.k] ?? '') !== (states[i - 1][l.k] ?? ''), bad: bad[i].has(l.k) })) })),
+      rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st.get(l.k) ?? '', changed: i > 0 && (st.get(l.k) ?? '') !== (states[i - 1].get(l.k) ?? ''), bad: bad[i].has(l.k) })) })),
     }
   }
   const scen = flat('scenario').sort(byLabel(L))

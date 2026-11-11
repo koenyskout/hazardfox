@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { stateRecord } from '../../core/lane'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'
@@ -43,7 +44,7 @@ describe('operations run on traces', () => {
   const run = (p: Project, init: Record<string, string>, steps: [string, Record<string, string>?][]) => {
     const op = (t: string) => itemsOfKind(p, 'operation').find((o) => o.title === t)!.id
     const t = { lanes: [], steps: [{ t: '0', note: '', values: init, events: [] }, ...steps.map(([o, args], i) => ({ t: String(i + 1), note: '', values: {}, events: [{ on: op(o), what: 'occurs' as const, args }] }))] }
-    return { issues: postIssues(p, t).map((i) => i.msg), end: traceState(p, t, t.steps.length - 1) }
+    return { issues: postIssues(p, t).map((i) => i.msg), end: stateRecord(traceState(p, t, t.steps.length - 1)) }
   }
   const v = (p: Project, title: string) => itemsOfKind(p, 'variable').find((x) => x.title === title)!.id
   it('MSIV: a tube rupture releases material while the valve is open, closing it is then possible only once', () => {
