@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { medicationExampleProject } from '../examples/projects/domainExample'
-import { layoutDomain } from './domainLayout'
+import { layoutDomain, offsetLayout } from './domainLayout'
 import { validate } from '../analysis/validate'
 import { exampleProject } from '../examples/projects/example'
 import { computeLabels } from '../core/labels'
@@ -26,5 +26,14 @@ describe('domain diagram layout', () => {
       if (a !== b) expect(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y).toBe(true)
     }
     expect(validate(p).filter((i) => i.severity === 'error')).toEqual([])
+  })
+})
+
+describe('offsetLayout parallel edges', () => {
+  it('spreads edges between the same two boxes apart after a move', () => {
+    const box = (id: string, x: number, y: number) => ({ id, x, y, w: 100, h: 30, head: id, title: id, attrs: [] }) as never
+    const edge = (id: string) => ({ id, a: 'a', b: 'b', kind: 'rel', pts: [{ x: 0, y: 0 }, { x: 1, y: 1 }], label: id, fromCard: '', toCard: '', self: false }) as never
+    const l = offsetLayout({ boxes: [box('a', 10, 10), box('b', 300, 10)], edges: [edge('e1'), edge('e2')], width: 500, height: 100 }, { b: { dx: 20, dy: 0 } })
+    expect(l.edges[0].pts[0].y).not.toBe(l.edges[1].pts[0].y)
   })
 })

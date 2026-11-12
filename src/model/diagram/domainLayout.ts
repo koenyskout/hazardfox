@@ -94,12 +94,27 @@ function route(a: DomainBox, b: DomainBox): Pt[] {
   return [{ x: ax, y: y0 }, { x: ax, y: my }, { x: bx, y: my }, { x: bx, y: y1 }]
 }
 
+/** Edges between the same two boxes would be drawn on top of each other: spread them side by side (in place; only edges at moved boxes, which `route` just redrew). */
+function fanOut(edges: DomainEdge[], moved: (e: DomainEdge) => boolean): void {
+  const groups = new Map<string, DomainEdge[]>()
+  for (const e of edges) if (!e.self && moved(e)) { const k = [e.a, e.b].sort().join('|'); groups.set(k, [...(groups.get(k) ?? []), e]) }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue
+    g.forEach((e, i) => {
+      const d = (i - (g.length - 1) / 2) * 16, p = e.pts, last = p.length - 1
+      if (p.length === 2) e.pts = p[0].x === p[1].x ? p.map((q) => ({ x: q.x + d, y: q.y })) : p.map((q) => ({ x: q.x, y: q.y + d }))
+      else if (p.length === 4) e.pts = [{ x: p[0].x + d, y: p[0].y }, { x: p[1].x + d, y: p[1].y + d }, { x: p[2].x + d, y: p[2].y + d }, { x: p[last].x + d, y: p[last].y }]
+    })
+  }
+}
+
 /** The layout with some boxes moved by `off` (box id → offset); edges at a moved box are re-routed. For diagrams the user rearranges without saving (example states). */
 export function offsetLayout(l: DomainLayout, off: Record<string, { dx: number; dy: number }>): DomainLayout {
   if (!l.boxes.some((b) => off[b.id])) return l
   const boxes = l.boxes.map((b) => { const n = off[b.id]; return n ? { ...b, x: Math.max(10, b.x + n.dx), y: Math.max(10, b.y + n.dy) } : b })
   const by = Object.fromEntries(boxes.map((b) => [b.id, b]))
   const edges = l.edges.map((e) => ((off[e.a] || off[e.b]) && !e.self ? { ...e, pts: route(by[e.a], by[e.b]) } : e))
+  fanOut(edges, (e) => !!(off[e.a] || off[e.b]))
   return { ...l, boxes, edges, width: Math.max(l.width, ...boxes.map((b) => b.x + b.w + 40)), height: Math.max(l.height, ...boxes.map((b) => b.y + b.h + 20 + (l.notes?.length ?? 0) * 18)) }
 }
 
