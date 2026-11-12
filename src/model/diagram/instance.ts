@@ -93,11 +93,11 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     boxes.push({ id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs, forbidden: true })
   })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
-  // links that do not hold between the same two instances share one crossed edge: "not inside, lives in"
+  // links that do not hold between the same two instances share one crossed edge: "not inside, not lives in" (every part keeps its own "not")
   const merged: typeof links = []
   for (const l of links) {
     const g = l.absent && merged.find((m) => m.absent && m.a === l.a && m.b === l.b)
-    if (g) g.label = `${g.label}, ${l.label.replace(/^not /, '')}`
+    if (g) g.label = `${g.label}, ${l.label}`
     else merged.push({ ...l })
   }
   const kept = merged.flatMap((l, i) => (by.has(l.a) && by.has(l.b) ? [{ ...l, id: `${l.rel}#${i}` }] : []))
