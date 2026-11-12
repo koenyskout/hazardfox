@@ -118,16 +118,19 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
         if (mode === 'text') body = <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         else if (kind === 'each') body = <TextEdit e={row} ctx={ctx} onChange={(x) => setRow(i, x)} brief />
         else if (kind === 'require') body = <ConditionEditor compact e={row.k === 'hole' ? null : row} onChange={(x) => setRow(i, x ?? HOLE)} vars={vars} ctx={ctx} navigate={navigate} bar={<></>} />
-        else if (keep) body = <><div className="post-cell"><Operand env={env} x={(row as Extract<Expr, { k: 'cmp' }>).r} path={[0]} ty={ANY} /></div><span className="post-verb">stays unchanged</span><span /></>
+        else if (keep) body = <><div className="post-cell"><Operand env={env} x={(row as Extract<Expr, { k: 'cmp' }>).r} path={[0]} ty={ANY} /></div><div className="post-line"><span className="post-verb">stays unchanged</span></div></>
         else if (asg) body = <>
           <div className="post-cell"><Operand env={env} x={asg.l} path={[0]} ty={ANY} /></div>
-          <span className="post-verb">becomes</span>
-          <div className="post-cell"><Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} /></div>
+          <div className="post-line">
+            <span className="post-verb">to</span>
+            <div className="post-cell"><Operand env={env} x={asg.r} path={[1]} ty={slotType(ctx, row, [1])} /></div>
+          </div>
         </>
         else if (cho) body = <>
           <div className="post-cell"><Operand env={env} x={cho.l} path={[0]} ty={ANY} /></div>
-          <span className="post-verb">becomes one of</span>
-          <div className="post-cell post-set">
+          <div className="post-line">
+            <span className="post-verb">to one of</span>
+            <div className="post-cell post-set">
             {cho.set.map((m, k) => (
               <span key={k} className="post-member">
                 <Operand env={env} x={m} path={[k + 1]} ty={slotType(ctx, row, [k + 1])} />
@@ -135,6 +138,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
               </span>
             ))}
             <button type="button" className="x" title="Add a value" onClick={() => setRow(i, { k: 'in', e: cho.l, set: [...cho.set, HOLE] })}><Icon name="plus" size={12} /></button>
+            </div>
           </div>
         </>
         else body = null

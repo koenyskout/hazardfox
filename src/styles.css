@@ -711,10 +711,11 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .k-set .post-kind { color: var(--accent, #d9622b); border-color: color-mix(in srgb, var(--accent, #d9622b) 45%, var(--line)); }
 .post-editor .k-choose .post-kind, .post-editor .k-each .post-kind { color: hsl(275 50% 48%); border-color: hsl(275 40% 75%); }
 .post-editor .k-require .post-kind { color: hsl(214 60% 42%); border-color: hsl(214 45% 74%); }
-.post-editor .post-body { display: grid; grid-template-columns: minmax(0, 1.25fr) 96px minmax(0, 1fr); column-gap: 10px; align-items: start; min-width: 0; }
+.post-editor .post-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.post-editor .post-line { display: flex; align-items: flex-start; gap: 8px; min-width: 0; } .post-editor .post-line .post-cell { flex: 1; }
 .post-editor .post-body.full { display: block; }
 .post-editor .post-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; min-height: 30px; }
-.post-editor .post-verb { color: var(--muted); line-height: 30px; text-align: center; white-space: nowrap; }
+.post-editor .post-verb { color: var(--muted); line-height: 30px; white-space: nowrap; min-width: 18px; }
 .post-editor .post-set { gap: 6px 10px; } .post-editor .post-member { display: inline-flex; align-items: center; gap: 2px; }
 .post-editor .post-acts { display: flex; align-items: center; gap: 0; padding-top: 3px; } .post-editor .post-acts .x { margin: 0; }
 .post-editor .post-body select, .post-editor .post-body .select, .post-editor .post-body .picker-btn, .post-editor .post-body input:not([type=range]) { width: auto; min-width: 90px; max-width: 240px; min-height: 30px; font-size: 13px; border-radius: 6px; border: 1px solid var(--line); padding: 4px 8px; }
