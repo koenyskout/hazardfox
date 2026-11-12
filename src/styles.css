@@ -797,3 +797,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .modal-actions.foot > div:first-child { flex: 1; min-width: 0; }
 .modal-actions.foot .feasible { position: static; margin: 0; box-shadow: none; }
 .rule-add button.more { color: var(--muted, #64748b); border-style: dashed; }
+.example-nav { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }

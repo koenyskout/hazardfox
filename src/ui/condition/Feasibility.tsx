@@ -77,21 +77,43 @@ function WhyCore({ core }: { core: { text: string; law?: Id<'assumption'>; from?
   ) : <p className="muted">It contradicts itself or the domain rules.</p>
 }
 
-/** Browsable list of examples: the first one, then each "another example" the solver finds; `back` returns to earlier ones. */
+/** Browsable list of examples: the first one, then the solver's further ones. The next one is looked up in advance, so `canNext` is false when there is none (or while still searching). */
 function useExamples<R extends { status: string; block: string }>(key: string, first: R | null, more: (cur: R, seen: string[]) => Promise<R | { status: string }>) {
-  const [st, setSt] = useState<{ key: string; hist: R[]; i: number; last: boolean } | null>(null)
+  const [st, setSt] = useState<{ key: string; hist: R[]; i: number } | null>(null)
+  const [ahead, setAhead] = useState<{ id: string; r: R | 'none' } | null>(null)
   const cur = st?.key === key ? st : null
   const hist = cur ? cur.hist : first ? [first] : []
   const i = cur ? cur.i : 0
   const shown = hist[i] ?? null
-  const next = async () => {
-    if (!shown) return
-    if (i < hist.length - 1) return setSt({ key, hist, i: i + 1, last: false })
-    const r = await more(shown, hist.map((h) => h.block))
-    setSt(r.status === 'sat' ? { key, hist: [...hist, r as R], i: hist.length, last: false } : { key, hist, i, last: true })
+  const atEnd = i === hist.length - 1
+  const id = shown ? `${key}|${i}|${shown.block}` : ''
+  const moreRef = useRef(more)
+  moreRef.current = more
+  useEffect(() => {
+    if (!shown || !atEnd) return
+    let live = true
+    void moreRef.current(shown, hist.map((h) => h.block)).then((r) => { if (live) setAhead({ id, r: r.status === 'sat' ? (r as R) : 'none' }) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, atEnd])
+  const found = ahead?.id === id && atEnd ? ahead.r : null
+  const canNext = !atEnd || (found !== null && found !== 'none')
+  const next = () => {
+    if (!atEnd) setSt({ key, hist, i: i + 1 })
+    else if (found && found !== 'none') setSt({ key, hist: [...hist, found], i: i + 1 })
   }
-  const back = () => setSt({ key, hist, i: Math.max(0, i - 1), last: false })
-  return { shown, next, back, canBack: i > 0, last: !!cur?.last && i === hist.length - 1 }
+  const back = () => setSt({ key, hist, i: Math.max(0, i - 1) })
+  return { shown, next, back, canBack: i > 0, canNext }
+}
+
+/** Previous / next example buttons. */
+function ExampleNav({ ex }: { ex: { back: () => void; next: () => void; canBack: boolean; canNext: boolean } }) {
+  return (
+    <span className="example-nav">
+      <button type="button" className="btn" onClick={ex.back} disabled={!ex.canBack} title="Previous example" aria-label="Previous example">◀</button>
+      <button type="button" className="btn" onClick={ex.next} disabled={!ex.canNext} title={ex.canNext ? 'Next example' : 'No further example'} aria-label="Next example">▶</button>
+    </span>
+  )
 }
 
 /** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
@@ -109,7 +131,7 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
       {sat0 && sat && c.fresh && open && (
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" onClick={ex.back} disabled={!ex.canBack}>Previous example</button> <button type="button" className="btn" onClick={() => void ex.next()}>Another example</button>{ex.last && <span className="muted"> No other example.</span>}</p>
+          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <ExampleNav ex={ex} /></p>
           <div className="feasible-dia">{sat.diagram.boxes.length ? <DraggableDomain layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
@@ -147,9 +169,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
           <div className="op-bar">
             <span className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Drag boxes to rearrange.</span>
             <span className="op-bar-end">
-              {ex.last && <span className="muted">No other example.</span>}
-              <button type="button" className="btn" onClick={ex.back} disabled={!ex.canBack}>Previous example</button>
-              <button type="button" className="btn" onClick={() => void ex.next()}>Another example</button>
+              <ExampleNav ex={ex} />
             </span>
           </div>
           <div className="op-states">
