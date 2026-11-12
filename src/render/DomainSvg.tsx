@@ -36,7 +36,7 @@ function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDow
       <path d={path(e.pts)} fill="none" stroke={c} strokeWidth={selected || e.mark ? 2 : 1.3} strokeDasharray={e.mark === 'del' || e.absent ? '6 3' : undefined} markerEnd={e.rel === 'specialisation' ? 'url(#dom-tri)' : e.rel === 'part' ? 'url(#dom-dia)' : undefined} />
       {e.absent && <path d={`M${m.x - 5} ${m.y - 5}l10 10M${m.x + 5} ${m.y - 5}l-10 10`} stroke={DEL} strokeWidth={2.5} strokeLinecap="round" />}
       {!part && e.label && (
-        <text x={m.x} y={m.y - (e.absent ? 10 : 4)} textAnchor="middle" fontSize={11} fontStyle="italic" fill={c} stroke="#fff" strokeWidth={3} paintOrder="stroke">{e.label}</text>
+        <text x={m.x + (e.side === 'l' ? -6 : e.side === 'r' ? 6 : 0)} y={m.y - (e.absent ? 10 : 4)} textAnchor={e.side === 'l' ? 'end' : e.side === 'r' ? 'start' : 'middle'} fontSize={11} fontStyle="italic" fill={c} stroke="#fff" strokeWidth={3} paintOrder="stroke">{e.label}</text>
       )}
       {!part && e.fromCard && <text {...near(first, e.pts[1])} fontSize={13} fontWeight={600} fill="#1f2937" stroke="#fff" strokeWidth={3} paintOrder="stroke" textAnchor="middle">{e.fromCard}</text>}
       {!part && e.toCard && <text {...near(last, e.pts[e.pts.length - 2])} fontSize={13} fontWeight={600} fill="#1f2937" stroke="#fff" strokeWidth={3} paintOrder="stroke" textAnchor="middle">{e.toCard}</text>}

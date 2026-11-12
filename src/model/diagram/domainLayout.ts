@@ -10,7 +10,7 @@ import { describeStates, manyEntity } from '../core/variables'
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
 export type DiffMark = 'add' | 'del' | 'chg'
 export interface DomainBox { assoc?: boolean; /** entity only: '*' (several instances) or '1' (one) */ mult?: '1' | '*'; /** an instance a rule says must not exist (drawn red, dashed, crossed out) */ forbidden?: boolean; mark?: DiffMark; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean; mark?: DiffMark }[] }
-export interface DomainEdge { mark?: DiffMark; /** a relationship stated not to hold (drawn red, crossed out) */ absent?: boolean; id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
+export interface DomainEdge { /** parallel vertical edges: the label sits beside its line (left or right) so labels do not overlap */ side?: 'l' | 'r'; mark?: DiffMark; /** a relationship stated not to hold (drawn red, crossed out) */ absent?: boolean; id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
 export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: number; height: number; /** rules the state obeys that no instance can show (e.g. "no resident …"), written under the diagram */ notes?: string[] }
 
 export const DOM = { charW: 7, row: 18, head: 28, pad: 10 }
@@ -102,7 +102,11 @@ function fanOut(edges: DomainEdge[], moved: (e: DomainEdge) => boolean): void {
     if (g.length < 2) continue
     g.forEach((e, i) => {
       const d = (i - (g.length - 1) / 2) * 24, p = e.pts, last = p.length - 1
-      if (p.length === 2) e.pts = p[0].x === p[1].x ? p.map((q) => ({ x: q.x + d, y: q.y })) : p.map((q) => ({ x: q.x, y: q.y + d }))
+      if (p.length === 2) {
+        const vertical = p[0].x === p[1].x
+        e.pts = vertical ? p.map((q) => ({ x: q.x + d, y: q.y })) : p.map((q) => ({ x: q.x, y: q.y + d }))
+        if (vertical) e.side = i < g.length / 2 - 0.5 ? 'l' : i > g.length / 2 - 0.5 ? 'r' : undefined
+      }
       else if (p.length === 4) {
         // nested elbows do not cross: with the elbow going right and down, the upper bar sits at the right of the lower one (mirrored for the other directions)
         const sx = p[3].x > p[0].x ? 1 : -1, sy = p[3].y > p[0].y ? 1 : -1, dx = -d * sx * sy
