@@ -1,5 +1,5 @@
 import { Select } from '../../common/Select'
-import { ConditionEditor } from '../../condition/ExprEditor'
+import { ConditionPopup } from './ConditionPopup'
 import { ComputedEditor } from '../../condition/PostEditor'
 import { say } from '../../../model/lang/say'
 import { HOLE } from '../../../model/core/expr'
@@ -74,8 +74,8 @@ function RulesEditor({ it, set }: { it: Variable; set: SetPatch }) {
       {!rulesOf(it).length && <p className="muted">No rules: {name} gets its value directly in each trace.</p>}
       {rulesOf(it).map((r, i) => (
         <div key={i} className="rule">
-          <ConditionEditor e={r.when.k === 'hole' ? null : r.when} onChange={(when) => upd(i, { when: when ?? HOLE })} vars={vars}
-            head={<><span>{i ? 'Else, ' : ''}{name} is</span>{value(r.state, (v) => upd(i, { state: v }), 'value…')}<span>when</span></>} />
+          <div className="rule-head"><span>{i ? 'Else, ' : ''}{name} is</span>{value(r.state, (v) => upd(i, { state: v }), 'value…')}<span>when</span></div>
+          <ConditionPopup title={`Rule ${i + 1} of ${it.title || 'variable'}`} e={r.when.k === 'hole' ? null : r.when} onChange={(when) => upd(i, { when: when ?? HOLE })} vars={vars} />
           <button className="x rule-x" title="Remove rule" onClick={() => set({ rules: rulesOf(it).filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
         </div>
       ))}

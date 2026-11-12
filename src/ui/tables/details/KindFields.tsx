@@ -1,7 +1,5 @@
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
-import { WhenView } from '../../common/WhenView'
-import { ConditionEditor } from '../../condition/ExprEditor'
 import { elideAt, printExpr } from '../../../model/lang/text'
 import { renderText, defaultReading, readingValid, readRel, endName } from '../../../model/core/labels'
 import { affectable, attributesOf, generalisations, beliefsAbout, beliefsOf, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/core/relations'
@@ -23,6 +21,7 @@ import { Fragment } from 'react'
 import { ChoicePicker } from '../../common/Picker'
 import { Field, RefList, RichText, SingleRef, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
+import { ConditionPopup } from './ConditionPopup'
 import { CardSelect, EditPopup, LAYER_HINTS, ROLE_LABELS, Rating, SetPatch } from './shared'
 import { ContextSummary, HazardCondition, UcaRefinement } from './Conditions'
 import { ArgsSummary, DefBodySummary, DefParamsSummary, OpParamsSummary, ParamsSummary, PostSummary, PreSummary, PromoteDefinition } from './Params'
@@ -123,10 +122,8 @@ function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: SetPatch
         <Field single label={it.role === 'invariant' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
           {it.role === 'invariant' && <p className="muted"><b>Only laws of the domain, never goals.</b> A law is something the world guarantees, such as physics or a rule that cannot be broken. What the system should achieve belongs in a hazard or constraint. A law that is too strong hides real findings, because violations are then treated as impossible.</p>}
           {it.role === 'initial' && <p className="muted">What is true when the system starts. It describes the start state, not a goal; checks look for ways to reach a hazard from it.</p>}
-          <EditPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.when} />}>
-            <p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>
-            <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)} />
-          </EditPopup>
+          <ConditionPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)}
+            note={<p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>} />
         </Field>
       )}
     </>

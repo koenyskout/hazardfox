@@ -1,74 +1,40 @@
-import { WhenView } from '../../common/WhenView'
 import { worldVariables } from '../../../model/core/relations'
-import { ConditionEditor } from '../../condition/ExprEditor'
-import { FeasibilityCheck } from '../../condition/Feasibility'
 import { requiredAtoms } from '../../../model/lang/atoms'
-import { say } from '../../../model/lang/say'
-import { type Expr } from '../../../model/core/types'
+import { type Expr, type Project } from '../../../model/core/types'
 import { renderText } from '../../../model/core/labels'
 import { type ItemOf, rulesOf } from '../../../model/core/types'
 import { refineUca } from '../../../model/formal/refinement'
 import { itemsOfKind } from '../../../model/core/tree'
 import { commit, useLabels, useProject } from '../../common/hooks'
-import { Icon } from '../../../render/Icon'
-import { Modal } from '../../common/Modal'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
-import { DialogFooter, SetPatch, useEditDialog } from './shared'
+import { ConditionPopup } from './ConditionPopup'
+import { SetPatch } from './shared'
+
+/** The head and variables a UCA context or hazard condition is edited with. */
+function conditionSetup(p: Project, it: ItemOf<'uca' | 'hazard'>, labels: Record<string, string>) {
+  const ca = it.kind === 'uca' ? p.items[it.ca] : undefined
+  // The context is actual state: world variables and the controller's own internal state, not beliefs or signals.
+  const vars = it.kind === 'hazard' ? worldVariables(p) : itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' || (v.layer === 'internal' && ca?.kind === 'ca' && v.parent === ca.from))
+  const label = <b>{labels[it.id]}</b>
+  const head = <span>{it.kind === 'uca' ? <>{label} applies when</> : <>The system is in hazard state {label} when</>}</span>
+  return { vars, head }
+}
 
 export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
-  const d = useEditDialog()
-  const lines = say(p, it.when) ? [say(p, it.when)] : []
   return (
-    <div className="ctx-summary">
-      {lines.length || it.context ? (
-        <>
-          {lines.length > 0 && <WhenView e={it.when} />}
-          {it.context && <ul><li>{renderText(labels, it.context)}</li></ul>}
-        </>
-      ) : <span className="muted">No context yet</span>}
-      <button type="button" onClick={d.show}><Icon name="pencil" size={12} /> Edit context…</button>
-      {d.open && (
-        <Modal title="Edit context" onClose={d.done} wide>
-          <ConditionsEditor it={it} set={set} />
-          <Field label="Additional context (free text)">
-            <RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" />
-          </Field>
-          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} dialog={d} />
-        </Modal>
-      )}
-    </div>
+    <ConditionPopup title="Edit context" empty="No context yet" button="Edit context…" e={it.when} onChange={(when) => set({ when })} {...conditionSetup(p, it, labels)}
+      summaryExtra={it.context && <ul><li>{renderText(labels, it.context)}</li></ul>}
+      extra={<Field label="Additional context (free text)"><RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" /></Field>} />
   )
 }
 
 export function HazardCondition({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
   const p = useProject()
-  const d = useEditDialog()
-  const lines = say(p, it.when) ? [say(p, it.when)] : []
-  return (
-    <div className="ctx-summary">
-      {lines.length ? <WhenView e={it.when} /> : <span className="muted">No condition yet</span>}
-      <button type="button" onClick={d.show}><Icon name="pencil" size={12} /> Edit condition…</button>
-      {d.open && (
-        <Modal title="Edit hazardous condition" onClose={d.done} wide>
-          <ConditionsEditor it={it} set={set} vars={worldVariables(p)} />
-          <DialogFooter check={it.when && <FeasibilityCheck e={it.when} ctx={{ p }} />} dialog={d} />
-        </Modal>
-      )}
-    </div>
-  )
-}
-
-function ConditionsEditor({ it, set, vars: given }: { it: ItemOf<'uca' | 'hazard'>; set: SetPatch; vars?: ItemOf<'variable'>[] }) {
-  const p = useProject()
-  const ca = it.kind === 'uca' ? p.items[it.ca] : undefined
-  // The context is actual state: world variables and the controller's own internal state, not beliefs or signals.
-  const vars = given ?? itemsOfKind(p, 'variable').filter((v) => v.layer === 'domain' || (v.layer === 'internal' && ca?.kind === 'ca' && v.parent === ca.from))
-  const label = <b>{useLabels()[it.id]}</b>
-  const head = <span>{it.kind === 'uca' ? <>{label} applies when</> : <>The system is in hazard state {label} when</>}</span>
-  return <ConditionEditor e={it.when} onChange={(when) => set({ when })} vars={vars} head={head} bar={<></>} />
+  const labels = useLabels()
+  return <ConditionPopup title="Edit hazardous condition" e={it.when} onChange={(when) => set({ when })} {...conditionSetup(p, it, labels)} />
 }
 
 /** Paths (through `and` members and quantifier bodies) of the required conditions, in the order of `requiredAtoms`. */

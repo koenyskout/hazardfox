@@ -1,6 +1,5 @@
 import { Select } from '../../common/Select'
-import { WhenView } from '../../common/WhenView'
-import { ConditionEditor, useNavigate } from '../../condition/ExprEditor'
+import { useNavigate } from '../../condition/ExprEditor'
 import { PostEditor } from '../../condition/PostEditor'
 import { refsOf, renameName, usesNames } from '../../../model/core/expr'
 import { elideAt, printExpr } from '../../../model/lang/text'
@@ -19,7 +18,8 @@ import { commit, select, toggled, useLabels, useProject } from '../../common/hoo
 import { Icon } from '../../../render/Icon'
 import { useMemo, useState } from 'react'
 import { SingleRef } from '../../common/Fields'
-import { FeasibilityCheck, OperationCheck } from '../../condition/Feasibility'
+import { OperationCheck } from '../../condition/Feasibility'
+import { ConditionPopup } from './ConditionPopup'
 import { BLANK_PARAM, EditPopup, ParamRow, SetPatch } from './shared'
 
 export function ParamsSummary({ params, onChange }: { params: Param[]; onChange: (p: Param[]) => void }) {
@@ -160,25 +160,18 @@ export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: Set
   const p = useProject()
   const ctx = useMemo<Ctx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
   const vars = useMemo(() => worldVariables(p), [p])
-  return (
-    <EditPopup title={`Condition of ${it.title || 'definition'}`} lines={[]} empty="No condition yet" button="Edit condition…" view={<WhenView e={it.body} />} check={it.body && <FeasibilityCheck e={it.body} ctx={ctx} />}>
-      <ConditionEditor e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} bar={<></>} />
-    </EditPopup>
-  )
+  return <ConditionPopup title={`Condition of ${it.title || 'definition'}`} e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
 }
 
 /** Precondition of an operation, edited in a dialog: any true / false condition over the old state and the parameters. */
 export function PreSummary({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }) {
   const p = useProject()
-  const labels = useLabels()
   const ctx = useMemo(() => preCtx(p, it), [p, it])
   const navigate = useNavigate(it)
   const vars = useMemo(() => worldVariables(p), [p])
   return (
-    <EditPopup title={`Precondition of ${it.title || 'operation'}`} lines={it.pre ? [renderText(labels, printExpr(elideAt(p, it.pre, ctx.scope), mention))] : []} empty="Always possible" button="Edit precondition…" check={it.pre && <FeasibilityCheck e={it.pre} ctx={ctx} />}>
-      <p className="muted">When the operation is <em>possible</em>, judged on the state before it. <b>Do not put safety conditions here</b>: that hides the unsafe control actions the analysis should find. Guards come from the findings.</p>
-      <ConditionEditor e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} navigate={navigate} bar={<></>} />
-    </EditPopup>
+    <ConditionPopup title={`Precondition of ${it.title || 'operation'}`} empty="Always possible" button="Edit precondition…" e={it.pre} onChange={(pre) => set({ pre })} vars={vars} ctx={ctx} navigate={navigate}
+      note={<p className="muted">When the operation is <em>possible</em>, judged on the state before it. <b>Do not put safety conditions here</b>: that hides the unsafe control actions the analysis should find. Guards come from the findings.</p>} />
   )
 }
 
