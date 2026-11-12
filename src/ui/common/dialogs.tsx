@@ -54,7 +54,7 @@ export function DialogHost() {
       <p>{a.message}</p>
       <div className="modal-actions">
         {a.kind === 'confirm' && a.alt && <button className="btn danger push-left" onClick={() => close(true)}><Icon name="trash" size={13} /> {a.confirm}</button>}
-        {a.kind === 'confirm' && <button className="btn" onClick={() => close(false)}><Icon name="x" size={13} /> Cancel</button>}
+        {a.kind === 'confirm' && <button className="btn" onClick={() => close(false)}><Icon name="x" size={13} /> {a.alt ? 'Stay here' : 'Cancel'}</button>}
         {a.kind === 'confirm' && a.alt && <button className="primary" autoFocus onClick={() => close('alt')}><Icon name="save" size={13} /> {a.alt}</button>}
         {!(a.kind === 'confirm' && a.alt) && <button className="primary" autoFocus onClick={() => close(true)}>{a.kind === 'confirm' ? a.confirm : 'OK'}</button>}
       </div>
