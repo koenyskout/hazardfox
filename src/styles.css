@@ -744,7 +744,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .ite-box .ite-cond > .cond { grid-template-columns: minmax(0, 2fr) 124px minmax(0, 1fr) 24px; }
 .ite-box .ite-cond > .cond > :first-child:is(.cond-word) { display: none; }
 .rule .conds.lone { border-left: 0; padding-left: 0; margin-left: 0; }
-.conds.lone > .cond:before, .conds.lone > .cond:after, .conds.lone > .rule-add:before { display: none; }
+.conds.lone > .cond:before, .conds.lone > .cond:after, .conds.lone > .ite-box:before, .conds.lone > .ite-box:after, .conds.lone > .rule-add:before, .conds.lone > .rule-add:after { display: none; }
 /* if block as a member of an all-of / any-of group: indented past the rail, own dot, one remove button in the row-remove column */
 .conds.g-all > .ite-box, .conds.g-any > .ite-box { flex: none; margin: 3px 34px 5px 5px; padding: 6px 8px 6px 12px; }
 .conds > .ite-box:before { top: 14px; left: -30px; } .conds > .ite-box:after { top: 18px; left: -24px; width: 20px; }
