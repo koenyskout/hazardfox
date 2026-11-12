@@ -77,21 +77,31 @@ function WhyCore({ core }: { core: { text: string; law?: Id<'assumption'>; from?
   ) : <p className="muted">It contradicts itself or the domain rules.</p>
 }
 
+/** Browsable list of examples: the first one, then each "another example" the solver finds; `back` returns to earlier ones. */
+function useExamples<R extends { status: string; block: string }>(key: string, first: R | null, more: (cur: R, seen: string[]) => Promise<R | { status: string }>) {
+  const [st, setSt] = useState<{ key: string; hist: R[]; i: number; last: boolean } | null>(null)
+  const cur = st?.key === key ? st : null
+  const hist = cur ? cur.hist : first ? [first] : []
+  const i = cur ? cur.i : 0
+  const shown = hist[i] ?? null
+  const next = async () => {
+    if (!shown) return
+    if (i < hist.length - 1) return setSt({ key, hist, i: i + 1, last: false })
+    const r = await more(shown, hist.map((h) => h.block))
+    setSt(r.status === 'sat' ? { key, hist: [...hist, r as R], i: hist.length, last: false } : { key, hist, i, last: true })
+  }
+  const back = () => setSt({ key, hist, i: Math.max(0, i - 1), last: false })
+  return { shown, next, back, canBack: i > 0, last: !!cur?.last && i === hist.length - 1 }
+}
+
 /** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
 export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
   const [open, setOpen] = useState(false)
   const key = JSON.stringify(e)
   const c = useAutoCheck<Feasibility>(key, (stopped) => checkCondition(ctx.p, e, ctx, stopped))
-  const [alt, setAlt] = useState<{ key: string; r: Feasibility; seen: string[]; last: boolean } | null>(null)
   const sat0 = c.done?.status === 'sat' ? c.done : null
-  const shown = alt?.key === key && alt.r.status === 'sat' ? alt.r : sat0
-  const sat = shown?.status === 'sat' ? shown : null
-  const seen = alt?.key === key ? alt.seen : []
-  const next = async () => {
-    if (!sat) return
-    const all = [...seen, sat.block], r = await checkCondition(ctx.p, e, ctx, () => false, sat.instances, all)
-    setAlt(r.status === 'sat' ? { key, r, seen: all, last: false } : { key, r: shown!, seen, last: true })
-  }
+  const ex = useExamples(key, sat0, (cur, seen) => checkCondition(ctx.p, e, ctx, () => false, cur.instances, [...seen]))
+  const sat = ex.shown?.status === 'sat' ? ex.shown : null
   const never = c.done?.status === 'never' ? c.done : null
   return (
     <>
@@ -99,7 +109,7 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
       {sat0 && sat && c.fresh && open && (
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
-          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" onClick={() => void next()}>Another example</button>{alt?.last && alt.key === key && <span className="muted"> No other example.</span>}</p>
+          <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <button type="button" className="btn" onClick={ex.back} disabled={!ex.canBack}>Previous example</button> <button type="button" className="btn" onClick={() => void ex.next()}>Another example</button>{ex.last && <span className="muted"> No other example.</span>}</p>
           <div className="feasible-dia">{sat.diagram.boxes.length ? <DraggableDomain layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
@@ -123,16 +133,9 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
   const o = useMemo(() => (rows ? { ...op, post: rows } : op), [op, rows])
   const c = useAutoCheck<OpFeasibility>(JSON.stringify([o.pre, o.post, o.params, o.interrupt]), (stopped) => checkOperation(p, o, stopped))
   const opKey = JSON.stringify([o.pre, o.post, o.params, o.interrupt])
-  const [alt, setAlt] = useState<{ key: string; r: OpFeasibility; seen: string[]; last: boolean } | null>(null)
   const sat0 = c.done?.status === 'sat' ? c.done : null
-  const shown = alt?.key === opKey && alt.r.status === 'sat' ? alt.r : sat0
-  const sat = shown?.status === 'sat' ? shown : null
-  const seen = alt?.key === opKey ? alt.seen : []
-  const next = async () => {
-    if (!sat) return
-    const all = [...seen, sat.block], r = await checkOperation(p, o, () => false, sat.instances, all)
-    setAlt(r.status === 'sat' ? { key: opKey, r, seen: all, last: false } : { key: opKey, r: shown!, seen, last: true })
-  }
+  const ex = useExamples(opKey, sat0, (cur, seen) => checkOperation(p, o, () => false, cur.instances, [...seen]))
+  const sat = ex.shown?.status === 'sat' ? ex.shown : null
   const never = c.done?.status === 'never' ? c.done : null
   if (!o.pre && !o.post.length) return null
   return (
@@ -144,8 +147,9 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
           <div className="op-bar">
             <span className="muted">One way to carry it out, with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what its conditions mention. Drag boxes to rearrange.</span>
             <span className="op-bar-end">
-              {alt?.last && alt.key === opKey && <span className="muted">No other example.</span>}
-              <button type="button" className="btn" onClick={() => void next()}>Another example</button>
+              {ex.last && <span className="muted">No other example.</span>}
+              <button type="button" className="btn" onClick={ex.back} disabled={!ex.canBack}>Previous example</button>
+              <button type="button" className="btn" onClick={() => void ex.next()}>Another example</button>
             </span>
           </div>
           <div className="op-states">
