@@ -44,8 +44,8 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
   useEffect(() => {
     if (!at) return
     const down = (e: MouseEvent) => { if (!(e.target as Element).closest('.picker-pop') && !btn.current?.contains(e.target as Node)) close() }
-    window.addEventListener('mousedown', down)
-    return () => window.removeEventListener('mousedown', down)
+    window.addEventListener('mousedown', down, true)
+    return () => window.removeEventListener('mousedown', down, true)
   }, [at])
   const open = () => {
     const r = btn.current!.getBoundingClientRect()
@@ -106,8 +106,8 @@ export function ChoicePicker<T extends string>({ options, value, onPick, icon, l
   useEffect(() => {
     if (!at) return
     const down = (e: MouseEvent) => { if (!(e.target as Element).closest('.picker-pop') && !btn.current?.contains(e.target as Node)) close() }
-    window.addEventListener('mousedown', down)
-    return () => window.removeEventListener('mousedown', down)
+    window.addEventListener('mousedown', down, true)
+    return () => window.removeEventListener('mousedown', down, true)
   }, [at])
   const open = () => {
     const r = btn.current!.getBoundingClientRect()

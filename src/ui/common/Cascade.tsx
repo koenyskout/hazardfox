@@ -32,10 +32,10 @@ export function Cascade({ groups, onPick, display, className, value, title }: { 
     if (!at) return
     const down = (e: MouseEvent) => { if (!(e.target as Element).closest('.cascade-pop') && !btn.current?.contains(e.target as Node)) close() }
     const away = (e: Event) => { if (!(e.target as Element).closest?.('.cascade-pop')) close() }
-    window.addEventListener('mousedown', down)
+    window.addEventListener('mousedown', down, true)
     window.addEventListener('scroll', away, true)
     window.addEventListener('resize', close)
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', close) }
+    return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', close) }
   }, [at])
   const key = (e: React.KeyboardEvent) => {
     const gi = gs.findIndex((g) => g.key === cur?.key)

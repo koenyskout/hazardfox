@@ -37,8 +37,8 @@ function RowMenu({ items }: { items: { label: string; onClick: () => void; disab
     if (!at) return
     const down = (e: MouseEvent) => { if (!(e.target as Element).closest('.row-menu') && !btn.current?.contains(e.target as Node)) setAt(null) }
     const away = (e: Event) => { if (!(e.target as Element).closest?.('.row-menu')) setAt(null) }
-    window.addEventListener('mousedown', down); window.addEventListener('scroll', away, true); window.addEventListener('resize', away as () => void)
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', away as () => void) }
+    window.addEventListener('mousedown', down, true); window.addEventListener('scroll', away, true); window.addEventListener('resize', away as () => void)
+    return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', away as () => void) }
   }, [at])
   return (
     <>

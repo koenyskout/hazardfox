@@ -58,10 +58,10 @@ export function Select({ value, onChange, children, className, style, title, dis
     if (!at) return
     const down = (e: MouseEvent) => { if (!(e.target as Element).closest('.select-pop') && !btn.current?.contains(e.target as Node)) close() }
     const away = (e: Event) => { if (!(e.target as Element).closest?.('.select-pop')) close() }
-    window.addEventListener('mousedown', down)
+    window.addEventListener('mousedown', down, true)
     window.addEventListener('scroll', away, true)
     window.addEventListener('resize', close)
-    return () => { window.removeEventListener('mousedown', down); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', close) }
+    return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('scroll', away, true); window.removeEventListener('resize', close) }
   }, [at])
   useEffect(() => { setHi(first(opts)) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
   const step = (h: number, d: number) => { let n = h + d; while (opts[n]?.disabled) n += d; return n < 0 || n >= opts.length ? h : n }
