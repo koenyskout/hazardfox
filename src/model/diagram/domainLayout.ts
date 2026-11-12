@@ -101,9 +101,13 @@ function fanOut(edges: DomainEdge[], moved: (e: DomainEdge) => boolean): void {
   for (const g of groups.values()) {
     if (g.length < 2) continue
     g.forEach((e, i) => {
-      const d = (i - (g.length - 1) / 2) * 16, p = e.pts, last = p.length - 1
+      const d = (i - (g.length - 1) / 2) * 24, p = e.pts, last = p.length - 1
       if (p.length === 2) e.pts = p[0].x === p[1].x ? p.map((q) => ({ x: q.x + d, y: q.y })) : p.map((q) => ({ x: q.x, y: q.y + d }))
-      else if (p.length === 4) e.pts = [{ x: p[0].x + d, y: p[0].y }, { x: p[1].x + d, y: p[1].y + d }, { x: p[2].x + d, y: p[2].y + d }, { x: p[last].x + d, y: p[last].y }]
+      else if (p.length === 4) {
+        // nested elbows do not cross: with the elbow going right and down, the upper bar sits at the right of the lower one (mirrored for the other directions)
+        const sx = p[3].x > p[0].x ? 1 : -1, sy = p[3].y > p[0].y ? 1 : -1, dx = -d * sx * sy
+        e.pts = [{ x: p[0].x + dx, y: p[0].y }, { x: p[1].x + dx, y: p[1].y + d }, { x: p[2].x + dx, y: p[2].y + d }, { x: p[last].x + dx, y: p[last].y }]
+      }
     })
   }
 }
