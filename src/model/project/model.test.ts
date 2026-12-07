@@ -213,7 +213,7 @@ describe('control action duration', () => {
 
 describe('variable types and conditions', () => {
   it('compares a variable with another variable', async () => {
-    const { say } = await import('../lang/sentence')
+    const { say } = await import('../lang/text/sentence')
     const { holds } = await import('../lang/eval')
     const { check } = await import('../lang/typing')
     const { gt, variable } = await import('../expr/build')
@@ -237,7 +237,7 @@ describe('variable types and conditions', () => {
     const { opsOfSpec } = await import('../lang/comparison')
     const { checkError } = await import('../lang/typing')
     const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../expr/build')
-    const { say } = await import('../lang/sentence')
+    const { say } = await import('../lang/text/sentence')
     const { makeItem } = await import('./create')
     const range = { ...makeItem('variable'), type: 'range' as const, unit: '%', min: 0, max: 100 }
     expect(describeStates(range)).toBe('0–100 %')

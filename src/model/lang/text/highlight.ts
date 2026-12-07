@@ -1,8 +1,8 @@
-import { isTimeUnit } from '../expr/time'
-import { FNS } from '../expr/ast'
+import { isTimeUnit } from '../../expr/time'
+import { FNS } from '../../expr/ast'
 import { namesOf } from './parse'
-import type { Id, ItemOf } from '../base/ids'
-import type { Project } from '../project/item'
+import type { Id, ItemOf } from '../../base/ids'
+import type { Project } from '../../project/item'
 
 
 

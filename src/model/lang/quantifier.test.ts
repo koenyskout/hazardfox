@@ -6,7 +6,7 @@ import { and, every, gt, inWords, is, none, some, val, variable } from '../expr/
 import type { Expr } from '../expr/ast'
 import { addSignal, beliefsAbout, signalsOf, updatedBy, updates } from '../stpa/processModel'
 import { isMany } from '../domain/relations'
-import { say } from './sentence'
+import { say } from './text/sentence'
 import { varsOf } from './literals'
 import { deserialize, serialize } from '../project/serialize'
 import { diagnose, mismatches } from '../simulation/diagnosis'
@@ -234,8 +234,8 @@ describe('closed-world instances of a trace', () => {
 
 describe('nested quantifiers read as one', () => {
   it('prints and parses a, b in X and a in X, b in Y', async () => {
-    const { formatExpr, printExpr } = await import('./print')
-    const { parseExpr } = await import('./parse')
+    const { formatExpr, printExpr } = await import('./text/print')
+    const { parseExpr } = await import('./text/parse')
     const s = setup()
     const same = some('a', s.train, some('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
     const mixed = some('a', s.train, some('s', s.station, is(predOf(s, s.rel), 'true', '', 'a', 's')))
@@ -265,8 +265,8 @@ describe('simplify', () => {
 
 describe('binder names that are also item titles', () => {
   it('parse as plain names', async () => {
-    const { printExpr } = await import('./print')
-    const { parseExpr } = await import('./parse')
+    const { printExpr } = await import('./text/print')
+    const { parseExpr } = await import('./text/parse')
     const s = setup()
     const person = s.add('entity', { title: 'Person' })
     s.p = createItem(s.p, 'definition', { title: 'intruder', params: [{ name: 'p', entity: person }], body: { k: 'const', v: 'true' } } as never).project

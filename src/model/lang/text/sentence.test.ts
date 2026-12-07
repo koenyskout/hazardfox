@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadExample } from '../examples/load'
+import { loadExample } from '../../examples/load'
 import { parseExpr } from './parse'
 import { printExpr } from './print'
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { say } from '../lang/sentence'
+import { say } from '../lang/text/sentence'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
 import { clockAt } from './traceState'

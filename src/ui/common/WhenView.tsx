@@ -1,7 +1,7 @@
 import { useLabels, useProject } from './projectHooks'
 import { renderText } from '../../model/project/labels'
 import { type Expr, QUANT_LABELS } from '../../model/expr/ast'
-import { say } from '../../model/lang/sentence'
+import { say } from '../../model/lang/text/sentence'
 
 
 /** Whether a part of the condition holds; a part inside quantifiers arrives wrapped in them. */

@@ -5,7 +5,7 @@ import { TreeTable } from '../tables/TreeTable'
 import { chips } from './chips'
 import { effectiveLosses } from '../../model/stpa/hazards'
 import { renderText } from '../../model/project/labels'
-import { say } from '../../model/lang/sentence'
+import { say } from '../../model/lang/text/sentence'
 
 
 export function Step1() {

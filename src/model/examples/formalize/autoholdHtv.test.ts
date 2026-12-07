@@ -6,7 +6,7 @@ import { computeLabels } from '../../project/labels'
 import { generateUcaText } from '../../uca/ucaText'
 import { validate } from '../../validation/validate'
 import { deserialize, serialize } from '../../project/serialize'
-import { say } from '../../lang/sentence'
+import { say } from '../../lang/text/sentence'
 import { problem } from './trainVtt'
 import type { Project } from '../../project/item'
 

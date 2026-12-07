@@ -5,7 +5,7 @@ import { deserialize, serialize } from '../../project/serialize'
 import { itemsOfKind } from '../../project/tree'
 import { generateUcaText } from '../../uca/ucaText'
 import { validate } from '../../validation/validate'
-import { say } from '../../lang/sentence'
+import { say } from '../../lang/text/sentence'
 import { problem } from './trainVtt'
 import { formalizeCrewBscu } from './crewBscu'
 

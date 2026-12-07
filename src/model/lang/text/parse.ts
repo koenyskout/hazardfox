@@ -1,12 +1,12 @@
-import { isTimeUnit } from '../expr/time'
-import type { Id } from '../base/ids'
-import type { Project } from '../project/item'
-import { itemsOfKind } from '../project/tree'
-import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS } from '../expr/ast'
-import { ARITY } from '../expr/walk'
-import type { TypeCtx } from './typing'
-import { inferAt } from './print'
-import { world } from './scope'
+import { inferAt } from '../instances'
+import { isTimeUnit } from '../../expr/time'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../project/item'
+import { itemsOfKind } from '../../project/tree'
+import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS } from '../../expr/ast'
+import { ARITY } from '../../expr/walk'
+import type { TypeCtx } from '../typing'
+import { world } from '../scope'
 
 type NameEntry = [string, Id]
 

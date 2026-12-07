@@ -18,7 +18,7 @@ import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { readRel, type Relationship } from '../../model/domain/relationship'
 import type { Variable } from '../../model/domain/variable'
 import { renderText } from '../../model/project/labels'
-import { printExpr } from '../../model/lang/print'
+import { printExpr } from '../../model/lang/text/print'
 
 
 /** and / or: members as rows, with buttons for what may be added. */

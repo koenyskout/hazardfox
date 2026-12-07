@@ -14,7 +14,7 @@ import { updateItem } from '../../project/edit'
 import { computedOf } from '../../domain/variable'
 import type { ItemOf } from '../../base/ids'
 import { refsOf } from '../../expr/walk'
-import { say } from '../../lang/sentence'
+import { say } from '../../lang/text/sentence'
 import { formalizeTrainVtt, problem } from './trainVtt'
 
 

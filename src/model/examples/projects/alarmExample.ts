@@ -1,6 +1,6 @@
 import { SCENARIO_NOTES } from './alarmScenarioNotes'
 import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
-import { say } from '../../lang/sentence'
+import { say } from '../../lang/text/sentence'
 import { draftTrace } from '../../simulation/traceDraft'
 import { syncInstances } from '../../simulation/traceState'
 import { projectBuilder } from '../builder/build'
