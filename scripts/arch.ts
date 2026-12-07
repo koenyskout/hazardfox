@@ -155,7 +155,8 @@ const REL_COL: Record<EdgeRel, string> = { use: '#546e7a', inh: '#1565c0', reg: 
 const REL_NAME: Record<EdgeRel, string> = { use: 'imports', inh: 'extends / augments', reg: 'registrations' }
 const dashOf = (d: { rel: EdgeRel }) => (d.rel === 'inh' ? '' : d.rel === 'reg' ? ' stroke-dasharray="2 3"' : ' stroke-dasharray="6 3"')
 const markOf = (d: { rel: EdgeRel }) => (d.rel === 'inh' ? 'tri' : d.rel === 'reg' ? 'dot' : 'ar')
-const relsOfDep = (d: Dep): EdgeRel[] => [...(d.rels.has('extends') || d.rels.has('augments') ? ['inh' as const] : []), ...(d.rels.has('registers') ? ['reg' as const] : [])]
+/** Only registrations are drawn as extra edges: inheritance already is an import and would duplicate it (it is listed in the inversion table instead). */
+const relsOfDep = (d: Dep): EdgeRel[] => (d.rels.has('registers') ? ['reg'] : [])
 
 // ---------- package diagram ----------
 async function packageDiagram() {
@@ -433,11 +434,11 @@ td.l,th.l{text-align:left;font-family:ui-monospace,Menlo,monospace}.warn{color:#
 </style></head><body>
 <h1>HazardFox architecture</h1>
 <p class="dim">Generated from the imports in <code>src/</code> by <code>npm run arch</code> (tests excluded). ${files.size} files in ${pkgs.length} packages, ${depList.length} file-level and ${pEdges.size} package-level dependencies. Arrows point from the importing to the imported package (importer above). Do not edit by hand.</p>
-<p class="legend"><span style="color:#1565c0">━▷ extends / augments (type-level inheritance: the target is the abstraction, the source plugs into it)</span><span style="color:#2e7d32">┈● registers (side-effect import that makes a module register itself)</span></p>
+<p class="legend"><span style="color:#2e7d32">┈● registers (side-effect import that makes a module register itself)</span></p>
 <p class="legend"><span>━ ┅ dependency (label = number of file imports; hover for the list)</span><span style="color:#d32f2f">━ package cycle</span><span>hover a package to highlight its dependencies, including transitively implied ones (hidden otherwise)</span><span>colour = layer</span></p>
 <h2>Overview: top-level folders</h2><p class="note">Each top-level folder of <code>src/</code> as one box; arrows are file imports summed up.</p><div class="scroll">${top}</div>
 <h2>Overview: model/ and ui/ as packages</h2><p class="note"><code>model/</code> and <code>ui/</code> are packages containing their sub-folders; everything else collapsed.</p><div class="scroll">${nested}</div>
-<h2>Inversion points</h2><p class="note">Where a dependency is inverted: the abstraction (kernel) declares an interface and does not import the modules that extend it. Column <i>abstraction imports</i> must read “nobody”; a red entry would be a cycle at the type level.</p>${inversion()}
+<h2>Inversion points</h2><p class="note">Where a dependency is inverted (extends / augments, listed here instead of drawn as arrows, since each is also an import): the abstraction (kernel) declares an interface and does not import the modules that extend it. Column <i>abstraction imports</i> must read “nobody”; a red entry would be a cycle at the type level.</p>${inversion()}
 <h2>Package diagram</h2><div class="scroll">${pkgSvg}</div>
 ${pkgCycles.length ? `<p class="warn"><b>Package cycles:</b> ${pkgCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No cycles between packages.</p>'}
 ${fileCycles.length ? `<p class="warn"><b>File-level import cycles (value imports):</b> ${fileCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No file-level import cycles.</p>'}
