@@ -152,7 +152,7 @@ async function packageDiagram() {
   const m = new Map<string, ElkNode & { ax: number; ay: number }>()
   abs(laid, { x: 0, y: 0 }, m)
   const W = laid.width, H = laid.height
-  let s = `<svg id="pkgsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="11">${defs}`
+  let s = `<svg class="hv" id="pkgsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="11">${defs}`
   const style = (d: PEdge) => {
     const w = Math.min(1 + Math.log2(d.n) * 0.9, 5)
     return { w, col: d.cyclic ? '#d32f2f' : '#546e7a' }
@@ -181,6 +181,78 @@ async function packageDiagram() {
     s += '</g>'
   }
   void groups
+  return s + '</svg>'
+}
+
+// ---------- folder-level overview ----------
+// Packages grouped into `nodeOf(pkg)` nodes (optionally nested in a parent box); edges are the file imports between nodes.
+async function overview(id: string, nodeOf: (p: string) => string, parentOf: (n: string) => string | null, labelOf: (n: string) => string) {
+  const nodes = [...new Set(pkgs.map(nodeOf))].sort()
+  const members = (n: string) => pkgs.filter((p) => nodeOf(p) === n)
+  const stat = (n: string) => { const fl = members(n).flatMap(pkgFiles); return `${fl.length} files, ${fl.reduce((a, f) => a + f.lines, 0)} lines` }
+  const edges = new Map<string, PEdge>()
+  for (const d of depList) {
+    const a = nodeOf(files.get(d.from)!.pkg), b = nodeOf(files.get(d.to)!.pkg)
+    if (a === b) continue
+    const e = edges.get(a + '>' + b) ?? { from: a, to: b, n: 0, items: [], cyclic: false }
+    e.n++; if (e.items.length < 40) e.items.push(`${path.posix.basename(d.from)} → ${path.posix.basename(d.to)}`)
+    edges.set(a + '>' + b, e)
+  }
+  const all = [...edges.values()]
+  const comps = scc(nodes, (n) => all.filter((e) => e.from === n).map((e) => e.to)).filter((c) => c.length > 1)
+  const compOf = new Map<string, number>()
+  comps.forEach((c, i) => c.forEach((n) => compOf.set(n, i)))
+  for (const e of all) e.cyclic = compOf.has(e.from) && compOf.get(e.from) === compOf.get(e.to)
+  const reach = (from: string, to: string, skip: PEdge) => {
+    const seen = new Set<string>([from]), q = [from]
+    while (q.length) { const v = q.pop()!; for (const e of all) if (e !== skip && e.from === v && !seen.has(e.to)) { if (e.to === to) return true; seen.add(e.to); q.push(e.to) } }
+    return false
+  }
+  const implied = new Set(all.filter((e) => !e.cyclic && reach(e.from, e.to, e)))
+  const shown = all.filter((e) => !implied.has(e))
+  const leaf = (n: string): ElkNode => ({ id: n, width: Math.max(labelOf(n).length, stat(n).length) * CW + 28, height: 46 })
+  const parents = [...new Set(nodes.map(parentOf).filter(Boolean) as string[])]
+  const graph: ElkNode = {
+    id: 'root',
+    layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.hierarchyHandling': 'INCLUDE_CHILDREN', 'elk.spacing.nodeNode': '28', 'elk.layered.spacing.nodeNodeBetweenLayers': '50', 'elk.edgeRouting': 'POLYLINE', 'elk.padding': '[top=10,left=10,bottom=10,right=10]' },
+    children: [
+      ...nodes.filter((n) => !parentOf(n)).map(leaf),
+      ...parents.map((g) => ({ id: 'c:' + g, layoutOptions: { 'elk.padding': '[top=34,left=14,bottom=14,right=14]', 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.spacing.nodeNode': '24', 'elk.layered.spacing.nodeNodeBetweenLayers': '40' }, children: nodes.filter((n) => parentOf(n) === g).map(leaf) })),
+    ],
+    edges: shown.map((e, i) => ({ id: 'e' + i, sources: [e.from], targets: [e.to] })),
+  }
+  const laid = (await elk.layout(graph as never)) as unknown as ElkNode & { width: number; height: number }
+  const m = new Map<string, ElkNode & { ax: number; ay: number }>()
+  abs(laid, { x: 0, y: 0 }, m)
+  const edgesOut: ElkEdge[] = []
+  const collect = (n: ElkNode) => { n.edges?.forEach((e) => edgesOut.push(e)); n.children?.forEach(collect) }
+  collect(laid)
+  const style = (d: PEdge) => ({ w: Math.min(1 + Math.log2(d.n) * 0.9, 6), col: d.cyclic ? '#d32f2f' : '#546e7a' })
+  const tip = (d: PEdge) => `<title>${esc(d.from)} → ${esc(d.to)} (${d.n} file imports)\n${esc(d.items.slice(0, 30).join('\n'))}${d.n > 30 ? '\n…' : ''}</title>`
+  let s = `<svg class="hv" id="${id}" viewBox="0 0 ${laid.width} ${laid.height}" width="${laid.width}" height="${laid.height}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="11">${defs}`
+  for (const g of parents) {
+    const n = m.get('c:' + g)!
+    s += `<g><rect x="${n.ax}" y="${n.ay}" width="${n.width}" height="${n.height}" rx="6" fill="${GROUP_COLOR[g] ?? '#eee'}" stroke="#90a4ae" stroke-dasharray="5 3"/><text x="${n.ax + 10}" y="${n.ay + 21}" font-weight="700" font-size="13" fill="#37474f">${esc(g)}/</text></g>`
+  }
+  for (const d of implied) {
+    const a = m.get(d.from)!, b = m.get(d.to)!
+    const x1 = a.ax + a.width! / 2, y1 = a.ay + a.height!, x2 = b.ax + b.width! / 2, y2 = b.ay
+    const { w, col } = style(d)
+    s += `<g class="edge implied" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="M${x1},${y1} C${x1},${y1 + 50} ${x2},${y2 - 50} ${x2},${y2}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-dasharray="6 3" marker-end="url(#ar)"/></g>`
+  }
+  edgesOut.forEach((e) => {
+    const d = shown[+e.id.slice(1)]
+    const cont = e.container && e.container !== 'root' ? m.get(e.container)! : { ax: 0, ay: 0 }
+    const pts = pathOf(e, { x: cont.ax, y: cont.ay })
+    const { w, col } = style(d)
+    const mp = mid(pts)
+    s += `<g class="edge" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-dasharray="6 3" marker-end="url(#ar)" opacity="0.8"/><path d="${edgePath(pts)}" fill="none" stroke="transparent" stroke-width="10"/><text x="${mp.x}" y="${mp.y - 3}" font-size="10" fill="${col}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${d.n}</text></g>`
+  })
+  for (const n of nodes) {
+    const b = m.get(n)!
+    const cyc = compOf.has(n)
+    s += `<g class="pkg" data-id="${esc(n)}"><rect x="${b.ax}" y="${b.ay}" width="${b.width}" height="${b.height}" fill="${GROUP_COLOR[groupOf(members(n)[0])] ?? '#eee'}" stroke="${cyc ? '#d32f2f' : '#455a64'}" stroke-width="${cyc ? 2 : 1.2}"/><text x="${b.ax! + b.width! / 2}" y="${b.ay + 20}" text-anchor="middle" font-weight="700" fill="#263238">${esc(labelOf(n))}</text><text x="${b.ax! + b.width! / 2}" y="${b.ay + 36}" text-anchor="middle" fill="#607d8b" font-size="10">${esc(stat(n))}</text></g>`
+  }
   return s + '</svg>'
 }
 
@@ -286,6 +358,8 @@ const matrix = () => {
 const pct = (x: number) => (x * 100).toFixed(0) + '%'
 const main = async () => {
   const pkgSvg = await packageDiagram()
+  const top = await overview('ovtop', groupOf, () => null, (n) => (n === 'app' ? 'App, main' : n + '/'))
+  const nested = await overview('ovnested', (p) => (p === '(root)' ? 'app' : ['model', 'ui'].includes(p.split('/')[0]) ? p.split('/').slice(0, 2).join('/') : p.split('/')[0]), (n) => (n.includes('/') ? n.split('/')[0] : null), (n) => (n.includes('/') ? n.split('/')[1] : n === 'app' ? 'App, main' : n + '/'))
   const details: string[] = []
   for (const p of pkgs) details.push(`<details><summary><b>${esc(p)}</b> <span class="dim">${pkgFiles(p).length} files, ${pkgFiles(p).reduce((a, f) => a + f.lines, 0)} lines</span></summary><div class="scroll">${await fileDiagram(p)}</div></details>`)
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>HazardFox architecture</title><style>
@@ -300,6 +374,8 @@ td.l,th.l{text-align:left;font-family:ui-monospace,Menlo,monospace}.warn{color:#
 <h1>HazardFox architecture</h1>
 <p class="dim">Generated from the imports in <code>src/</code> by <code>npm run arch</code> (tests excluded). ${files.size} files in ${pkgs.length} packages, ${depList.length} file-level and ${pEdges.size} package-level dependencies. Arrows point from the importing to the imported package (importer above). Do not edit by hand.</p>
 <p class="legend"><span>━ ┅ dependency (label = number of file imports; hover for the list)</span><span style="color:#d32f2f">━ package cycle</span><span>hover a package to highlight its dependencies, including transitively implied ones (hidden otherwise)</span><span>colour = layer</span></p>
+<h2>Overview: top-level folders</h2><p class="note">Each top-level folder of <code>src/</code> as one box; arrows are file imports summed up.</p><div class="scroll">${top}</div>
+<h2>Overview: model/ and ui/ as packages</h2><p class="note"><code>model/</code> and <code>ui/</code> are packages containing their sub-folders; everything else collapsed.</p><div class="scroll">${nested}</div>
 <h2>Package diagram</h2><div class="scroll">${pkgSvg}</div>
 ${pkgCycles.length ? `<p class="warn"><b>Package cycles:</b> ${pkgCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No cycles between packages.</p>'}
 ${fileCycles.length ? `<p class="warn"><b>File-level import cycles (value imports):</b> ${fileCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No file-level import cycles.</p>'}
@@ -312,8 +388,8 @@ ${details.join('\n')}
 <table><tr><th class="l">file</th><th>lines</th><th>exports</th><th>unused</th><th>in</th><th>out</th><th>pkgs out</th><th>consumer pkgs</th><th>instability</th></tr>
 ${rows.sort((a, b) => b.f.lines - a.f.lines).map((r) => `<tr><td class="l">${esc(r.f.id)}</td><td>${r.f.lines}</td><td>${r.f.exports.length}</td><td>${r.unused || ''}</td><td>${r.inn}</td><td>${r.out}</td><td>${r.outPk}</td><td>${r.cohesion}</td><td>${pct(r.instab)}</td></tr>`).join('')}</table>
 <script>
-const svg=document.getElementById('pkgsvg');
-svg.querySelectorAll('.pkg').forEach(n=>{n.addEventListener('mouseenter',()=>{const id=n.dataset.id;svg.classList.add('hl');svg.querySelectorAll('.edge').forEach(e=>e.classList.toggle('on',e.dataset.from===id||e.dataset.to===id))});n.addEventListener('mouseleave',()=>{svg.classList.remove('hl');svg.querySelectorAll('.edge.on').forEach(e=>e.classList.remove('on'))})});
+document.querySelectorAll('svg.hv').forEach(svg=>{
+svg.querySelectorAll('.pkg').forEach(n=>{n.addEventListener('mouseenter',()=>{const id=n.dataset.id;svg.classList.add('hl');svg.querySelectorAll('.edge').forEach(e=>e.classList.toggle('on',e.dataset.from===id||e.dataset.to===id))});n.addEventListener('mouseleave',()=>{svg.classList.remove('hl');svg.querySelectorAll('.edge.on').forEach(e=>e.classList.remove('on'))})})});
 </script></body></html>`
   fs.mkdirSync(path.dirname(outFile), { recursive: true })
   fs.writeFileSync(outFile, html)
