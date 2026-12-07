@@ -143,3 +143,7 @@ export const VARIABLE_TYPES = ['enum', 'boolean', 'range', 'symbolic'] as const
 export type VariableType = (typeof VARIABLE_TYPES)[number]
 
 export const VARIABLE_TYPE_LABELS: Record<VariableType, string> = { enum: 'Enumeration (named states)', boolean: 'Boolean (true / false)', range: 'Numeric range', symbolic: 'Symbolic (opaque values)' }
+
+/** A range, enum or symbolic type that follows no named type (the checks ask for one). */
+export const unnamedType = (x: { type: string; rangeType?: string; enumType?: string; symbolicType?: string }): boolean =>
+  (x.type === 'range' && !x.rangeType) || (x.type === 'enum' && !x.enumType) || (x.type === 'symbolic' && !x.symbolicType)

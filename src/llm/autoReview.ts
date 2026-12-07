@@ -1,6 +1,6 @@
 import { computeLabels } from '../model/project/labels'
 import { useStore } from '../state/store'
-import type { Issue } from '../model/validation/validate'
+import type { Issue } from '../model/validation/rules'
 import type { Id, Item } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import { getFlag, setFlag } from '../state/settings'
