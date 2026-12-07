@@ -20,21 +20,13 @@ export async function structureSvg(p: Project): Promise<StructureImage | null> {
   return { svg, width: d.width, height: d.height }
 }
 
-/** Rasterise an SVG string to PNG bytes (browser only). */
+/** Turns an SVG into PNG bytes (Word and Excel embed images as PNG). The browser one is `canvasRasterizer`; tests and Node provide their own. */
+export interface Rasterizer { png(img: StructureImage, scale: number): Promise<Uint8Array> }
+let rasterizer: Rasterizer | null = null
+export const provideRasterizer = (r: Rasterizer | null) => void (rasterizer = r)
 export async function svgToPng(img: StructureImage, scale = 2): Promise<Uint8Array> {
-  const url = URL.createObjectURL(new Blob([img.svg], { type: 'image/svg+xml' }))
-  const el = new Image()
-  await new Promise<void>((res, rej) => { el.onload = () => res(); el.onerror = () => rej(new Error('SVG render failed')); el.src = url })
-  const c = document.createElement('canvas')
-  c.width = Math.ceil(img.width * scale)
-  c.height = Math.ceil(img.height * scale)
-  const ctx = c.getContext('2d')!
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, c.width, c.height)
-  ctx.drawImage(el, 0, 0, c.width, c.height)
-  URL.revokeObjectURL(url)
-  const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), 'image/png'))
-  return new Uint8Array(await blob.arrayBuffer())
+  if (!rasterizer) throw new Error('No rasterizer provided')
+  return rasterizer.png(img, scale)
 }
 
 /** The domain-model class diagram (entities, attributes, operations, relationships) as SVG. */
