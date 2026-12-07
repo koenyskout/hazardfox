@@ -9,8 +9,8 @@ import { layoutStructure } from '../../model/diagram/structureLayout'
 import { operationOf } from '../../model/operation/operations'
 import { pathTrace, reach } from '../../model/simulation/reach'
 import { contextStep } from '../../model/solver/contextStep'
-import { actuationIssues, ruleConflicts, symbolViolations } from '../../model/simulation/traceChecks'
-import { clockAt, getter, syncInstances, textConditions, traceState, valueAt, whenHolds } from '../../model/simulation/traceState'
+import { analyzeTrace } from '../../model/simulation/analysis'
+import { replay, syncInstances, textConditions, traceState, valueAt, whenHolds } from '../../model/simulation/traceState'
 import { contextHolds, diagnose, mismatches, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf } from '../../model/stpa/processModel'
@@ -63,7 +63,7 @@ function TraceChecks({ s }: { s: Scenario }) {
   return (
     <div className="trace-checks">
       {w && <span title="Witness: the step where the UCA's context holds as the action is sent or withheld, so the trace shows the unsafe control action actually happening" className={w.ok ? 'ok' : w.ok === false ? 'bad' : 'unk'}>{w.ok ? '✓' : w.ok === false ? '✗' : '?'} Witness: {w.why}</span>}
-      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => whenHolds(p, x, getter(traceState(p, s.trace, w.step), clockAt(p, s.trace, w.step)))} />}
+      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => whenHolds(p, x, replay(p, s.trace).view(w.step))} />}
       {d && <span className={!s.cause || d.cause === s.cause ? 'ok' : 'bad'}>{!s.cause || d.cause === s.cause ? '✓' : '✗'} Trace points at <b>{CAUSE_LABELS[d.cause]}</b> ({d.why}){s.cause && d.cause !== s.cause && <> but the causal factor is {CAUSE_LABELS[s.cause]}</>}</span>}
     </div>
   )
@@ -127,10 +127,12 @@ export function TraceEditor({ s }: { s: Scenario }) {
   const words = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
   const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.lane, m])))
-  const computed = t.steps.map((_, i) => traceState(p, t, i))
-  const conflicts = t.steps.map((_, i) => new Map(ruleConflicts(p, t, i).map(([l, , x]) => [l.key, x])))
-  const actIssues = actuationIssues(p, t)
-  const sym = new Map(symbolViolations(p, t).map((x) => [`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`]))
+  const rp = replay(p, t)
+  const computed = t.steps.map((_, i) => rp.state(i))
+  const problems = analyzeTrace(p, t)
+  const conflicts = t.steps.map((_, i) => new Map(problems.flatMap((x) => (x.type === 'rule-conflict' && x.step === i ? [[x.lane.key, x.expected] as const] : []))))
+  const actIssues = problems.flatMap((x) => (x.type === 'actuation' ? [x] : []))
+  const sym = new Map(problems.flatMap((x) => (x.type === 'symbol' ? [[`${x.step}:${x.id}`, `Breaks "${x.property}": ${x.previous} → ${x.value}`] as const] : [])))
   const lane = ({ lane: ln, key, v }: LaneRow, head: ReactNode) => (
     <tr key={key}>
       <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>

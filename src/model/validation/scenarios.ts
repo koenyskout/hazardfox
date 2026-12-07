@@ -1,9 +1,5 @@
-import { ucaItem } from '../stpa/hazards'
+import { analyzeScenario, type FindingOf, type TraceFinding } from '../simulation/analysis'
 import { CAUSE_LABELS, scenarioTarget } from '../stpa/scenario'
-import { operationOf } from '../operation/operations'
-import { actuationIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from '../simulation/traceChecks'
-import { diagnose, witness } from '../simulation/diagnosis'
-import { laneInstanceIssues } from '../simulation/traceState'
 import { itemsOfKind } from '../project/tree'
 import type { Id } from '../base/ids'
 import { idOf } from '../trace/lane'
@@ -34,29 +30,29 @@ defineCheck(({ p, L, add, nonLeaf }) => {
       if (s.hazards.length === 0) add('warning', s, 'scenario-no-hazard', `${L[s.id]}: no hazard linked`)
       nonLeaf(s, s.hazards)
     }
-    if (s.trace.steps.length) {
-      const c = s.trace.steps.map((_, i) => ruleConflicts(p, s.trace, i)).find((x) => x.length)?.[0]
-      if (c) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[idOf(c[0])]?.title || L[idOf(c[0])]} is set to ${c[1]}, but its rules or definition give ${c[2]}`, [idOf(c[0]) as Id])
-      const pi = postIssues(p, s.trace)[0]
-      if (pi) add('warning', s, pi.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${pi.step + 1}: ${pi.msg}`, [pi.op])
-      const conds = [ucaItem(p, s)?.when ?? null, ...s.trace.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
-      const eu = emptyUniverses(p, s.trace, conds)[0]
-      if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu])
-      const li0 = laneInstanceIssues(p, s.trace)[0]
-      if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${p.items[idOf(li0.lane) as Id]?.title || 'a variable'} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${p.items[idOf(li0.lane) as Id]?.title || 'a variable'}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [idOf(li0.lane) as Id])
-      const un = unexplained(p, s.trace)[0]
-      if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${p.items[idOf(un.lane) as Id]?.title || 'a variable'} changes, but no operation that occurs explains it`, [idOf(un.lane) as Id])
-      const ai = actuationIssues(p, s.trace)[0]
-      if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
-      const li = lawIssues(p, s.trace)[0]
-      if (li) add('warning', s, 'trace-law', `${L[s.id]}: step ${li.step + 1}: breaks the law "${p.items[li.law]?.title ?? ''}"`, [li.law])
-      const sv = symbolViolations(p, s.trace)[0]
-      if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
-      const w = witness(p, s)
-      if (w && w.ok === false) add('warning', s, 'trace-no-witness', `${L[s.id]}: ${w.why}`)
-      const d = w?.ok ? diagnose(p, s) : null
-      if (d && s.cause && d.cause !== s.cause && s.cause !== 'controller-failure' && s.cause !== 'other-controller' && !(s.cause === 'process-model' && d.why.startsWith('no signal'))) add('info', s, 'trace-cause-mismatch', `${L[s.id]}: trace suggests "${CAUSE_LABELS[d.cause]}" (${d.why})`)
-    }
+    const fs = analyzeScenario(p, s)
+    const first = <T extends TraceFinding['type']>(type: T) => fs.find((f): f is FindingOf<T> => f.type === type)
+    const title = (id: Id, fallback = 'a variable') => p.items[id]?.title || fallback
+    const rc = first('rule-conflict')
+    if (rc) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[idOf(rc.lane)]?.title || L[idOf(rc.lane)]} is set to ${rc.value}, but its rules or definition give ${rc.expected}`, [idOf(rc.lane) as Id])
+    const op = first('operation')
+    if (op) add('warning', s, op.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${op.step + 1}: ${op.msg}`, [op.op])
+    const eu = first('no-instances')
+    if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu.entity]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu.entity])
+    const li0 = first('instance')
+    if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${title(idOf(li0.lane) as Id)} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${title(idOf(li0.lane) as Id)}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [idOf(li0.lane) as Id])
+    const un = first('unexplained')
+    if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${title(idOf(un.lane) as Id)} changes, but no operation that occurs explains it`, [idOf(un.lane) as Id])
+    const ai = first('actuation')
+    if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
+    const li = first('law')
+    if (li) add('warning', s, 'trace-law', `${L[s.id]}: step ${li.step + 1}: breaks the law "${p.items[li.law]?.title ?? ''}"`, [li.law])
+    const sv = first('symbol')
+    if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
+    const w = first('no-witness')
+    if (w) add('warning', s, 'trace-no-witness', `${L[s.id]}: ${w.why}`)
+    const cm = first('cause-mismatch')
+    if (cm) add('info', s, 'trace-cause-mismatch', `${L[s.id]}: trace suggests "${CAUSE_LABELS[cm.cause]}" (${cm.why})`)
     if (p.meta.strideEnabled && s.adversarial && s.stride.length === 0)
       add('warning', s, 'scenario-no-stride', `${L[s.id]}: adversarial scenario without STRIDE category`)
   }

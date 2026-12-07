@@ -33,11 +33,11 @@ export interface Clock { since(on: Id): number | null; /** value at the previous
 export type Getter = ((lane: Lane) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock; declared?: Record<string, string[]> }
 
 /** The clock at step i: needs numeric step times ("5", "200 ms"; `parseTime`) from step 0 to i. */
-export function clockAt(p: Project, t: Trace, i: number): Clock {
+export const clockAt = (p: Project, t: Trace, i: number): Clock => replay(p, t).clock(i)
+function makeClock(p: Project, t: Trace, i: number, state: (k: number) => State): Clock {
   const times = t.steps.slice(0, i + 1).map((s) => parseTime(s.t))
   const ok = times.length > 0 && times.every((x) => x !== null)
-  const states: Record<number, State> = {}
-  const st = (k: number) => (states[k] ??= traceState(p, t, k))
+  const st = state
   return {
     declared: t.instances,
     prev: (id) => (i > 0 ? st(i - 1).get(Lane.variable(id)) : undefined),
@@ -199,14 +199,44 @@ export function schedule(p: Project, t: Trace): { e: TraceEvent; phase: 'post' |
 }
 
 /** State at step i: operations that occurred apply their effects before the values set at the same step; computed variables follow from the rest. */
-export function traceState(p: Project, t: Trace, i: number): State {
-  const raw: State = new Map()
-  const sch = schedule(p, t)
-  for (const [k, s] of t.steps.slice(0, i + 1).entries()) {
-    for (const { e, phase } of sch[k]) { const st = settle(p, raw); setAll(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st.get(l), phase).assigned) }
-    setAll(raw, s.values)
-  }
-  return settle(p, raw)
+/** A trace played through once: the state after every step and the clock at it, computed on first use. Replays of frozen (edited through the store, so never changed afterwards) traces and projects are kept; a plain object might still be changed, so it gets a fresh one. */
+export interface Replay {
+  /** All variable values after step i, computed values filled in (what the trace says plus what the occurring operations do). */
+  state(i: number): State
+  clock(i: number): Clock
+  /** The values of step i as a condition sees them, with the clock. */
+  view(i: number): Getter
 }
+
+const REPLAYS = new WeakMap<Trace, WeakMap<Project, Replay>>()
+export function replay(p: Project, t: Trace): Replay {
+  if (!Object.isFrozen(t) || !Object.isFrozen(p)) return makeReplay(p, t)
+  let byProject = REPLAYS.get(t)
+  if (!byProject) REPLAYS.set(t, (byProject = new WeakMap()))
+  let r = byProject.get(p)
+  if (!r) byProject.set(p, (r = makeReplay(p, t)))
+  return r
+}
+
+function makeReplay(p: Project, t: Trace): Replay {
+  const sch = schedule(p, t)
+  const raw: State = new Map()
+  const done: State[] = []
+  const clocks: Clock[] = []
+  const state = (i: number): State => {
+    const last = Math.min(i, t.steps.length - 1)
+    for (let k = done.length; k <= last; k++) {
+      for (const { e, phase } of sch[k]) { const st = settle(p, raw); setAll(raw, applyPost(p, e, envOf(p, getter(st, undefined, t.instances)), (l) => st.get(l), phase).assigned) }
+      setAll(raw, t.steps[k].values)
+      done.push(settle(p, raw))
+    }
+    return last < 0 ? settle(p, new Map()) : done[last]
+  }
+  const clock = (i: number) => (clocks[i] ??= makeClock(p, t, i, state))
+  return { state, clock, view: (i) => getter(state(i), clock(i)) }
+}
+
+/** The state after step i. */
+export const traceState = (p: Project, t: Trace, i: number): State => replay(p, t).state(i)
 
 

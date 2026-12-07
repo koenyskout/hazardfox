@@ -6,7 +6,7 @@ import { endName, relName, shortName, variableName } from '../model/domain/names
 import { readRel } from '../model/domain/relationship'
 import { inheritedOperations, opCtx, operationsOf } from '../model/operation/operations'
 import { mismatches, witness } from '../model/simulation/diagnosis'
-import { traceState } from '../model/simulation/traceState'
+import { replay } from '../model/simulation/traceState'
 import { Lane, type State } from '../model/trace/lane'
 import { flatten, itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/uca/ucaText'
@@ -165,8 +165,9 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     }
     let prev: State = new Map()
     let seen = new Set<string>()
+    const rp = replay(p, t)
     return t.steps.map((st, i) => {
-      const cur = traceState(p, t, i)
+      const cur = rp.state(i)
       const changes = [...cur].filter(([k, x]) => x !== '' && x !== prev.get(k)).map(([k, x]) => ({ ...lane(k), x, was: prev.get(k) })).sort((a, b) => a.rank - b.rank || a.text.localeCompare(b.text, undefined, { numeric: true }))
       prev = cur
       const ev = st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`)
@@ -182,7 +183,8 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const t = s.trace
     const wit = witness(p, s)
     const GROUPS = ['World', 'Signals', 'Beliefs', 'Internal state']
-    const states = t.steps.map((_, i) => traceState(p, t, i))
+    const rp = replay(p, t)
+    const states = t.steps.map((_, i) => rp.state(i))
     const info = (l: Lane) => {
       if (l.kind === 'text') return { g: 0, group: GROUPS[0], text: `“${l.text}”` }
       const { id, at: names } = l
