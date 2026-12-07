@@ -10,10 +10,11 @@ import { paramSummary } from '../model/core/params'
 import { describeStates } from '../model/core/variables'
 import { attributesOf, beliefsOf, controlledBy, isPredicate, signalsOf, variablesIn } from '../model/core/relations'
 import { iconMark } from './icons'
-import { KW_OPEN, plainKw, elideAt, formatExpr, type Reader } from '../model/lang/text'
-import { KW_CLOSE } from '../model/lang/text'
-import { type Expr } from '../model/core/types'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS, LAYER_SHORT, TRACE_EVENT_LABELS, type Id, type Item, type Scenario, type Kind, type Project, type Status, type Variable, aboutOf, computedOf, otherwiseOf, rulesOf, structOf } from '../model/core/types'
+import { elideAt, formatExpr, KW_CLOSE, KW_OPEN, plainKw, type Reader } from '../model/lang/text'
+import type { Expr } from '../model/expr/ast'
+import { aboutOf, CAUSE_LABELS, computedOf, GUIDE_WORD_LABELS, type Item, LAYER_SHORT, otherwiseOf, type Project, rulesOf, type Scenario, structOf, TRACE_EVENT_LABELS, type Variable } from '../model/core/types'
+import type { Id, Kind, Status } from '../model/base/ids'
+
 
 export const SECTIONS = [
   ['summary', 'Summary'],
@@ -220,3 +221,4 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
 
   return out.filter((t) => o.sections.includes(t.section)).filter((t) => t.rows.length > 0 || t.section === 'trace').map((t) => ({ ...t, rows: t.rows.filter((r) => r.length) }))
 }
+

@@ -1,12 +1,15 @@
 import { projectBuilder } from '../build'
 import { typeSpec } from '../../core/create'
 import { defineEnumType, defineRangeType, defineSymbolicType } from '../../core/ops'
-import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, refsOf, val, variable } from '../../core/expr'
-import { mention } from '../../core/mention'
+import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
+import { refsOf } from '../../expr/walk'
+import { mention } from '../../base/mention'
 import { refineUca } from '../../formal/refinement'
 import { Lane } from '../../core/lane'
 import { draftTrace } from '../../formal/traces'
-import type { Id, Project, Scenario, Variable } from '../../core/types'
+import type { Id } from '../../base/ids'
+import type { Project, Scenario, Variable } from '../../core/types'
+
 
 /**
  * Networked smart infusion pump (STPA-Sec): safety (wrong dose, air, unverified drug) and security (unauthorised therapy changes,
@@ -290,3 +293,4 @@ export function exampleProject(): Project {
 }
 
 const cmpNe = (a: Id<'variable'>, c: Id<'variable'>) => ({ k: 'cmp' as const, op: '≠' as const, l: variable(a), r: variable(c) })
+

@@ -1,15 +1,17 @@
 import { makeItem } from '../model/core/create'
 import { computeLabels, DELETED } from '../model/core/labels'
 import { listRefs, optionalRefs, requiredRefs, singleRefs, textFields } from '../model/core/refs'
-import { mention, replaceMentions } from '../model/core/mention'
+import { mention, replaceMentions } from '../model/base/mention'
 import { parentKinds } from '../model/core/tree'
 import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
-import { type Expr } from '../model/core/types'
+import type { Expr } from '../model/expr/ast'
 import { normSym } from '../model/core/variables'
 import { Lane } from '../model/core/lane'
 import { syncInstances } from '../model/formal/traces'
-import { ASSUMPTION_ROLES, CAUSES, ACTUATIONS, CONDITION_OPS, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STATUSES, STRIDE, TRACE_EVENTS, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType, type Trace, type TraceEventKind, type ConditionOp, type Rule, type Id, type Item, type Kind, type Project } from '../model/core/types'
+import { ACTUATIONS, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, type ConditionOp, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, type Item, NODE_ROLES, type Project, REQUIREMENT_TYPES, type Rule, SCENARIO_TYPES, STRIDE, type Trace, TRACE_EVENTS, type TraceEventKind, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType } from '../model/core/types'
+import { type Id, type Kind, STATUSES } from '../model/base/ids'
+
 
 type Rec = Record<string, unknown>
 
@@ -315,7 +317,6 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
 
 const empty = (v: unknown) => v === '' || v === null || v === false || v === 0 || (Array.isArray(v) && v.length === 0)
 
-
 /** Agent-facing view of an item: labels instead of ids, empty fields left out. */
 export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
   const raw = it as unknown as Rec
@@ -348,4 +349,5 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
   }
   return { ...out, ...extra }
 }
+
 

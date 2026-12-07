@@ -1,11 +1,11 @@
+import { useState } from 'react'
 import { addBelief, addSignal, refines, updatedBy } from '../../model/formal/formal'
 import { beliefsAbout, clusterStructs, controlledBy, feedbackInto, signalsInto, structPath, variablesIn } from '../../model/core/relations'
-import { useState } from 'react'
 import { varsOf } from '../../model/lang/atoms'
 import { StructViewToggle, useStructView } from '../diagram/structView'
 import { createItem } from '../../model/core/ops'
-import { aboutOf, structOf } from '../../model/core/types'
-import type { Id, Project, Variable } from '../../model/core/types'
+import { aboutOf, type Project, structOf, type Variable } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
 import { describeStates } from '../../model/core/variables'
 import { itemsOfKind } from '../../model/core/tree'
 import { Ref } from '../common/Ref'
@@ -13,6 +13,7 @@ import { Icon, LayerIcon } from '../../render/Icon'
 import { addItemInDialog, commit, isComputed, useProject } from '../common/hooks'
 import { Picker } from '../common/Picker'
 import { Modal } from '../common/Modal'
+
 
 /** One row per variable; within an owner the raw ones first, then the computed ones. */
 const ordered = (p: Project, world: Variable[]) => [...world.filter((w) => !isComputed(p, w)), ...world.filter((w) => isComputed(p, w))]
@@ -109,3 +110,4 @@ export function ControllerEditorButton({ id }: { id: string }) {
     </>
   )
 }
+

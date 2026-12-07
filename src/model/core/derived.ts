@@ -1,5 +1,7 @@
 import { ancestors, descendants, itemsOfKind } from './tree'
-import type { Id, Item, ItemOf, Project, Scenario } from './types'
+import type { Id } from '../base/ids'
+import type { Item, ItemOf, Project, Scenario } from './types'
+
 
 /** Losses of a hazard: its own links plus inherited ones, minus exclusions along the way. */
 export function effectiveLosses(p: Project, hazardId: Id<'hazard'>): Id<'loss'>[] {
@@ -66,3 +68,4 @@ export function upstream(p: Project, it: Item): { hazards: Id<'hazard'>[]; losse
   const hs = [...hazards].filter((h) => p.items[h])
   return { hazards: hs, losses: [...new Set(hs.flatMap((h) => effectiveLosses(p, h)))] }
 }
+

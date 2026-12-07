@@ -1,6 +1,8 @@
 import { computeLabels } from '../model/core/labels'
 import { projectBuilder } from '../model/examples/build'
-import type { GuideWord, Id, Item, Kind, Project } from '../model/core/types'
+import type { GuideWord, Item, Project } from '../model/core/types'
+import type { Id, Kind } from '../model/base/ids'
+
 
 /** An example from the STPA Handbook (or a mistake the Handbook warns about), used as built-in demo input and as the LLM test set. */
 export interface Example {
@@ -151,4 +153,5 @@ export function agrees(ex: Example, probs: Record<string, number>, pass: number,
   const ids = ex.flaws?.length ? ex.flaws : Object.keys(probs)
   return ids.some((k) => (probs[k] ?? 0) > pass)
 }
+
 

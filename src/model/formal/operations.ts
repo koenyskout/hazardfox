@@ -3,14 +3,16 @@ import { readRel } from '../core/labels'
 import { requiredAtoms } from '../lang/atoms'
 import { consistent } from './refinement'
 import { paramSummary } from '../core/params'
-import { check, tyOfSpec, type Ctx } from '../lang/typing'
-import { evalExpr, laneFor, secs, type Env } from '../lang/eval'
-import { type Expr } from '../core/types'
-import { walk } from '../core/expr'
+import { check, type Ctx, tyOfSpec } from '../lang/typing'
+import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
+import type { Expr } from '../expr/ast'
+import { walk } from '../expr/walk'
 import { Lane, type State } from '../core/lane'
 import { manyEntity } from '../core/variables'
 import { generalisations, isA, predicateOf } from '../core/relations'
-import type { Derived, Id, OpParam, ItemOf, Project, TraceEvent, Variable } from '../core/types'
+import type { Derived, ItemOf, OpParam, Project, TraceEvent, Variable } from '../core/types'
+import type { Id } from '../base/ids'
+
 
 /** Operations with a parameter of this entity or relationship, in order. */
 export const operationsOf = (p: Project, entity: Id): ItemOf<'operation'>[] => itemsOfKind(p, 'operation').filter((o) => o.params.some((x) => x.entity === entity)).sort((a, b) => a.rank - b.rank)
@@ -42,7 +44,6 @@ export const operationOf = (p: Project, on: Id): ItemOf<'operation'> | null => (
 /** Whether a trace event on `e` counts as an occurrence of `target`: the same item, or a control action realizing the target operation. */
 export const isOccurrence = (p: Project, e: TraceEvent, target: Id): boolean =>
   e.what === 'occurs' && (e.on === target || (p.items[target]?.kind === 'operation' && effectOf(p, e.on)?.id === target))
-
 
 // ---- postconditions
 
@@ -231,4 +232,5 @@ export function newDerivedName(p: Project, o: ItemOf<'operation'>, entity: Id<'e
   while (taken.has(name)) name = base + k++
   return name
 }
+
 

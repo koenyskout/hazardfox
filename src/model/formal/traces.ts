@@ -1,18 +1,21 @@
-import { sameInstance, beliefsAbout, feedbackInto, signalsOf, worldOf } from '../core/relations'
+import { beliefsAbout, feedbackInto, sameInstance, signalsOf, worldOf } from '../core/relations'
 import { partsOf } from './formal'
 import { variableName } from '../core/labels'
-import { evalExpr, holds as holdsExpr, type Env } from '../lang/eval'
-import { type Expr } from '../core/types'
-import { unfold, walk } from '../core/expr'
+import { type Env, evalExpr, holds as holdsExpr } from '../lang/eval'
+import type { Expr } from '../expr/ast'
+import { unfold } from '../lang/unfold'
+import { walk } from '../expr/walk'
 import { laneOfVar, requiredAtoms, textLanes, underNone } from '../lang/atoms'
 import { applyPost, inFootprint, isOccurrence, operationOf, operationOfCa, preHolds, rawOf, resolveArgs } from './operations'
-import { mention } from '../core/mention'
+import { mention } from '../base/mention'
 import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
-import { manyEndsOf, boundSeconds, parseTime, stepOf, valuesOf, compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
-import { Lane, idOf, setAll, type State, type VarLane } from '../core/lane'
-import { aboutOf, computedOf, otherwiseOf, rulesOf } from '../core/types'
-import type { Cause, Comparison, ConditionOp, Id, Project, Scenario, Trace, TraceEvent, TraceStep, Uca, Variable } from '../core/types'
+import { compareSymbols, manyEndsOf, stepOf, symbolAfter, symbolBefore, valuesOf } from '../core/variables'
+import { boundSeconds, parseTime } from '../expr/time'
+import { idOf, Lane, setAll, type State, type VarLane } from '../core/lane'
+import { aboutOf, type Cause, type Comparison, computedOf, type ConditionOp, otherwiseOf, type Project, rulesOf, type Scenario, type Trace, type TraceEvent, type TraceStep, type Uca, type Variable } from '../core/types'
+import type { Id } from '../base/ids'
+
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
 export function valueAt(t: Trace, i: number, id: Lane): { value: string | undefined; set: boolean } {
@@ -601,3 +604,4 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: Lane }[
   })
   return out
 }
+

@@ -1,12 +1,14 @@
 import { createItem } from '../core/ops'
 import { itemsOfKind } from '../core/tree'
-import { litExpr, litOf, negateOp, requiredAtoms, type Atom, type Binder } from '../lang/atoms'
-import { and, mapChildren, quant } from '../core/expr'
-import { type Expr } from '../core/types'
+import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from '../lang/atoms'
+import { and, quant } from '../expr/build'
+import { mapChildren } from '../expr/walk'
+import type { Expr } from '../expr/ast'
 import { Lane } from '../core/lane'
-import { holds, isMany, stepOf, valuesOf, symbolAfter, symbolBefore } from '../core/variables'
-import { rulesOf, otherwiseOf } from '../core/types'
-import type { Comparison, Id, Project, Variable } from '../core/types'
+import { holds, isMany, stepOf, symbolAfter, symbolBefore, valuesOf } from '../core/variables'
+import { type Comparison, otherwiseOf, type Project, rulesOf, type Variable } from '../core/types'
+import type { Id } from '../base/ids'
+
 
 /** Conjunctions of literals: a context in disjunctive normal form (quantifiers are pulled out front while normalising). */
 type Dnf = Expr[][]
@@ -170,3 +172,4 @@ export function refineUca(p: Project, uca: Id, path: number[]): { project: Proje
   }
   return { project: p, ids }
 }
+

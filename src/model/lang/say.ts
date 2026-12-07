@@ -1,10 +1,11 @@
 import { endName, readRel, shortName } from '../core/labels'
 import { quantChain } from './text'
-import { type Expr } from '../core/types'
-import { mention } from '../core/mention'
-import { OP_LABELS, timeText } from '../core/variables'
-import { QUANT_LABELS } from '../core/types'
-import type { ConditionOp, Project, TimeBound, Variable } from '../core/types'
+import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
+import { mention } from '../base/mention'
+import { OP_LABELS } from '../core/variables'
+import { timeText } from '../expr/time'
+import type { ConditionOp, Project, Variable } from '../core/types'
+
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
 const isPred = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
@@ -70,3 +71,4 @@ export function say(p: Project, e: Expr | null, top = true): string {
     }
   }
 }
+

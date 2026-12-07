@@ -1,10 +1,13 @@
-import { projectBuilder, type Builder } from '../build'
+import { type Builder, projectBuilder } from '../build'
 import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
-import type { Id, Item, ItemOf, Project, Variable } from '../../core/types'
-import { and, eq, every, oneOf, inWords, is, isNot, ite, mapChildren, none, or, primed, some, val } from '../../core/expr'
+import type { Id } from '../../base/ids'
+import type { Item, ItemOf, Project, Variable } from '../../core/types'
+import { and, eq, every, inWords, is, isNot, ite, none, oneOf, or, primed, some, val } from '../../expr/build'
+import { mapChildren } from '../../expr/walk'
 import { check } from '../../lang/typing'
-import { type Expr } from '../../core/types'
+import type { Expr } from '../../expr/ast'
+
 
 /**
  * Formalizes the published examples `pub-train-door` and `pub-vtt-am` as far as the model allows: domain model (entities with
@@ -176,3 +179,4 @@ function vtt(p0: Project): Project {
 
 /** What is wrong with a condition (empty, unfinished, ill-typed), or null (used by the tests). */
 export const problem = (p: Project, e: Expr | null): string | null => (e ? check({ p }, e).find((d) => d.level === 'error' || d.msg === 'incomplete')?.msg ?? null : 'empty')
+

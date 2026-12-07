@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from './labels'
 import { effectiveLosses } from './derived'
-import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, deleteStructType, deleteItems, deleteRangeType, group, indent, merge, outdent, renameRangeType, shift, split } from './ops'
-import { createItem, updateItem } from './ops'
+import { applyStructType, blankField, createItem, defineEnumType, defineRangeType, defineStructType, deleteItems, deleteRangeType, deleteStructType, group, indent, merge, outdent, renameRangeType, shift, split, updateItem } from './ops'
 import { emptyProject, makeItem } from './create'
 import { deserialize, serialize } from './serialize'
 import { validate } from '../analysis/validate'
 import { guideApplies } from '../analysis/uca'
-import { structOf } from './types'
-import type { Hazard, Id, Kind, Patch, Project, Variable } from './types'
+import { type Hazard, type Patch, type Project, structOf, type Variable } from './types'
+import type { Id, Kind } from '../base/ids'
+
 
 function add<K extends Kind>(p: Project, kind: K, init?: Patch<K>) {
   const r = createItem(p, kind, init)
@@ -211,7 +211,7 @@ describe('variable types and conditions', () => {
     const { say } = await import('../lang/say')
     const { holds } = await import('../lang/eval')
     const { check } = await import('../lang/typing')
-    const { gt, variable } = await import('./expr')
+    const { gt, variable } = await import('../expr/build')
     const { makeItem } = await import('./create')
     let q = emptyProject()
     const mk = (title: string) => { const r = createItem(q, 'variable', { ...makeItem('variable'), type: 'range' as const, title, unit: 'ml' }); q = r.project; return r.id }
@@ -230,7 +230,7 @@ describe('variable types and conditions', () => {
   it('describes states, validates conditions per type', async () => {
     const { describeStates, opsFor } = await import('./variables')
     const { checkError } = await import('../lang/typing')
-    const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('./expr')
+    const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../expr/build')
     const { say } = await import('../lang/say')
     const { makeItem } = await import('./create')
     const range = { ...makeItem('variable'), type: 'range' as const, unit: '%', min: 0, max: 100 }
@@ -317,3 +317,4 @@ describe('trace file format', () => {
     expect(serialize(deserialize(text))).toBe(text)
   })
 })
+

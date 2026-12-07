@@ -1,6 +1,7 @@
 import { itemsOfKind } from './tree'
-import { aboutOf, isWorld, structOf } from './types'
-import type { Feedback, Id, Information, Project, Variable, VariableLayer } from './types'
+import { aboutOf, type Feedback, type Information, isWorld, type Project, structOf, type Variable, type VariableLayer } from './types'
+import type { Id } from '../base/ids'
+
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
 
@@ -46,17 +47,14 @@ export const worldOf = (p: Project, v: Variable): Variable | null => {
 export const predicateOf = (p: Project, rel: Id) => variablesIn(p, 'domain', rel).find((v) => v.type === 'boolean' && !v.title.trim()) ?? null
 export const isPredicate = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && predicateOf(p, v.parent!)?.id === v.id
 
-
 /** Beliefs of a controller about a world variable. */
 export const beliefsAbout = (p: Project, node: Id<'node'>, world: Id<'variable'>) => beliefsOf(p, node).filter((b) => aboutOf(b) === world)
-
 
 /** Non-world variables a control action to `node` can change: its internal state and beliefs. */
 export const affectable = (p: Project, node: Id) => (p.items[node]?.kind === 'node' ? [...variablesIn(p, 'internal', node), ...beliefsOf(p, node)] : [])
 
 /** Control actions that affect (control) a world variable. */
 export const controlledBy = (p: Project, world: Id<'variable'>) => itemsOfKind(p, 'ca').filter((c) => c.affects.includes(world))
-
 
 /** The groups a struct-generated variable sits under: the instance name, then the nested struct fields (`motion.position.x` → motion, position). */
 export const structPath = (v: Variable): string[] => (isWorld(v) && v.struct ? [v.struct.name, ...v.struct.path.split('.').slice(0, -1)] : [])
@@ -65,3 +63,4 @@ export function clusterStructs<T extends Variable>(vars: T[]): T[] {
   const ids = [...new Set(vars.filter((v) => structOf(v)).map((v) => structOf(v)!.id))]
   return [...vars.filter((v) => !structOf(v)), ...ids.flatMap((id) => vars.filter((v) => structOf(v)?.id === id).sort((a, b) => a.rank - b.rank))]
 }
+

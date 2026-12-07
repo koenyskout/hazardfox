@@ -1,7 +1,10 @@
-import { children, renameName, unfold } from '../core/expr'
-import { type EventId, type Expr, type Quant } from '../core/types'
-import type { Comparison, ConditionOp, Id, Project, TimeBound } from '../core/types'
+import { children, renameName } from '../expr/walk'
+import { unfold } from './unfold'
+import type { EventId, Expr, Quant, TimeBound } from '../expr/ast'
+import type { Comparison, ConditionOp, Project } from '../core/types'
+import type { Id } from '../base/ids'
 import { Lane, type VarLane } from '../core/lane'
+
 
 /** The shapes of simple conditions (what traces, drafts, diagnosis and refinement understand); anything else is opaque. */
 type Lit =
@@ -131,3 +134,4 @@ export function varsOf(e: Expr | null, p?: Project): Id<'variable'>[] {
   if (e) go(p ? unfold(p, e) : e)
   return [...new Set(out)]
 }
+

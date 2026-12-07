@@ -1,7 +1,9 @@
-import { projectBuilder, type Builder } from '../build'
-import type { Id, Project } from '../../core/types'
-import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../core/expr'
-import { type CmpOp, type Expr, type Quant } from '../../core/types'
+import { type Builder, projectBuilder } from '../build'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../core/types'
+import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../expr/build'
+import type { CmpOp, Expr, Quant } from '../../expr/ast'
+
 
 /**
  * Formalization experiments for the hazard-only Handbook examples (hb-nuclear, hb-aircraft, hb-radiation, hb-military, hb-automotive):
@@ -205,3 +207,4 @@ export function formalizeHazardExample(id: string, p: Project): Project {
   f(b)
   return b.project
 }
+

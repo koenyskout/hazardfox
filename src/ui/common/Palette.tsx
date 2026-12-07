@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipLabel } from './ChipLabel'
 import { byLabel, renderText } from '../../model/core/labels'
 import { useStore } from '../../state/store'
-import { KIND_NAMES } from '../../model/core/types'
+import { KIND_NAMES } from '../../model/base/ids'
 import { ItemHover } from './Ref'
 import { VIEW_OF } from './viewOf'
 import { useIds, useLabels, useProject } from './hooks'
+
 
 export function Palette() {
   const open = useStore((s) => s.paletteOpen)
@@ -50,3 +51,4 @@ export function Palette() {
     </div>
   )
 }
+

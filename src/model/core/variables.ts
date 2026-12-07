@@ -1,5 +1,7 @@
 import type { Lane } from './lane'
-import { UNIT_S, type TimeBound, type TimeUnit, type Id, type Comparison, type ConditionOp, type Item, type Project, type RelEnd, type SymbolicType, type Trace, type Variable } from './types'
+import type { Id } from '../base/ids'
+import type { Comparison, ConditionOp, Item, Project, RelEnd, SymbolicType, Trace, Variable } from './types'
+
 
 const RANGE_OPS: readonly ConditionOp[] = ['=', '≠', '<', '≤', '>', '≥', 'between', 'not between']
 const ENUM_OPS: readonly ConditionOp[] = ['=', '≠', 'in', 'not in']
@@ -55,14 +57,6 @@ export function stepOf(v: Variable): number {
   return 10 ** Math.floor(Math.log10(span / 100 || 1))
 }
 
-/** Seconds of a time bound. */
-export const boundSeconds = (t: TimeBound) => Number(t.amount) * UNIT_S[t.unit]
-/** A trace step time: "5", "5 s", "200ms", "1.5 min" (a bare number is seconds); null for other labels such as "t1". */
-export function parseTime(s: string): number | null {
-  const m = /^\s*(-?\d+(?:\.\d+)?)\s*(ms|s|min|h)?\s*$/.exec(s)
-  return m ? Number(m[1]) * UNIT_S[(m[2] ?? 's') as TimeUnit] : null
-}
-export const timeText = (t: TimeBound) => `${t.op === '≥' ? 'at least' : 'less than'} ${t.amount} ${t.unit}`
 /** Whether an entity has several instances; a specialisation of a many-instance entity does too. */
 export function manyEntity(p: Project, id: Id): boolean {
   const seen = new Set<Id>()
@@ -157,3 +151,4 @@ export const withInstances = (t: Trace, entity: Id, names: string[]): Trace => {
   const { instances: _i, ...r } = t
   return r
 }
+

@@ -1,4 +1,6 @@
-import { KIND_NAMES, STATUSES, type Item } from '../../../model/core/types'
+import { useEffect, useState } from 'react'
+import { KIND_NAMES, STATUSES } from '../../../model/base/ids'
+import type { Item } from '../../../model/core/types'
 import { updateItem } from '../../../model/core/ops'
 import { incoming } from '../../../model/core/refs'
 import { useStore } from '../../../state/store'
@@ -7,14 +9,14 @@ import { Icon, StatusIcon } from '../../../render/Icon'
 import { ChipLabel } from '../../common/ChipLabel'
 import { DeleteDialog } from '../TreeTable'
 import { Modal } from '../../common/Modal'
-import { useEffect, useState } from 'react'
 import { ChoicePicker } from '../../common/Picker'
 import { ReviewItem } from '../../review/Review'
 import { Field, RichText, Tags, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { VIEW_OF } from '../../common/viewOf'
-import { SHOWN_ALSO, SetPatch } from './shared'
+import { SetPatch, SHOWN_ALSO } from './shared'
 import { KindFields } from './KindFields'
+
 
 export function Details() {
   const p = useProject()
@@ -87,3 +89,4 @@ function DetailsForm({ it, popup }: { it: Item; popup?: boolean }) {
     </>
   )
 }
+

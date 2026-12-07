@@ -4,13 +4,15 @@ import { describe, expect, it } from 'vitest'
 
 /** Layering of src/model: each folder may import only from the folders below it (and itself); no file cycles. Tests are exempt. */
 const ALLOWED: Record<string, string[]> = {
-  core: [],
-  lang: ['core'],
-  formal: ['core', 'lang'],
-  diagram: ['core', 'lang'],
-  analysis: ['core', 'lang', 'formal'],
-  solver: ['core', 'lang', 'formal', 'diagram', 'analysis'],
-  examples: ['core', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
+  base: [],
+  expr: ['base'],
+  core: ['base', 'expr'],
+  lang: ['base', 'expr', 'core'],
+  formal: ['base', 'expr', 'core', 'lang'],
+  diagram: ['base', 'expr', 'core', 'lang'],
+  analysis: ['base', 'expr', 'core', 'lang', 'formal'],
+  solver: ['base', 'expr', 'core', 'lang', 'formal', 'diagram', 'analysis'],
+  examples: ['base', 'expr', 'core', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
 }
 
 const src = __dirname

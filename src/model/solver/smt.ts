@@ -1,15 +1,17 @@
 import { isA, predicateOf } from '../core/relations'
 import { variableName } from '../core/labels'
-import { Lane, idOf } from '../core/lane'
+import { idOf, Lane } from '../core/lane'
 import { compareSymbols, manyEntity } from '../core/variables'
 import { allParams, assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'
-import { tyOfSpec, typeOf, type Ctx, type Ty } from '../lang/typing'
-import { type Expr } from '../core/types'
-import { is, unfold } from '../core/expr'
+import { type Ctx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
+import type { Expr } from '../expr/ast'
+import { is } from '../expr/build'
+import { unfold } from '../lang/unfold'
 import { itemsOfKind } from '../core/tree'
-import { computedOf, otherwiseOf, rulesOf } from '../core/types'
-import type { Id, ItemOf, Project, Variable } from '../core/types'
+import { computedOf, type ItemOf, otherwiseOf, type Project, rulesOf, type Variable } from '../core/types'
+import type { Id } from '../base/ids'
+
 
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
@@ -327,3 +329,4 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   }
   return { smt: [...decls.values(), ...bounds.map((b) => `(assert ${b})`), ...asserts.map((a) => `(assert ${a})`)].join('\n'), lanes: [...lanes.values()] }
 }
+

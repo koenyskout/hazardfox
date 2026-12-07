@@ -1,10 +1,11 @@
 import { isA } from '../core/relations'
-import { unfold } from '../core/expr'
+import { unfold } from './unfold'
 import { Lane, type VarLane } from '../core/lane'
-import { UNIT_S } from '../core/types'
-import type { CmpOp, EventId, Expr, Id, TimeUnit } from '../core/types'
+import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
+import type { Id } from '../base/ids'
 import { compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
 import { type Ctx, infer, isConst, isTime } from './typing'
+
 
 // ---- evaluation
 
@@ -161,3 +162,4 @@ function compare(ctx: Ctx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boole
 const tyOfSide = (ctx: Ctx, e: Expr) => infer(ctx, e, [], [])
 /** Whether a condition holds at a step (null: unknown). */
 export const holds = (ctx: Ctx, e: Expr, env: Env): boolean | null => asBool(evalExpr(ctx, e, env))
+

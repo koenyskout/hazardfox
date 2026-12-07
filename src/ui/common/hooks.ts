@@ -3,7 +3,9 @@ import { computeLabels, displayLabels } from '../../model/core/labels'
 import { createItem } from '../../model/core/ops'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/formal'
-import type { Id, Kind, Labels, Patch, Project, Variable } from '../../model/core/types'
+import type { Id, Kind, Labels } from '../../model/base/ids'
+import type { Patch, Project, Variable } from '../../model/core/types'
+
 
 export const useProject = () => useStore((s) => s.project)
 /** Stable ids (V-n for variables). */
@@ -49,3 +51,4 @@ export const isComputed = (p: Project, v: Variable) => v.layer === 'domain' && (
 
 /** `list` with `x` removed if present, else appended. */
 export const toggled = <T,>(list: readonly T[], x: T): T[] => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+

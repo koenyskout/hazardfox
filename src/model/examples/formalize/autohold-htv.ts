@@ -1,11 +1,13 @@
 import { typeSpec } from '../../core/create'
-import { projectBuilder, type Builder } from '../build'
+import { type Builder, projectBuilder } from '../build'
 import { itemsOfKind } from '../../core/tree'
 import { defineRangeType } from '../../core/ops'
 import { varsOf } from '../../lang/atoms'
-import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../core/expr'
-import { type CmpOp, type Expr } from '../../core/types'
-import type { Id, Project } from '../../core/types'
+import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../expr/build'
+import type { CmpOp, Expr } from '../../expr/ast'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../core/types'
+
 
 /**
  * Formalizes the Handbook examples hb-autohold (Auto-Hold, Table C.1) and hb-htv (H-II Transfer Vehicle, Table C.2):
@@ -218,3 +220,4 @@ function htv(p: Project): Project {
   b.set(b.find('ca', 'Capture'), { operation: opCapture })
   return b.project
 }
+

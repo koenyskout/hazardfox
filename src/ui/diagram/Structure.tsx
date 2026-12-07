@@ -1,12 +1,13 @@
-import { Icon } from '../../render/Icon'
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react'
+import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
 import { updateItem } from '../../model/core/ops'
-import { applyOverrides, layoutStructure, type Layout } from '../../model/diagram/structure'
+import { applyOverrides, type Layout, layoutStructure } from '../../model/diagram/structure'
 import { useStore } from '../../state/store'
 import { signalsOf, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
-import type { Id, Project } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
+import type { Project } from '../../model/core/types'
 import { structureSvg } from '../../export/structureImage'
 import { Ref } from '../common/Ref'
 import { VIEW_OF } from '../common/viewOf'
@@ -17,6 +18,7 @@ import { addItem, commit, select, useLabels, useProject } from '../common/hooks'
 import { VariableMap } from '../formal/VariableMap'
 import { StructureSvg } from '../../render/StructureSvg'
 import { DeleteDialog, TreeTable } from '../tables/TreeTable'
+
 
 type Tab = 'diagram' | 'map' | 'nodes' | 'ca' | 'feedback' | 'information'
 
@@ -194,3 +196,4 @@ function Diagram() {
     </div>
   )
 }
+

@@ -1,5 +1,6 @@
 import type { View } from '../../state/store'
-import type { Kind } from '../../model/core/types'
+import type { Kind } from '../../model/base/ids'
+
 
 /** The view that shows items of a kind. */
 export const VIEW_OF: Record<Kind, View> = {
@@ -20,3 +21,4 @@ export const VIEW_OF: Record<Kind, View> = {
   uca: 'ucas',
   scenario: 'scenarios',
 }
+

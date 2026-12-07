@@ -1,6 +1,8 @@
-import type { Id, Project } from './types'
+import type { Id } from '../base/ids'
+import type { Project } from './types'
 import { itemsOfKind } from './tree'
 import { createItem, deleteItems, updateItem } from './ops'
+
 
 /** The implicit "has <part>" relationships: one per part entity with a parent entity (whole `1` end, part `*` end), kept in line with the hierarchy. */
 export const partTitle = (title: string) => `has ${title.trim().toLowerCase() || 'part'}`
@@ -24,3 +26,4 @@ export function syncParts(p: Project): Project {
   const gone = [...have].filter(([k]) => !wanted.has(k)).flatMap(([, v]) => v.map((x) => x.id))
   return gone.length ? deleteItems(q, gone) : q
 }
+

@@ -1,28 +1,29 @@
+import { useState, type ReactNode } from 'react'
 import { Select } from '../../common/Select'
 import { ConditionPopup } from './ConditionPopup'
 import { ComputedEditor } from '../../condition/PostEditor'
 import { say } from '../../../model/lang/say'
-import { HOLE } from '../../../model/core/expr'
+import { HOLE } from '../../../model/expr/build'
 import { printExpr } from '../../../model/lang/text'
 import { renderText } from '../../../model/core/labels'
 import { controlledBy, worldVariables } from '../../../model/core/relations'
 import { refinedBy, updatedBy, updates } from '../../../model/formal/formal'
 import { describeStates, valuesOf } from '../../../model/core/variables'
-import { type Rule, type Variable, type Id, type Item, rulesOf, otherwiseOf, computedOf } from '../../../model/core/types'
-import { updateItem } from '../../../model/core/ops'
-import { defineEnumType, defineRangeType } from '../../../model/core/ops'
+import { computedOf, type Item, otherwiseOf, type Rule, rulesOf, type Variable } from '../../../model/core/types'
+import type { Id } from '../../../model/base/ids'
+import { defineEnumType, defineRangeType, updateItem } from '../../../model/core/ops'
 import { EnumTypeDialog, VariableRangeDialog } from '../../formal/RangeTypes'
 import { itemsOfKind } from '../../../model/core/tree'
-import { mention } from '../../../model/core/mention'
+import { mention } from '../../../model/base/mention'
 import { askText } from '../../common/dialogs'
 import { commit, useLabels, useProject } from '../../common/hooks'
 import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
-import { useState, type ReactNode } from 'react'
 import { Picker } from '../../common/Picker'
 import { Field, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { SetPatch } from './shared'
+
 
 export function RulesSummary({ it, set }: { it: Variable; set: SetPatch }) {
   const p = useProject()
@@ -156,3 +157,4 @@ export function EnumTypePicker({ x, name, onChange, children }: { x: { enumType:
     </div>
   )
 }
+

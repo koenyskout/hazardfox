@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { DOM, type DomainEdge, type DomainLayout } from '../model/diagram/domainLayout'
 import type { Pt } from '../model/diagram/structure'
-import type { Id } from '../model/core/types'
+import type { Id } from '../model/base/ids'
 import { Icon } from './Icon'
+
 
 const REL_SEL = 'hsl(300 75% 38%)'
 const ADD = '#16a34a', DEL = '#dc2626'
@@ -44,7 +45,6 @@ function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDow
   )
 }
 
-
 export interface DomainHandlers { selected?: Id | null; scale?: number; onBackground?: () => void; onDown?: (ev: React.MouseEvent, id: Id) => void }
 
 /** The class diagram as plain SVG: used by the interactive view and by the exports (rendered to a static string). */
@@ -84,3 +84,4 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
     </svg>
   )
 }
+

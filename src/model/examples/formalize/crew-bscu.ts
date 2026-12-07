@@ -2,11 +2,13 @@ import { typeSpec } from '../../core/create'
 import { defineRangeType } from '../../core/ops'
 import { projectBuilder } from '../build'
 import { itemsOfKind } from '../../core/tree'
-import { mention } from '../../core/mention'
+import { mention } from '../../base/mention'
 import { varsOf } from '../../lang/atoms'
-import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../core/expr'
-import { type CmpOp, type Expr } from '../../core/types'
-import type { Id, Project } from '../../core/types'
+import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../expr/build'
+import type { CmpOp, Expr } from '../../expr/ast'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../core/types'
+
 
 /**
  * Formalization of the Handbook examples `hb-crew` (Table C.3) and `hb-bscu` (Table C.4): domain model, hazard conditions,
@@ -153,3 +155,4 @@ const all = (cs: Expr[]): Expr => (cs.length > 1 ? and(...cs) : cs[0])
 /** `variable op state` (a number for `<`/`>`), read at the instances `at`. */
 function c(v: Id<'variable'>, state: string, op: '=' | '≠' | CmpOp = '=', ...at: string[]): Expr { return op === '=' ? is(v, state, ...at) : op === '≠' ? isNot(v, state, ...at) : cmp(op, variable(v, ...at), num(state)) }
 const inn = (v: Id<'variable'>, ...set: string[]): Expr => oneOf(variable(v), ...set)
+

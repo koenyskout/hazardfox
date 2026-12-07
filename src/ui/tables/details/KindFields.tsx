@@ -1,31 +1,31 @@
+import { Fragment } from 'react'
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
 import { elideAt, printExpr } from '../../../model/lang/text'
-import { renderText, defaultReading, readingValid, readRel, endName } from '../../../model/core/labels'
-import { affectable, attributesOf, generalisations, beliefsAbout, beliefsOf, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/core/relations'
+import { defaultReading, endName, readingValid, readRel, renderText } from '../../../model/core/labels'
+import { affectable, attributesOf, beliefsAbout, beliefsOf, generalisations, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/core/relations'
 import { addBelief, addSignal, setLayer } from '../../../model/formal/formal'
-import { VARIABLE_OWNER } from '../../../model/core/tree'
-import { guideApplies } from '../../../model/analysis/uca'
-import { inheritedOperations, opSignature, operationsOf, opCtx } from '../../../model/formal/operations'
-import { type RelEnd, VARIABLE_LAYERS, VARIABLE_LAYER_LABELS, type VariableLayer, CAUSES, ACTUATIONS, ACTUATION_LABELS, type Actuation, DURATIONS, DURATION_LABELS, type Duration, GUIDE_WORD_LABELS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, STRIDE, type Cause, type GuideWord, type Id, type Project, type Item, type ItemOf, type NodeRole, type Patch, type RequirementType, type ScenarioType, isWorld, aboutOf, ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/core/types'
+import { isLeaf, itemsOfKind, VARIABLE_OWNER } from '../../../model/core/tree'
+import { generateUcaText, guideApplies } from '../../../model/analysis/uca'
+import { inheritedOperations, opCtx, operationsOf, opSignature } from '../../../model/formal/operations'
+import { aboutOf, type Actuation, ACTUATION_LABELS, ACTUATIONS, ASSUMPTION_ROLES, type AssumptionRole, type Cause, CAUSES, type Duration, DURATION_LABELS, DURATIONS, GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord, isWorld, type Item, type ItemOf, NODE_ROLES, type NodeRole, type Patch, type Project, type RelEnd, REQUIREMENT_TYPES, type RequirementType, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, STRIDE, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, type VariableLayer } from '../../../model/core/types'
+import type { Id } from '../../../model/base/ids'
 import { effectiveLosses, inheritedLosses } from '../../../model/core/derived'
-import { updateItem, setScenarioType, promoteBlocker } from '../../../model/core/ops'
+import { promoteBlocker, setScenarioType, updateItem } from '../../../model/core/ops'
 import { ApplyStruct, DataTypeSelect, SymbolicPicker } from '../../formal/RangeTypes'
-import { generateUcaText } from '../../../model/analysis/uca'
-import { itemsOfKind, isLeaf } from '../../../model/core/tree'
-import { mention } from '../../../model/core/mention'
+import { mention } from '../../../model/base/mention'
 import { addItemInDialog, commit, toggled, useLabels, useProject } from '../../common/hooks'
 import { Icon, LayerIcon } from '../../../render/Icon'
 import { StringList } from '../../common/StringList'
-import { Fragment } from 'react'
 import { ChoicePicker } from '../../common/Picker'
 import { Field, RefList, RichText, SingleRef, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { ConditionPopup } from './ConditionPopup'
-import { CardSelect, EditPopup, LAYER_HINTS, ROLE_LABELS, Rating, SetPatch } from './shared'
+import { CardSelect, EditPopup, LAYER_HINTS, Rating, ROLE_LABELS, SetPatch } from './shared'
 import { ContextSummary, HazardCondition, UcaRefinement } from './Conditions'
 import { ArgsSummary, DefBodySummary, DefParamsSummary, OpParamsSummary, ParamsSummary, PostSummary, PreSummary, PromoteDefinition } from './Params'
 import { EnumTypePicker, OwnedVars, RangeFields, RulesSummary, VariableLinks } from './Variables'
+
 
 /** Leaf hazards, plus any non-leaf ones still linked (so they can be removed). */
 const leafHazards = (p: Project, linked: Id[]) => itemsOfKind(p, 'hazard').filter((h) => isLeaf(p, h.id) || linked.includes(h.id))
@@ -463,3 +463,4 @@ function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) 
     </>
   )
 }
+

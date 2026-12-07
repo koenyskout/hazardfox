@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../core/create'
 import { createItem, defineSymbolicType, updateItem } from '../core/ops'
-import { primed, iff, and, between, cmp, eq, every, ge, heldFor, inWords, is, isNot, lt, num, oneOf, or, not, prev, some, succ, val, variable, add, mul, div, count, since, mapRefs, refsOf, implies, unfold, nameRef, caseOf } from '../core/expr'
-import { elideAt, inferAt, parseExpr, printExpr, formatExpr, plainKw } from './text'
-import { check, checkError, fills, opsFor, tyOfSpec, typeOf, type Ctx, slotType } from './typing'
-import { evalExpr, holds, type Env } from './eval'
-import { type Expr } from '../core/types'
-import type { Id, Project } from '../core/types'
+import { add, and, between, caseOf, cmp, count, div, eq, every, ge, heldFor, iff, implies, inWords, is, isNot, lt, mul, nameRef, not, num, oneOf, or, prev, primed, since, some, succ, val, variable } from '../expr/build'
+import { mapRefs, refsOf } from '../expr/walk'
+import { unfold } from './unfold'
+import { elideAt, formatExpr, inferAt, parseExpr, plainKw, printExpr } from './text'
+import { check, checkError, type Ctx, fills, opsFor, slotType, tyOfSpec, typeOf } from './typing'
+import { type Env, evalExpr, holds } from './eval'
+import type { Expr } from '../expr/ast'
+import type { Id } from '../base/ids'
+import type { Project } from '../core/types'
+
 
 const setup = () => {
   let p: Project = emptyProject()
@@ -327,3 +331,4 @@ describe('formatExpr words (report)', () => {
     expect(printExpr(m)).toContain('open, closed → 3')
   })
 })
+

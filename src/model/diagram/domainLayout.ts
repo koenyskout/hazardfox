@@ -3,9 +3,10 @@ import { clusterStructs, predicateOf, structPath, variablesIn } from '../core/re
 import { variableName } from '../core/labels'
 import type { Pt } from './structure'
 import { itemsOfKind } from '../core/tree'
-import { computedOf, structOf } from '../core/types'
-import type { EntityRelation, Id, Labels, Project, Variable } from '../core/types'
+import { computedOf, type EntityRelation, type Project, structOf, type Variable } from '../core/types'
+import type { Id, Labels } from '../base/ids'
 import { describeStates, manyEntity } from '../core/variables'
+
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
 export type DiffMark = 'add' | 'del' | 'chg'
@@ -135,3 +136,4 @@ export function nudgeDomain(l: DomainLayout, p: Project): DomainLayout {
   const edges = l.edges.map((e) => (nudge(e.a) || nudge(e.b) ? { ...e, pts: route(by[e.a], by[e.b]) } : e))
   return { boxes, edges, width: Math.max(l.width, ...boxes.map((b) => b.x + b.w + 40)), height: Math.max(l.height, ...boxes.map((b) => b.y + b.h + 20)) }
 }
+

@@ -1,11 +1,11 @@
+import { Fragment, useDeferredValue, type ReactNode } from 'react'
 import { Icon, LayerTag } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
 import { useStore } from '../../state/store'
-import { Fragment, useDeferredValue, type ReactNode } from 'react'
 import { effectiveLosses, hazardTrace, upstream } from '../../model/core/derived'
 import { byLabel, DELETED, relName } from '../../model/core/labels'
 import { incoming, refsOf } from '../../model/core/refs'
-import { isRef, parseRich } from '../../model/core/richtext'
+import { isRef, parseRich } from '../../model/base/richtext'
 import { children } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import { validate } from '../../model/analysis/validate'
@@ -13,12 +13,13 @@ import { freshReview } from '../../llm/auto'
 import { refines } from '../../model/formal/formal'
 import { isComputed } from './hooks'
 import { HoverCard } from './HoverCard'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS, KIND_NAMES, KIND_PLURALS, type Id, type Item, type Kind, type Labels, type Project, aboutOf } from '../../model/core/types'
+import { aboutOf, CAUSE_LABELS, GUIDE_WORD_LABELS, type Item, type Project, VARIABLE_TYPE_LABELS, type VariableLayer } from '../../model/core/types'
+import { type Id, type Kind, KIND_NAMES, KIND_PLURALS, type Labels } from '../../model/base/ids'
 import { paramSummary } from '../../model/core/params'
 import { operationsOf } from '../../model/formal/operations'
 import { WhenView } from './WhenView'
 import { describeStates } from '../../model/core/variables'
-import { VARIABLE_TYPE_LABELS, type VariableLayer } from '../../model/core/types'
+
 
 const MAX_PER_KIND = 5
 type Go = (id: Id) => void
@@ -260,3 +261,4 @@ export function summary(p: Project, labels: Labels, it: Item): string {
     default: return ''
   }
 }
+

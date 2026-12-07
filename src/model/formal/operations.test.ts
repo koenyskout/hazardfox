@@ -1,20 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
 import { deserialize, serialize } from '../core/serialize'
-import { clockAt, traceState } from './traces'
+import { actuationIssues, clockAt, postIssues, traceState, unexplained } from './traces'
 import { deleteItems } from '../core/ops'
-import { operationOfCa, operationsOf, postDiags, postOrder, preDiags } from './operations'
+import { allParams, operationOfCa, operationsOf, postDiags, postOrder, preDiags, viaError } from './operations'
 import { validate } from '../analysis/validate'
-import { oneOf, and, or, not, eq, ite, primed, variable, val, param, le, add, num } from '../core/expr'
-import { printExpr, parseExpr, formatExpr } from '../lang/text'
-import type { Id, ItemOf, Trace } from '../core/types'
+import { add, and, eq, every, ite, le, not, num, oneOf, or, param, primed, val, variable } from '../expr/build'
+import { formatExpr, parseExpr, printExpr } from '../lang/text'
+import type { Id } from '../base/ids'
+import type { ItemOf, Trace } from '../core/types'
 import { Lane, stateOf, stateRecord } from '../core/lane'
 import { typeSpec } from '../core/create'
 import { predicateOf } from '../core/relations'
-import { reach, pathTrace } from './reach'
-import { every } from '../core/expr'
-import { allParams, viaError } from './operations'
-import { actuationIssues, postIssues, unexplained } from './traces'
+import { pathTrace, reach } from './reach'
+
 
 function setup() {
   const b = projectBuilder()
@@ -434,3 +433,4 @@ describe('quantified assignments', () => {
     })
   })
 })
+

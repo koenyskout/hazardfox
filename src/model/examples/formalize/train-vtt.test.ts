@@ -10,7 +10,7 @@ import { generateUcaText } from '../../analysis/uca'
 import { validate } from '../../analysis/validate'
 import { canPromoteDefinition, promoteBlocker, promoteDefinition, updateItem } from '../../core/ops'
 import { computedOf, type ItemOf } from '../../core/types'
-import { refsOf } from '../../core/expr'
+import { refsOf } from '../../expr/walk'
 import { say } from '../../lang/say'
 import { formalizeTrainVtt, problem } from './train-vtt'
 

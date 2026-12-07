@@ -1,4 +1,6 @@
-import type { Base, Id, ItemOf, Kind, Patch, Project, RelEnd, TypeSpec } from './types'
+import type { Base, Id, Kind } from '../base/ids'
+import type { ItemOf, Patch, Project, RelEnd, TypeSpec } from './types'
+
 
 /** A value type with its defaults: an enum without states; `over` overrides. */
 export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, symbolicType: '', ...over })
@@ -75,3 +77,4 @@ export function makeItem<K extends Kind>(kind: K, init: Patch<K> = {} as Patch<K
   if (kind === 'scenario') { if (it.scenarioType === 'uca') { delete it.ca; delete it.hazards } else delete it.uca }
   return it as unknown as ItemOf<K>
 }
+

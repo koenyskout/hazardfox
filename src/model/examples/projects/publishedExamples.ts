@@ -1,8 +1,10 @@
-import { projectBuilder, type Builder } from '../build'
-import { mention } from '../../core/mention'
-import type { Id, Project } from '../../core/types'
-import { and, between, gt, is, isNot, lt, ge, ne, or, variable, val } from '../../core/expr'
+import { type Builder, projectBuilder } from '../build'
+import { mention } from '../../base/mention'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../core/types'
+import { and, between, ge, gt, is, isNot, lt, ne, or, val, variable } from '../../expr/build'
 import { Lane, stateOf } from '../../core/lane'
+
 
 /**
  * End-to-end STPA analyses taken from openly published sources (losses, hazards, constraints, control structure,
@@ -373,3 +375,4 @@ export function publishedExampleProject(id: string): Project {
   e.build(b)
   return b.project
 }
+

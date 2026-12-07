@@ -1,19 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import {
-  deleteItems,
-  group,
-  indent,
-  merge,
-  moveItem,
-  outdent,
-  shift,
-  split,
-  updateItem,
-} from '../../model/core/ops'
+import { deleteItems, group, indent, merge, moveItem, outdent, shift, split, updateItem } from '../../model/core/ops'
 import { useStore } from '../../state/store'
 import { cascadeSet, incoming, linkedTo } from '../../model/core/refs'
 import { children, descendants, flatten, isLeaf } from '../../model/core/tree'
-import { KIND_NAMES, count, type Id, type Item, type ItemOf, type Kind, type Patch } from '../../model/core/types'
+import { count, type Id, type Kind, KIND_NAMES } from '../../model/base/ids'
+import type { Item, ItemOf, Patch } from '../../model/core/types'
 import { addItem, commit, select, toggled, useIds, useLabels, useProject } from '../common/hooks'
 import { Modal } from '../common/Modal'
 import { askText, showNotice } from '../common/dialogs'
@@ -21,6 +12,7 @@ import { ReviewDot } from '../review/Review'
 import { Icon, StatusIcon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { ItemHover } from '../common/Ref'
+
 
 type Dialog = null | { type: 'split'; id: Id } | { type: 'delete'; ids: Id[] }
 
@@ -340,3 +332,4 @@ export function DeleteDialog({ ids, onClose }: { ids: Id[]; onClose: () => void 
     </Modal>
   )
 }
+

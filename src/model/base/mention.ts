@@ -1,4 +1,5 @@
-import type { Id } from './types'
+import type { Id } from './ids'
+
 
 /** `@[id]` mentions in free text. */
 const MENTION_RE = /@\[([^\]]+)\]/g
@@ -8,3 +9,4 @@ export const mentions = (text: string): Id[] => [...text.matchAll(MENTION_RE)].m
 /** Text split into plain strings and `@[id]` references. */
 export const replaceMentions = (text: string, f: (id: Id, whole: string) => string) =>
   text.replace(MENTION_RE, (whole, id: string) => f(id, whole))
+

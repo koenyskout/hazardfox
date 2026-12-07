@@ -1,8 +1,8 @@
 import { useLabels, useProject } from './hooks'
 import { renderText } from '../../model/core/labels'
-import type { Expr } from '../../model/core/types'
+import { type Expr, QUANT_LABELS } from '../../model/expr/ast'
 import { say } from '../../model/lang/say'
-import { QUANT_LABELS } from '../../model/core/types'
+
 
 /** Whether a part of the condition holds; a part inside quantifiers arrives wrapped in them. */
 export type Verdict = (e: Expr) => boolean | null | undefined
@@ -42,3 +42,4 @@ export function WhenView({ e, verdict }: { e: Expr | null; verdict?: Verdict }) 
   if (!e || e.k === 'hole') return null
   return e.k === 'and' || e.k === 'or' || e.k === 'not' || e.k === 'quant' ? node(e, []) : <div className="wv-single">{leaf(e, [])}</div>
 }
+

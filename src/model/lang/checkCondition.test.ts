@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
 import { checkCondition, checkOperation } from '../solver/smtIssues'
-import { and, not } from '../core/expr'
+import { and, not } from '../expr/build'
 import { itemsOfKind } from '../core/tree'
+
 
 describe('checkCondition', () => {
   it('finds a small example for a hazard and a conflict for its contradiction', async () => {
@@ -28,3 +29,4 @@ describe('checkCondition', () => {
     if (n.status === 'never') expect(n.core.some((c) => c.from === 'pre')).toBe(true)
   }, 60000)
 })
+

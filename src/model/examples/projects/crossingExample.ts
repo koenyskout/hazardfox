@@ -1,7 +1,8 @@
-import { and, eq, every, is, none, primed, some, val } from '../../core/expr'
+import { and, eq, every, is, none, primed, some, val } from '../../expr/build'
 import { projectBuilder } from '../build'
 import { predicateOf } from '../../core/relations'
 import type { Project } from '../../core/types'
+
 
 /** Level crossing with several trains: shows many-instance entities and some / every / no conditions. */
 export function crossingExampleProject(): Project {
@@ -65,3 +66,4 @@ export function crossingExampleProject(): Project {
   b.requirement('The controller shall count approaching trains and keep the gate closed until the count is zero', u1)
   return b.project
 }
+

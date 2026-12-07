@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject, relEnds } from '../core/create'
-import { deleteItems } from '../core/ops'
-import { createItem, updateItem } from '../core/ops'
-import { and, every, gt, inWords, is, none, some, val, variable } from '../core/expr'
-import { type Expr } from '../core/types'
+import { createItem, deleteItems, updateItem } from '../core/ops'
+import { and, every, gt, inWords, is, none, some, val, variable } from '../expr/build'
+import type { Expr } from '../expr/ast'
 import { addSignal, updatedBy, updates } from '../formal/formal'
 import { beliefsAbout, signalsOf } from '../core/relations'
 import { say } from './say'
 import { varsOf } from './atoms'
 import { deserialize, serialize } from '../core/serialize'
-import { whenHolds, diagnose, draftTrace, emptyUniverses, getter, mismatches, laneInstanceIssues, syncInstances } from '../formal/traces'
+import { diagnose, draftTrace, emptyUniverses, getter, laneInstanceIssues, mismatches, syncInstances, whenHolds } from '../formal/traces'
 import { generateUcaText } from '../analysis/uca'
 import { computeLabels } from '../core/labels'
 import { validate } from '../analysis/validate'
 import { isMany } from '../core/variables'
 import { Lane, stateOf } from '../core/lane'
-import { mention } from '../core/mention'
+import { mention } from '../base/mention'
 import { refsOf } from '../core/refs'
-import type { Id, Project, Scenario } from '../core/types'
+import type { Id } from '../base/ids'
+import type { Project, Scenario } from '../core/types'
+
 
 function setup() {
   let p = emptyProject()
@@ -246,7 +247,7 @@ describe('nested quantifiers read as one', () => {
 
 describe('simplify', () => {
   it('drops one-member and/or, flattens nesting and double negation', async () => {
-    const { simplify } = await import('../core/expr')
+    const { simplify } = await import('../expr/walk')
     const a: Expr = { k: 'text', text: 'a' }, b: Expr = { k: 'text', text: 'b' }, c: Expr = { k: 'text', text: 'c' }
     expect(simplify({ k: 'and', of: [a] })).toEqual(a)
     expect(simplify({ k: 'and', of: [{ k: 'and', of: [a, b] }, c] })).toEqual({ k: 'and', of: [a, b, c] })
@@ -288,3 +289,4 @@ describe('trace instance declarations', () => {
     expect(laneInstanceIssues(s.p, trace(Lane.parse(`${s.speed}@a|b`), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
   })
 })
+

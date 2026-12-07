@@ -5,7 +5,7 @@ import { eshopExampleProject } from './projects/eshopExample'
 import { alarmExampleProject } from './projects/alarmExample'
 import { handbookExampleProject } from './projects/handbookExamples'
 import { publishedExampleProject } from './projects/publishedExamples'
-import { formalizeHazardExample, FORMALIZED_HAZARD_EXAMPLES } from './formalize/hazards'
+import { FORMALIZED_HAZARD_EXAMPLES, formalizeHazardExample } from './formalize/hazards'
 import { formalizeCrewBscu } from './formalize/crew-bscu'
 import { formalizeAutoholdHtv } from './formalize/autohold-htv'
 import { formalizeAebMsiv } from './formalize/aeb-msiv'
@@ -13,8 +13,9 @@ import { formalizeTrainVtt } from './formalize/train-vtt'
 import { updateItem } from '../core/ops'
 import { itemsOfKind } from '../core/tree'
 import { varsOf } from '../lang/atoms'
-import { and, not } from '../core/expr'
+import { and, not } from '../expr/build'
 import type { Project } from '../core/types'
+
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */
 export function loadExample(id: string): Project {
@@ -44,3 +45,4 @@ export function loadExample(id: string): Project {
   if (FORMALIZED_HAZARD_EXAMPLES.includes(id)) return formalizeHazardExample(id, p)
   return p
 }
+

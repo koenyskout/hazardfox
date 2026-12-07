@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { complete, highlight } from './textsyntax'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
+import { formatExpr, namesOf, parseExpr, printExpr } from './text'
+import { and, cmp, num, or } from '../expr/build'
+import type { Expr } from '../expr/ast'
+
 
 const p = crossingExampleProject()
 describe('text syntax', () => {
@@ -26,8 +30,6 @@ describe('text syntax', () => {
   })
 })
 
-import { parseExpr, printExpr } from './text'
-import { num, cmp } from '../core/expr'
 describe('incomplete amounts', () => {
   it('print and parse back an empty time amount', () => {
     const e = cmp('≥', { k: 'app', fn: 'heldFor', args: [{ k: 'text', text: 'x' }] }, num('', 's'))
@@ -37,9 +39,6 @@ describe('incomplete amounts', () => {
   })
 })
 
-import { formatExpr, namesOf } from './text'
-import { type Expr } from '../core/types'
-import { and, or } from '../core/expr'
 describe('TLA+ block format', () => {
   it('round-trips nested lists and quantifiers', () => {
     const p = crossingExampleProject()
@@ -79,3 +78,4 @@ describe('unicode and ASCII connectives', () => {
     expect(formatExpr(a)).toContain('∨')
   })
 })
+

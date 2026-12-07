@@ -11,13 +11,16 @@ import { readRel, relName, renderText, shortName, variableName } from '../../mod
 import { isA, isPredicate } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { manyEntity } from '../../model/core/variables'
-import { QUANTIFIERS, QUANT_LABELS, TIME_UNITS, type Id, type Item, type ItemOf, type Project, type Quantifier, type Relationship, type TimeUnit, type Variable } from '../../model/core/types'
-import { highlight, complete, type Completion } from '../../model/lang/textsyntax'
-import { simplify, HOLE, val, at, children, eq, num, quant, replaceAt, walk, renameName } from '../../model/core/expr'
+import { type CmpOp, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS, TIME_UNITS, type TimeUnit } from '../../model/expr/ast'
+import type { Id } from '../../model/base/ids'
+import type { Item, ItemOf, Project, Relationship, Variable } from '../../model/core/types'
+import { complete, type Completion, highlight } from '../../model/lang/textsyntax'
+import { at, children, renameName, replaceAt, simplify, walk } from '../../model/expr/walk'
+import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { FeasibilityCheck } from './Feasibility'
-import { elideAt, namesOf, formatExpr, parseExpr, printExpr } from '../../model/lang/text'
-import { isTime, ANY, BOOL, check, checkError, fills, opsFor, scopeAt, slotType, typeOf, type Candidate, type Ctx, type Ty } from '../../model/lang/typing'
-import { type CmpOp, type Expr, type Fn } from '../../model/core/types'
+import { elideAt, formatExpr, namesOf, parseExpr, printExpr } from '../../model/lang/text'
+import { ANY, BOOL, type Candidate, check, checkError, type Ctx, fills, isTime, opsFor, scopeAt, slotType, type Ty, typeOf } from '../../model/lang/typing'
+
 
 type Q = Extract<Expr, { k: 'quant' }>
 export type Edit = (path: number[], to: Expr) => void
@@ -634,3 +637,4 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
 }
+

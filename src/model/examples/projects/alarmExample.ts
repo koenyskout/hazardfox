@@ -7,10 +7,12 @@ import { Lane } from '../../core/lane'
 import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
-import type { Id, Item, Project, TraceEvent, Variable } from '../../core/types'
+import type { Id } from '../../base/ids'
+import type { Item, Project, TraceEvent, Variable } from '../../core/types'
 import { typeSpec } from '../../core/create'
-import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../core/expr'
-import { type Expr } from '../../core/types'
+import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../expr/build'
+import type { Expr } from '../../expr/ast'
+
 
 /**
  * Burglary alarm for a house, managed by residents (keypad or mobile app) and a maintenance technician. The domain model only describes the
@@ -480,3 +482,4 @@ export function alarmExampleProject(): Project {
   })
   return b.project
 }
+

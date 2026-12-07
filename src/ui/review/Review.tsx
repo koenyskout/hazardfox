@@ -1,17 +1,18 @@
+import { useEffect, useRef, useState, useSyncExternalStore, useMemo } from 'react'
 import { Select } from '../common/Select'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { computeLabels } from '../../model/core/labels'
 import { itemsOfKind } from '../../model/core/tree'
-import { KIND_NAMES, KIND_PLURALS, count, type Id, type Kind, type Item } from '../../model/core/types'
-import { chat, decide, listDecisionModels, loadLlm, saveLlm, type LlmSettings } from '../../llm/ollama'
-import { CHECKS, FAIL, PASS, REVIEW_KINDS, WRITER_SYSTEM, canSuggest, cleanSuggestion, decisionRequest, suggestionPrompt, summarise, withTitle, type CheckResult, type ItemReview, type Verdict } from '../../llm/review'
-import { aiFindings, aiIssues, freshReview, reviewProgress, saveReview, getAuto, reviewStale, setAutoEnabled, subscribe } from '../../llm/auto'
+import { count, type Id, type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
+import type { Item } from '../../model/core/types'
+import { chat, decide, listDecisionModels, type LlmSettings, loadLlm, saveLlm } from '../../llm/ollama'
+import { canSuggest, type CheckResult, CHECKS, cleanSuggestion, decisionRequest, FAIL, type ItemReview, PASS, REVIEW_KINDS, suggestionPrompt, summarise, type Verdict, withTitle, WRITER_SYSTEM } from '../../llm/review'
+import { aiFindings, aiIssues, freshReview, getAuto, reviewProgress, reviewStale, saveReview, setAutoEnabled, subscribe } from '../../llm/auto'
 import { updateItem } from '../../model/core/ops'
 import { commit, useLabels, useProject } from '../common/hooks'
 import { Icon } from '../../render/Icon'
 import { ItemHover } from '../common/Ref'
 import { CheckHelp, CriteriaButton } from './Criteria'
-import { useMemo } from 'react'
+
 
 /** Connection settings for the local Ollama server; checks the endpoint and lists installed decision models. */
 function Settings({ value, onChange }: { value: LlmSettings; onChange: (s: LlmSettings) => void }) {
@@ -213,7 +214,6 @@ export function ReviewView({ embedded }: { embedded?: boolean }) {
   )
 }
 
-
 const useAuto = () => useSyncExternalStore(subscribe, getAuto, getAuto)
 
 /** Runs the checks in the background whenever the project changes (debounced), if switched on. */
@@ -281,3 +281,4 @@ export function useAiFindings() {
   useAuto()
   return useMemo(() => aiFindings(p), [p.items, p.reviews]) // eslint-disable-line react-hooks/exhaustive-deps
 }
+

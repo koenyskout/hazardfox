@@ -2,18 +2,20 @@ import { z } from 'zod'
 import { buildTables, defaultOptions, SECTIONS } from '../export/tables'
 import { effectiveLosses, scenarioHazards } from '../model/core/derived'
 import { compareLabels } from '../model/core/labels'
-import { updateItem as patchItem, updateMeta, createItem, deleteItems, moveItem, reorder } from '../model/core/ops'
+import { createItem, deleteItems, moveItem, reorder, updateItem as patchItem, updateMeta } from '../model/core/ops'
 import { incoming } from '../model/core/refs'
 import { children, flatten, isTreeKind, itemsOfKind, VARIABLE_OWNER } from '../model/core/tree'
 import { generateUcaText, guideApplies } from '../model/analysis/uca'
 import { SEVERITIES, validate } from '../model/analysis/validate'
 import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
-import { type Expr } from '../model/core/types'
+import type { Expr } from '../model/expr/ast'
 import { satisfiable } from '../model/solver/smtSolve'
 import { smtIssues } from '../model/solver/smtIssues'
-import { GUIDE_WORDS, KINDS, KIND_NAMES, STATUSES, type Id, type Item, type Kind, type Project, type VariableLayer } from '../model/core/types'
+import { GUIDE_WORDS, type Item, type Project, type VariableLayer } from '../model/core/types'
+import { type Id, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
 import { describeKind, internalize, Resolver, view } from './schema'
+
 
 type Rec = Record<string, unknown>
 export interface Outcome { project?: Project; result: unknown }
@@ -356,3 +358,4 @@ function markdownReport(p: Project, sections?: string[]): string {
   }
   return out.filter((l) => l !== '').join('\n')
 }
+

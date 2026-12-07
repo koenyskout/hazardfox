@@ -1,7 +1,9 @@
-import { syncParts } from '../model/core/parts'
 import { create } from 'zustand'
+import { syncParts } from '../model/core/parts'
 import { emptyProject } from '../model/core/create'
-import type { Id, Project, SavedReview } from '../model/core/types'
+import type { Id } from '../model/base/ids'
+import type { Project, SavedReview } from '../model/core/types'
+
 
 const MAX_HISTORY = 200
 
@@ -115,3 +117,4 @@ export const useStore = create<State>((set, get) => ({
   openEditor: (id) => set((s) => (s.editing[s.editing.length - 1] === id ? s : { editing: [...s.editing, id] })),
   closeEditor: () => set((s) => ({ editing: s.editing.slice(0, -1) })),
 }))
+

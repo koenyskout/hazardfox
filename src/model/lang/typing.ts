@@ -1,11 +1,12 @@
 import { isA } from '../core/relations'
-import { ARITY, at, children } from '../core/expr'
+import { ARITY, at, children } from '../expr/walk'
 import { variableName } from '../core/labels'
 import { itemsOfKind } from '../core/tree'
-import { TIME_UNITS } from '../core/types'
-import type { CmpOp, Expr, Fn, Id, Project, TypeSpec, Variable } from '../core/types'
-import { aboutOf } from '../core/types'
+import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
+import type { Id } from '../base/ids'
+import { aboutOf, type Project, type TypeSpec, type Variable } from '../core/types'
 import { endsOf, manyEntity } from '../core/variables'
+
 
 // ---- types
 
@@ -52,7 +53,6 @@ function tyName(t: Ty): string {
     case 'event': return 'an event'
   }
 }
-
 
 // ---- typing
 
@@ -321,3 +321,4 @@ export function fills(ctx: Ctx, ty: Ty): Candidate[] {
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
   return out
 }
+

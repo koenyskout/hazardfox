@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { LAYER_SHORT, STATUSES, type Status, type VariableLayer } from '../model/core/types'
+import { LAYER_SHORT, type VariableLayer } from '../model/core/types'
+import { type Status, STATUSES } from '../model/base/ids'
+
 
 const PATHS: Record<string, ReactNode> = {
   ordered: <path d="M3.5 13V10.5M7 13V7.5M10.5 13V4.5" />,
@@ -76,3 +78,4 @@ export const LayerIcon = ({ layer, size = 13, computed }: { layer: VariableLayer
 export const LayerTag = ({ layer, text = LAYER_SHORT[layer] }: { layer: VariableLayer; text?: string }) => (
   <span className={'layer l-' + layer}><LayerIcon layer={layer} />{text}</span>
 )
+

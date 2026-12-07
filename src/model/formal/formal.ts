@@ -1,12 +1,14 @@
-import { varsOf } from '../lang/atoms'
 import { produce } from 'immer'
+import { varsOf } from '../lang/atoms'
 import { createItem } from '../core/ops'
 import { variableName } from '../core/labels'
-import { mentions } from '../core/mention'
+import { mentions } from '../base/mention'
 import { beliefsAbout, beliefsOf, signalsInto, signalsOf } from '../core/relations'
 import { itemsOfKind } from '../core/tree'
-import { aboutOf, computedOf, rulesOf } from '../core/types'
-import type { Expr, Id, Project, Rule, Variable, VariableLayer, WorldVariable } from '../core/types'
+import { aboutOf, computedOf, type Project, type Rule, rulesOf, type Variable, type VariableLayer, type WorldVariable } from '../core/types'
+import type { Expr } from '../expr/ast'
+import type { Id } from '../base/ids'
+
 
 
 /** Refinement and the update relations between variable layers, and the operations that add or convert them. */
@@ -42,7 +44,6 @@ export const updates = (p: Project, signal: Variable) => {
   return beliefsOf(p, fb.to).filter((b) => aboutOf(b) && about.includes(aboutOf(b)))
 }
 
-
 /** A variable of another layer about `world`, with the same type and value set. */
 const copyOf = (p: Project, world: Variable) => ({ title: variableName(p, world), type: world.type, states: [...world.states], unit: world.unit, min: world.min, max: world.max, rangeType: world.rangeType, enumType: world.enumType, ordered: world.ordered, unique: world.unique, monotonic: world.monotonic, sequential: world.sequential, symbolicType: world.symbolicType, about: world.id })
 
@@ -75,3 +76,4 @@ export const setLayer = (p: Project, id: Id, layer: VariableLayer, parent: Id | 
     const base = { ...rest, parent }
     d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '', computed: null } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
   })
+

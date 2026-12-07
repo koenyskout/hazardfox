@@ -7,13 +7,16 @@ import { variableName } from '../../model/core/labels'
 import { isA, worldVariables } from '../../model/core/relations'
 import { manyEndsOf } from '../../model/core/variables'
 import { assignment, choice, opCtx, postDiags, quantAssign } from '../../model/formal/operations'
-import { type Id, type ItemOf, type Variable } from '../../model/core/types'
-import { HOLE, caseOf, children, eq, ite, primed, variable, replaceAt } from '../../model/core/expr'
+import type { Id } from '../../model/base/ids'
+import type { ItemOf, Variable } from '../../model/core/types'
+import { caseOf, eq, HOLE, ite, primed, variable } from '../../model/expr/build'
+import { children, replaceAt } from '../../model/expr/walk'
 import { isUnchanged } from '../../model/lang/text'
-import { ANY, check, slotType, type Ctx } from '../../model/lang/typing'
-import { type Expr } from '../../model/core/types'
-import { ConditionEditor, Env, Operand, useNavigate, TextEdit, varOpts } from './ExprEditor'
+import { ANY, check, type Ctx, slotType } from '../../model/lang/typing'
+import type { Expr } from '../../model/expr/ast'
+import { ConditionEditor, Env, Operand, TextEdit, useNavigate, varOpts } from './ExprEditor'
 import { OperationCheck } from './Feasibility'
+
 
 // ---- operation postcondition
 
@@ -211,3 +214,4 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
     </div>
   )
 }
+

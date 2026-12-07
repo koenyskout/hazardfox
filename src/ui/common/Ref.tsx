@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { DELETED } from '../../model/core/labels'
 import { useStore } from '../../state/store'
-import type { Id } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
 import { useLabels, useProject } from './hooks'
 import { HoverCard } from './HoverCard'
 import { ChipLabel } from './ChipLabel'
 import { ItemCard } from './ItemCard'
 import { VIEW_OF } from './viewOf'
+
 
 /** Shows the item's hover card (title, description, traceability) when hovering the children. */
 export function ItemHover({ id, children }: { id: Id; children: ReactNode }) {
@@ -33,3 +34,4 @@ export function Ref({ id }: { id: Id }) {
     </ItemHover>
   )
 }
+

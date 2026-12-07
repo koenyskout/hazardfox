@@ -1,11 +1,13 @@
 import { isA } from '../core/relations'
 import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../core/tree'
-import type { Expr } from '../core/types'
+import type { Expr } from '../expr/ast'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traces'
 import { setAll, type State } from '../core/lane'
 import { manyEntity } from '../core/variables'
-import type { Id, Project, Trace, TraceEvent } from '../core/types'
+import type { Id } from '../base/ids'
+import type { Project, Trace, TraceEvent } from '../core/types'
+
 
 export interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
 /** `chosen`: per occurrence, the values taken for choice rows. */
@@ -87,3 +89,4 @@ export function pathTrace(p: Project, start: State, path: TraceEvent[], chosen: 
   const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? new Map(), [e]))] }
   return syncInstances(p, { ...t, lanes: [...traceState(p, t, t.steps.length - 1).keys()] })
 }
+

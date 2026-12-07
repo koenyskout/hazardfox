@@ -1,12 +1,6 @@
-import { NAMED } from './Picker'
 import { Fragment, useEffect, useMemo, useRef, useState, type JSX } from 'react'
-import { ChipLabel } from './ChipLabel'
 import { createPortal } from 'react-dom'
-import {
-  $applyNodeReplacement, $createParagraphNode, $createTextNode, $getRoot, $getSelection, $insertNodes, $isElementNode, $isRangeSelection, $isTextNode,
-  DecoratorNode, FORMAT_TEXT_COMMAND, type EditorConfig, type LexicalNode, type NodeKey, type SerializedLexicalNode, type Spread, type TextNode,
-  type ElementNode, $createNodeSelection, $setSelection, KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND, KEY_ENTER_COMMAND, COMMAND_PRIORITY_LOW,
-} from 'lexical'
+import { $applyNodeReplacement, $createParagraphNode, $createTextNode, $getRoot, $getSelection, $insertNodes, $isElementNode, $isRangeSelection, $isTextNode, DecoratorNode, FORMAT_TEXT_COMMAND, type EditorConfig, type LexicalNode, type NodeKey, type SerializedLexicalNode, type Spread, type TextNode, type ElementNode, $createNodeSelection, $setSelection, KEY_BACKSPACE_COMMAND, KEY_DELETE_COMMAND, KEY_ENTER_COMMAND, COMMAND_PRIORITY_LOW } from 'lexical'
 import { LexicalComposer } from '@lexical/react/LexicalComposer'
 import { useLexicalComposerContext } from '@lexical/react/LexicalComposerContext'
 import { useLexicalNodeSelection } from '@lexical/react/useLexicalNodeSelection'
@@ -15,15 +9,19 @@ import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin'
 import { OnChangePlugin } from '@lexical/react/LexicalOnChangePlugin'
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary'
 import { LexicalTypeaheadMenuPlugin, MenuOption, useBasicTypeaheadTriggerMatch } from '@lexical/react/LexicalTypeaheadMenuPlugin'
+import { NAMED } from './Picker'
+import { ChipLabel } from './ChipLabel'
 import { byLabel } from '../../model/core/labels'
-import { isRef, parseRich, serializeRich, type Seg } from '../../model/core/richtext'
-import { KIND_NAMES, type Id, type Item } from '../../model/core/types'
+import { isRef, parseRich, type Seg, serializeRich } from '../../model/base/richtext'
+import { type Id, KIND_NAMES } from '../../model/base/ids'
+import type { Item } from '../../model/core/types'
 import { generateUcaText } from '../../model/analysis/uca'
 import { Ref } from './Ref'
 import { VIEW_OF } from './viewOf'
 import { useStore } from '../../state/store'
 import { useLabels, useProject } from './hooks'
 import { ItemCard, summary } from './ItemCard'
+
 
 type SerializedMention = Spread<{ id: Id }, SerializedLexicalNode>
 
@@ -268,3 +266,4 @@ function SelectPillFirst() {
   }, [editor])
   return null
 }
+

@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { relEnds } from '../core/create'
-import { emptyProject } from '../core/create'
+import { emptyProject, relEnds } from '../core/create'
 import { exampleProject } from '../examples/projects/example'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { addBelief, addSignal, updatedBy } from './formal'
 import { beliefsAbout, beliefsOf, predicateOf, signalsOf } from '../core/relations'
 import { computeLabels, displayLabels } from '../core/labels'
-import { deleteItems } from '../core/ops'
-import { createItem, updateItem } from '../core/ops'
+import { createItem, deleteItems, updateItem } from '../core/ops'
 import { deserialize, serialize } from '../core/serialize'
 import { actuationIssues, diagnose, draftTrace, pickValue, ruleConflicts, ruleValue, traceState, valueAt, witness } from './traces'
 import { holds } from '../core/variables'
@@ -15,11 +13,12 @@ import { expand, refineUca } from './refinement'
 import { itemsOfKind } from '../core/tree'
 import { say } from '../lang/say'
 import { varsOf } from '../lang/atoms'
-import { and, gt, inWords, is, not, or, val, variable } from '../core/expr'
+import { and, gt, inWords, is, not, or, val, variable } from '../expr/build'
 import { validate } from '../analysis/validate'
-import { rulesOf, aboutOf } from '../core/types'
-import type { Comparison, Id, Kind, Project, Scenario, Trace, Uca, Variable } from '../core/types'
-import { Lane, stateRecord, stateOf } from '../core/lane'
+import { aboutOf, type Comparison, type Project, rulesOf, type Scenario, type Trace, type Uca, type Variable } from '../core/types'
+import type { Id, Kind } from '../base/ids'
+import { Lane, stateOf, stateRecord } from '../core/lane'
+
 
 function base() {
   let p: Project = emptyProject()
@@ -228,3 +227,4 @@ describe('refinement', () => {
     expect(draftTrace(p, p.items[r.id] as Scenario).steps[2].events).toEqual([{ on: op.id, what: 'occurs' }])
   })
 })
+

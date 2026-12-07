@@ -1,9 +1,10 @@
-import { Select } from '../common/Select'
 import { useMemo, useState } from 'react'
-import { defaultOptions, SECTIONS, type ExportOptions, type SectionKey } from '../../export/tables'
+import { Select } from '../common/Select'
+import { defaultOptions, type ExportOptions, type SectionKey, SECTIONS } from '../../export/tables'
 import { download, saveProject } from '../../state/persist'
-import { STATUSES } from '../../model/core/types'
+import { STATUSES } from '../../model/base/ids'
 import { toggled, useProject } from '../common/hooks'
+
 
 export function ExportView() {
   const p = useProject()
@@ -47,3 +48,4 @@ export function ExportView() {
     </div>
   )
 }
+

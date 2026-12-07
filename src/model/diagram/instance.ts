@@ -1,12 +1,14 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { DOM, elk, type DomainBox, type DomainEdge, type DomainLayout } from './domainLayout'
+import { DOM, type DomainBox, type DomainEdge, type DomainLayout, elk } from './domainLayout'
 import { manyEntity } from '../core/variables'
 import { isPredicate } from '../core/relations'
 import { endName } from '../core/labels'
-import type { Id, Project, Variable } from '../core/types'
+import type { Id } from '../base/ids'
+import type { Project, Variable } from '../core/types'
 import { ownerEnds } from '../lang/typing'
 import { requiredAtoms } from '../lang/atoms'
-import type { Expr } from '../core/types'
+import type { Expr } from '../expr/ast'
+
 
 /** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
 const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id
@@ -155,3 +157,4 @@ export function markDiff(before: DomainLayout, after: DomainLayout): void {
   for (const e of after.edges) if (!k0.has(key(after, e))) e.mark = 'add'
   for (const e of before.edges) if (!k1.has(key(before, e))) e.mark = 'del'
 }
+

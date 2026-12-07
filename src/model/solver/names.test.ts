@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { is, some, none } from '../core/expr'
+import { is, none, some } from '../expr/build'
 import { checkCondition } from './smtIssues'
+
 
 describe('examples use the rule\'s names', () => {
   it('names the instance after its binder, and prefers examples where an if-premise holds', async () => {
@@ -58,7 +59,7 @@ describe('moving example boxes', () => {
 
 describe('operation examples show relationships between the shown instances', () => {
   it('draws a link between house and opening', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const house = b.entity('House')
@@ -75,7 +76,7 @@ describe('operation examples show relationships between the shown instances', ()
 
 describe('part-of is an implicit relationship the solver decides', () => {
   it('links each opening to one of several houses', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const house = b.entity('House', { many: true })
@@ -92,7 +93,7 @@ describe('part-of is an implicit relationship the solver decides', () => {
 
 describe('a parameter found through a relationship', () => {
   it('is the instance related to the one it is found from', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const house = b.entity('House', { many: true })
@@ -109,7 +110,7 @@ describe('a parameter found through a relationship', () => {
     }
   })
   it('names non-repeated instances per entity', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const house = b.entity('House')
@@ -126,7 +127,7 @@ describe('a parameter found through a relationship', () => {
 
 describe('every variable the operation sets is shown before and after', () => {
   it('in each example, also after asking for another one', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const house = b.entity('House', { many: true })
@@ -144,7 +145,7 @@ describe('every variable the operation sets is shown before and after', () => {
 
 describe('an old value left open is shown as ?', () => {
   it('for a range variable the solver does not constrain before', async () => {
-    const { eq, val, primed } = await import('../core/expr')
+    const { eq, val, primed } = await import('../expr/build')
     const { checkOperation } = await import('./smtIssues')
     const b = projectBuilder()
     const tank = b.entity('Tank')
@@ -155,3 +156,4 @@ describe('an old value left open is shown as ?', () => {
     if (r.status === 'sat') expect(r.before.boxes.some((x) => x.attrs.some((a) => a.text.startsWith('Level')))).toBe(true)
   })
 })
+

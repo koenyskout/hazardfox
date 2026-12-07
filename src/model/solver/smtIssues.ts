@@ -1,28 +1,26 @@
-import { diffLayouts, instanceLayout, markDiff } from '../diagram/instance'
+import { diffLayouts, type Forbidden, instanceLayout, markDiff } from '../diagram/instance'
 import type { DomainLayout } from '../diagram/domainLayout'
 import { manyEntity } from '../core/variables'
-import { computeLabels } from '../core/labels'
-import { effectOf, opCtx, preCtx } from '../formal/operations'
-import type { ItemOf } from '../core/types'
+import { computeLabels, DELETED } from '../core/labels'
+import { allParams, assignment, effectOf, opCtx, preCtx } from '../formal/operations'
+import type { ItemOf, Project } from '../core/types'
 import { satisfiable, type SmtResult } from './smtSolve'
-import type { Forbidden } from '../diagram/instance'
 import { instanceName, lawsOf, type SmtPart } from './smt'
-import { and, eq, is, or, mapChildren, quant, unfold, val, variable } from '../core/expr'
-import { evalExpr, laneFor, type Env } from '../lang/eval'
+import { and, eq, is, or, quant, val, variable } from '../expr/build'
+import { children, mapChildren } from '../expr/walk'
+import { unfold } from '../lang/unfold'
+import { type Env, evalExpr, laneFor } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
 import { predicateOf } from '../core/relations'
-import { type Expr } from '../core/types'
-import { allParams, assignment } from '../formal/operations'
-import { children } from '../core/expr'
+import type { Expr } from '../expr/ast'
 import { say } from '../lang/say'
-import { replaceMentions } from '../core/mention'
-import { DELETED } from '../core/labels'
+import { replaceMentions } from '../base/mention'
 import { itemsOfKind } from '../core/tree'
 import { Lane } from '../core/lane'
-import type { Id } from '../core/types'
+import type { Id } from '../base/ids'
 import { varsOf } from '../lang/atoms'
 import type { Issue } from '../analysis/validate'
-import type { Project } from '../core/types'
+
 
 /**
  * Findings from the SMT solver (async, separate from the sync `validate`): conditions that can never hold. Only fires where formal conditions exist; a text-only project yields nothing. `unsat` is a proof, `unknown` is never reported.
@@ -271,7 +269,6 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   return out
 }
 
-
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 /** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
 function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: Forbidden[] } {
@@ -402,3 +399,4 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
   const L = computeLabels(p), core = await conflict(p, parts, { instances: 3, frame: o })
   return { status: 'never', why: because(p, L, core) || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law, from: c.from })) }
 }
+

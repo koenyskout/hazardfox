@@ -1,5 +1,7 @@
 import { projectBuilder } from '../build'
-import type { GuideWord, Id, NodeRole, Project } from '../../core/types'
+import type { GuideWord, NodeRole, Project } from '../../core/types'
+import type { Id } from '../../base/ids'
+
 
 /** Worked examples from the appendices of the STPA Handbook (Appendix A: hazard lists, Appendix B: control structures, Appendix C: UCA tables). */
 interface Spec {
@@ -34,7 +36,6 @@ const WBS_HAZARDS: Spec['hazards'] = [
   ['H4.5', 'Asymmetric acceleration maneuvers aircraft toward other objects', [], 'H4'],
   ['H4.6', 'Acceleration is insufficient during takeoff', [], 'H4'],
 ]
-
 
 const struct = (id: string, label: string, description: string, nodes: Spec['nodes'], links: Spec['links']): (typeof HANDBOOK_EXAMPLES)[number] => ({ id, label: label + ' (control structure)', spec: { name: label + ' (Handbook example)', description: B + description, losses: [], hazards: [], nodes, links } })
 
@@ -295,3 +296,4 @@ export function handbookExampleProject(id: string): Project {
   for (const [c, type, text, hs] of spec.ucas ?? []) b.uca(ca[c], GUIDE[type], { override: text, hazards: hs.map((h) => haz[h]) })
   return b.project
 }
+

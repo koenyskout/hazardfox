@@ -1,0 +1,82 @@
+import type { CmpOp, EventId, Expr, Fn, Quant, TimeUnit } from './ast'
+import type { Id } from '../base/ids'
+
+export const num = (v: number | string, unit?: TimeUnit): Expr => ({ k: 'const', v: String(v), ...(unit ? { unit } : {}) })
+
+export const val = (v: string): Expr => ({ k: 'const', v })
+
+export const variable = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ k: 'var', id, ...(atNames.some(Boolean) ? { at: atNames } : {}) })
+
+/** The value after the operation, x' (postconditions). */
+export const primed = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ ...variable(id, ...atNames), next: true } as Expr)
+
+export const ite = (c: Expr, a: Expr, b: Expr): Expr => ({ k: 'ite', c, a, b })
+
+export const caseOf = (on: Expr, arms: [string | string[], Expr][]): Expr => ({ k: 'case', on, arms: arms.map(([v, e]) => ({ vs: [v].flat(), e })) })
+
+export const implies = (a: Expr, b: Expr): Expr => ({ k: 'imp', a, b })
+
+export const iff = (a: Expr, b: Expr): Expr => ({ k: 'iff', a, b })
+
+export const nameRef = (name: string): Expr => ({ k: 'name', name })
+
+export const param = (name: string): Expr => ({ k: 'param', name })
+
+const app = (fn: Fn, ...args: Expr[]): Expr => ({ k: 'app', fn, args })
+
+export const add = (l: Expr, r: Expr) => app('+', l, r)
+
+export const mul = (l: Expr, r: Expr) => app('×', l, r)
+
+export const div = (l: Expr, r: Expr) => app('÷', l, r)
+
+export const prev = (e: Expr) => app('prev', e)
+
+export const succ = (e: Expr) => app('succ', e)
+
+export const since = (id: EventId): Expr => app('since', { k: 'event', id })
+
+export const heldFor = (e: Expr) => app('heldFor', e)
+
+export const cmp = (op: CmpOp, l: Expr, r: Expr): Expr => ({ k: 'cmp', op, l, r })
+
+export const eq = (l: Expr, r: Expr) => cmp('=', l, r)
+
+export const ne = (l: Expr, r: Expr) => cmp('≠', l, r)
+
+export const lt = (l: Expr, r: Expr) => cmp('<', l, r)
+
+export const le = (l: Expr, r: Expr) => cmp('≤', l, r)
+
+export const gt = (l: Expr, r: Expr) => cmp('>', l, r)
+
+export const ge = (l: Expr, r: Expr) => cmp('≥', l, r)
+
+/** `variable = state` / `variable ≠ state` (the commonest condition). */
+export const is = (id: Id<'variable'>, state: string, ...atNames: string[]): Expr => eq(variable(id, ...atNames), val(state))
+
+export const isNot = (id: Id<'variable'>, state: string, ...atNames: string[]): Expr => ne(variable(id, ...atNames), val(state))
+
+export const between = (e: Expr, lo: Expr, hi: Expr): Expr => ({ k: 'between', e, lo, hi })
+
+export const oneOf = (e: Expr, ...set: string[]): Expr => ({ k: 'in', e, set: set.map(val) })
+
+export const and = (...of: Expr[]): Expr => ({ k: 'and', of })
+
+export const or = (...of: Expr[]): Expr => ({ k: 'or', of })
+
+export const not = (e: Expr): Expr => ({ k: 'not', e })
+
+export const inWords = (text: string): Expr => ({ k: 'text', text })
+
+export const quant = (q: Quant, name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'quant', q, name, entity, body })
+
+export const count = (name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'count', name, entity, body })
+
+export const some = (name: string, entity: Id<'entity'>, body: Expr) => quant('some', name, entity, body)
+
+export const every = (name: string, entity: Id<'entity'>, body: Expr) => quant('all', name, entity, body)
+
+export const none = (name: string, entity: Id<'entity'>, body: Expr) => quant('none', name, entity, body)
+
+export const HOLE: Expr = { k: 'hole' }

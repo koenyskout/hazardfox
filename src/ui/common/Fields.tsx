@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
-import type { Id, Item } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
+import type { Item } from '../../model/core/types'
 import { useLabels, useProject } from './hooks'
 import { Picker } from './Picker'
 import { RichEditor } from './RichEditor'
 import { ItemHover, Ref } from './Ref'
+
 
 
 /** A `<label>` would forward clicks and :hover to the first button inside (pickers, chips, editor toolbar), so only fields with a single input (`single`) use one. */
@@ -70,3 +72,4 @@ export function Tags(props: { value: string[]; onChange: (v: string[]) => void }
     />
   )
 }
+

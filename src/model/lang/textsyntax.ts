@@ -1,6 +1,8 @@
-import { FNS } from '../core/types'
+import { FNS, TIME_UNITS } from '../expr/ast'
 import { namesOf } from './text'
-import { TIME_UNITS, type Id, type Project, type Variable } from '../core/types'
+import type { Id } from '../base/ids'
+import type { Project, Variable } from '../core/types'
+
 
 /** Syntax colouring and completion for the condition text editor. Tolerant: never throws, whatever the text. */
 export interface Seg { text: string; cls: string }
@@ -119,3 +121,4 @@ export function complete(p: Project, src: string, caret: number, names: NameEntr
     .sort((a, b) => (caret - a.from < caret - b.from ? 1 : caret - a.from > caret - b.from ? -1 : 0) || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.text.localeCompare(b.text))
     .slice(0, 10)
 }
+

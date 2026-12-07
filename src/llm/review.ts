@@ -4,8 +4,10 @@ import { renderText } from '../model/core/labels'
 import { scenarioTarget } from '../model/core/refs'
 import { itemsOfKind } from '../model/core/tree'
 import { generateUcaText } from '../model/analysis/uca'
-import { KIND_NAMES, SCENARIO_TYPE_LABELS, type Id, type Item, type Kind, type Project } from '../model/core/types'
+import { type Id, type Kind, KIND_NAMES } from '../model/base/ids'
+import { type Item, type Project, SCENARIO_TYPE_LABELS } from '../model/core/types'
 import type { DecisionQuestion } from './ollama'
+
 
 export const REVIEW_KINDS: Kind[] = ['loss', 'hazard', 'constraint', 'uca', 'scenario', 'requirement']
 
@@ -254,3 +256,4 @@ export const cleanSuggestion = (raw: string) =>
   raw.trim().split('\n')[0].replace(/^(?:[A-Z]{1,3}-[\d.]+|rewritten[^:]*|suggestion)\s*:\s*/i, '').replace(/^["'“]+|["'”]+$/g, '').trim()
 
 export const withTitle = (p: Project, it: Item, title: string): Project => updateItem(p, it.id, { title })
+

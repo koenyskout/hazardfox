@@ -1,31 +1,33 @@
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Select } from '../common/Select'
 import { ucaItem } from '../../model/core/refs'
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { updateItem } from '../../model/core/ops'
-import { isRef, parseRich } from '../../model/core/richtext'
-import { applyOverrides, layoutStructure, pointAt, type Drawn, type Pt } from '../../model/diagram/structure'
+import { isRef, parseRich } from '../../model/base/richtext'
+import { applyOverrides, type Drawn, layoutStructure, pointAt, type Pt } from '../../model/diagram/structure'
 import { operationOf } from '../../model/formal/operations'
 import { pathTrace, reach } from '../../model/formal/reach'
 import { contextStep } from '../../model/solver/smtTrace'
-import { actuationIssues, syncInstances, clockAt, contextHolds, diagnose, getter, whenHolds, draftTrace, mismatches, ruleConflicts, symbolViolations, textConditions, traceState, valueAt, witness } from '../../model/formal/traces'
+import { actuationIssues, clockAt, contextHolds, diagnose, draftTrace, getter, mismatches, ruleConflicts, symbolViolations, syncInstances, textConditions, traceState, valueAt, whenHolds, witness } from '../../model/formal/traces'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
-import { isMany, stepOf, valuesOf, withLanes, setStep, addStep, delStep, delLane, setValue, withInstances } from '../../model/core/variables'
+import { addStep, delLane, delStep, isMany, setStep, setValue, stepOf, valuesOf, withInstances, withLanes } from '../../model/core/variables'
 import { Lane, type LaneKey, type State } from '../../model/core/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
-import { CAUSE_LABELS, TRACE_EVENT_LABELS, TRACE_EVENTS, VARIABLE_LAYERS, type Id, type Project, type Scenario, type Trace, type TraceEventKind, type Variable, aboutOf } from '../../model/core/types'
+import { aboutOf, CAUSE_LABELS, type Project, type Scenario, type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind, type Variable, VARIABLE_LAYERS } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
 import { Ref } from '../common/Ref'
 import { RichText } from '../common/Fields'
 import { WhenView } from '../common/WhenView'
-
 import { commit, useLabels, useProject } from '../common/hooks'
 import { askConfirm } from '../common/dialogs'
 import { Picker } from '../common/Picker'
 import { Icon, LayerIcon, LayerTag } from '../../render/Icon'
 import { StructureSvg } from '../../render/StructureSvg'
+
+
 
 /** A trace lane: a variable (all instances alike), a variable's single instance(s) ("<variable>@t1"), or a condition in words. */
 interface LaneRow { lane: Lane; key: LaneKey; v: Variable; names: string[] }
@@ -444,3 +446,4 @@ export function ScenarioTrace({ s }: { s: Scenario }) {
     </div>
   )
 }
+

@@ -1,9 +1,11 @@
 import { computeLabels } from '../model/core/labels'
 import { useStore } from '../state/store'
 import type { Issue } from '../model/analysis/validate'
-import type { Id, Item, Project } from '../model/core/types'
+import type { Id } from '../model/base/ids'
+import type { Item, Project } from '../model/core/types'
 import { decide, loadLlm } from './ollama'
-import { REVIEW_KINDS, decisionRequest, summarise, type ItemReview } from './review'
+import { decisionRequest, type ItemReview, REVIEW_KINDS, summarise } from './review'
+
 
 interface State { enabled: boolean; busy: boolean; error: string }
 
@@ -97,3 +99,4 @@ export function aiIssues(p: Project): Issue[] {
     message: `${L[item]} ${p.items[item].title}: ${review.checks.filter((c) => c.verdict !== 'pass').map((c) => `${c.label} (${Math.round(c.p * 100)}%)`).join('; ')}`.replace(/\s+:/, ':'),
   }))
 }
+

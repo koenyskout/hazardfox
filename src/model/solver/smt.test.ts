@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { and, eq, every, ge, is, isNot, le, num, or, some, val, variable, inWords, not, between, gt, lt, cmp, add } from '../core/expr'
+import { add, and, between, cmp, eq, every, ge, gt, inWords, is, isNot, le, lt, not, num, or, some, val, variable } from '../expr/build'
 import { satisfiable } from './smtSolve'
 import { lower } from './smt'
+import { smtIssues } from './smtIssues'
+import { loadExample } from '../examples/examples'
+import { itemsOfKind } from '../core/tree'
+import { varsOf } from '../lang/atoms'
+import { updateItem } from '../core/ops'
+
 
 function setup() {
   const b = projectBuilder()
@@ -58,12 +64,6 @@ describe('SMT lowering and solving', () => {
     expect(lower(p, [{ expr: cmp('<', add(num(1), num(2)), num(2)), ctx: { p } }]).smt).toContain('assert')
   })
 })
-
-import { smtIssues } from './smtIssues'
-import { loadExample } from '../examples/examples'
-import { itemsOfKind } from '../core/tree'
-import { varsOf } from '../lang/atoms'
-import { updateItem } from '../core/ops'
 
 describe('SMT on the examples', () => {
   it.each(['pub-train-door', 'pub-aeb', 'hb-autohold', 'crossing'])('%s: every formal condition is lowered, none is flagged', async (id) => {
@@ -173,7 +173,7 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
 }, 60000)
 
 it('op-hazard suggests a guard that the solver confirms', async () => {
-  const { primed } = await import('../core/expr')
+  const { primed } = await import('../expr/build')
   const b = projectBuilder()
   const e = b.entity('Pump')
   const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
@@ -189,7 +189,7 @@ it('op-hazard suggests a guard that the solver confirms', async () => {
 })
 
 it('op-hazard: an operation on a named instance can break a hazard quantified over its entity', async () => {
-  const { primed } = await import('../core/expr')
+  const { primed } = await import('../expr/build')
   const b = projectBuilder()
   const e = b.entity('Order', { many: true })
   const paid = b.variable(e, 'paid', { layer: 'domain', type: 'boolean' })
@@ -206,7 +206,7 @@ it('e-shop example: the solver finds gaps, and no UCA contexts overlap', async (
 
 describe('domain laws and initial condition', () => {
   async function pump() {
-    const { primed } = await import('../core/expr')
+    const { primed } = await import('../expr/build')
     const b = projectBuilder()
     const e = b.entity('Pump')
     const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
@@ -252,3 +252,4 @@ describe('domain laws and initial condition', () => {
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'hazard-initial')).toHaveLength(1)
   })
 })
+

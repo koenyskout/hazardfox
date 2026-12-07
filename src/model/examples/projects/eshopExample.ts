@@ -1,12 +1,14 @@
 import { projectBuilder } from '../build'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../../core/ops'
-import { mention } from '../../core/mention'
-import type { Id, Project } from '../../core/types'
+import { mention } from '../../base/mention'
+import type { Id } from '../../base/ids'
+import type { Project } from '../../core/types'
 import { itemsOfKind } from '../../core/tree'
 import { typeSpec } from '../../core/create'
-import { and, count, eq, every, ne, not, ge, gt, is, isNot, ite, iff, implies, num, oneOf, or, param, primed, none, some, val, variable, inWords } from '../../core/expr'
-import { type Expr } from '../../core/types'
+import { and, count, eq, every, ge, gt, iff, implies, inWords, is, isNot, ite, ne, none, not, num, oneOf, or, param, primed, some, val, variable } from '../../expr/build'
+import type { Expr } from '../../expr/ast'
+
 
 /**
  * Web shop, after the lecture slides "STPA-Sec worked example: e-shop" (Resilience and Security by Design, KU Leuven). Losses, hazards, control
@@ -366,3 +368,4 @@ export function eshopExampleProject(): Project {
   void [u12, u13, u14, u26, u45, u53, u84, u23, u24, u25, u31, u32, u33, u34, u36, u41, u42, u43, u44, u52, u61, u62, u71, u72, u81, u82, u83, u91, u92, u93, u94, u95, mention, isNot]
   return b.project
 }
+

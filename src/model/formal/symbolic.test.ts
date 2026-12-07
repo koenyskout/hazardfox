@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject } from '../core/create'
+import { emptyProject, typeSpec } from '../core/create'
 import { blankField, createItem, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType, updateItem } from '../core/ops'
 import { deserialize, serialize } from '../core/serialize'
-import { holds } from '../core/variables'
+import { describeStates, holds, opsFor } from '../core/variables'
 import { pickValue, symbolViolations } from './traces'
 import { Lane, stateOf } from '../core/lane'
-import { opsFor, describeStates } from '../core/variables'
-import { val, eq, lt, variable } from '../core/expr'
+import { eq, lt, val, variable } from '../expr/build'
 import { checkError, opsFor as opsForTy, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../core/params'
 import type { Comparison, ConditionOp, ItemOf, Project, Variable } from '../core/types'
-import { typeSpec } from '../core/create'
+
 
 const setup = () => {
   let p: Project = emptyProject()
@@ -126,3 +125,4 @@ describe('named types follow renames and deletes everywhere', () => {
     expect(read(gone)).toEqual({ ca: '', op: '', field: '' })
   })
 })
+

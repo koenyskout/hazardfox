@@ -1,11 +1,13 @@
 import { defineRangeType } from '../../core/ops'
-import { projectBuilder, type Builder } from '../build'
+import { type Builder, projectBuilder } from '../build'
 import { itemsOfKind } from '../../core/tree'
 import { varsOf } from '../../lang/atoms'
 import { typeSpec } from '../../core/create'
-import { and, div, eq, is, lt, gt, mul, num, or, param, primed, some, val, variable } from '../../core/expr'
-import { type Expr } from '../../core/types'
-import type { Entity, Hazard, Id, Project, Uca, Variable } from '../../core/types'
+import { and, div, eq, gt, is, lt, mul, num, or, param, primed, some, val, variable } from '../../expr/build'
+import type { Expr } from '../../expr/ast'
+import type { Entity, Hazard, Project, Uca, Variable } from '../../core/types'
+import type { Id } from '../../base/ids'
+
 
 /**
  * Adds the formal layers (domain model, typed world variables, `many` entities, conditions on leaf hazards and UCAs,
@@ -152,3 +154,4 @@ export function formalizeAebMsiv(id: 'pub-aeb' | 'pub-thomas-msiv', p: Project):
   else msiv(b)
   return b.project
 }
+

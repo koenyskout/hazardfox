@@ -1,12 +1,13 @@
 import { isA, isPredicate, predicateOf } from '../core/relations'
-import { ARITY, mapChildren } from '../core/expr'
-import { mention } from '../core/mention'
+import { ARITY, mapChildren } from '../expr/walk'
+import { mention } from '../base/mention'
 import { readRel, variableName } from '../core/labels'
 import { itemsOfKind } from '../core/tree'
-import { TIME_UNITS } from '../core/types'
-import { CMP_OPS, FNS } from '../core/types'
-import type { CmpOp, Expr, Fn, Id, Project, TimeUnit } from '../core/types'
+import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
+import type { Id } from '../base/ids'
+import type { Project } from '../core/types'
 import { type Ctx, ownerEnds } from './typing'
+
 
 
 // ---- text
@@ -445,3 +446,4 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
   const pr = precOf(e)
   return pr < parent || ((e.k === 'ite' || e.k === 'imp' || e.k === 'case') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s
 }
+

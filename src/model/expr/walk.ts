@@ -1,5 +1,7 @@
-import { mention, mentions } from './mention'
-import type { CmpOp, EventId, Expr, Fn, Id, Project, Quant, TimeUnit } from './types'
+import { mention, mentions } from '../base/mention'
+import type { Expr, Fn } from './ast'
+import type { Id } from '../base/ids'
+
 
 /** The data layer of the expression language: node constructors and traversal (no typing, evaluation or text; see lang/). */
 
@@ -82,48 +84,6 @@ export function dropRef(e: Expr, id: Id): Expr | null {
 
 // ---- constructors (examples, tests, editors)
 
-export const num = (v: number | string, unit?: TimeUnit): Expr => ({ k: 'const', v: String(v), ...(unit ? { unit } : {}) })
-export const val = (v: string): Expr => ({ k: 'const', v })
-export const variable = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ k: 'var', id, ...(atNames.some(Boolean) ? { at: atNames } : {}) })
-/** The value after the operation, x' (postconditions). */
-export const primed = (id: Id<'variable'>, ...atNames: string[]): Expr => ({ ...variable(id, ...atNames), next: true } as Expr)
-export const ite = (c: Expr, a: Expr, b: Expr): Expr => ({ k: 'ite', c, a, b })
-export const caseOf = (on: Expr, arms: [string | string[], Expr][]): Expr => ({ k: 'case', on, arms: arms.map(([v, e]) => ({ vs: [v].flat(), e })) })
-export const implies = (a: Expr, b: Expr): Expr => ({ k: 'imp', a, b })
-export const iff = (a: Expr, b: Expr): Expr => ({ k: 'iff', a, b })
-export const nameRef = (name: string): Expr => ({ k: 'name', name })
-export const param = (name: string): Expr => ({ k: 'param', name })
-const app = (fn: Fn, ...args: Expr[]): Expr => ({ k: 'app', fn, args })
-export const add = (l: Expr, r: Expr) => app('+', l, r)
-export const mul = (l: Expr, r: Expr) => app('×', l, r)
-export const div = (l: Expr, r: Expr) => app('÷', l, r)
-export const prev = (e: Expr) => app('prev', e)
-export const succ = (e: Expr) => app('succ', e)
-export const since = (id: EventId): Expr => app('since', { k: 'event', id })
-export const heldFor = (e: Expr) => app('heldFor', e)
-export const cmp = (op: CmpOp, l: Expr, r: Expr): Expr => ({ k: 'cmp', op, l, r })
-export const eq = (l: Expr, r: Expr) => cmp('=', l, r)
-export const ne = (l: Expr, r: Expr) => cmp('≠', l, r)
-export const lt = (l: Expr, r: Expr) => cmp('<', l, r)
-export const le = (l: Expr, r: Expr) => cmp('≤', l, r)
-export const gt = (l: Expr, r: Expr) => cmp('>', l, r)
-export const ge = (l: Expr, r: Expr) => cmp('≥', l, r)
-/** `variable = state` / `variable ≠ state` (the commonest condition). */
-export const is = (id: Id<'variable'>, state: string, ...atNames: string[]): Expr => eq(variable(id, ...atNames), val(state))
-export const isNot = (id: Id<'variable'>, state: string, ...atNames: string[]): Expr => ne(variable(id, ...atNames), val(state))
-export const between = (e: Expr, lo: Expr, hi: Expr): Expr => ({ k: 'between', e, lo, hi })
-export const oneOf = (e: Expr, ...set: string[]): Expr => ({ k: 'in', e, set: set.map(val) })
-export const and = (...of: Expr[]): Expr => ({ k: 'and', of })
-export const or = (...of: Expr[]): Expr => ({ k: 'or', of })
-export const not = (e: Expr): Expr => ({ k: 'not', e })
-export const inWords = (text: string): Expr => ({ k: 'text', text })
-export const quant = (q: Quant, name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'quant', q, name, entity, body })
-export const count = (name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'count', name, entity, body })
-export const some = (name: string, entity: Id<'entity'>, body: Expr) => quant('some', name, entity, body)
-export const every = (name: string, entity: Id<'entity'>, body: Expr) => quant('all', name, entity, body)
-export const none = (name: string, entity: Id<'entity'>, body: Expr) => quant('none', name, entity, body)
-export const HOLE: Expr = { k: 'hole' }
-
 /** Whether an expression names an instance or parameter among `names` (as `at` of a variable, a name or a parameter). */
 export function usesNames(e: Expr, names: string[]): boolean {
   let hit = false
@@ -138,29 +98,3 @@ export function renameName(e: Expr, from: string, to: string): Expr {
   if (m.k === 'call') return { ...m, args: m.args.map((n) => (n === from ? to : n)) }
   return m
 }
-/** Calls of named conditions replaced by their bodies (parameters by the instance names given; bound names renamed apart from every name in the expression, the arguments and `used`). A call that cannot be inlined (missing or empty definition, wrong arity, recursion) stays. */
-export function unfold(p: Project, e: Expr, used: string[] = []): Expr {
-  const taken = new Set(used)
-  walk(e, (x) => { if (x.k === 'quant' || x.k === 'count') taken.add(x.name); else if (x.k === 'call') x.args.forEach((a) => taken.add(a)) })
-  const rename = (x: Expr, m: Record<string, string>): Expr => {
-    if (x.k === 'quant' || x.k === 'count') {
-      let n = x.name
-      for (let i = 2; taken.has(n); i++) n = x.name + i
-      taken.add(n)
-      return { ...x, name: n, body: rename(x.body, { ...m, [x.name]: n }) }
-    }
-    const r = mapChildren(x, (c) => rename(c, m))
-    if (r.k === 'name' && m[r.name]) return { ...r, name: m[r.name] }
-    if (r.k === 'var' && r.at) return { ...r, at: r.at.map((n) => m[n] ?? n) }
-    if (r.k === 'call') return { ...r, args: r.args.map((n) => m[n] ?? n) }
-    return r
-  }
-  const go = (x: Expr, depth: number): Expr => {
-    if (x.k !== 'call') return mapChildren(x, (c) => go(c, depth))
-    const d = p.items[x.def]
-    if (d?.kind !== 'definition' || !d.body || depth > 12 || d.params.length !== x.args.length) return x
-    return go(rename(d.body, Object.fromEntries(d.params.map((q, i) => [q.name, x.args[i]]))), depth + 1)
-  }
-  return go(e, 0)
-}
-

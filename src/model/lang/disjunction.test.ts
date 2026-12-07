@@ -10,7 +10,8 @@ import { say } from './say'
 import { varsOf } from './atoms'
 import type { Scenario, Uca } from '../core/types'
 import { Lane, stateOf } from '../core/lane'
-import { and, gt, is, lt, or, val, variable } from '../core/expr'
+import { and, gt, is, lt, or, val, variable } from '../expr/build'
+
 
 function setup() {
   const b = projectBuilder()
@@ -61,3 +62,4 @@ describe('any-of conditions', () => {
     expect(t.steps[1].values.get(Lane.variable(a))).toBe('on')
   })
 })
+

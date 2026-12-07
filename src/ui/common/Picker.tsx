@@ -1,12 +1,14 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChipLabel } from './ChipLabel'
 import { createPortal } from 'react-dom'
+import { ChipLabel } from './ChipLabel'
 import { generateUcaText } from '../../model/analysis/uca'
 import { useStore } from '../../state/store'
-import { KIND_NAMES, type Id, type Item } from '../../model/core/types'
+import { type Id, KIND_NAMES } from '../../model/base/ids'
+import type { Item } from '../../model/core/types'
 import { VIEW_OF } from './viewOf'
 import { useIds, useLabels, useProject } from './hooks'
 import { ItemCard, summary } from './ItemCard'
+
 
 /** Kinds whose chip already shows the name, so the title line is left out. */
 export const NAMED = new Set<string>(['variable', 'entity'])
@@ -145,3 +147,4 @@ export function ChoicePicker<T extends string>({ options, value, onPick, icon, l
     </>
   )
 }
+

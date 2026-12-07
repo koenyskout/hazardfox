@@ -1,8 +1,6 @@
 import type { Lane, State } from './lane'
-/** Item id; `Id<K>` is an id of an item of kind K (a bare `Id` is any string, converts in freely; an id of another kind does not). */
-export type Id<K extends Kind = never> = [K] extends [never] ? string : string & { readonly __kind?: K }
-/** Display labels per item id (derived, see `labels.ts`). */
-export type Labels = Record<Id, string>
+import { Base, Id, Kind } from '../base/ids'
+import { Expr } from '../expr/ast'
 
 export const GUIDE_WORDS = [
   'not-provided',
@@ -58,9 +56,6 @@ export const STRIDE = [
 ] as const
 export type Stride = (typeof STRIDE)[number]
 
-export const STATUSES = ['draft', 'review', 'approved'] as const
-export type Status = (typeof STATUSES)[number]
-
 /** Sensors and actuators are not nodes: they are attached to feedback (`sensor`) and control action (`actuator`) arrows. */
 export const NODE_ROLES = ['controller', 'process', 'external'] as const
 export type NodeRole = (typeof NODE_ROLES)[number]
@@ -70,20 +65,6 @@ export type RequirementType = (typeof REQUIREMENT_TYPES)[number]
 
 /** Manual layout offset in px. */
 export interface Offset { dx: number; dy: number }
-
-export interface Base<K extends Kind, Parent extends string = string> {
-  id: Id<K>
-  /** Parent in the item's tree (null = root). Flat kinds use it for their owner where noted. */
-  parent: Parent | null
-  /** Sibling order; kept normalised to 0..n-1 by the operations. */
-  rank: number
-  title: string
-  /** Rich text; may contain `@[id]` references. */
-  description: string
-  notes: string
-  status: Status
-  tags: string[]
-}
 
 export interface Loss extends Base<'loss', Id<'loss'>> {
   kind: 'loss'
@@ -300,17 +281,6 @@ export interface Information extends Base<'information'> {
   labelShift: Offset | null
 }
 
-/** How a declared instance name ranges over the instances of a `many` entity (or links of a many-valued relationship): some of them (default), every one, none. Declarations nest in the order they occur in the context. */
-export const QUANTIFIERS = ['some', 'all', 'none'] as const
-export type Quantifier = (typeof QUANTIFIERS)[number]
-/** How each quantifier reads in a sentence. */
-export const QUANT_LABELS: Record<Quantifier, string> = { some: 'some', all: 'every', none: 'no' }
-export const TIME_UNITS = ['ms', 's', 'min', 'h'] as const
-export type TimeUnit = (typeof TIME_UNITS)[number]
-/** Seconds per time unit. */
-export const UNIT_S: Record<TimeUnit, number> = { ms: 0.001, s: 1, min: 60, h: 3600 }
-/** A duration bound: "at least" (`≥`) or "less than" (`<`) `amount` of `unit`. */
-export interface TimeBound { op: '≥' | '<'; amount: string; unit: TimeUnit }
 export interface Uca extends Base<'uca'> {
   kind: 'uca'
   ca: Id<'ca'>
@@ -408,37 +378,11 @@ export type Item =
   | Uca
   | Scenario
 
-export type Kind = Item['kind']
+/** Compile-time check: the `Item` union and `KINDS` list the same kinds. */
+export const KINDS_MATCH: [Item['kind']] extends [Kind] ? ([Kind] extends [Item['kind']] ? true : never) : never = true
 export type ItemOf<K extends Kind> = Extract<Item, { kind: K }>
 /** Changeable fields of an item of kind K (distributes over unions of kinds). */
 export type Patch<K extends Kind = Kind> = K extends Kind ? ItemOf<K> extends infer I ? I extends unknown ? Partial<Omit<I, 'id' | 'kind'>> : never : never : never
-
-export const KIND_NAMES: Record<Kind, string> = {
-  loss: 'Loss',
-  hazard: 'Hazard',
-  constraint: 'System constraint',
-  requirement: 'Requirement',
-  assumption: 'Assumption',
-  entity: 'Entity',
-  operation: 'Operation',
-  definition: 'Definition',
-  relationship: 'Relationship',
-  variable: 'Variable',
-  node: 'Control structure element',
-  ca: 'Control action',
-  feedback: 'Feedback',
-  information: 'Information',
-  uca: 'Unsafe control action',
-  scenario: 'Loss scenario',
-}
-/** Plural of a noun phrase ("Loss" → "Losses", "Entity" → "Entities", uncountable "Feedback" stays). */
-const pluralOf = (noun: string): string =>
-  /^(feedback|information)$/i.test(noun) ? noun : /(s|x|ch|sh)$/i.test(noun) ? noun + 'es' : /[^aeiou]y$/i.test(noun) ? noun.slice(0, -1) + 'ies' : noun + 's'
-/** "1 loss", "3 losses". */
-export const count = (n: number, noun: string): string => `${n} ${n === 1 ? noun : pluralOf(noun)}`
-export const KIND_PLURALS = Object.fromEntries((Object.keys(KIND_NAMES) as Kind[]).map((k) => [k, pluralOf(KIND_NAMES[k])])) as Record<Kind, string>
-/** All kinds, in canonical order (Step 1 → Step 4). */
-export const KINDS = Object.keys(KIND_NAMES) as Kind[]
 
 export interface SavedReview { key: string; p: Record<string, number> }
 
@@ -460,42 +404,4 @@ export interface Project {
 }
 
 // ---- conditions (the expression language; typing, evaluation and text are in lang/)
-
-export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
-export type CmpOp = (typeof CMP_OPS)[number]
-export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor'] as const
-export type Fn = (typeof FNS)[number]
-const QUANTS = ['some', 'all', 'none'] as const
-export type Quant = (typeof QUANTS)[number]
-export type EventId = Id<'ca' | 'feedback' | 'operation'>
-
-export type Expr =
-  /** A number, state or symbol; its type comes from the context. `unit` marks a duration ("5 s"). */
-  | { k: 'const'; v: string; unit?: TimeUnit }
-  /** A variable's value; `at[i]` names the instance of the i-th end of its owner ('' = all instances alike). */
-  | { k: 'var'; id: Id<'variable'>; at?: string[]; /** the value after the operation (x'), only in postconditions */ next?: boolean }
-  | { k: 'name'; name: string }
-  | { k: 'param'; name: string }
-  | { k: 'app'; fn: Fn; args: Expr[] }
-  | { k: 'cmp'; op: CmpOp; l: Expr; r: Expr }
-  | { k: 'between'; e: Expr; lo: Expr; hi: Expr }
-  | { k: 'in'; e: Expr; set: Expr[] }
-  | { k: 'not'; e: Expr }
-  | { k: 'and'; of: Expr[] }
-  | { k: 'or'; of: Expr[] }
-  /** if c then a else b: both branches of one type; the guard may read old or new values. */
-  | { k: 'ite'; c: Expr; a: Expr; b: Expr }
-  /** case on an enum value: the arm listing the state of `on` gives the result. Every state must be in exactly one arm (validated, so a state added to the enum later is flagged); all results of one type. */
-  | { k: 'case'; on: Expr; arms: { vs: string[]; e: Expr }[] }
-  /** if a then b (implication): holds unless a holds and b does not. */
-  | { k: 'imp'; a: Expr; b: Expr }
-  | { k: 'iff'; a: Expr; b: Expr }
-  | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
-  /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
-  | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
-  /** A call of a named condition (`Definition`): the instance names (in scope) it is applied to, one per parameter. Inlined (`unfold`) wherever the condition is evaluated or solved. */
-  | { k: 'call'; def: Id<'definition'>; args: string[] }
-  | { k: 'text'; text: string }
-  | { k: 'event'; id: EventId }
-  | { k: 'hole' }
 

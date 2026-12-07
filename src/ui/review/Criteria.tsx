@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { EXAMPLES } from '../../llm/handbook'
-import { CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE, type Check } from '../../llm/review'
-import { KIND_NAMES, KIND_PLURALS, type Kind } from '../../model/core/types'
+import { type Check, CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE } from '../../llm/review'
+import { type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
 import { Icon } from '../../render/Icon'
 import { Modal } from '../common/Modal'
+
 
 /** What a check means: the question put to the model and how to repair a text that fails it. */
 export function CheckHelp({ check }: { check: Check }) {
@@ -67,3 +68,4 @@ export function CriteriaButton({ kind, label = 'Criteria & best practices' }: { 
     </>
   )
 }
+

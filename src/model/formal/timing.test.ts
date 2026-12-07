@@ -5,11 +5,13 @@ import { deserialize, serialize } from '../core/serialize'
 import { clockAt, draftTrace, witness } from './traces'
 import { deleteItems } from '../core/ops'
 import { refsOf } from '../core/refs'
-import { boundSeconds, parseTime } from '../core/variables'
+import { boundSeconds, parseTime } from '../expr/time'
 import { Lane, stateOf, stateRecord } from '../core/lane'
-import { cmp, ge, lt, heldFor, is, num, since } from '../core/expr'
-import { type Expr } from '../core/types'
-import type { Id, Scenario, Trace, Uca } from '../core/types'
+import { cmp, ge, heldFor, is, lt, num, since } from '../expr/build'
+import type { Expr } from '../expr/ast'
+import type { Id } from '../base/ids'
+import type { Scenario, Trace, Uca } from '../core/types'
+
 
 function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
   const b = projectBuilder()
@@ -78,3 +80,4 @@ describe('timing conditions', () => {
     expect(u).toBeTruthy()
   })
 })
+

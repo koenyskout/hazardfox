@@ -1,22 +1,25 @@
-import { computeLabels } from '../core/labels'
+import { computeLabels, endName, readingValid } from '../core/labels'
 import { effectiveLosses } from '../core/derived'
 import { argError } from '../core/params'
-import { mentions } from '../core/mention'
+import { mentions } from '../base/mention'
 import { refsOf, scenarioTarget, ucaItem } from '../core/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../core/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
-import { actuationIssues, diagnose, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness, emptyUniverses, laneInstanceIssues } from '../formal/traces'
+import { actuationIssues, diagnose, emptyUniverses, laneInstanceIssues, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../core/tree'
-import { CAUSE_LABELS, LAYER_SHORT, type Id, type Item, type Project, rulesOf, otherwiseOf, computedOf } from '../core/types'
+import { CAUSE_LABELS, computedOf, type Item, LAYER_SHORT, otherwiseOf, type Project, rulesOf } from '../core/types'
+import type { Id } from '../base/ids'
 import { guideApplies } from './uca'
-import { endName, readingValid } from '../core/labels'
 import { varsOf } from '../lang/atoms'
 import { check } from '../lang/typing'
-import { type Expr } from '../core/types'
-import { eq, refsOf as refsOf2, variable } from '../core/expr'
+import type { Expr } from '../expr/ast'
+import { eq, variable } from '../expr/build'
+import { refsOf as refsOf2 } from '../expr/walk'
 import { idOf } from '../core/lane'
-import { parseTime, valuesOf } from '../core/variables'
+import { parseTime } from '../expr/time'
+import { valuesOf } from '../core/variables'
+
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -300,3 +303,4 @@ function validateNow(p: Project): Issue[] {
   }
   return out
 }
+

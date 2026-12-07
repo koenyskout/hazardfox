@@ -5,18 +5,20 @@ import { CHECKS } from '../../llm/review'
 import { useStore } from '../../state/store'
 import { computeLabels, renderText } from '../../model/core/labels'
 import { generateUcaText } from '../../model/analysis/uca'
-import { KIND_NAMES, count as plural, type Id, type Kind, aboutOf } from '../../model/core/types'
-import { RULES, SEVERITIES, validate, type Issue, type RuleId, type Severity } from '../../model/analysis/validate'
+import { count as plural, type Id, type Kind, KIND_NAMES } from '../../model/base/ids'
+import { aboutOf } from '../../model/core/types'
+import { type Issue, type RuleId, RULES, SEVERITIES, type Severity, validate } from '../../model/analysis/validate'
 import { Ref } from '../common/Ref'
 import { VIEW_OF } from '../common/viewOf'
 import { addItem, commit, useProject } from '../common/hooks'
 import { askConfirm } from '../common/dialogs'
 import { addBelief } from '../../model/formal/formal'
 import { updateItem } from '../../model/core/ops'
-import { and } from '../../model/core/expr'
+import { and } from '../../model/expr/build'
 import { draftTrace } from '../../model/formal/traces'
 import { Icon, type IconName } from '../../render/Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
+
 
 const SEV_ICON: Record<Severity, IconName> = { error: 'error', warning: 'warn', info: 'info' }
 const SevIcon = ({ s, size }: { s: Severity; size?: number }) => <span className={'sev-ico sev-' + s} title={s}><Icon name={SEV_ICON[s]} size={size} /></span>
@@ -200,3 +202,4 @@ export function Validation({ details }: { details?: boolean }) {
     </div>
   )
 }
+

@@ -1,4 +1,5 @@
-import type { Id } from './types'
+import type { Id } from './ids'
+
 
 /** Rich free text is stored as a plain string: paragraphs split by `\n`, `**bold**`, `*italic*`, `@[id]` references, `\` escapes. */
 export type Run = { text: string; bold: boolean; italic: boolean }
@@ -45,3 +46,4 @@ export function serializeRich(paras: Seg[][]): string {
 /** Text without formatting marks, references resolved by `ref`. */
 export const plainRich = (text: string, ref: (id: Id) => string): string =>
   parseRich(text).map((segs) => segs.map((s) => (isRef(s) ? ref(s.id) : s.text)).join('')).join('\n')
+

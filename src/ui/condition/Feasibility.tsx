@@ -1,16 +1,17 @@
-import { offsetLayout, type DomainLayout } from '../../model/diagram/domainLayout'
-import { DomainSvg } from '../../render/DomainSvg'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { type DomainLayout, offsetLayout } from '../../model/diagram/domainLayout'
+import { DomainSvg } from '../../render/DomainSvg'
 import { Modal } from '../common/Modal'
 import { Icon } from '../../render/Icon'
 import { Ref } from '../common/Ref'
 import { useLabels, useProject } from '../common/hooks'
 import { renderText } from '../../model/core/labels'
-import { type Id, type ItemOf } from '../../model/core/types'
+import type { Id } from '../../model/base/ids'
+import type { ItemOf } from '../../model/core/types'
 import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
 import { interruptSolver } from '../../model/solver/smtSolve'
-import { type Ctx } from '../../model/lang/typing'
-import { type Expr } from '../../model/core/types'
+import type { Ctx } from '../../model/lang/typing'
+import type { Expr } from '../../model/expr/ast'
 
 
 
@@ -229,3 +230,4 @@ function DraggableDomain({ layout }: { layout: DomainLayout }) {
   }
   return <DomainSvg layout={offsetLayout(layout, off)} h={{ onDown }} />
 }
+

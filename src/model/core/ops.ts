@@ -1,12 +1,15 @@
-import { normSym } from './variables'
 import { enableMapSet, produce } from 'immer'
+import { normSym } from './variables'
 import { makeItem, typeSpec } from './create'
 import { effectiveLosses } from './derived'
 import { cascadeSet, getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
 import { children, descendants, groupKey, isTreeKind, ownerKinds, parentKinds, siblings } from './tree'
-import { is, mapChildren, refsOf } from './expr'
-import { isWorld, structOf } from './types'
-import type { EnumType, Expr, Id, Item, ItemOf, Kind, Patch, Project, RangeType, StructField, SymbolicType, StructType, ScenarioType, Variable, WorldVariable } from './types'
+import { is } from '../expr/build'
+import { mapChildren, refsOf } from '../expr/walk'
+import { type EnumType, isWorld, type Item, type ItemOf, type Patch, type Project, type RangeType, type ScenarioType, type StructField, structOf, type StructType, type SymbolicType, type Variable, type WorldVariable } from './types'
+import type { Expr } from '../expr/ast'
+import type { Id, Kind } from '../base/ids'
+
 
 enableMapSet()
 
@@ -437,3 +440,4 @@ export function merge(p: Project, ids: Id[], title?: string): Project {
     renormalize(d)
   })
 }
+
