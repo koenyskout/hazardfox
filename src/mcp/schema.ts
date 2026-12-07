@@ -138,6 +138,156 @@ function paramData(x: Rec) {
   return { type: x.type as VariableType, states: Array.isArray(x.states) ? x.states.filter(isStr) : [], min: num(x.min), max: num(x.max), unit: isStr(x.unit) ? x.unit : '', rangeType: isStr(x.rangeType) ? x.rangeType : '', enumType: isStr(x.enumType) ? x.enumType : '', ...(x.type === 'enum' ? { ordered: x.ordered === true } : {}), ...(x.type === 'symbolic' ? { symbolicType: isStr(x.symbolicType) ? x.symbolicType : '', ...normSym({ ordered: x.ordered === true, unique: x.unique === true, monotonic: x.monotonic === true, sequential: x.sequential === true }) } : {}) }
 }
 
+/** What converting one field needs: the resolver, the kind, all supplied fields (a field may read its siblings) and the current item (update). */
+interface Conv { r: Resolver; kind: Kind; fields: Rec; current?: Item; errors: string[] }
+type Convert = (v: unknown, c: Conv, f: string) => unknown
+
+const blank = (v: unknown) => v === null || v === ''
+const rowsOf = (v: unknown, ok: (x: Rec) => boolean, expected: string): Rec[] => {
+  if (!Array.isArray(v) || v.some((x: Rec) => !ok(x))) throw new Error(expected)
+  return v
+}
+const uniqueNames = (v: Rec[]) => { if (new Set(v.map((x) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique') }
+const named = (x: Rec) => isStr(x?.name) && !!x.name.trim()
+const checkKind = (c: Conv, id: Id, f: string) => {
+  const allowed = f === 'parent' ? parentKinds(c.kind) : targetsOf(c.kind, f)
+  const got = c.r.p.items[id]?.kind
+  if (allowed && got && !allowed.includes(got)) c.errors.push(`${f}: ${c.r.labels[id]} is a ${got}, expected ${allowed.join(' | ')}`)
+}
+const parseWhen = (c: Conv, w: unknown): Expr => {
+  if (!isStr(w) || !w.trim()) throw new Error('expected a condition string')
+  const e = parseExpr(c.r.p, c.r.internalText(w))
+  const bad = checkError({ p: c.r.p }, e)
+  if (bad) throw new Error(bad)
+  return e
+}
+const condition: Convert = (v, c) => (blank(v) ? null : parseExpr(c.r.p, c.r.internalText(String(v))))
+const instanceOf = (c: Conv, label: unknown, kind: Kind): Id => {
+  const id = c.r.resolve(label)
+  if (c.r.p.items[id]?.kind !== kind) throw new Error(`${c.r.labels[id]} is not ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`)
+  return id
+}
+
+/** A scenario trace: lanes (variables, or `text:` conditions in words), steps with values, events and notes. */
+const trace: Convert = (v, c) => {
+  const { r } = c, t = v as Rec
+  // A lane "text:<condition in words>" is a boolean for that condition, not a variable.
+  const lane = (x: unknown): Lane => { if (isStr(x) && x.startsWith('text:')) return Lane.parse(x); return Lane.variable(instanceOf(c, x, 'variable')) }
+  if (!t || !Array.isArray(t.steps)) throw new Error('expected {lanes, steps}')
+  const lanes = Array.isArray(t.lanes) ? t.lanes.map(lane) : []
+  return syncInstances(r.p, {
+    lanes: [...new Set(lanes)],
+    steps: (t.steps as Rec[]).map((st) => ({
+      t: isStr(st.t) ? st.t : '',
+      note: isStr(st.note) ? r.internalText(st.note) : '',
+      values: new Map(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
+      events: ((st.events ?? []) as Rec[]).map((e) => {
+        const on = r.resolve(e.on)
+        if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
+        if (!(TRACE_EVENTS as readonly unknown[]).includes(e.what ?? 'occurs')) throw new Error(`event "what" must be one of ${TRACE_EVENTS.join(', ')}`)
+        const args = e.args && typeof e.args === 'object' ? Object.fromEntries(Object.entries(e.args as Rec).map(([k, x]) => [k, String(x)])) : undefined
+        return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }
+      }),
+    })),
+  })
+}
+
+/** Fields with a shape of their own, by name (`kind.field` where the name means different things on different kinds). */
+const NAMED: Record<string, Convert> = {
+  when: (v, c) => (blank(v) ? null : parseWhen(c, v)),
+  rules: (v, c) => { if (!Array.isArray(v)) throw new Error('expected an array'); return v.map((x: Rec) => ({ state: String(x?.state ?? ''), when: parseWhen(c, x?.when) })) },
+  trace,
+  'operation.params': (v, c) => {
+    const rows = rowsOf(v, named, 'expected [{name, entity?, data?}]')
+    uniqueNames(rows)
+    return rows.map((x) => {
+      const entity = x.entity ? c.r.resolve(x.entity) : ''
+      if (entity && !['entity', 'relationship'].includes(c.r.p.items[entity]?.kind)) throw new Error(`${c.r.labels[entity]} is not an entity or relationship`)
+      if (!entity && !x.data) throw new Error(`parameter ${x.name} needs an entity (instance parameter) or data (value parameter)`)
+      return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
+    })
+  },
+  'operation.derived': (v, c) => rowsOf(v, (x) => named(x) && !!x.entity && isStr(x.from) && !!x.rel, 'expected [{name, entity, from, rel}]').map((x) => ({
+    name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity') as Id<'entity'>, from: x.from as string, rel: instanceOf(c, x.rel, 'relationship') as Id<'relationship'>,
+  })),
+  'definition.params': (v, c) => {
+    const rows = rowsOf(v, (x) => named(x) && !!x.entity, 'expected [{name, entity}]')
+    uniqueNames(rows)
+    return rows.map((x) => ({ name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity') }))
+  },
+  body: (v, c) => {
+    if (blank(v)) return null
+    const { r } = c
+    const ps = Array.isArray(c.fields.params) ? (c.fields.params as Rec[]).map((x) => [String(x.name ?? '').trim(), r.resolve(x.entity)] as const) : c.current?.kind === 'definition' ? c.current.params.map((x) => [x.name, x.entity] as const) : []
+    const e = parseExpr(r.p, r.internalText(String(v)), undefined, Object.fromEntries(ps))
+    const bad = checkError({ p: r.p, scope: Object.fromEntries(ps) }, e)
+    if (bad) throw new Error(bad)
+    return e
+  },
+  ends: (v, c) => {
+    if (!Array.isArray(v) || v.length < 2) throw new Error('expected at least two ends [{entity, role?, card?}]')
+    return v.map((x: Rec) => {
+      const entity = c.r.resolve(x?.entity)
+      checkKind(c, entity, 'entity')
+      return { entity, role: isStr(x.role) ? x.role.trim() : '', card: isStr(x.card) && x.card ? x.card : '1' }
+    })
+  },
+  pre: condition,
+  computed: condition,
+  post: (v, c) => rowsOf(v, (x) => isStr(x) && !!x.trim(), 'expected an array of row strings, e.g. ["@[V-1]\' = closed"]').map((x) => parseExpr(c.r.p, c.r.internalText(x as unknown as string))),
+  interrupt: (v, c, f) => NAMED.post(v, c, f),
+  params: (v) => {
+    const rows = rowsOf(v, (x) => named(x) && (VARIABLE_TYPES as readonly string[]).includes(x.type as string), `expected [{name, type}] with type among ${VARIABLE_TYPES.join(', ')}`)
+    uniqueNames(rows)
+    return rows.map((x) => ({ name: (x.name as string).trim(), ...paramData(x) }))
+  },
+  args: (v) => rowsOf(v, (x) => isStr(x?.param), 'expected [{param, op?, state, to?, set?}]').map((x) => {
+    const op = (x.op ?? '=') as ConditionOp
+    if (!(CONDITION_OPS as readonly string[]).includes(op)) throw new Error(`op must be one of ${CONDITION_OPS.join(', ')}`)
+    return { param: x.param, op, state: x.state === undefined ? '' : String(x.state), ...(x.to !== undefined ? { to: String(x.to) } : {}), ...(Array.isArray(x.set) ? { set: x.set.filter(isStr) } : {}) }
+  }),
+  notApplicable: (v) => {
+    const rows = rowsOf(v, (n) => (GUIDE_WORDS as readonly string[]).includes(n?.guide as string), `expected [{guide, reason}] with guide among ${GUIDE_WORDS.join(', ')}`)
+    return [...new Map(rows.map((n) => [n.guide, { guide: n.guide, reason: isStr(n.reason) ? n.reason : '' }])).values()]
+  },
+}
+
+/** Everything else, by the field's declared type. */
+const byType = (type: string): Convert => {
+  if (type === 'string[]') return (v, _c, f) => {
+    if (!Array.isArray(v) || v.some((x) => !isStr(x))) throw new Error('expected an array of strings')
+    if (f === 'stride' && v.some((x) => !(STRIDE as readonly string[]).includes(x))) throw new Error(`values must be among ${STRIDE.join(', ')}`)
+    return v
+  }
+  if (type === 'number | null') return (v) => { if (v !== null && !(typeof v === 'number' && Number.isFinite(v))) throw new Error('expected a number or null'); return v }
+  if (type === 'boolean') return (v) => { if (typeof v !== 'boolean') throw new Error('expected a boolean'); return v }
+  if (type.startsWith('integer')) return (v) => { if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 5) throw new Error('expected an integer 0..5'); return v }
+  return (v, c, f) => {
+    if (!isStr(v)) throw new Error('expected a string')
+    const values = describeKind(c.kind)[f].values
+    if (values && !values.includes(v)) throw new Error(`must be one of ${values.join(', ')}`)
+    return isText(c.kind, f) ? c.r.internalText(v) : v
+  }
+}
+
+/** Links: a label (or a list of labels), checked against the kinds the field allows. */
+const link = (single: boolean): Convert => (v, c, f) => {
+  if (!single) {
+    if (!Array.isArray(v)) throw new Error('expected an array of labels')
+    return [...new Set(v.map((x) => { const id = c.r.resolve(x); checkKind(c, id, f); return id }))]
+  }
+  if (blank(v)) {
+    if (requiredRefs(c.kind).includes(f)) c.errors.push(`${f} is required`)
+    return f === 'parent' || optionalRefs(c.kind).includes(f) ? null : ''
+  }
+  const id = c.r.resolve(v)
+  checkKind(c, id, f)
+  return id
+}
+
+const convertFor = (kind: Kind, f: string, type: string): Convert =>
+  type.startsWith('ref | null') || type === 'ref' ? link(true) : type === 'ref[]' ? link(false) : NAMED[`${kind}.${f}`] ?? NAMED[f] ?? byType(type)
+
 /**
  * Validate agent-supplied fields for `kind` and convert them to the internal representation
  * (labels → ids). Throws a RefError / Error describing every problem found.
@@ -146,137 +296,12 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
   const info = describeKind(kind)
   const errors: string[] = []
   const out: Rec = {}
-  const checkKind = (id: Id, f: string) => {
-    const allowed = f === 'parent' ? parentKinds(kind) : targetsOf(kind, f)
-    const got = r.p.items[id]?.kind
-    if (allowed && got && !allowed.includes(got)) errors.push(`${f}: ${r.labels[id]} is a ${got}, expected ${allowed.join(' | ')}`)
-  }
-  const parseWhen = (w: unknown): Expr => {
-    if (!isStr(w) || !w.trim()) throw new Error('expected a condition string')
-    const e = parseExpr(r.p, r.internalText(w))
-    const bad = checkError({ p: r.p }, e)
-    if (bad) throw new Error(bad)
-    return e
-  }
+  const c: Conv = { r, kind, fields, current, errors }
   for (const [f, v] of Object.entries(fields)) {
     const spec = info[f]
     if (!spec) { errors.push(`unknown field "${f}" for ${kind}; allowed: ${Object.keys(info).join(', ')}`); continue }
     try {
-      if (spec.type.startsWith('ref | null') || spec.type === 'ref') {
-        if (v === null || v === '') {
-          if (requiredRefs(kind).includes(f)) errors.push(`${f} is required`)
-          out[f] = f === 'parent' || optionalRefs(kind).includes(f) ? null : ''
-        } else {
-          const id = r.resolve(v)
-          checkKind(id, f)
-          out[f] = id
-        }
-      } else if (spec.type === 'ref[]') {
-        if (!Array.isArray(v)) throw new Error('expected an array of labels')
-        out[f] = [...new Set(v.map((x) => { const id = r.resolve(x); checkKind(id, f); return id }))]
-      } else if (f === 'when') {
-        out[f] = v === null || v === '' ? null : parseWhen(v)
-      } else if (f === 'rules') {
-        if (!Array.isArray(v)) throw new Error('expected an array')
-        out[f] = v.map((x: Rec) => ({ state: String(x?.state ?? ''), when: parseWhen(x?.when) }))
-      } else if (f === 'trace') {
-        const t = v as Rec
-        const isVar = (id: Id) => { if (r.p.items[id]?.kind !== 'variable') throw new Error(`${r.labels[id]} is not a variable`) }
-        // A lane "text:<condition in words>" is a boolean for that condition, not a variable.
-        const lane = (x: unknown): Lane => { if (isStr(x) && x.startsWith('text:')) return Lane.parse(x); const id = r.resolve(x); isVar(id); return Lane.variable(id) }
-        if (!t || !Array.isArray(t.steps)) throw new Error('expected {lanes, steps}')
-        const lanes = Array.isArray(t.lanes) ? t.lanes.map(lane) : []
-        out[f] = syncInstances(r.p, {
-          lanes: [...new Set(lanes)],
-          steps: (t.steps as Rec[]).map((st) => ({
-            t: isStr(st.t) ? st.t : '',
-            note: isStr(st.note) ? r.internalText(st.note) : '',
-            values: new Map(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
-            events: ((st.events ?? []) as Rec[]).map((e) => {
-              const on = r.resolve(e.on)
-              if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
-              if (!(TRACE_EVENTS as readonly unknown[]).includes(e.what ?? 'occurs')) throw new Error(`event "what" must be one of ${TRACE_EVENTS.join(', ')}`)
-              const args = e.args && typeof e.args === 'object' ? Object.fromEntries(Object.entries(e.args as Rec).map(([k, x]) => [k, String(x)])) : undefined
-              return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }
-            }),
-          })),
-        })
-      } else if (f === 'params' && kind === 'operation') {
-        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim())) throw new Error('expected [{name, entity?, data?}]')
-        if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')
-        out[f] = v.map((x: Rec) => {
-          const entity = x.entity ? r.resolve(x.entity) : ''
-          if (entity && !['entity', 'relationship'].includes(r.p.items[entity]?.kind)) throw new Error(`${r.labels[entity]} is not an entity or relationship`)
-          if (!entity && !x.data) throw new Error(`parameter ${x.name} needs an entity (instance parameter) or data (value parameter)`)
-          return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
-        })
-      } else if (f === 'derived' && kind === 'operation') {
-        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !x.entity || !isStr(x.from) || !x.rel)) throw new Error('expected [{name, entity, from, rel}]')
-        out[f] = v.map((x: Rec) => {
-          const entity = r.resolve(x.entity), rel = r.resolve(x.rel)
-          if (r.p.items[entity]?.kind !== 'entity') throw new Error(`${r.labels[entity]} is not an entity`)
-          if (r.p.items[rel]?.kind !== 'relationship') throw new Error(`${r.labels[rel]} is not a relationship`)
-          return { name: (x.name as string).trim(), entity: entity as Id<'entity'>, from: x.from as string, rel: rel as Id<'relationship'> }
-        })
-      } else if (f === 'params' && kind === 'definition') {
-        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !x.entity)) throw new Error('expected [{name, entity}]')
-        if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')
-        out[f] = v.map((x: Rec) => { const entity = r.resolve(x.entity); if (r.p.items[entity]?.kind !== 'entity') throw new Error(`${r.labels[entity]} is not an entity`); return { name: (x.name as string).trim(), entity } })
-      } else if (f === 'body') {
-        if (v === null || v === '') out[f] = null
-        else {
-          const ps = Array.isArray(fields.params) ? (fields.params as Rec[]).map((x) => [String(x.name ?? '').trim(), r.resolve(x.entity)] as const) : current?.kind === 'definition' ? current.params.map((x) => [x.name, x.entity] as const) : []
-          const e = parseExpr(r.p, r.internalText(String(v)), undefined, Object.fromEntries(ps))
-          const bad = checkError({ p: r.p, scope: Object.fromEntries(ps) }, e)
-          if (bad) throw new Error(bad)
-          out[f] = e
-        }
-      } else if (f === 'ends') {
-        if (!Array.isArray(v) || v.length < 2) throw new Error('expected at least two ends [{entity, role?, card?}]')
-        out[f] = v.map((x: Rec) => {
-          const entity = r.resolve(x?.entity)
-          checkKind(entity, 'entity')
-          return { entity, role: isStr(x.role) ? x.role.trim() : '', card: isStr(x.card) && x.card ? x.card : '1' }
-        })
-      } else if (f === 'pre') {
-        out[f] = v === null || v === '' ? null : parseExpr(r.p, r.internalText(String(v)))
-      } else if (f === 'computed') {
-        out[f] = v === null || v === '' ? null : parseExpr(r.p, r.internalText(String(v)))
-      } else if (f === 'post' || f === 'interrupt') {
-        if (!Array.isArray(v) || v.some((x) => !isStr(x) || !x.trim())) throw new Error('expected an array of row strings, e.g. ["@[V-1]\' = closed"]')
-        out[f] = v.map((x) => parseExpr(r.p, r.internalText(x as string)))
-      } else if (f === 'params') {
-        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.name) || !x.name.trim() || !(VARIABLE_TYPES as readonly string[]).includes(x.type as string))) throw new Error(`expected [{name, type}] with type among ${VARIABLE_TYPES.join(', ')}`)
-        if (new Set(v.map((x: Rec) => (x.name as string).trim())).size !== v.length) throw new Error('parameter names must be unique')
-        out[f] = v.map((x: Rec) => ({ name: (x.name as string).trim(), ...paramData(x) }))
-      } else if (f === 'args') {
-        if (!Array.isArray(v) || v.some((x: Rec) => !isStr(x?.param))) throw new Error('expected [{param, op?, state, to?, set?}]')
-        out[f] = v.map((x: Rec) => {
-          const op = (x.op ?? '=') as ConditionOp
-          if (!(CONDITION_OPS as readonly string[]).includes(op)) throw new Error(`op must be one of ${CONDITION_OPS.join(', ')}`)
-          return { param: x.param, op, state: x.state === undefined ? '' : String(x.state), ...(x.to !== undefined ? { to: String(x.to) } : {}), ...(Array.isArray(x.set) ? { set: x.set.filter(isStr) } : {}) }
-        })
-      } else if (f === 'notApplicable') {
-        if (!Array.isArray(v) || v.some((n: Rec) => !(GUIDE_WORDS as readonly string[]).includes(n?.guide as string))) throw new Error(`expected [{guide, reason}] with guide among ${GUIDE_WORDS.join(', ')}`)
-        out[f] = [...new Map(v.map((n: Rec) => [n.guide, { guide: n.guide, reason: isStr(n.reason) ? n.reason : '' }])).values()]
-      } else if (spec.type === 'string[]') {
-        if (!Array.isArray(v) || v.some((x) => !isStr(x))) throw new Error('expected an array of strings')
-        if (f === 'stride' && v.some((x) => !(STRIDE as readonly string[]).includes(x))) throw new Error(`values must be among ${STRIDE.join(', ')}`)
-        out[f] = v
-      } else if (spec.type === 'number | null') {
-        if (v !== null && !(typeof v === 'number' && Number.isFinite(v))) throw new Error('expected a number or null')
-        out[f] = v
-      } else if (spec.type === 'boolean') {
-        if (typeof v !== 'boolean') throw new Error('expected a boolean')
-        out[f] = v
-      } else if (spec.type.startsWith('integer')) {
-        if (!Number.isInteger(v) || (v as number) < 0 || (v as number) > 5) throw new Error('expected an integer 0..5')
-        out[f] = v
-      } else {
-        if (!isStr(v)) throw new Error('expected a string')
-        if (spec.values && !spec.values.includes(v)) throw new Error(`must be one of ${spec.values.join(', ')}`)
-        out[f] = isText(kind, f) ? r.internalText(v) : v
-      }
+      out[f] = convertFor(kind, f, spec.type)(v, c, f)
     } catch (e) {
       errors.push(`${f}: ${(e as Error).message}`)
     }
