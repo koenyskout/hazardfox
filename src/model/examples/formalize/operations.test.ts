@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stateRecord, stateOf } from '../../core/lane'
+import { stateRecord, stateOf } from '../../trace/lane'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'

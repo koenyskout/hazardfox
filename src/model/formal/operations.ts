@@ -7,11 +7,13 @@ import { check, type Ctx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
-import { Lane, type State } from '../core/lane'
+import { Lane, type State } from '../trace/lane'
 import { manyEntity } from '../core/variables'
 import { generalisations, isA, predicateOf } from '../core/relations'
-import type { Derived, ItemOf, OpParam, Project, TraceEvent, Variable } from '../core/types'
+import type { Derived, ItemOf, OpParam, Project, Variable } from '../core/types'
+import type { TraceEvent } from '../trace/types'
 import type { Id } from '../base/ids'
+
 
 
 /** Operations with a parameter of this entity or relationship, in order. */

@@ -6,13 +6,14 @@ import { describe, expect, it } from 'vitest'
 const ALLOWED: Record<string, string[]> = {
   base: [],
   expr: ['base'],
-  core: ['base', 'expr'],
-  lang: ['base', 'expr', 'core'],
-  formal: ['base', 'expr', 'core', 'lang'],
-  diagram: ['base', 'expr', 'core', 'lang'],
-  analysis: ['base', 'expr', 'core', 'lang', 'formal'],
-  solver: ['base', 'expr', 'core', 'lang', 'formal', 'diagram', 'analysis'],
-  examples: ['base', 'expr', 'core', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
+  trace: ['base'],
+  core: ['base', 'expr', 'trace'],
+  lang: ['base', 'expr', 'trace', 'core'],
+  formal: ['base', 'expr', 'trace', 'core', 'lang'],
+  diagram: ['base', 'expr', 'trace', 'core', 'lang'],
+  analysis: ['base', 'expr', 'trace', 'core', 'lang', 'formal'],
+  solver: ['base', 'expr', 'trace', 'core', 'lang', 'formal', 'diagram', 'analysis'],
+  examples: ['base', 'expr', 'trace', 'core', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
 }
 
 const src = __dirname

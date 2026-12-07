@@ -16,7 +16,7 @@ import { check } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { eq, variable } from '../expr/build'
 import { refsOf as refsOf2 } from '../expr/walk'
-import { idOf } from '../core/lane'
+import { idOf } from '../trace/lane'
 import { parseTime } from '../expr/time'
 import { valuesOf } from '../core/variables'
 

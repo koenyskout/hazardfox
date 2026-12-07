@@ -1,9 +1,11 @@
-import { Lane } from './lane'
+import { Lane } from '../trace/lane'
 import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from '../expr/walk'
 import { mention, mentions } from '../base/mention'
-import { computedOf, type Item, type ItemOf, type Project, rulesOf, type Scenario, type Trace } from './types'
+import { computedOf, type Item, type ItemOf, type Project, rulesOf, type Scenario } from './types'
+import type { Trace } from '../trace/types'
 import type { Expr } from '../expr/ast'
 import type { Id, Kind } from '../base/ids'
+
 
 
 /** Names of the fields of kind K whose value type is V. */
@@ -173,4 +175,5 @@ export function cascadeSet(p: Project, seed: Iterable<Id>): Set<Id> {
   }
   return dead
 }
+
 

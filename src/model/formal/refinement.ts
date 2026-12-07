@@ -4,7 +4,7 @@ import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from 
 import { and, quant } from '../expr/build'
 import { mapChildren } from '../expr/walk'
 import type { Expr } from '../expr/ast'
-import { Lane } from '../core/lane'
+import { Lane } from '../trace/lane'
 import { holds, isMany, stepOf, symbolAfter, symbolBefore, valuesOf } from '../core/variables'
 import { type Comparison, otherwiseOf, type Project, rulesOf, type Variable } from '../core/types'
 import type { Id } from '../base/ids'

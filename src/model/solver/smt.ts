@@ -1,6 +1,6 @@
 import { isA, predicateOf } from '../core/relations'
 import { variableName } from '../core/labels'
-import { idOf, Lane } from '../core/lane'
+import { idOf, Lane } from '../trace/lane'
 import { compareSymbols, manyEntity } from '../core/variables'
 import { allParams, assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'

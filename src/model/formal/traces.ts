@@ -12,9 +12,11 @@ import { ucaItem } from '../core/refs'
 import { itemsOfKind } from '../core/tree'
 import { compareSymbols, manyEndsOf, stepOf, symbolAfter, symbolBefore, valuesOf } from '../core/variables'
 import { boundSeconds, parseTime } from '../expr/time'
-import { idOf, Lane, setAll, type State, type VarLane } from '../core/lane'
-import { aboutOf, type Cause, type Comparison, computedOf, type ConditionOp, otherwiseOf, type Project, rulesOf, type Scenario, type Trace, type TraceEvent, type TraceStep, type Uca, type Variable } from '../core/types'
+import { idOf, Lane, setAll, type State, type VarLane } from '../trace/lane'
+import { aboutOf, type Cause, type Comparison, computedOf, type ConditionOp, otherwiseOf, type Project, rulesOf, type Scenario, type Uca, type Variable } from '../core/types'
+import type { Trace, TraceEvent, TraceStep } from '../trace/types'
 import type { Id } from '../base/ids'
+
 
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
@@ -604,4 +606,5 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: Lane }[
   })
   return out
 }
+
 

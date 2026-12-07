@@ -7,10 +7,12 @@ import { checkError } from '../model/lang/typing'
 import { parseExpr, printExpr } from '../model/lang/text'
 import type { Expr } from '../model/expr/ast'
 import { normSym } from '../model/core/variables'
-import { Lane } from '../model/core/lane'
+import { Lane } from '../model/trace/lane'
 import { syncInstances } from '../model/formal/traces'
-import { ACTUATIONS, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, type ConditionOp, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, type Item, NODE_ROLES, type Project, REQUIREMENT_TYPES, type Rule, SCENARIO_TYPES, STRIDE, type Trace, TRACE_EVENTS, type TraceEventKind, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType } from '../model/core/types'
+import { ACTUATIONS, ASSUMPTION_ROLES, CAUSES, CONDITION_OPS, type ConditionOp, DURATIONS, ENTITY_RELATIONS, GUIDE_WORDS, type Item, NODE_ROLES, type Project, REQUIREMENT_TYPES, type Rule, SCENARIO_TYPES, STRIDE, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType } from '../model/core/types'
+import { type Trace, TRACE_EVENTS, type TraceEventKind } from '../model/trace/types'
 import { type Id, type Kind, STATUSES } from '../model/base/ids'
+
 
 
 type Rec = Record<string, unknown>

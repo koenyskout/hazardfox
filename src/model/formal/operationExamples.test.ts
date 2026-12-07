@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stateRecord, stateOf } from '../core/lane'
+import { stateOf, stateRecord } from '../trace/lane'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { exampleProject } from '../examples/projects/example'
 import { formalizeTrainVtt } from '../examples/formalize/train-vtt'
@@ -8,7 +8,9 @@ import { reach } from './reach'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { postIssues, traceState } from './traces'
 import { itemsOfKind } from '../core/tree'
-import type { Project, Trace } from '../core/types'
+import type { Project } from '../core/types'
+import type { Trace } from '../trace/types'
+
 
 /** Worked-out operations (pre/postconditions) of three examples, run on traces. Findings: docs/operations-examples.md. */
 const op = (p: Project, title: string) => itemsOfKind(p, 'operation').find((o) => o.title === title)!.id
@@ -92,3 +94,4 @@ describe('reachability in the crossing example', () => {
     expect(rs.some((x) => x.r.found)).toBe(true)
   })
 })
+

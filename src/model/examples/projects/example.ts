@@ -5,7 +5,7 @@ import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, v
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
 import { refineUca } from '../../formal/refinement'
-import { Lane } from '../../core/lane'
+import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../formal/traces'
 import type { Id } from '../../base/ids'
 import type { Project, Scenario, Variable } from '../../core/types'

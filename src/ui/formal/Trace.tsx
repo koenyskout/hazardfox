@@ -11,12 +11,14 @@ import { actuationIssues, clockAt, contextHolds, diagnose, draftTrace, getter, m
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf, variablesIn, worldVariables } from '../../model/core/relations'
 import { itemsOfKind } from '../../model/core/tree'
 import { generateUcaText } from '../../model/analysis/uca'
-import { addStep, delLane, delStep, isMany, setStep, setValue, stepOf, valuesOf, withInstances, withLanes } from '../../model/core/variables'
-import { Lane, type LaneKey, type State } from '../../model/core/lane'
+import { addStep, delLane, delStep, setStep, setValue, withInstances, withLanes } from '../../model/trace/edit'
+import { isMany, stepOf, valuesOf } from '../../model/core/variables'
+import { Lane, type LaneKey, type State } from '../../model/trace/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/atoms'
 import { renderText, shortName } from '../../model/core/labels'
 import { makeItem } from '../../model/core/create'
-import { aboutOf, CAUSE_LABELS, type Project, type Scenario, type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind, type Variable, VARIABLE_LAYERS } from '../../model/core/types'
+import { aboutOf, CAUSE_LABELS, type Project, type Scenario, type Variable, VARIABLE_LAYERS } from '../../model/core/types'
+import { type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
 import type { Id } from '../../model/base/ids'
 import { Ref } from '../common/Ref'
 import { RichText } from '../common/Fields'
@@ -446,4 +448,5 @@ export function ScenarioTrace({ s }: { s: Scenario }) {
     </div>
   )
 }
+
 

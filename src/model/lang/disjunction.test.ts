@@ -9,7 +9,7 @@ import { deleteItems } from '../core/ops'
 import { say } from './say'
 import { varsOf } from './atoms'
 import type { Scenario, Uca } from '../core/types'
-import { Lane, stateOf } from '../core/lane'
+import { Lane, stateOf } from '../trace/lane'
 import { and, gt, is, lt, or, val, variable } from '../expr/build'
 
 

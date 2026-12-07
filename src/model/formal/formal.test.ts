@@ -15,9 +15,11 @@ import { say } from '../lang/say'
 import { varsOf } from '../lang/atoms'
 import { and, gt, inWords, is, not, or, val, variable } from '../expr/build'
 import { validate } from '../analysis/validate'
-import { aboutOf, type Comparison, type Project, rulesOf, type Scenario, type Trace, type Uca, type Variable } from '../core/types'
+import { aboutOf, type Comparison, type Project, rulesOf, type Scenario, type Uca, type Variable } from '../core/types'
+import type { Trace } from '../trace/types'
 import type { Id, Kind } from '../base/ids'
-import { Lane, stateOf, stateRecord } from '../core/lane'
+import { Lane, stateOf, stateRecord } from '../trace/lane'
+
 
 
 function base() {
@@ -227,4 +229,5 @@ describe('refinement', () => {
     expect(draftTrace(p, p.items[r.id] as Scenario).steps[2].events).toEqual([{ on: op.id, what: 'occurs' }])
   })
 })
+
 

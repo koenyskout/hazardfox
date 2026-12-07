@@ -6,11 +6,13 @@ import { clockAt, draftTrace, witness } from './traces'
 import { deleteItems } from '../core/ops'
 import { refsOf } from '../core/refs'
 import { boundSeconds, parseTime } from '../expr/time'
-import { Lane, stateOf, stateRecord } from '../core/lane'
+import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { cmp, ge, heldFor, is, lt, num, since } from '../expr/build'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Scenario, Trace, Uca } from '../core/types'
+import type { Scenario, Uca } from '../core/types'
+import type { Trace } from '../trace/types'
+
 
 
 function setup(when: (a: Id<'variable'>, ca: Id<'ca'>, ev: Id<'ca'>) => Expr) {
@@ -80,4 +82,5 @@ describe('timing conditions', () => {
     expect(u).toBeTruthy()
   })
 })
+
 

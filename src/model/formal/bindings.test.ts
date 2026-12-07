@@ -3,7 +3,7 @@ import { loadExample } from '../examples/examples'
 import { diagnose } from './traces'
 import { itemsOfKind } from '../core/tree'
 import type { Scenario } from '../core/types'
-import { Lane, stateOf, stateRecord } from '../core/lane'
+import { Lane, stateOf, stateRecord } from '../trace/lane'
 
 const rename = (s: Scenario, map: Record<string, string>): Scenario => {
   const sub = (k: string) => k.replace(/@(.*)$/, (_, n: string) => '@' + n.split('|').map((x) => map[x] ?? x).join('|'))

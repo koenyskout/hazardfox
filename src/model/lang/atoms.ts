@@ -3,7 +3,7 @@ import { unfold } from './unfold'
 import type { EventId, Expr, Quant, TimeBound } from '../expr/ast'
 import type { Comparison, ConditionOp, Project } from '../core/types'
 import type { Id } from '../base/ids'
-import { Lane, type VarLane } from '../core/lane'
+import { Lane, type VarLane } from '../trace/lane'
 
 
 /** The shapes of simple conditions (what traces, drafts, diagnosis and refinement understand); anything else is opaque. */

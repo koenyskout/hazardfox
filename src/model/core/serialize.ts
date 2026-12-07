@@ -1,7 +1,7 @@
 import { syncParts } from './parts'
 import { emptyProject, makeItem } from './create'
 import { groupKey } from './tree'
-import { Lane, type LaneJSON } from './lane'
+import { Lane, type LaneJSON } from '../trace/lane'
 import { KINDS } from '../base/ids'
 import type { Item, Patch, Project } from './types'
 

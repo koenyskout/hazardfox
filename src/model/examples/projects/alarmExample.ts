@@ -3,15 +3,17 @@ import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/say'
 import { draftTrace, syncInstances } from '../../formal/traces'
 import { projectBuilder } from '../build'
-import { Lane } from '../../core/lane'
+import { Lane } from '../../trace/lane'
 import { variableName } from '../../core/labels'
 import { predicateOf } from '../../core/relations'
 import { defineEnumType, defineRangeType } from '../../core/ops'
 import type { Id } from '../../base/ids'
-import type { Item, Project, TraceEvent, Variable } from '../../core/types'
+import type { Item, Project, Variable } from '../../core/types'
+import type { TraceEvent } from '../../trace/types'
 import { typeSpec } from '../../core/create'
 import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
+
 
 
 /**
@@ -482,4 +484,5 @@ export function alarmExampleProject(): Project {
   })
   return b.project
 }
+
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stateOf, stateRecord } from '../../core/lane'
+import { stateOf, stateRecord } from '../../trace/lane'
 import { computeLabels, renderText } from '../../core/labels'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { deserialize, serialize } from '../../core/serialize'

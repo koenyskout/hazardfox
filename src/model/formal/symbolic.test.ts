@@ -4,7 +4,7 @@ import { blankField, createItem, defineEnumType, defineRangeType, defineStructTy
 import { deserialize, serialize } from '../core/serialize'
 import { describeStates, holds, opsFor } from '../core/variables'
 import { pickValue, symbolViolations } from './traces'
-import { Lane, stateOf } from '../core/lane'
+import { Lane, stateOf } from '../trace/lane'
 import { eq, lt, val, variable } from '../expr/build'
 import { checkError, opsFor as opsForTy, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../core/params'

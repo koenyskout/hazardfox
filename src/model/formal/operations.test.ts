@@ -8,11 +8,13 @@ import { validate } from '../analysis/validate'
 import { add, and, eq, every, ite, le, not, num, oneOf, or, param, primed, val, variable } from '../expr/build'
 import { formatExpr, parseExpr, printExpr } from '../lang/text'
 import type { Id } from '../base/ids'
-import type { ItemOf, Trace } from '../core/types'
-import { Lane, stateOf, stateRecord } from '../core/lane'
+import type { ItemOf } from '../core/types'
+import type { Trace } from '../trace/types'
+import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { typeSpec } from '../core/create'
 import { predicateOf } from '../core/relations'
 import { pathTrace, reach } from './reach'
+
 
 
 function setup() {
@@ -433,4 +435,5 @@ describe('quantified assignments', () => {
     })
   })
 })
+
 

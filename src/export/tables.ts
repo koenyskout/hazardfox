@@ -2,7 +2,7 @@ import { effectiveLosses, hazardScope, hazardTrace, scenarioHazards } from '../m
 import { byLabel, computeLabels, DELETED, endName, readRel, relName, renderText, shortName, variableName } from '../model/core/labels'
 import { inheritedOperations, opCtx, operationsOf } from '../model/formal/operations'
 import { mismatches, traceState, witness } from '../model/formal/traces'
-import { Lane, type State } from '../model/core/lane'
+import { Lane, type State } from '../model/trace/lane'
 import { scenarioTarget } from '../model/core/refs'
 import { flatten, itemsOfKind } from '../model/core/tree'
 import { generateUcaText } from '../model/analysis/uca'
@@ -12,8 +12,10 @@ import { attributesOf, beliefsOf, controlledBy, isPredicate, signalsOf, variable
 import { iconMark } from './icons'
 import { elideAt, formatExpr, KW_CLOSE, KW_OPEN, plainKw, type Reader } from '../model/lang/text'
 import type { Expr } from '../model/expr/ast'
-import { aboutOf, CAUSE_LABELS, computedOf, GUIDE_WORD_LABELS, type Item, LAYER_SHORT, otherwiseOf, type Project, rulesOf, type Scenario, structOf, TRACE_EVENT_LABELS, type Variable } from '../model/core/types'
+import { aboutOf, CAUSE_LABELS, computedOf, GUIDE_WORD_LABELS, type Item, LAYER_SHORT, otherwiseOf, type Project, rulesOf, type Scenario, structOf, type Variable } from '../model/core/types'
+import { TRACE_EVENT_LABELS } from '../model/trace/types'
 import type { Id, Kind, Status } from '../model/base/ids'
+
 
 
 export const SECTIONS = [
@@ -221,4 +223,5 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
 
   return out.filter((t) => o.sections.includes(t.section)).filter((t) => t.rows.length > 0 || t.section === 'trace').map((t) => ({ ...t, rows: t.rows.filter((r) => r.length) }))
 }
+
 
