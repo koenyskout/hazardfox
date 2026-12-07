@@ -7,7 +7,7 @@ import { ucaItem } from '../stpa/hazards'
 import type { Trace, TraceStep } from '../trace/types'
 
 
-export type ContextStep = { status: 'found'; step: TraceStep } | { status: 'never' | 'unknown' | 'none'; reason: string }
+type ContextStep = { status: 'found'; step: TraceStep } | { status: 'never' | 'unknown' | 'none'; reason: string }
 
 /** A trace step in which the scenario's UCA context holds, found by the solver (any condition shape, quantifiers and computed variables included). Values of computed / refined variables are left to the trace, which derives them. */
 export async function contextStep(p: Project, s: Scenario, t: Trace, opts: { instances?: number } = {}): Promise<ContextStep> {

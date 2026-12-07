@@ -43,7 +43,7 @@ const uniq = (v: number[]) => [...new Set(v.map((q) => Math.round(q)))].sort((a,
  * (control actions go down: leave the bottom, arrive at the top; feedback goes up); the opposite sides are allowed at a penalty.
  * Avoids all `boxes`, keeps `sep` from other arrows' parallel segments, prefers few bends and few crossings. Null if nothing is found.
  */
-export function routeAround(a: Box, b: Box, pref: 'down' | 'up', boxes: Box[], segs: Seg[], used: Used[], sep: number, margin: number): Pt[] | null {
+function routeAround(a: Box, b: Box, pref: 'down' | 'up', boxes: Box[], segs: Seg[], used: Used[], sep: number, margin: number): Pt[] | null {
   const ports = (n: Box) => {
     const out: number[] = []
     for (let x = n.x + margin; x <= n.x + n.w - margin + 0.01; x += 10) out.push(x)

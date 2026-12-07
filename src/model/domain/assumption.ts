@@ -10,7 +10,7 @@ export interface Assumption extends Base<'assumption'> {
 }
 
 /** What an assumption is: a plain `note`, a formal domain `invariant` (a law that holds in every state) or the `initial` condition (holds at the start). */
-export const ASSUMPTION_ROLES = ['note', 'invariant', 'initial'] as const
+const ASSUMPTION_ROLES = ['note', 'invariant', 'initial'] as const
 
 export type AssumptionRole = (typeof ASSUMPTION_ROLES)[number]
 

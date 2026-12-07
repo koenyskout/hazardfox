@@ -33,7 +33,7 @@ const KIND_HINT: Record<RowKind, string> = {
   require: 'A condition over the values before (x) and after (x′) that must hold',
 }
 /** What a row is: `x′ = …`, `x′ = x`, `x′ ∈ {…}`, a quantified one of those, or any other condition (also a new row that is still empty). */
-export const rowKind = (row: Expr): RowKind => (isUnchanged(row) ? 'keep' : assignment(row) ? 'set' : choice(row) ? 'choose' : quantAssign(row) ? 'each' : 'require')
+const rowKind = (row: Expr): RowKind => (isUnchanged(row) ? 'keep' : assignment(row) ? 'set' : choice(row) ? 'choose' : quantAssign(row) ? 'each' : 'require')
 
 /** A "⋯" button with a list of actions. */
 function RowMenu({ items }: { items: { label: string; onClick: () => void; disabled?: boolean }[] }) {

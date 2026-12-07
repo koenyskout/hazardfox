@@ -12,7 +12,7 @@ import { describeStates } from '../expr/typeSpec'
 
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
-export type DiffMark = 'add' | 'del' | 'chg'
+type DiffMark = 'add' | 'del' | 'chg'
 export interface DomainBox { assoc?: boolean; /** entity only: '*' (several instances) or '1' (one) */ mult?: '1' | '*'; /** an instance a rule says must not exist (drawn red, dashed, crossed out) */ forbidden?: boolean; mark?: DiffMark; id: Id; x: number; y: number; w: number; h: number; head: string; title: string; attrs: { id: Id; text: string; detail: string; indent: number; head?: boolean; mark?: DiffMark }[] }
 export interface DomainEdge { /** parallel vertical edges: the label sits beside its line (left or right) so labels do not overlap */ side?: 'l' | 'r'; mark?: DiffMark; /** a relationship stated not to hold (drawn red, crossed out) */ absent?: boolean; id: Id; a: Id; b: Id; kind: 'rel' | 'part'; rel?: EntityRelation; pts: Pt[]; label: string; fromCard: string; toCard: string; self: boolean }
 export interface DomainLayout { boxes: DomainBox[]; edges: DomainEdge[]; width: number; height: number; /** rules the state obeys that no instance can show (e.g. "no resident …"), written under the diagram */ notes?: string[] }

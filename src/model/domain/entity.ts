@@ -16,7 +16,7 @@ export interface Entity extends Base<'entity', Id<'entity'>> {
 export const CARDINALITIES = ['1', '0..1', '*', '1..*'] as const
 
 /** What a child entity is to its parent: a `specialisation` (is-a: it inherits the parent's attributes and operations) or a `part` (part-of: composition). Meaningful only for a nested entity; default `specialisation`. */
-export const ENTITY_RELATIONS = ['specialisation', 'part'] as const
+const ENTITY_RELATIONS = ['specialisation', 'part'] as const
 
 export type EntityRelation = (typeof ENTITY_RELATIONS)[number]
 

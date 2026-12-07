@@ -7,9 +7,9 @@ export interface Requirement extends Base<'requirement', Id<'requirement'>> {
   type: RequirementType
 }
 
-export const REQUIREMENT_TYPES = ['requirement', 'mitigation'] as const
+const REQUIREMENT_TYPES = ['requirement', 'mitigation'] as const
 
-export type RequirementType = (typeof REQUIREMENT_TYPES)[number]
+type RequirementType = (typeof REQUIREMENT_TYPES)[number]
 
 declare module '../base/ids' {
   interface ItemKinds { requirement: Requirement }

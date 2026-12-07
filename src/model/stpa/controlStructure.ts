@@ -75,7 +75,7 @@ export type Actuation = (typeof ACTUATIONS)[number]
 
 export const ACTUATION_LABELS: Record<Actuation, string> = { ideal: 'Ideal (the command is its effect)', explicit: 'Explicit (the actuator may fail or lag)' }
 
-export const DURATIONS = ['continuous', 'instantaneous'] as const
+const DURATIONS = ['continuous', 'instantaneous'] as const
 
 export type Duration = (typeof DURATIONS)[number]
 
@@ -85,7 +85,7 @@ export const DURATION_LABELS: Record<Duration, string> = {
 }
 
 /** Sensors and actuators are not nodes: they are attached to feedback (`sensor`) and control action (`actuator`) arrows. */
-export const NODE_ROLES = ['controller', 'process', 'external'] as const
+const NODE_ROLES = ['controller', 'process', 'external'] as const
 
 export type NodeRole = (typeof NODE_ROLES)[number]
 

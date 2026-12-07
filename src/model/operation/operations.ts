@@ -98,7 +98,7 @@ export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; i
   return qs.length && (assignment(x) || choice(x)) ? { qs, inner: x } : null
 }
 const keyOf = (v: Extract<Expr, { k: 'var' }>): Lane => Lane.variable(v.id, v.at)
-export interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
+interface PostDiag { row: number; msg: string; level: 'error' | 'warning' }
 /** The row's defining assignment or choice (also inside `all` quantifiers), else null (a constraint row). */
 const defOf = (row: Expr) => assignment(row) ?? choice(row) ?? (quantAssign(row) ? assignment(quantAssign(row)!.inner) ?? choice(quantAssign(row)!.inner) : null)
 /** Variables whose new value (x') a row reads, apart from the one it defines. */

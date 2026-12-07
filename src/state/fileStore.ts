@@ -1,6 +1,6 @@
 /** Where project files come from and go to. The store opaquely remembers what it needs to save in place (`FileRef`). */
 export type FileRef = unknown
-export interface OpenedFile { text: string; name: string; ref: FileRef | null }
+interface OpenedFile { text: string; name: string; ref: FileRef | null }
 
 export interface FileStore {
   /** Whether saving writes in place (else it downloads). */

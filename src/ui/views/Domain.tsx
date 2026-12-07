@@ -83,6 +83,6 @@ export function Domain() {
 }
 
 /** Variables stay ordered by owner, but those of one struct instance are gathered under the owner. */
-export const clusterByOwner = (vars: ItemOf<'variable'>[]): ItemOf<'variable'>[] => [...new Set(vars.map((v) => v.parent ?? ''))].flatMap((o) => clusterStructs(vars.filter((v) => (v.parent ?? '') === o)))
+const clusterByOwner = (vars: ItemOf<'variable'>[]): ItemOf<'variable'>[] => [...new Set(vars.map((v) => v.parent ?? ''))].flatMap((o) => clusterStructs(vars.filter((v) => (v.parent ?? '') === o)))
 
 

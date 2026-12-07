@@ -46,7 +46,7 @@ function Edge({ e, selected, onDown }: { e: DomainEdge; selected: boolean; onDow
   )
 }
 
-export interface DomainHandlers { selected?: Id | null; scale?: number; onBackground?: () => void; onDown?: (ev: React.MouseEvent, id: Id) => void }
+interface DomainHandlers { selected?: Id | null; scale?: number; onBackground?: () => void; onDown?: (ev: React.MouseEvent, id: Id) => void }
 
 /** The class diagram as plain SVG: used by the interactive view and by the exports (rendered to a static string). */
 export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: DomainHandlers }): ReactNode {

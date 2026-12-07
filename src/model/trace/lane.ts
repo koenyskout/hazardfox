@@ -44,7 +44,7 @@ export class VarLane extends LaneBase {
 }
 
 /** A condition in words: a boolean lane that needs no variable. */
-export class TextLane extends LaneBase {
+class TextLane extends LaneBase {
   readonly kind = 'text'
   readonly key: LaneKey
   private constructor(readonly text: string) {

@@ -32,7 +32,7 @@ export interface SmtPart { expr: Expr; ctx: TypeCtx; /** read the state after th
 export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
 /** Name of the i-th (0-based) solver instance of an entity. */
 export const instanceName = (p: Project, entity: Id, i: number): string => `${(p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'}${i + 1}`
-export interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
+interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
 const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'

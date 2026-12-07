@@ -28,7 +28,7 @@ const ENUM: NamedKind<EnumType> = { registry: 'enumTypes', field: 'enumType', ap
 
 const SYMBOLIC: NamedKind<SymbolicType> = { registry: 'symbolicTypes', field: 'symbolicType', apply: (v, t) => Object.assign(v, t), normalize: normSym }
 
-export const SYM_KEYS = ['ordered', 'unique', 'monotonic', 'sequential']
+const SYM_KEYS = ['ordered', 'unique', 'monotonic', 'sequential']
 
 /** Everything that names a type: variables, control-action parameters, value parameters of operations and struct fields. */
 function* nameHolders(d: Draft): Generator<NameHolder> {
@@ -68,7 +68,7 @@ const deleteNamed = (k: Where) => (p: Project, name: string): Project =>
 
 /** The families of named, reusable types a project holds. */
 export type TypeFamily = 'range' | 'enum' | 'symbolic' | 'struct'
-export interface TypeDefs { range: RangeType; enum: EnumType; symbolic: SymbolicType; struct: StructType }
+interface TypeDefs { range: RangeType; enum: EnumType; symbolic: SymbolicType; struct: StructType }
 
 const PLAIN = { range: RANGE, enum: ENUM, symbolic: SYMBOLIC } as const
 const plain = <F extends keyof typeof PLAIN>(family: F) => PLAIN[family] as unknown as NamedKind<TypeDefs[F]>

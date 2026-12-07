@@ -66,7 +66,7 @@ export interface TypeCtx {
   /** quantifier name -> the one instance it ranges over (used to find the instances a condition holds for, `bindings`) */
   pins?: Record<string, string>
 }
-export interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
+interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 
 /** The ends of what a variable is about: its owner's, or for a signal / belief those of the world variable it designates. */
 export function ownerEnds(p: Project, v: Var) {

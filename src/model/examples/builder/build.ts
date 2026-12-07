@@ -11,11 +11,11 @@ import type { NodeRole } from '../../stpa/controlStructure'
 
 
 
-export type Init<K extends Kind> = Patch<K> & { operations?: string[] }
+type Init<K extends Kind> = Patch<K> & { operations?: string[] }
 
 type Without<T, F extends PropertyKey> = T extends unknown ? Omit<T, F> : never
 /** The init of kind K without the fields a typed builder method takes as positional arguments. */
-export type Rest<K extends Kind, F extends PropertyKey = 'title'> = Without<Init<K>, F>
+type Rest<K extends Kind, F extends PropertyKey = 'title'> = Without<Init<K>, F>
 const many = <T,>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x])
 
 export type Add = <K extends Kind>(kind: K, init?: Init<K>) => Id<K>

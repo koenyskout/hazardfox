@@ -1,5 +1,5 @@
 /** User preferences that outlive a session (not part of the project file). One place for the storage, so nothing else touches `localStorage`. */
-export interface SettingsStorage {
+interface SettingsStorage {
   get(key: string): string | null
   set(key: string, value: string): void
 }

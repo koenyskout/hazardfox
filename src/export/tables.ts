@@ -36,7 +36,7 @@ export const SECTIONS = [
   ['trace', 'Traceability'],
 ] as const
 export type SectionKey = (typeof SECTIONS)[number][0]
-export interface Chapter { key: string; title: string; img?: 'domain' | 'structure'; tables: Table[] }
+interface Chapter { key: string; title: string; img?: 'domain' | 'structure'; tables: Table[] }
 /** Report order: the two diagrams sit in their narrative place; the domain and structure element tables form a catalog at the end. */
 export function chapters(tables: Table[], o: ExportOptions): Chapter[] {
   const on = (k: string) => o.sections.includes(k as SectionKey)

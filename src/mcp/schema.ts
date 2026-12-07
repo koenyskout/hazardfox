@@ -34,7 +34,7 @@ const refFields = (kind: Kind): string[] => [...singleRefs(kind), ...listRefs(ki
 
 const isText = (kind: Kind, f: string) => f === 'title' || textFields(kind).includes(f)
 
-export interface FieldInfo { type: string; values?: readonly string[]; targets?: string; required?: boolean }
+interface FieldInfo { type: string; values?: readonly string[]; targets?: string; required?: boolean }
 
 /** Machine-readable description of the fields of a kind, derived from the model defaults and ref registry. */
 export function describeKind(kind: Kind): Record<string, FieldInfo> {

@@ -25,8 +25,8 @@ import { describeKind, internalize, Resolver, view } from './schema'
 
 
 type Rec = Record<string, unknown>
-export interface Outcome { project?: Project; result: unknown }
-export interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
+interface Outcome { project?: Project; result: unknown }
+interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
   name: string
   description: string
   shape: S

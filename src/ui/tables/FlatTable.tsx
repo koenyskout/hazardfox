@@ -13,7 +13,7 @@ import { Picker } from '../common/Picker'
 
 
 
-export interface Column<K extends Kind> {
+interface Column<K extends Kind> {
   head: string
   cell: (it: ItemOf<K>) => ReactNode
   width?: string

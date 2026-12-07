@@ -70,7 +70,7 @@ export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   return m
 }
 /** The expression without what refers to `id`: a comparison that mentions it is dropped from its and / or (a group left empty, and a negation or quantifier of nothing, goes too); words keep the text. Null when nothing is left. */
-export function dropRef(e: Expr, id: Id): Expr | null {
+function dropRef(e: Expr, id: Id): Expr | null {
   switch (e.k) {
     case 'and': case 'or': {
       const of = e.of.flatMap((c) => dropRef(c, id) ?? [])

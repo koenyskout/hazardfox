@@ -30,7 +30,7 @@ export function stateAt(t: Trace, i: number): State {
 /** Reads trace values; `lanes` lists the lanes with a value (variable lanes "<variable>@t1" per instance). */
 /** Timing at one trace step: seconds since an event last occurred (null when step times are not numeric or it never did), the step before and the step time. */
 export interface Clock { since(on: Id): number | null; /** value at the previous step */ prev(id: Id): string | undefined; back(): Getter | null; now: number | null; /** instances the trace declares per entity */ declared?: Record<string, string[]> }
-export type Getter = ((lane: Lane) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock; declared?: Record<string, string[]> }
+type Getter = ((lane: Lane) => string | undefined) & { lanes?: () => Lane[]; clock?: Clock; declared?: Record<string, string[]> }
 
 /** The clock at step i: needs numeric step times ("5", "200 ms"; `parseTime`) from step 0 to i. */
 export const clockAt = (p: Project, t: Trace, i: number): Clock => replay(p, t).clock(i)

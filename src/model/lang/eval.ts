@@ -8,7 +8,7 @@ import { world } from './scope'
 
 // ---- evaluation
 
-export type Val = number | string | boolean | null
+type Val = number | string | boolean | null
 /** One trace step as seen by an expression. `get` reads a lane. */
 export interface Env {
   get(lane: Lane): string | undefined

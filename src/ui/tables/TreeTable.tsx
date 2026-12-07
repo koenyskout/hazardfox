@@ -17,7 +17,7 @@ import { ItemHover } from '../common/Ref'
 
 type Dialog = null | { type: 'split'; id: Id } | { type: 'delete'; ids: Id[] }
 
-export interface TreeTableProps<K extends Kind> {
+interface TreeTableProps<K extends Kind> {
   kind: K
   /** Extra cell content per row (e.g. linked losses). */
   extra?: (it: ItemOf<K>) => ReactNode

@@ -37,12 +37,12 @@ export interface WorldVariable extends VariableBase {
 }
 
 /** An observed signal o (of a feedback) or a belief x̂ (of a controller): `about` is the world variable it observes / stands for (designation δ). */
-export interface SignalVariable extends VariableBase { layer: 'signal'; about: Id<'variable'> | null }
+interface SignalVariable extends VariableBase { layer: 'signal'; about: Id<'variable'> | null }
 
-export interface BeliefVariable extends VariableBase { layer: 'belief'; about: Id<'variable'> | null }
+interface BeliefVariable extends VariableBase { layer: 'belief'; about: Id<'variable'> | null }
 
 /** A controller's internal variable q, not about the world. */
-export interface InternalVariable extends VariableBase { layer: 'internal' }
+interface InternalVariable extends VariableBase { layer: 'internal' }
 
 export type Variable = WorldVariable | SignalVariable | BeliefVariable | InternalVariable
 

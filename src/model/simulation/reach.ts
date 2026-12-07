@@ -8,9 +8,9 @@ import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
 
-export interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
+interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
 /** `chosen`: per occurrence, the values taken for choice rows. */
-export interface ReachResult { found: boolean; path: TraceEvent[]; chosen: State[]; explored: number; truncated: boolean }
+interface ReachResult { found: boolean; path: TraceEvent[]; chosen: State[]; explored: number; truncated: boolean }
 
 /** Instance names of an entity (or relationship tuples) that the lanes of a state talk about; [''] for the undistinguished instance of a non-many entity. */
 function instancesOf(p: Project, state: State, entity: Id): string[] {

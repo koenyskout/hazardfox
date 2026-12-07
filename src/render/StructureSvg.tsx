@@ -6,7 +6,7 @@ import type { Project } from '../model/project/item'
 
 
 
-export interface SvgHandlers {
+interface SvgHandlers {
   onNodeDown?: (e: MouseEvent, id: Id) => void
   onResizeDown?: (e: MouseEvent, id: Id) => void
   onResizeLDown?: (e: MouseEvent, id: Id) => void

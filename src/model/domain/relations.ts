@@ -73,6 +73,6 @@ export const isMany = (p: Project, v: Variable): boolean => endsOf(p, v).some((e
 interface VarEnd { entity: Id; many: boolean }
 
 /** Whether an end of a relationship ranges over several instances: its entity is `many` or its cardinality says so. */
-export const manyEnd = (p: Project, e: RelEnd): boolean => manyEntity(p, e.entity) || e.card === '*' || e.card === '1..*'
+const manyEnd = (p: Project, e: RelEnd): boolean => manyEntity(p, e.entity) || e.card === '*' || e.card === '1..*'
 
 

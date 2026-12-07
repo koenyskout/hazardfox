@@ -31,7 +31,7 @@ export function scenarioHazards(p: Project, s: Scenario): Id<'hazard'>[] {
   return u?.kind === 'uca' ? u.hazards : []
 }
 
-export interface HazardTrace {
+interface HazardTrace {
   losses: Id<'loss'>[]
   constraints: ItemOf<'constraint'>[]
   ucas: ItemOf<'uca'>[]

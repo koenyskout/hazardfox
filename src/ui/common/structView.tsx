@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getSetting, setSetting } from '../../state/settings'
 
-export type StructView = 'nested' | 'dotted'
+type StructView = 'nested' | 'dotted'
 const subs = new Set<() => void>()
 let mode: StructView = getSetting('structview') === 'dotted' ? 'dotted' : 'nested'
 const set = (m: StructView) => { mode = m; setSetting('structview', m); subs.forEach((f) => f()) }

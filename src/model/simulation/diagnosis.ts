@@ -54,7 +54,7 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
   return out
 }
 
-export interface Mismatch { lane: Lane; world: Id; value: string; actual: string }
+interface Mismatch { lane: Lane; world: Id; value: string; actual: string }
 
 /** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
 export function bindings(p: Project, e: Expr | null, state: State, clock?: Clock): Record<string, string> | null {

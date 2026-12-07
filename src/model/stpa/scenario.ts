@@ -55,15 +55,12 @@ interface ScenarioBase extends Base<'scenario'> {
 }
 
 /** Why an unsafe control action occurs; its hazards are inherited from the UCA. */
-export interface UcaScenario extends ScenarioBase { scenarioType: 'uca'; uca: Id<'uca'> | null }
+interface UcaScenario extends ScenarioBase { scenarioType: 'uca'; uca: Id<'uca'> | null }
 
 /** Why a control action is not executed properly: the control action and the leaf hazards it may lead to. */
-export interface CaScenario extends ScenarioBase { scenarioType: 'ca'; ca: Id<'ca'> | null; hazards: Id<'hazard'>[] }
+interface CaScenario extends ScenarioBase { scenarioType: 'ca'; ca: Id<'ca'> | null; hazards: Id<'hazard'>[] }
 
 export type Scenario = UcaScenario | CaScenario
-
-/** The UCA a type 'uca' scenario explains (its id, or the item). */
-export const ucaOf = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : null)
 
 /** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 export const scenarioTarget = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : s.ca)
@@ -77,7 +74,7 @@ export const STRIDE = [
   'Elevation of privilege',
 ] as const
 
-export type Stride = (typeof STRIDE)[number]
+type Stride = (typeof STRIDE)[number]
 
 /** Variables, control actions and feedback a trace mentions. */
 const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id as Id]))
