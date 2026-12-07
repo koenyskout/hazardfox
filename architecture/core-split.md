@@ -73,7 +73,7 @@ read without domain-model or trace noise; the ~20 files with one consumer packag
 
 ## Other findings from the diagram (outside core)
 
-* Package cycles the existing test does not see: `model/examples ⇄ examples/formalize ⇄ examples/projects`, and `ui/diagram ⇄ ui/formal`.
+* Package cycles (`model/examples ⇄ formalize ⇄ projects`, `ui/diagram ⇄ ui/formal`): fixed (`build.ts` → `examples/builder/`, `structView` → `ui/common`); `architecture.test.ts` now rejects any folder cycle.
 * `ui/tables/details` depends on 96 file imports out and nobody in (it is the hub of the editor UI; fine as an application layer, but 1,100 lines in 7 files of mostly `KindFields.tsx` (466) deserves a per-kind split).
 * Largest single files: `ui/condition/ExprEditor.tsx` 637, `model/formal/traces.ts` 604 (28 exports, 7 consumer packages, 6 unused), `model/diagram/structure.ts` 561 (layout + nudging + ELK), `model/lang/text.ts` 448, `model/solver/smtIssues.ts` 405. Each candidate for a read-through before splitting.
 * Unused exports: `traces.ts` 6, `llm/handbook.ts` 4 (test-only, expected), `expr.ts` 3, `route.ts` 3, `build.ts` 3. Cheap cleanup.
@@ -88,4 +88,4 @@ read without domain-model or trace noise; the ~20 files with one consumer packag
    4. `domain/` and `stpa/` (split `types.ts`, `variables.ts`, `labels.ts`, `relations.ts`, `derived.ts`, `params.ts`);
    5. `items/` (what remains of core, split `ops.ts`), delete `model/core`;
    6. update `architecture.test.ts` layering and the CLAUDE.md architecture section.
-3. Fix the two package cycles afterwards, then look at the big files above.
+3. Package cycles fixed (see above). The big files above are left as they are; read them before splitting.

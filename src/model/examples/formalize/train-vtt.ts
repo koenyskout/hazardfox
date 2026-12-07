@@ -1,4 +1,4 @@
-import { type Builder, projectBuilder } from '../build'
+import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../items/tree'
 import { varsOf } from '../../lang/atoms'
 import type { Id } from '../../base/ids'

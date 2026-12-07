@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectBuilder } from '../examples/build'
+import { projectBuilder } from '../examples/builder/build'
 import { is, none, some } from '../expr/build'
 import { checkCondition } from './smtIssues'
 

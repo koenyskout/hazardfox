@@ -1,4 +1,4 @@
-import { type Builder, projectBuilder } from '../build'
+import { type Builder, projectBuilder } from '../builder/build'
 import { mention } from '../../base/mention'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../items/item'

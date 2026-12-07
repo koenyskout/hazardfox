@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { StructViewToggle, useStructView } from '../diagram/structView'
+import { StructViewToggle, useStructView } from '../common/structView'
 import { structOf } from '../../model/domain/types'
 import type { ItemOf } from '../../model/items/item'
 import { useStore } from '../../state/store'

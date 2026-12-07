@@ -78,6 +78,26 @@ describe('architecture', () => {
 
   it('model has no import cycles', () => expect(noCycles(model, 'model/')).toEqual([]))
 
+  it('no import cycles between folders', () => {
+    const dir = (f: string) => path.posix.dirname(rel(f))
+    const out = new Map<string, Set<string>>()
+    for (const f of files) for (const t of edges(f)) if (dir(f) !== dir(t)) (out.get(dir(f)) ?? out.set(dir(f), new Set()).get(dir(f))!).add(dir(t))
+    const state = new Map<string, number>()
+    const cycles: string[] = []
+    const dfs = (d: string, stack: string[]) => {
+      state.set(d, 1)
+      stack.push(d)
+      for (const t of out.get(d) ?? []) {
+        if (state.get(t) === 1) cycles.push([...stack.slice(stack.indexOf(t)), t].join(' > '))
+        else if (!state.has(t)) dfs(t, stack)
+      }
+      stack.pop()
+      state.set(d, 2)
+    }
+    for (const d of out.keys()) if (!state.has(d)) dfs(d, [])
+    expect(cycles).toEqual([])
+  })
+
   it('ui has no import cycles and every file sits in a subfolder', () => {
     const ui = files.filter((f) => rel(f).startsWith('ui/'))
     expect(ui.filter((f) => rel(f).split('/').length < 3).map(rel)).toEqual([])

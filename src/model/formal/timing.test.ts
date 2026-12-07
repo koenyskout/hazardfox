@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { say } from '../lang/say'
-import { projectBuilder } from '../examples/build'
+import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../io/serialize'
 import { clockAt, draftTrace, witness } from './traces'
 import { deleteItems } from '../ops/edit'

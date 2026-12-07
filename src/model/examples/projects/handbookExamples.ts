@@ -1,4 +1,4 @@
-import { projectBuilder } from '../build'
+import { projectBuilder } from '../builder/build'
 import type { GuideWord, NodeRole } from '../../stpa/types'
 import type { Project } from '../../items/item'
 import type { Id } from '../../base/ids'

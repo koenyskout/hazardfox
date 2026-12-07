@@ -1,4 +1,4 @@
-import { type Builder, projectBuilder } from '../build'
+import { type Builder, projectBuilder } from '../builder/build'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../items/item'
 import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../expr/build'

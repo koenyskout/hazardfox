@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectBuilder } from '../examples/build'
+import { projectBuilder } from '../examples/builder/build'
 import { add, and, between, cmp, eq, every, ge, gt, inWords, is, isNot, le, lt, not, num, or, some, val, variable } from '../expr/build'
 import { satisfiable } from './smtSolve'
 import { lower } from './smt'

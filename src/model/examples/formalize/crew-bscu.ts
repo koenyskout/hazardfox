@@ -1,6 +1,6 @@
 import { typeSpec } from '../../domain/typeSpec'
 import { defineRangeType } from '../../ops/edit'
-import { projectBuilder } from '../build'
+import { projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../items/tree'
 import { mention } from '../../base/mention'
 import { varsOf } from '../../lang/atoms'

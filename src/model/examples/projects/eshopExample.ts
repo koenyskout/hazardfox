@@ -1,4 +1,4 @@
-import { projectBuilder } from '../build'
+import { projectBuilder } from '../builder/build'
 import { predicateOf } from '../../query/relations'
 import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../../ops/edit'
 import { mention } from '../../base/mention'

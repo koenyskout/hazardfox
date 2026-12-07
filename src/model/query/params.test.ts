@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectBuilder } from '../examples/build'
+import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../io/serialize'
 import { computeLabels } from '../items/labels'
 import { updateItem } from '../ops/edit'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { projectBuilder } from '../examples/build'
+import { projectBuilder } from '../examples/builder/build'
 import { handbookExampleProject } from '../examples/projects/handbookExamples'
 import { updateItem } from '../ops/edit'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'

@@ -1,4 +1,4 @@
-import { projectBuilder } from '../build'
+import { projectBuilder } from '../builder/build'
 import { typeSpec } from '../../domain/typeSpec'
 import { defineEnumType, defineRangeType, defineSymbolicType } from '../../ops/edit'
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
