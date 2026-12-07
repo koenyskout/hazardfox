@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { FileRef } from './fileStore'
 import { syncParts } from '../model/domain/parts'
 import { emptyProject } from '../model/project/create'
 import type { Id } from '../model/base/ids'
@@ -27,7 +28,7 @@ interface State {
   future: Project[]
   dirty: boolean
   fileName: string | null
-  fileHandle: FileSystemFileHandle | null
+  fileHandle: FileRef | null
   view: View
   selected: Id | null
   paletteOpen: boolean
@@ -44,8 +45,8 @@ interface State {
   /** Go back to an earlier state (the undo stack as it was then), e.g. when a dialog is cancelled. */
   restore: (snap: { project: Project; past: Project[] }) => void
   redo: () => void
-  load: (p: Project, fileName: string | null, handle?: FileSystemFileHandle | null, markDirty?: boolean) => void
-  setFile: (name: string | null, handle: FileSystemFileHandle | null) => void
+  load: (p: Project, fileName: string | null, handle?: FileRef | null, markDirty?: boolean) => void
+  setFile: (name: string | null, handle: FileRef | null) => void
   markSaved: () => void
   setView: (v: View) => void
   select: (id: Id | null) => void

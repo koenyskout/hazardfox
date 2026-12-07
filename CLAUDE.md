@@ -14,7 +14,7 @@ Read `PLAN.md` for goals, decisions and milestone status.
 - `npm run build` – typecheck + production build (~2 MB, mostly ELK)
 
 ## Architecture (src/)
-Folders are layers; `src/architecture.test.ts` enforces them (model folders import only downwards; no import cycles in model/ or ui/; top level: `model` imports nothing, `state` (zustand `store`, browser `persist`) only model, `render` only model, `export` model+render, `llm` model+state, `mcp` model+export+llm, `ui` all of them; `ui/common` imports no other ui folder; every ui file is in a subfolder). Tests sit next to their subject. File names below are given without folder; find them by name. No facades: import from the defining module.
+Folders are layers; `src/architecture.test.ts` enforces them (model folders import only downwards; no import cycles in model/ or ui/; top level: `model` imports nothing, `state` (zustand `store`; `fileStore` = the `FileStore` interface for open/save/autosave/deliver, `browserFiles` its File System Access + IndexedDB implementation (imported once by `main.tsx`), `memoryFiles` for tests; `persist` = open/save/autosave on top of it; `settings` = the only place that touches `localStorage`) only model, `render` only model, `export` model+render, `llm` model+state, `mcp` model+export+llm, `ui` all of them; `ui/common` imports no other ui folder; every ui file is in a subfolder). Tests sit next to their subject. File names below are given without folder; find them by name. No facades: import from the defining module.
 - `model/` layers, low to high (each imports only lower ones; semantic modules, one file per concept, hold their own types and behaviour):
   - `base`: `ids` (`Id`, `Base`, `Status`, the kind registry `ItemKinds`/`Kind`/`Item`/`ItemOf`/`Patch`, `KindSpec` + `defineKind`/`specOf`, `ProjectData`), `geometry`, `richtext`, `mention`.
   - `project` (generic item graph, knows no concept; sits directly above `base`): `item` (`Project`), `tree`, `labels`, `refs` (links, cascade), `create`, `edit`, `restructure`, `serialize`.
@@ -97,7 +97,7 @@ Folders are layers; `src/architecture.test.ts` enforces them (model folders impo
 - Review rule for formal facts: a computed value, an operation precondition, a law or an initial condition is a *fact* to the solver, so none may state what the design should achieve ("the pump delivers what it is commanded" hides actuator faults). `AUDIT=1 npx vitest run src/model/audit.test.ts` lists them for all examples in `audit-goals.txt`.
 
 ## AI review (Ollama decision model)
-Settings in localStorage `hazardfox.decision` (endpoint, model; default `d1`, Liquid AI d1-3B). `llm/ollama.ts` calls
+Settings (`state/settings.ts`, key `hazardfox.decision`) (endpoint, model; default `d1`, Liquid AI d1-3B). `llm/ollama.ts` calls
 `POST {endpoint}/v1/systemone` with `state` + `noul` questions; one forward pass per item, answer = P(true).
 `llm/review.ts`: per item kind an STPA primer (from the Handbook, since the model doesn't know STPA) goes into `state`,
 followed by the resolved-label item description (`describe`). Each check is a violation-style yes/no question
@@ -106,7 +106,7 @@ followed by the resolved-label item description (`describe`). Each check is a vi
 Failed checks are listed per item ("Not met: …"). For non-UCA items the writer model (setting `writer`, default
 `lfm3:latest`, `chat` in `ollama.ts`) drafts a rewritten title; the rewrite is shown only if d1 finds no unmet check
 on it (up to 3 attempts, failed criteria fed back); "Apply" updates the title. d1 itself cannot write.
-Auto review (header toggle, `llm/autoReview.ts`, localStorage `hazardfox.autoreview`) checks all reviewable items in the
+Auto review (header toggle, `llm/autoReview.ts`, setting `hazardfox.autoreview`) checks all reviewable items in the
 background 1.5 s after edits; results are saved in `project.reviews` (`{key, p}` per item, key = hash of model + prompt +
 questions, outside undo history, written to the file) so only new/changed items are re-checked. `ReviewDot` marks
 non-passing items in lists. d1 questions must stay short (one rule sentence + one question): long, example-laden

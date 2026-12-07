@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
+import { provideFileStore } from './state/fileStore'
+import { memoryFiles } from './state/memoryFiles'
 import { createRoot } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -15,6 +17,8 @@ import { useStore, type View } from './state/store'
 import { validate } from './model/validation/validate'
 import { itemsOfKind } from './model/project/tree'
 import { TraceEditor } from './ui/formal/TraceEditor'
+
+provideFileStore(memoryFiles())
 import { VariableMap } from './ui/formal/VariableMap'
 
 const VIEWS: View[] = ['welcome', 'overview', 'step1', 'domain', 'structure', 'ucas', 'scenarios', 'requirements', 'trace', 'validation', 'review']

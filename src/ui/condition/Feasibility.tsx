@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { type DomainLayout, offsetLayout } from '../../model/diagram/domainLayout'
 import { DomainSvg } from '../../render/DomainSvg'
+import { getFlag, setFlag } from '../../state/settings'
 import { Modal } from '../common/Modal'
 import { Icon } from '../../render/Icon'
 import { Ref } from '../common/Ref'
@@ -18,7 +19,7 @@ interface AutoCheck<R> { auto: boolean; toggle: () => void; busy: boolean; run: 
 /** Runs an async solver check when `key` changes (after a pause), unless switched off; can be stopped. The last result is kept (greyed out) while it is stale. */
 function useAutoCheck<R extends { status: string }>(key: string, check: (stopped: () => boolean) => Promise<R>): AutoCheck<R> {
   const [res, setRes] = useState<{ key: string; r: R } | null>(null)
-  const [auto, setAuto] = useState(() => { try { return localStorage.getItem('hazardfox.autocheck') !== '0' } catch { return true } })
+  const [auto, setAuto] = useState(() => getFlag('autocheck', true))
   const [busy, setBusy] = useState(false)
   const stop = useRef(false)
   const fn = useRef(check)
@@ -31,7 +32,7 @@ function useAutoCheck<R extends { status: string }>(key: string, check: (stopped
     if (!stop.current) setRes({ key, r })
   }
   const interrupt = () => { stop.current = true; interruptSolver(); setBusy(false) }
-  const toggle = () => setAuto((v) => { try { localStorage.setItem('hazardfox.autocheck', v ? '0' : '1') } catch { /* ignore */ } if (v) interrupt(); return !v })
+  const toggle = () => setAuto((v) => { setFlag('autocheck', !v); if (v) interrupt(); return !v })
   useEffect(() => {
     if (!auto) return
     const t = setTimeout(run, 1500)

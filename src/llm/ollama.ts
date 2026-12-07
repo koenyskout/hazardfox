@@ -1,20 +1,12 @@
+import { getJson, setJson } from '../state/settings'
 import { customLlm, type DecisionQuestion, type LlmBackend } from './backend'
 
 export interface LlmSettings { endpoint: string; model: string; writer: string }
 
-const KEY = 'hazardfox.decision'
 const defaultLlm = (): LlmSettings => ({ endpoint: 'http://localhost:11434', model: 'd1', writer: 'lfm3:latest' })
 
-export function loadLlm(): LlmSettings {
-  try {
-    return { ...defaultLlm(), ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
-  } catch {
-    return defaultLlm()
-  }
-}
-export function saveLlm(s: LlmSettings) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* storage unavailable */ }
-}
+export const loadLlm = (): LlmSettings => getJson('decision', defaultLlm())
+export const saveLlm = (s: LlmSettings) => setJson('decision', s)
 
 const base = (s: LlmSettings) => s.endpoint.replace(/\/+$/, '')
 

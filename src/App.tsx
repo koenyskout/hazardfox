@@ -1,7 +1,7 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Icon } from './render/Icon'
 import { Select } from './ui/common/Select'
-import { fsAccess, openProject, saveProject } from './state/persist'
+import { openProject, savesInPlace, saveProject } from './state/persist'
 import { newProject } from './model/project/create'
 import { useStore, type View } from './state/store'
 import { validate } from './model/validation/validate'
@@ -93,7 +93,7 @@ export default function App() {
         <span className="spacer" />
         <button onClick={async () => { if (await leave()) load(newProject(), null) }}>New</button>
         <button onClick={() => openProject().catch(() => {})}>Open</button>
-        <button onClick={() => saveProject().catch(() => {})} title={fsAccess ? 'Save in place (Ctrl+S)' : 'Download (Ctrl+S)'}><Icon name="save" size={13} /> Save</button>
+        <button onClick={() => saveProject().catch(() => {})} title={savesInPlace() ? 'Save in place (Ctrl+S)' : 'Download (Ctrl+S)'}><Icon name="save" size={13} /> Save</button>
         <Select value="" title="Load an example project" onChange={async (e) => { const v = e.target.value; if (v && (await leave())) load(loadExample(v), null) }}>
           <option value="">Example…</option>
           <option value="pump">Infusion pump (example)</option>

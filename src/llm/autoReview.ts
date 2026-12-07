@@ -3,6 +3,7 @@ import { useStore } from '../state/store'
 import type { Issue } from '../model/validation/validate'
 import type { Id, Item } from '../model/base/ids'
 import type { Project } from '../model/project/item'
+import { getFlag, setFlag } from '../state/settings'
 import { llmFor, loadLlm } from './ollama'
 import { decisionRequest, type ItemReview, REVIEW_KINDS, summarise } from './review'
 
@@ -10,13 +11,9 @@ import { decisionRequest, type ItemReview, REVIEW_KINDS, summarise } from './rev
 
 interface State { enabled: boolean; busy: boolean; error: string }
 
-const KEY = 'hazardfox.autoreview'
-let state: State = { enabled: read(), busy: false, error: '' }
+let state: State = { enabled: getFlag('autoreview', false), busy: false, error: '' }
 const subs = new Set<() => void>()
 
-function read() {
-  try { return localStorage.getItem(KEY) === '1' } catch { return false }
-}
 function set(patch: Partial<State>) {
   state = { ...state, ...patch }
   subs.forEach((f) => f())
@@ -25,7 +22,7 @@ function set(patch: Partial<State>) {
 export const subscribe = (f: () => void) => { subs.add(f); return () => void subs.delete(f) }
 export const getAuto = () => state
 export function setAutoEnabled(enabled: boolean) {
-  try { localStorage.setItem(KEY, enabled ? '1' : '0') } catch { /* storage unavailable */ }
+  setFlag('autoreview', enabled)
   set({ enabled, error: '' })
 }
 

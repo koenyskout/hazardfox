@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react'
 import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
+import { getFlag, setFlag } from '../../state/settings'
 import { updateItem } from '../../model/project/edit'
 import { applyOverrides } from '../../model/diagram/overrides'
 import type { Layout } from '../../model/diagram/geometry'
@@ -91,8 +92,8 @@ function Diagram() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig])
 
-  const [devices, setDevices] = useState(() => { try { return localStorage.getItem('hazardfox.devices') !== '0' } catch { return true } })
-  const toggleDevices = () => setDevices((v) => { try { localStorage.setItem('hazardfox.devices', v ? '0' : '1') } catch { /* ignore */ } return !v })
+  const [devices, setDevices] = useState(() => getFlag('devices', true))
+  const toggleDevices = () => setDevices((v) => { setFlag('devices', !v); return !v })
   const [resize, setResize] = useState<{ id: Id; wide?: number; tall?: number; nudge?: { dx: number; dy: number } } | null>(null)
   const drawn = useMemo(() => {
     if (!layout) return null
