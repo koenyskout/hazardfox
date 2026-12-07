@@ -15,6 +15,7 @@ describe('text syntax', () => {
     expect(cls('and')).toBe('tx-and')
     expect(cls('tr1')).toBe('tx-inst')
   })
+  it('primes are not errors', () => { expect(highlight(p, "Gate position' = open").some((s) => s.cls === 'tx-err')).toBe(false) })
   it('never throws', () => { expect(highlight(p, 'a ¤ "open').map((s) => s.text).join('')).toBe('a ¤ "open') })
   it('completes names, keywords and values', () => {
     expect(complete(p, 'Gate po', 7).map((c) => c.text)).toContain('Gate position')
