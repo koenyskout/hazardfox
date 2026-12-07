@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom'
 import { Select } from '../common/Select'
 import { StringList } from '../common/StringList'
 import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteStructType, deleteSymbolicType, nestableStructs, renameEnumType, renameRangeType, renameStructType, renameSymbolicType, updateItem } from '../../model/ops/edit'
-import { describeStates, normSym, SYMBOLIC_DEFAULT, symProps } from '../../model/domain/typeSpec'
-import { type RangeType, type StructField, structOf, type SymbolicType, type TypeSpec, type Variable } from '../../model/domain/types'
-import type { Param } from '../../model/stpa/types'
+import { describeStates, normSym, type RangeType, type StructField, SYMBOLIC_DEFAULT, type SymbolicType, symProps, type TypeSpec } from '../../model/domain/typeSpec'
+import { structOf, type Variable } from '../../model/domain/variable'
+import type { Param } from '../../model/stpa/controlStructure'
 import { commit, useProject } from '../common/projectHooks'
 import { Field, NumberInput, TextInput } from '../common/Fields'
 import { Modal } from '../common/Modal'
 import { Icon } from '../../render/Icon'
 import { askText } from '../common/dialogs'
+
 
 
 const usersOf = (items: ReturnType<typeof useProject>['items'], by: 'rangeType' | 'enumType' | 'symbolicType', name: string) => Object.values(items).filter((i): i is Variable => i.kind === 'variable' && i[by] === name)
@@ -421,4 +422,5 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
     </>
   )
 }
+
 

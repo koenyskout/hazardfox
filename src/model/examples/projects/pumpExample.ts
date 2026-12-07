@@ -9,8 +9,8 @@ import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../formal/traceDraft'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
-import type { Scenario } from '../../stpa/types'
-import type { Variable } from '../../domain/types'
+import type { Scenario } from '../../stpa/scenario'
+import type { Variable } from '../../domain/variable'
 
 
 

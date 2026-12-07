@@ -1,8 +1,10 @@
 import { itemsOfKind } from '../project/tree'
-import { aboutOf, isWorld, type RelEnd, structOf, type Variable, type VariableLayer } from '../domain/types'
-import type { Feedback, Information } from '../stpa/types'
+import { aboutOf, isWorld, structOf, type Variable, type VariableLayer } from '../domain/variable'
+import type { RelEnd } from '../domain/relationship'
+import type { Feedback, Information } from '../stpa/controlStructure'
 import type { Id, Item } from '../base/ids'
 import type { Project } from '../project/item'
+
 
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
@@ -91,4 +93,5 @@ interface VarEnd { entity: Id; many: boolean }
 
 /** Whether an end of a relationship ranges over several instances: its entity is `many` or its cardinality says so. */
 export const manyEnd = (p: Project, e: RelEnd): boolean => manyEntity(p, e.entity) || e.card === '*' || e.card === '1..*'
+
 

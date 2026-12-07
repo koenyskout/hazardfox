@@ -1,7 +1,8 @@
 import { ancestors, descendants, itemsOfKind } from '../project/tree'
 import type { Id, Item, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Scenario } from '../stpa/types'
+import type { Scenario } from '../stpa/scenario'
+
 
 
 /** Losses of a hazard: its own links plus inherited ones, minus exclusions along the way. */

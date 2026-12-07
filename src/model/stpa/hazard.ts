@@ -1,6 +1,6 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Expr } from '../expr/ast'
-import { dropRef, mapRefs, refsOf } from '../expr/walk'
+import { refsOf, reref } from '../expr/walk'
 
 export interface Hazard extends Base<'hazard', Id<'hazard'>> {
   kind: 'hazard'
@@ -26,5 +26,5 @@ defineKind<'hazard'>({
   defaults: () => ({ lossLinks: [], lossExclude: [], variables: [], when: null, security: false }),
   list: ['lossLinks', 'lossExclude', 'variables'],
   refs: (h) => (h.when ? refsOf(h.when) : []),
-  rewrite: (h, from, to) => { if (h.when) h.when = to ? mapRefs(h.when, (id) => (id === from ? to : null)) : dropRef(h.when, from) },
+  rewrite: (h, from, to) => { h.when = reref(h.when, from, to) },
 })

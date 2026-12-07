@@ -6,10 +6,11 @@ import { applyPost, isOccurrence, operationOf, rawOf } from './operations'
 import { itemsOfKind } from '../project/tree'
 import { parseTime } from '../expr/time'
 import { Lane, setAll, type State, type VarLane } from '../trace/lane'
-import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/types'
+import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
 import type { Id } from '../base/ids'
+
 
 
 /** Value of a variable at step i (set there or carried forward), and whether it was set at that step. */
@@ -206,4 +207,5 @@ export function traceState(p: Project, t: Trace, i: number): State {
   }
   return settle(p, raw)
 }
+
 

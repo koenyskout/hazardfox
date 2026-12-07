@@ -4,8 +4,10 @@ import { variableName } from '../query/names'
 import { itemsOfKind } from '../project/tree'
 import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { aboutOf, type TypeSpec, type Variable } from '../domain/types'
+import { aboutOf, type Variable } from '../domain/variable'
+import type { TypeSpec } from '../domain/typeSpec'
 import type { Project } from '../project/item'
+
 
 // ---- types
 
@@ -320,4 +322,5 @@ export function fills(ctx: Ctx, ty: Ty): Candidate[] {
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
   return out
 }
+
 

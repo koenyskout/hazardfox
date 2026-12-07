@@ -9,10 +9,12 @@ import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { Lane, type State } from '../trace/lane'
 import { generalisations, isA, manyEntity, predicateOf } from '../query/relations'
-import type { Derived, OpParam, Variable } from '../domain/types'
+import type { Derived, OpParam } from '../domain/operation'
+import type { Variable } from '../domain/variable'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { TraceEvent } from '../trace/types'
+
 
 
 /** Operations with a parameter of this entity or relationship, in order. */

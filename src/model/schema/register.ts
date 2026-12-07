@@ -1,3 +1,14 @@
-/** Composition root of the item model: importing it registers every item kind (`defineKind`) with the kernel. Entry points (app, MCP server, tests) import it once. */
+/** Composition root of the item model: importing it registers every item kind (`defineKind`) with the kernel, in canonical order (Step 1 → Step 4). Entry points (app, MCP server, tests) import it once. */
 import '../stpa/loss'
 import '../stpa/hazard'
+import '../stpa/constraint'
+import '../stpa/requirement'
+import '../domain/assumption'
+import '../domain/entity'
+import '../domain/operation'
+import '../domain/definition'
+import '../domain/relationship'
+import '../domain/variable'
+import '../stpa/controlStructure'
+import '../stpa/uca'
+import '../stpa/scenario'

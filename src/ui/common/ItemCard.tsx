@@ -14,14 +14,15 @@ import { freshReview } from '../../llm/autoReview'
 import { refines } from '../../model/formal/layers'
 import { isComputed } from './projectHooks'
 import { HoverCard } from './HoverCard'
-import { aboutOf, VARIABLE_TYPE_LABELS, type VariableLayer } from '../../model/domain/types'
-import { CAUSE_LABELS, GUIDE_WORD_LABELS } from '../../model/stpa/types'
+import { aboutOf, type VariableLayer } from '../../model/domain/variable'
+import { describeStates, VARIABLE_TYPE_LABELS } from '../../model/domain/typeSpec'
+import { CAUSE_LABELS } from '../../model/stpa/scenario'
+import { GUIDE_WORD_LABELS } from '../../model/stpa/controlStructure'
 import { type Id, type Item, type Kind, KIND_NAMES, KIND_PLURALS, type Labels } from '../../model/base/ids'
 import type { Project } from '../../model/project/item'
 import { paramSummary } from '../../model/query/actionParams'
 import { operationsOf } from '../../model/formal/operations'
 import { WhenView } from './WhenView'
-import { describeStates } from '../../model/domain/typeSpec'
 
 
 

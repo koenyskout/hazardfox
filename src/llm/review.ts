@@ -1,5 +1,5 @@
 import { effectiveLosses, scenarioHazards } from '../model/query/hazards'
-import { SCENARIO_TYPE_LABELS, scenarioTarget } from '../model/stpa/types'
+import { SCENARIO_TYPE_LABELS, scenarioTarget } from '../model/stpa/scenario'
 import { updateItem } from '../model/ops/edit'
 import { renderText } from '../model/project/labels'
 import { itemsOfKind } from '../model/project/tree'

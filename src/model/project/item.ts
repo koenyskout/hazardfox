@@ -1,5 +1,6 @@
 import { Id, Item } from '../base/ids'
-import type { EnumType, RangeType, StructType, SymbolicType } from '../domain/types'
+import type { EnumType, RangeType, StructType, SymbolicType } from '../domain/typeSpec'
+
 
 
 export interface SavedReview { key: string; p: Record<string, number> }
@@ -20,4 +21,5 @@ export interface Project {
   structTypes?: Record<string, StructType>
   /** Mentioned tags registry is derived; nothing stored. */
 }
+
 

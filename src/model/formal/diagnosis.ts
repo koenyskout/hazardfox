@@ -1,5 +1,6 @@
 import type { Project } from '../project/item'
-import type { Cause, Scenario, Uca } from '../stpa/types'
+import type { Cause, Scenario } from '../stpa/scenario'
+import type { Uca } from '../stpa/uca'
 import { Lane, type State } from '../trace/lane'
 import { Clock, clockAt, envOf, getter, traceState, universe, whenHolds } from './traceState'
 import type { Trace } from '../trace/types'
@@ -12,8 +13,9 @@ import { holds as holdsExpr } from '../lang/eval'
 import { ucaItem } from '../query/hazards'
 import { laneOfVar, requiredAtoms } from '../lang/literals'
 import { partsOf } from './layers'
-import { aboutOf, type Variable } from '../domain/types'
+import { aboutOf, type Variable } from '../domain/variable'
 import { variableName } from '../query/names'
+
 
 /** Whether the UCA's context holds in a state: false if a condition fails, null if one is unknown. */
 export function contextHolds(p: Project, u: Uca, state: State, clock?: Clock): boolean | null {
@@ -109,3 +111,4 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
 function actionStep(t: Trace, ca: Id | null): number {
   return ca ? t.steps.findIndex((s) => s.events.some((e) => e.on === ca)) : -1
 }
+

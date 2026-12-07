@@ -21,7 +21,7 @@ import { mention } from '../base/mention'
 import { refsOf } from '../project/refs'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Scenario } from '../stpa/types'
+import type { Scenario } from '../stpa/scenario'
 
 
 

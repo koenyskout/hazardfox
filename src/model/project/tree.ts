@@ -1,6 +1,7 @@
 import type { Id, Item, ItemOf, Kind } from '../base/ids'
 import type { Project } from './item'
-import type { VariableLayer } from '../domain/types'
+import type { VariableLayer } from '../domain/variable'
+
 
 
 /** Kinds that form their own hierarchy through `parent`. */

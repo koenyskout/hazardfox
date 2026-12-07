@@ -1,12 +1,13 @@
 import { enableMapSet, produce } from 'immer'
-import { normSym, typeSpec } from '../domain/typeSpec'
+import { type EnumType, normSym, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from '../domain/typeSpec'
 import { makeItem } from '../project/create'
 import { cascadeSet, rewriteRefs } from '../project/refs'
 import { children, descendants, groupKey, isTreeKind, parentKinds, siblings } from '../project/tree'
-import { type EnumType, isWorld, type RangeType, type StructField, structOf, type StructType, type SymbolicType, type Variable, type WorldVariable } from '../domain/types'
+import { isWorld, structOf, type Variable, type WorldVariable } from '../domain/variable'
 import type { Id, Item, Kind, Patch } from '../base/ids'
 import type { Project } from '../project/item'
-import type { ScenarioType } from '../stpa/types'
+import type { ScenarioType } from '../stpa/scenario'
+
 
 
 enableMapSet()

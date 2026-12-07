@@ -1,10 +1,11 @@
 import { Lane } from '../trace/lane'
 import { satisfiable } from './z3'
-import { computedOf, rulesOf } from '../domain/types'
+import { computedOf, rulesOf } from '../domain/variable'
 import type { Project } from '../project/item'
-import type { Scenario } from '../stpa/types'
+import type { Scenario } from '../stpa/scenario'
 import { ucaItem } from '../query/hazards'
 import type { Trace, TraceStep } from '../trace/types'
+
 
 export type ContextStep = { status: 'found'; step: TraceStep } | { status: 'never' | 'unknown' | 'none'; reason: string }
 
@@ -23,4 +24,5 @@ export async function contextStep(p: Project, s: Scenario, t: Trace, opts: { ins
   }
   return { status: 'found', step: { t: 't' + t.steps.length, note: 'The context holds (found by the solver).', values, events: [] } }
 }
+
 

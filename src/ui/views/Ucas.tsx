@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { addItem, commit, select, useLabels, useProject } from '../common/projectHooks'
 import { itemsOfKind } from '../../model/project/tree'
-import { GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord } from '../../model/stpa/types'
+import { GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord } from '../../model/stpa/controlStructure'
 import { ItemHover, Ref } from '../common/Ref'
 import { updateItem } from '../../model/ops/edit'
 import { generateUcaText, guideApplies } from '../../model/lang/ucaText'
 import { FlatTable } from '../tables/FlatTable'
 import { byLabel } from '../../model/project/labels'
 import { chips } from './chips'
+
+
 
 export function Ucas() {
   const p = useProject()
@@ -65,3 +67,5 @@ export function Ucas() {
     </div>
   )
 }
+
+

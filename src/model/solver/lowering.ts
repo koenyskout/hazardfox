@@ -9,9 +9,10 @@ import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
 import { itemsOfKind } from '../project/tree'
-import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/types'
+import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/variable'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
+
 
 
 /**

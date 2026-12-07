@@ -5,11 +5,12 @@ import { and, quant } from '../expr/build'
 import { mapChildren } from '../expr/walk'
 import type { Expr } from '../expr/ast'
 import { Lane } from '../trace/lane'
-import { holds, stepOf, symbolAfter, symbolBefore, valuesOf } from '../domain/typeSpec'
+import { type Comparison, holds, stepOf, symbolAfter, symbolBefore, valuesOf } from '../domain/typeSpec'
 import { isMany } from '../query/relations'
-import { type Comparison, otherwiseOf, rulesOf, type Variable } from '../domain/types'
+import { otherwiseOf, rulesOf, type Variable } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
+
 
 /** Conjunctions of literals: a context in disjunctive normal form (quantifiers are pulled out front while normalising). */
 type Dnf = Expr[][]
@@ -173,4 +174,5 @@ export function refineUca(p: Project, uca: Id, path: number[]): { project: Proje
   }
   return { project: p, ids }
 }
+
 

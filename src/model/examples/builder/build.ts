@@ -7,7 +7,8 @@ import { predicateOf } from '../../query/relations'
 import { syncParts } from '../../ops/parts'
 import type { Id, ItemOf, Kind, Patch } from '../../base/ids'
 import type { Project } from '../../project/item'
-import type { NodeRole } from '../../stpa/types'
+import type { NodeRole } from '../../stpa/controlStructure'
+
 
 
 export type Init<K extends Kind> = Patch<K> & { operations?: string[] }

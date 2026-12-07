@@ -12,7 +12,8 @@ import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { cmp, ge, heldFor, is, lt, num, since } from '../expr/build'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Scenario, Uca } from '../stpa/types'
+import type { Scenario } from '../stpa/scenario'
+import type { Uca } from '../stpa/uca'
 import type { Trace } from '../trace/types'
 
 

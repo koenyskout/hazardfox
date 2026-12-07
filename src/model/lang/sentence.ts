@@ -3,10 +3,11 @@ import { readRel } from '../domain/relationship'
 import { quantChain } from './print'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
 import { mention } from '../base/mention'
-import { OP_LABELS } from '../domain/typeSpec'
+import { type ConditionOp, OP_LABELS } from '../domain/typeSpec'
 import { timeText } from '../expr/time'
-import type { ConditionOp, Variable } from '../domain/types'
+import type { Variable } from '../domain/variable'
 import type { Project } from '../project/item'
+
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
 const isPred = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
@@ -72,4 +73,5 @@ export function say(p: Project, e: Expr | null, top = true): string {
     }
   }
 }
+
 

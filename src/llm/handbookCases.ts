@@ -1,6 +1,6 @@
 import { computeLabels } from '../model/project/labels'
 import { projectBuilder } from '../model/examples/builder/build'
-import type { GuideWord } from '../model/stpa/types'
+import type { GuideWord } from '../model/stpa/controlStructure'
 import type { Id, Item, Kind } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 

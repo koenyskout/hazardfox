@@ -1,8 +1,9 @@
 import type { Project } from '../project/item'
-import type { Relationship, RelEnd, Variable } from '../domain/types'
-import { readRel } from '../domain/relationship'
+import { readRel, type Relationship, type RelEnd } from '../domain/relationship'
+import type { Variable } from '../domain/variable'
 import type { Labels } from '../base/ids'
 import { itemsOfKind } from '../project/tree'
+
 
 /** Name of a variable as shown: world variables by name, the others namespaced by their owner ("Pump controller.Line occlusion").
  *  A relationship's untitled predicate is named after it ("Pump infuses Patient"). */
@@ -38,3 +39,4 @@ export function displayLabels(p: Project, ids: Labels): Labels {
   }
   return out
 }
+

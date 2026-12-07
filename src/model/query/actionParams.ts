@@ -1,7 +1,9 @@
 import { comparisonError, describeStates, isRangeOp, isSetOp, OP_LABELS } from '../domain/typeSpec'
-import type { ArgCondition, ControlAction, Param, Uca } from '../stpa/types'
+import type { ArgCondition, ControlAction, Param } from '../stpa/controlStructure'
+import type { Uca } from '../stpa/uca'
 import type { Project } from '../project/item'
-import type { Variable } from '../domain/types'
+import type { Variable } from '../domain/variable'
+
 
 /** The parameter as a variable-like value (named range / enum types applied), to reuse the condition helpers. */
 export function paramVar(p: Project, pa: Param): Variable {
@@ -37,4 +39,5 @@ export const argTexts = (p: Project, u: Uca): string[] => {
   const ca = p.items[u.ca]
   return u.args.filter((a) => ca?.kind === 'ca' && !argError(p, ca, a) && (a.state !== '' || a.set?.length)).map((a) => argText(p, ca as ControlAction, a))
 }
+
 

@@ -1,6 +1,7 @@
 import { EdgeRoute, MARGIN, NodeBox, Pt, SEP } from './geometry'
-import type { Offset } from '../domain/types'
+import type { Offset } from '../base/geometry'
 import type { Id } from '../base/ids'
+
 
 /** Obstacle-aware orthogonal router for arrows re-routed after elements moved. */
 export interface Box { id: string; x: number; y: number; w: number; h: number }
@@ -233,3 +234,4 @@ export function routeSet(box: Record<Id, NodeBox>, edges: EdgeRoute[], fixed: Ma
 export function segHitsBox(a: Pt, b: Pt, n: { x: number; y: number; w: number; h: number }) {
   return Math.max(a.x, b.x) > n.x + 0.5 && Math.min(a.x, b.x) < n.x + n.w - 0.5 && Math.max(a.y, b.y) > n.y + 0.5 && Math.min(a.y, b.y) < n.y + n.h - 0.5
 }
+

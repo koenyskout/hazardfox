@@ -4,7 +4,7 @@ import { ConditionEditor } from '../../condition/ExprEditor'
 import { FeasibilityCheck } from '../../condition/Feasibility'
 import type { Ctx } from '../../../model/lang/typing'
 import type { Expr } from '../../../model/expr/ast'
-import type { Variable } from '../../../model/domain/types'
+import type { Variable } from '../../../model/domain/variable'
 import { useProject } from '../../common/projectHooks'
 import { EditPopup } from './detailsShared'
 

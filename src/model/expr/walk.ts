@@ -95,3 +95,6 @@ export function renameName(e: Expr, from: string, to: string): Expr {
   if (m.k === 'call') return { ...m, args: m.args.map((n) => (n === from ? to : n)) }
   return m
 }
+
+/** The condition with `from` replaced by `to`, or what refers to it removed. */
+export const reref = (e: Expr | null, from: Id, to: Id | null): Expr | null => (e && (to ? mapRefs(e, (id) => (id === from ? to : null)) : dropRef(e, from)))

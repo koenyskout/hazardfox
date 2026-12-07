@@ -13,10 +13,11 @@ import type { Id } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
 import { ANY, BOOL, type Candidate, check, fills, isTime, opsFor, scopeAt, slotType, type Ty, typeOf } from '../../model/lang/typing'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
-import type { Relationship, Variable } from '../../model/domain/types'
+import { readRel, type Relationship } from '../../model/domain/relationship'
+import type { Variable } from '../../model/domain/variable'
 import { renderText } from '../../model/project/labels'
-import { readRel } from '../../model/domain/relationship'
 import { printExpr } from '../../model/lang/print'
+
 
 /** and / or: members as rows, with buttons for what may be added. */
 export function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr; path: number[]; head?: ReactNode; top?: boolean; onRemove?: () => void }) {
@@ -459,3 +460,4 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
 }
+

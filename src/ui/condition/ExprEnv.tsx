@@ -2,13 +2,14 @@ import type { Expr, Fn } from '../../model/expr/ast'
 import type { Id, Item } from '../../model/base/ids'
 import type { Project } from '../../model/project/item'
 import type { Ctx } from '../../model/lang/typing'
-import type { Variable } from '../../model/domain/types'
+import type { Variable } from '../../model/domain/variable'
 import { useLabels, useProject } from '../common/projectHooks'
 import { relName, shortName } from '../../model/query/names'
 import { ChipLabel } from '../common/ChipLabel'
 import type { COpt } from '../common/Cascade'
 import { isPredicate } from '../../model/query/relations'
 import { walk } from '../../model/expr/walk'
+
 
 
 export type Q = Extract<Expr, { k: 'quant' }>
@@ -54,4 +55,5 @@ export const freshName = (p: Project, root: Expr, entity: Id): string => {
   while (used.has(base + n)) n++
   return base + n
 }
+
 

@@ -5,10 +5,11 @@ import { variableName } from '../query/names'
 import { mentions } from '../base/mention'
 import { beliefsAbout, beliefsOf, signalsInto, signalsOf } from '../query/relations'
 import { itemsOfKind } from '../project/tree'
-import { aboutOf, computedOf, type Rule, rulesOf, type Variable, type VariableLayer, type WorldVariable } from '../domain/types'
+import { aboutOf, computedOf, type Rule, rulesOf, type Variable, type VariableLayer, type WorldVariable } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
+
 
 /** Refinement and the update relations between variable layers, and the operations that add or convert them. */
 
@@ -75,4 +76,5 @@ export const setLayer = (p: Project, id: Id, layer: VariableLayer, parent: Id | 
     const base = { ...rest, parent }
     d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '', computed: null } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
   })
+
 

@@ -1,52 +1,14 @@
-import { Lane } from '../trace/lane'
-import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from '../expr/walk'
 import { mention, mentions } from '../base/mention'
-import { computedOf, rulesOf } from '../domain/types'
-import { specOf, type Fields, type Id, type Item, type Kind } from '../base/ids'
+import { type Id, type Item, type Kind, specOf } from '../base/ids'
 import type { Project } from './item'
-import type { Trace } from '../trace/types'
-import type { Expr } from '../expr/ast'
-import { scenarioTarget } from '../stpa/types'
 
 
-type Registry<V> = { [K in Kind]?: readonly Fields<K, V>[] }
 
-/** Required single references: if the target disappears, the item is deleted too (besides the entities at the ends of a relationship). */
-const REQUIRED_REFS: Registry<Id> = {
-  ca: ['from', 'to'],
-  feedback: ['from', 'to'],
-  information: ['from', 'to'],
-  uca: ['ca'],
-}
-/** Optional single references: cleared when the target disappears. */
-const OPTIONAL_REFS: Registry<Id | null> = {
-  variable: ['about'],
-  ca: ['operation'],
-  uca: ['refines'],
-  scenario: ['uca', 'ca', 'element'],
-}
-/** List references: entries are removed when the target disappears. */
-const LIST_REFS: Registry<Id[]> = {
-  constraint: ['hazards'],
-  requirement: ['sources'],
-  assumption: ['about'],
-  node: ['entities'],
-  ca: ['affects'],
-  uca: ['hazards'],
-  scenario: ['hazards'],
-}
-/** Free-text fields (besides description and notes) that may contain `@[id]` mentions. */
-const TEXT_FIELDS: Registry<string> = {
-  variable: ['definition'],
-  uca: ['context', 'override', 'constraint'],
-  scenario: ['threat'],
-}
-
-export const requiredRefs = (kind: Kind): readonly string[] => specOf(kind)?.required ?? REQUIRED_REFS[kind] ?? []
-export const optionalRefs = (kind: Kind): readonly string[] => specOf(kind)?.optional ?? OPTIONAL_REFS[kind] ?? []
+export const requiredRefs = (kind: Kind): readonly string[] => specOf(kind)?.required ?? []
+export const optionalRefs = (kind: Kind): readonly string[] => specOf(kind)?.optional ?? []
 export const singleRefs = (kind: Kind) => [...requiredRefs(kind), ...optionalRefs(kind)]
-export const listRefs = (kind: Kind): readonly string[] => specOf(kind)?.list ?? LIST_REFS[kind] ?? []
-export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(specOf(kind)?.text ?? TEXT_FIELDS[kind] ?? [])]
+export const listRefs = (kind: Kind): readonly string[] => specOf(kind)?.list ?? []
+export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(specOf(kind)?.text ?? [])]
 
 /** Dynamic field access by a registry field name; the only untyped view on items. */
 const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
@@ -63,22 +25,10 @@ export function refsOf(it: Item): Id[] {
     if (typeof v === 'string' && v) out.push(v)
   }
   for (const f of listRefs(it.kind)) out.push(...getList(it, f))
-  if (it.kind === 'uca' && it.when) out.push(...exprRefs(it.when))
-  out.push(...(specOf(it.kind)?.refs as ((i: Item) => Id[]) | undefined)?.(it) ?? [])
-  if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
-  if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.derived.flatMap((x) => [x.entity, x.rel]))
-  if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
-  if (it.kind === 'definition') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...(it.body ? exprRefs(it.body) : []))
-  if (it.kind === 'operation') for (const r of [...it.post, ...it.interrupt]) out.push(...exprRefs(r))
-  if (it.kind === 'variable') for (const r of rulesOf(it)) out.push(...exprRefs(r.when))
-  if (it.kind === 'variable' && computedOf(it)) out.push(...exprRefs(computedOf(it)!))
-  if (it.kind === 'scenario') out.push(...traceRefs(it.trace))
+  out.push(...((specOf(it.kind)?.refs as ((i: Item) => Id[]) | undefined)?.(it) ?? []))
   for (const f of textFields(it.kind)) out.push(...mentions(getField(it, f) as string))
   return out
 }
-
-/** Variables, control actions and feedback a trace mentions. */
-const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id as Id]))
 
 /** Items that refer to `id` (via parent, refs or mentions). */
 export function incoming(p: Project, id: Id): Item[] {
@@ -89,9 +39,6 @@ export function incoming(p: Project, id: Id): Item[] {
 export function linkedTo(p: Project, id: Id): Item[] {
   return Object.values(p.items).filter((o) => listRefs(o.kind).some((f) => getList(o, f).includes(id)))
 }
-
-/** The condition with `from` replaced by `to`, or what refers to it removed. */
-const reref = (e: Expr | null, from: Id, to: Id | null): Expr | null => (e && (to ? mapRefs(e, (id) => (id === from ? to : null)) : dropRef(e, from)))
 
 /** Replace (to !== null) or remove (to === null) every reference to `from` in the draft item. */
 export function rewriteRefs(it: Item, from: Id, to: Id | null) {
@@ -105,34 +52,7 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
     }
     setField(it, f, next)
   }
-  if (it.kind === 'uca') it.when = reref(it.when, from, to)
   ;(specOf(it.kind)?.rewrite as ((i: Item, f: Id, t: Id | null) => void) | undefined)?.(it, from, to)
-  if (it.kind === 'relationship' && to) it.ends = it.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e))
-  if (it.kind === 'operation') {
-    const gone = [...it.params.filter((x) => x.entity === from && !to), ...it.derived.filter((x) => (x.entity === from || x.rel === from) && !to)].map((x) => x.name)
-    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
-    it.derived = it.derived.flatMap((x) => (x.entity === from || x.rel === from ? (to ? [x.entity === from ? { ...x, entity: to as Id<'entity'> } : { ...x, rel: to as Id<'relationship'> }] : []) : [x]))
-    if (it.pre) { const w = reref(it.pre, from, to); it.pre = w && !usesNames(w, gone) ? w : null }
-    it.post = it.post.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
-    it.interrupt = it.interrupt.flatMap((r) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] })
-  }
-  if (it.kind === 'definition') {
-    const gone = it.params.filter((x) => x.entity === from && !to).map((x) => x.name)
-    it.params = it.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to as Id<'entity'> }] : []))
-    if (it.body) { const w = reref(it.body, from, to); it.body = w && !usesNames(w, gone) ? w : null }
-  }
-  if (it.kind === 'variable' && it.layer === 'domain') it.rules = rulesOf(it).flatMap((r) => { const w = reref(r.when, from, to); return w ? [{ ...r, when: w }] : [] })
-  if (it.kind === 'variable' && it.layer === 'domain' && it.computed) it.computed = reref(it.computed, from, to)
-  if (it.kind === 'scenario' && traceRefs(it.trace).includes(from)) {
-    const t = it.trace
-    // lanes of single instances ("<variable>@t1") follow their variable
-    const move = (k: Lane): Lane | null => (k.kind === 'text' ? (to ? Lane.text(k.text.split(mention(from)).join(mention(to))) : k) : k.id !== from ? k : to ? k.like(to) : null)
-    t.lanes = [...new Set(t.lanes.flatMap((x) => move(x) ?? []))]
-    for (const st of t.steps) {
-      st.values = new Map([...st.values].flatMap(([k, v]) => { const m = move(k); return m ? [[m, v] as [Lane, string]] : [] }))
-      st.events = st.events.flatMap((e) => (e.on !== from ? [e] : to ? [{ ...e, on: to }] : []))
-    }
-  }
   if (to) {
     for (const f of textFields(it.kind)) setField(it, f, (getField(it, f) as string).split(mention(from)).join(mention(to)))
   }
@@ -151,10 +71,8 @@ export function replaceInLists(it: Item, from: Id, tos: Id[]) {
 export function cascadeSet(p: Project, seed: Iterable<Id>): Set<Id> {
   const dead = new Set<Id>(seed)
   const ownerDead = (it: Item) =>
-    (it.kind === 'variable' && !!it.parent && dead.has(it.parent)) ||
-    (it.kind === 'scenario' && dead.has(scenarioTarget(it) ?? '')) ||
-    (it.kind === 'relationship' && it.ends.some((e) => dead.has(e.entity))) ||
-    requiredRefs(it.kind).some((f) => dead.has(getField(it, f) as Id))
+    requiredRefs(it.kind).some((f) => dead.has(getField(it, f) as Id)) ||
+    !!(specOf(it.kind)?.dependsOn as ((i: Item) => Id[]) | undefined)?.(it).some((d) => dead.has(d))
   let changed = true
   while (changed) {
     changed = false

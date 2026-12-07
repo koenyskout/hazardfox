@@ -2,7 +2,8 @@ import { FNS, TIME_UNITS } from '../expr/ast'
 import { namesOf } from './parse'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Variable } from '../domain/types'
+import type { Variable } from '../domain/variable'
+
 
 
 /** Syntax colouring and completion for the condition text editor. Tolerant: never throws, whatever the text. */

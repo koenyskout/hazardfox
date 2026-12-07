@@ -3,10 +3,12 @@ import { clusterStructs, manyEntity, predicateOf, structPath, variablesIn } from
 import { variableName } from '../query/names'
 import type { Pt } from './geometry'
 import { itemsOfKind } from '../project/tree'
-import { computedOf, type EntityRelation, structOf, type Variable } from '../domain/types'
+import { computedOf, structOf, type Variable } from '../domain/variable'
+import type { EntityRelation } from '../domain/entity'
 import type { Project } from '../project/item'
 import type { Id, Labels } from '../base/ids'
 import { describeStates } from '../domain/typeSpec'
+
 
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */

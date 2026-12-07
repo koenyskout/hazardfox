@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LAYER_SHORT, type VariableLayer } from '../model/domain/types'
+import { LAYER_SHORT, type VariableLayer } from '../model/domain/variable'
 import { type Status, STATUSES } from '../model/base/ids'
 
 

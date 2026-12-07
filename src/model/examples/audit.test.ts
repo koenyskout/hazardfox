@@ -6,7 +6,8 @@ import { printExpr } from '../lang/print'
 import { computeLabels, renderText } from '../project/labels'
 import { displayLabels } from '../query/names'
 import { mention } from '../base/mention'
-import { computedOf } from '../domain/types'
+import { computedOf } from '../domain/variable'
+
 
 
 /** Opt-in audit (`AUDIT=1 npx vitest run src/model/audit.test.ts`): lists every formal statement that the solver treats as a fact
@@ -25,4 +26,5 @@ test.runIf(process.env.AUDIT)('audit facts that may be goals', () => {
   }
   writeFileSync('audit-goals.txt', out)
 })
+
 

@@ -1,8 +1,8 @@
 /** Registry of item kinds (kind → item type). Empty here: every concept declares its own kinds next to their types (`declare module '../base/ids' { interface ItemKinds { … } }`), so this layer knows no concrete item. */
 export interface ItemKinds {}
 export type Kind = keyof ItemKinds
-/** All kinds, in canonical order (Step 1 → Step 4). */
-export const KINDS: Kind[] = ['loss', 'hazard', 'constraint', 'requirement', 'assumption', 'entity', 'operation', 'definition', 'relationship', 'variable', 'node', 'ca', 'feedback', 'information', 'uca', 'scenario']
+/** All registered kinds, in registration order (see `schema/register.ts`: Step 1 → Step 4). */
+export const KINDS: Kind[] = []
 
 /** Item id; `Id<K>` is an id of an item of kind K (a bare `Id` is any string, converts in freely; an id of another kind does not). */
 export type Id<K extends Kind = never> = [K] extends [never] ? string : string & { readonly __kind?: K }
@@ -84,10 +84,17 @@ export interface KindSpec<K extends Kind> {
   text?: readonly Fields<K, string>[]
   /** Ids referred to from other fields (conditions, parameters, …). */
   refs?: (it: ItemOf<K>) => Id[]
+  /** Ids whose deletion deletes this item (besides its required links): an owner, the target, related entities. */
+  dependsOn?: (it: ItemOf<K>) => Id[]
+  /** Normalise a freshly built item (drop fields that do not belong to it). */
+  finish?: (it: Record<string, unknown>) => void
   /** Replace (`to`) or remove (`null`) references to `from` in those other fields. */
   rewrite?: (it: ItemOf<K>, from: Id, to: Id | null) => void
 }
 
 const SPECS: { [K in Kind]?: KindSpec<K> } = {}
-export const defineKind = <K extends Kind>(spec: KindSpec<K>): KindSpec<K> => ((SPECS[spec.kind] as KindSpec<K>) = spec)
+export const defineKind = <K extends Kind>(spec: KindSpec<K>): KindSpec<K> => {
+  if (!SPECS[spec.kind]) KINDS.push(spec.kind)
+  return ((SPECS[spec.kind] as KindSpec<K>) = spec)
+}
 export const specOf = <K extends Kind>(kind: K): KindSpec<K> | undefined => SPECS[kind] as KindSpec<K> | undefined

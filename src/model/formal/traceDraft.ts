@@ -1,17 +1,18 @@
 import type { Project } from '../project/item'
-import type { Scenario } from '../stpa/types'
+import type { Scenario } from '../stpa/scenario'
 import type { Trace, TraceStep } from '../trace/types'
 import { ucaItem } from '../query/hazards'
 import { beliefsAbout, feedbackInto, signalsOf } from '../query/relations'
 import { Lane, type State } from '../trace/lane'
 import type { Id } from '../base/ids'
 import { laneOfVar, requiredAtoms, underNone } from '../lang/literals'
-import { aboutOf, type Comparison, type ConditionOp, type Variable } from '../domain/types'
+import { aboutOf, type Variable } from '../domain/variable'
+import { type Comparison, type ConditionOp, stepOf, symbolAfter, symbolBefore, valuesOf } from '../domain/typeSpec'
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
 import { syncInstances } from './traceState'
-import { stepOf, symbolAfter, symbolBefore, valuesOf } from '../domain/typeSpec'
 import { operationOfCa } from './operations'
+
 
 /** Draft a trace that exhibits the scenario: from the UCA's context and the chosen causal factor (type 'uca'), or from the control action and what goes wrong with it (type 'ca'). */
 export function draftTrace(p: Project, s: Scenario): Trace {
@@ -162,3 +163,4 @@ const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === '
 const NEGATE: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 
 const step = (t: string, note: string, values: State = new Map(), events: TraceStep['events'] = []): TraceStep => ({ t, note, values, events })
+

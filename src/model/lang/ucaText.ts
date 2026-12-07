@@ -1,9 +1,12 @@
 import { renderText } from '../project/labels'
 import { argTexts } from '../query/actionParams'
 import { say } from './sentence'
-import type { ControlAction, GuideWord, Uca } from '../stpa/types'
+import type { ControlAction, GuideWord } from '../stpa/controlStructure'
+import type { Uca } from '../stpa/uca'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
+
+
 
 const PHRASE: Record<Uca['guide'], string> = {
   'not-provided': 'does not provide',
@@ -25,4 +28,5 @@ export function generateUcaText(p: Project, labels: Record<Id, string>, u: Uca):
 
 /** Guide words that can apply to a control action: only continuous ones can be stopped too soon / applied too long. */
 export const guideApplies = (ca: ControlAction, g: GuideWord) => !(g === 'stopped-too-soon' && ca.duration === 'instantaneous')
+
 

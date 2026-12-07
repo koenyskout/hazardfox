@@ -1,0 +1,119 @@
+import { Base, defineKind, Id } from '../base/ids'
+import { Offset } from '../base/geometry'
+import { Comparison, TypeSpec } from '../domain/typeSpec'
+
+
+/** Control structure node; `parent` nests nodes (hierarchy / subsystems). */
+export interface CsNode extends Base<'node', Id<'node'>> {
+  kind: 'node'
+  role: NodeRole
+  /** Domain entities this node represents (a physical process may comprise several) */
+  entities: Id<'entity'>[]
+  /** Manual layout nudge, relative offset applied on top of the auto layout */
+  nudge: Offset | null
+  /** Extra width in px added to the box in the diagram (0 = automatic) */
+  wide: number
+  /** Extra height in px (0 = automatic). */
+  tall: number
+}
+
+/** Control action edge. */
+export interface ControlAction extends Base<'ca'> {
+  kind: 'ca'
+  from: Id<'node'>
+  to: Id<'node'>
+  /** Instantaneous (discrete) actions have no duration, so "stopped too soon / applied too long" does not apply (Handbook, step 3) */
+  duration: Duration
+  /** World variables this action is meant to change (controlled variables) */
+  affects: Id<'variable'>[]
+  /** Typed parameters the action carries (optional) */
+  params: Param[]
+  /** Optional domain operation this action realizes */
+  operation: Id<'operation'> | null
+  /** Whether sending it is the operation occurring (`ideal`), or only the command that the actuator should answer with the operation (`explicit`; no effect of its own in a trace) */
+  actuation: Actuation
+  /** Explicit actuation: the longest time from command to effect, a number with a time unit (`200 ms`); empty = unspecified (in a trace the effect must come at the same or a later step) */
+  latency: string
+  /** Actuator that carries this control action out (name; an attribute of the arrow, not a node) */
+  actuator: string
+  /** Guide words that make no sense for this control action (with a reason); not to be analysed */
+  notApplicable: { guide: GuideWord; reason: string }[]
+  bend: Offset | null
+  /** Manual label offset from its automatic place beside the arrow */
+  labelShift: Offset | null
+}
+
+export interface Feedback extends Base<'feedback'> {
+  kind: 'feedback'
+  from: Id<'node'>
+  to: Id<'node'>
+  /** Sensor that produces this feedback (name; an attribute of the arrow, not a node) */
+  sensor: string
+  bend: Offset | null
+  labelShift: Offset | null
+}
+
+/** Other information exchanged between two controllers outside a control / feedback relationship (Handbook, Fig. 2.13): drawn as a horizontal arrow leaving and arriving at the sides of the boxes. */
+export interface Information extends Base<'information'> {
+  kind: 'information'
+  from: Id<'node'>
+  to: Id<'node'>
+  bend: Offset | null
+  labelShift: Offset | null
+}
+
+/** A typed parameter of a control action (e.g. a dose, a target temperature): typed like a variable, optionally following a named range / enum type. */
+export interface Param extends TypeSpec { name: string }
+
+/** A condition on a control-action parameter in a UCA ("provides Set dose with dose above 5 mg"); `param` is the parameter's name. */
+export interface ArgCondition extends Comparison { param: string }
+
+/** How a control action relates to the operation it realizes: `ideal` (the command is its effect: sending it is the operation occurring) or `explicit` (the command and the effect are separate events; the actuator is an assumption that can fail: no effect, a late one, or an effect nobody commanded). */
+export const ACTUATIONS = ['ideal', 'explicit'] as const
+
+export type Actuation = (typeof ACTUATIONS)[number]
+
+export const ACTUATION_LABELS: Record<Actuation, string> = { ideal: 'Ideal (the command is its effect)', explicit: 'Explicit (the actuator may fail or lag)' }
+
+export const DURATIONS = ['continuous', 'instantaneous'] as const
+
+export type Duration = (typeof DURATIONS)[number]
+
+export const DURATION_LABELS: Record<Duration, string> = {
+  continuous: 'Continuous (has a duration)',
+  instantaneous: 'Instantaneous / discrete (no duration)',
+}
+
+/** Sensors and actuators are not nodes: they are attached to feedback (`sensor`) and control action (`actuator`) arrows. */
+export const NODE_ROLES = ['controller', 'process', 'external'] as const
+
+export type NodeRole = (typeof NODE_ROLES)[number]
+
+declare module '../base/ids' {
+  interface ItemKinds { node: CsNode; ca: ControlAction; feedback: Feedback; information: Information }
+}
+
+defineKind<'node'>({ kind: 'node', prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
+defineKind<'ca'>({
+  kind: 'ca', prefix: 'CA',
+  defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
+  required: ['from', 'to'], optional: ['operation'], list: ['affects'],
+})
+defineKind<'feedback'>({ kind: 'feedback', prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'information'>({ kind: 'information', prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+
+export const GUIDE_WORDS = [
+  'not-provided',
+  'provided',
+  'too-early-late',
+  'stopped-too-soon',
+] as const
+
+export type GuideWord = (typeof GUIDE_WORDS)[number]
+
+export const GUIDE_WORD_LABELS: Record<GuideWord, string> = {
+  'not-provided': 'Not provided',
+  provided: 'Provided causes hazard',
+  'too-early-late': 'Too early / too late / wrong order',
+  'stopped-too-soon': 'Stopped too soon / applied too long',
+}

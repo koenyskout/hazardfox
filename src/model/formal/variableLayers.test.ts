@@ -3,8 +3,9 @@ import { makeItem } from '../project/create'
 import { deserialize, serialize } from '../io/serialize'
 import { setLayer } from './layers'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
-import { aboutOf, isWorld, rulesOf } from '../domain/types'
+import { aboutOf, isWorld, rulesOf } from '../domain/variable'
 import { itemsOfKind } from '../project/tree'
+
 
 
 describe('variables by layer', () => {
@@ -56,4 +57,5 @@ describe('scenarios by type', () => {
     expect(serialize(deserialize(serialize(q)))).toBe(serialize(q))
   })
 })
+
 

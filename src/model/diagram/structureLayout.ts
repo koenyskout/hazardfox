@@ -1,11 +1,12 @@
 import type { ElkNode, ElkExtendedEdge } from 'elkjs/lib/elk.bundled.js'
 import { children, itemsOfKind } from '../project/tree'
-import type { CsNode } from '../stpa/types'
+import type { CsNode } from '../stpa/controlStructure'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { CHAR_W, EdgeKind, EdgeRoute, hitsRect, Layout, MARGIN, NodeBox, Pt, SEP, wrap, wrapLabel } from './geometry'
 import { deviceOf, labelWidth, placeDevices, placeLabels } from './placement'
 import { routeSet } from './route'
+
 
 
 /** ELK is ~1.6 MB: loaded on the first layout. */
@@ -192,4 +193,5 @@ export async function layoutStructure(p: Project): Promise<Layout> {
   out.edges = [...routes.values()]
   return out
 }
+
 

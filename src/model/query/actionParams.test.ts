@@ -6,8 +6,10 @@ import { updateItem } from '../ops/edit'
 import { argError } from './actionParams'
 import { generateUcaText } from '../lang/ucaText'
 import { validate } from '../validation/validate'
-import type { ControlAction, Param, Uca } from '../stpa/types'
+import type { ControlAction, Param } from '../stpa/controlStructure'
+import type { Uca } from '../stpa/uca'
 import { typeSpec } from '../domain/typeSpec'
+
 
 
 const dose: Param = { name: 'dose', ...typeSpec({ type: 'range', min: 0, max: 10, unit: 'mg' }) }
@@ -61,4 +63,5 @@ describe('parameter types', () => {
     expect(validate({ ...typed, rangeTypes: { Dose: { min: 0, max: 10, unit: 'mg' } } }).some((i) => i.rule === 'param-type')).toBe(false)
   })
 })
+
 

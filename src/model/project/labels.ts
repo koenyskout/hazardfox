@@ -3,26 +3,9 @@ import { children, flatten, itemsOfKind, TREE_KINDS } from './tree'
 import { specOf, type Id, type Kind, type Labels } from '../base/ids'
 import type { Project } from './item'
 
-const PREFIX: Record<Exclude<Kind, 'loss' | 'hazard'>, string> = {
-  constraint: 'SC',
-  requirement: 'R',
-  assumption: 'A',
-  entity: 'E',
-  operation: 'OP',
-  definition: 'DEF',
-  relationship: 'REL',
-  variable: 'V',
-  node: 'CS',
-  ca: 'CA',
-  feedback: 'FB',
-  information: 'INF',
-  uca: 'UCA',
-  scenario: 'LS',
-}
-
 /** Derive all display labels from kind + position. Labels are never stored. */
 export function computeLabels(p: Project): Labels {
-  const prefix = (k: Kind) => specOf(k)?.prefix ?? (PREFIX as Record<string, string>)[k]
+  const prefix = (k: Kind) => specOf(k)?.prefix ?? ''
   const out: Labels = {}
 
   for (const kind of TREE_KINDS) {

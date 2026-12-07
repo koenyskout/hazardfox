@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useLabels, useProject } from '../common/projectHooks'
 import { itemsOfKind } from '../../model/project/tree'
 import { byLabel } from '../../model/project/labels'
-import { scenarioTarget } from '../../model/stpa/types'
+import { scenarioTarget } from '../../model/stpa/scenario'
 import { FlatTable } from '../tables/FlatTable'
 import type { ItemOf } from '../../model/base/ids'
 import { Modal } from '../common/Modal'
 import { ScenarioTrace } from '../formal/TraceEditor'
+
 
 
 export function Scenarios() {
@@ -46,4 +47,5 @@ export function Scenarios() {
     </div>
   )
 }
+
 

@@ -10,7 +10,7 @@ import { guideApplies } from '../lang/ucaText'
 import type { Hazard } from '../stpa/hazard'
 import type { Id, Kind, Patch } from '../base/ids'
 import type { Project } from './item'
-import { structOf, type Variable } from '../domain/types'
+import { structOf, type Variable } from '../domain/variable'
 
 
 

@@ -4,7 +4,7 @@ import { beliefsAbout, clusterStructs, controlledBy, feedbackInto, signalsInto, 
 import { varsOf } from '../../model/lang/literals'
 import { StructViewToggle, useStructView } from '../common/structView'
 import { createItem } from '../../model/ops/edit'
-import { aboutOf, structOf, type Variable } from '../../model/domain/types'
+import { aboutOf, structOf, type Variable } from '../../model/domain/variable'
 import type { Project } from '../../model/project/item'
 import type { Id } from '../../model/base/ids'
 import { describeStates } from '../../model/domain/typeSpec'

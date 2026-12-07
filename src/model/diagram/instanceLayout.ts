@@ -4,10 +4,11 @@ import { isPredicate, manyEntity } from '../query/relations'
 import { endName } from '../query/names'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Variable } from '../domain/types'
+import type { Variable } from '../domain/variable'
 import { ownerEnds } from '../lang/typing'
 import { requiredAtoms } from '../lang/literals'
 import type { Expr } from '../expr/ast'
+
 
 /** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
 const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id
@@ -156,4 +157,5 @@ export function markDiff(before: DomainLayout, after: DomainLayout): void {
   for (const e of after.edges) if (!k0.has(key(after, e))) e.mark = 'add'
   for (const e of before.edges) if (!k1.has(key(before, e))) e.mark = 'del'
 }
+
 

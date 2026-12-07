@@ -14,10 +14,10 @@ import { printExpr } from '../model/lang/print'
 import type { Expr } from '../model/expr/ast'
 import { satisfiable } from '../model/solver/z3'
 import { smtIssues } from '../model/solver/issues'
-import { GUIDE_WORDS } from '../model/stpa/types'
+import { GUIDE_WORDS } from '../model/stpa/controlStructure'
 import { type Id, type Item, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
-import type { VariableLayer } from '../model/domain/types'
+import type { VariableLayer } from '../model/domain/variable'
 import { describeKind, internalize, Resolver, view } from './schema'
 
 

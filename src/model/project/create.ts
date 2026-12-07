@@ -1,7 +1,5 @@
 import { specOf, type Base, type Id, type ItemOf, type Kind, type Patch } from '../base/ids'
 import type { Project } from './item'
-import { relEnds } from '../domain/relationship'
-import { typeSpec } from '../domain/typeSpec'
 
 
 const newId = (): Id =>
@@ -25,39 +23,10 @@ const DEFAULT_RANGE_TYPES: NonNullable<Project['rangeTypes']> = {
 /** A fresh analysis: empty, with the default range types. */
 export const newProject = (): Project => ({ ...emptyProject(), rangeTypes: structuredClone(DEFAULT_RANGE_TYPES) })
 
-/** Default values of the kind-specific fields. */
-const DEFAULTS: { [K in Exclude<Kind, 'loss' | 'hazard'>]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } = {
-  constraint: () => ({ hazards: [] }),
-  requirement: () => ({ sources: [], type: 'requirement' }),
-  assumption: () => ({ about: [], role: 'note', when: null }),
-  entity: () => ({ nudge: null, relation: 'specialisation', many: false }),
-  definition: () => ({ params: [], body: null }),
-  operation: () => ({ spontaneous: false, params: [], derived: [], pre: null, post: [], duration: '', interrupt: [] }),
-  relationship: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', nudge: null }),
-  variable: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
-  node: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }),
-  ca: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
-  feedback: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }),
-  information: () => ({ from: '', to: '', bend: null, labelShift: null }),
-  uca: () => ({ ca: '', guide: 'not-provided', when: null, args: [], context: '', override: '', hazards: [], constraint: '', refines: null }),
-  scenario: () => ({
-    scenarioType: 'uca', uca: null, ca: null, hazards: [], cause: '', element: null,
-    stride: [], threat: '', adversarial: false, severity: 0, likelihood: 0, trace: { lanes: [], steps: [] },
-  }),
-}
-
 const defaultsOf = (kind: Kind): object => {
-  const f = specOf(kind)?.defaults ?? (DEFAULTS as Record<string, () => object>)[kind]
+  const f = specOf(kind)?.defaults
   if (!f) throw new Error(`item kind '${kind}' is not registered (import model/schema/register)`)
   return f()
-}
-
-/** Keep only the fields that belong to a variable's layer: rules / otherwise / struct on world variables, `about` on signals and beliefs. */
-function layerFields(v: Record<string, unknown>) {
-  const layer = v.layer
-  if (layer !== 'domain') { delete v.rules; delete v.otherwise; delete v.computed; delete v.struct }
-  if (layer === 'signal' || layer === 'belief') v.about ??= null
-  else delete v.about
 }
 
 /** Build a fully defaulted item of the given kind. */
@@ -73,8 +42,7 @@ export function makeItem<K extends Kind>(kind: K, init: Patch<K> = {} as Patch<K
     tags: [],
   }
   const it = { ...base, ...defaultsOf(kind), ...init, kind } as unknown as Record<string, unknown>
-  if (kind === 'variable') layerFields(it)
-  if (kind === 'scenario') { if (it.scenarioType === 'uca') { delete it.ca; delete it.hazards } else delete it.uca }
+  specOf(kind)?.finish?.(it)
   return it as unknown as ItemOf<K>
 }
 

@@ -9,7 +9,8 @@ import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { parseTime } from '../expr/time'
-import { computedOf, rulesOf } from '../domain/types'
+import { computedOf, rulesOf } from '../domain/variable'
+
 
 /** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
 export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string; pre?: boolean }[] {
@@ -158,3 +159,4 @@ export function unexplained(p: Project, t: Trace): { step: number; lane: Lane }[
   })
   return out
 }
+

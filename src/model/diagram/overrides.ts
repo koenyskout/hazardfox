@@ -2,9 +2,10 @@ import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { Drawn, EdgeRoute, Layout, MARGIN, Pt } from './geometry'
 import { children } from '../project/tree'
-import type { Offset } from '../domain/types'
+import type { Offset } from '../base/geometry'
 import { bendRoute, routeSet, segHitsBox } from './route'
 import { deviceOf, placeDevices, placeLabels } from './placement'
+
 
 const cumulative = (p: Project, id: Id): Pt => {
   let dx = 0, dy = 0
@@ -96,3 +97,4 @@ export function applyOverrides(p: Project, l: Layout): Drawn {
   const minX = Math.min(0, ...xs) - 20, minY = Math.min(0, ...ys) - 20
   return { nodes, edges, minX, minY, width: Math.max(1, ...xs) - minX + 20, height: Math.max(1, ...ys) - minY + 20 }
 }
+

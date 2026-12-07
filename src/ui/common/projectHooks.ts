@@ -6,7 +6,7 @@ import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/layers'
 import type { Id, Kind, Labels, Patch } from '../../model/base/ids'
 import type { Project } from '../../model/project/item'
-import type { Variable } from '../../model/domain/types'
+import type { Variable } from '../../model/domain/variable'
 
 
 
