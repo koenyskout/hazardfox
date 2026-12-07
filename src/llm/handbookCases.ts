@@ -1,8 +1,5 @@
-import { computeLabels } from '../model/project/labels'
-import { projectBuilder } from '../model/examples/builder/build'
 import type { GuideWord } from '../model/stpa/controlStructure'
-import type { Id, Item, Kind } from '../model/base/ids'
-import type { Project } from '../model/project/item'
+import type { Kind } from '../model/base/ids'
 
 
 
@@ -33,8 +30,8 @@ export interface Example {
   adversarial?: boolean
 }
 
-const LOSSES = ['Loss of life or injury to people', 'Loss of or damage to aircraft', 'Loss of mission', 'Loss of customer satisfaction']
-const BSCU = { controller: 'BSCU Autobrake', action: 'Brake' }
+export const LOSSES = ['Loss of life or injury to people', 'Loss of or damage to aircraft', 'Loss of mission', 'Loss of customer satisfaction']
+export const BSCU = { controller: 'BSCU Autobrake', action: 'Brake' }
 const UCA2 = 'BSCU Autobrake does not provide the Brake control action during landing roll when the BSCU is armed'
 const MISTAKE = 'Handbook mistake'
 
@@ -114,40 +111,6 @@ export const EXAMPLES: Example[] = [
   scenario('scn-bad-unfinished', 'The BSCU does not provide the Brake control action because it incorrectly believes the aircraft is in the air. This will occur if the touchdown indication is not received upon touchdown. Why?', 'uca', false, 'Handbook (marked as unfinished)'),
   scenario('scn-bad-sec', 'The brakes are not applied and deceleration is insufficient upon landing.', 'ca', false, MISTAKE, ['threat'], true),
 ]
-
-export interface Built { p: Project; L: Record<Id, string>; it: Item }
-
-/** Builds a small in-memory project around an example so the review checks see linked items like they would in a real project. */
-export function buildExample(ex: Example): Built {
-  const b = projectBuilder()
-  const { add } = b
-  const mkHazards = (titles: string[] = []) => titles.map((t) => b.hazard(t, [b.loss(LOSSES[0])]))
-  let id: Id
-  switch (ex.kind) {
-    case 'loss':
-      id = b.loss(ex.text)
-      break
-    case 'hazard':
-      id = b.hazard(ex.text, (ex.losses ?? []).map((t) => b.loss(t)))
-      break
-    case 'constraint':
-      id = b.constraint(ex.text, mkHazards(ex.hazards))
-      break
-    default: {
-      const ctrl = b.node(ex.controller ?? BSCU.controller, 'controller')
-      const act = b.node('Aircraft', 'process')
-      const ca = b.ca(ex.action ?? BSCU.action, ctrl, act, { actuator: 'Brakes' })
-      const hazards = mkHazards(ex.hazards)
-      if (ex.kind === 'uca') id = b.uca(ca, ex.guide ?? 'provided', { override: ex.text, hazards, constraint: ex.constraint ?? '' })
-      else if (ex.kind === 'scenario') {
-        const u = ex.scenarioType === 'uca' ? b.uca(ca, 'not-provided', { override: ex.uca ?? '', hazards: mkHazards(['Deceleration is insufficient upon landing, rejected takeoff, or during taxiing']) }) : null
-        id = add('scenario', { title: ex.text, scenarioType: ex.scenarioType ?? 'uca', uca: u, ca: ex.scenarioType === 'ca' ? ca : null, hazards: ex.scenarioType === 'ca' ? hazards : [], adversarial: !!ex.adversarial, threat: ex.adversarial ? ex.text : '', stride: [] })
-      } else id = add(ex.kind, { title: ex.text })
-    }
-  }
-  const p = b.project
-  return { p, L: computeLabels(p), it: p.items[id] }
-}
 
 /** Did the model judge the example the way the Handbook does? Good: no check fails. Bad: an expected check (or any, if none given) is above the pass threshold. */
 export function agrees(ex: Example, probs: Record<string, number>, pass: number, fail: number): boolean {

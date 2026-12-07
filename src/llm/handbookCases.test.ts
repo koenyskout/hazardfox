@@ -1,8 +1,46 @@
 import { describe, expect, it } from 'vitest'
-import { EXAMPLES, agrees, buildExample } from './handbookCases'
+import { BSCU, type Example, EXAMPLES, LOSSES, agrees } from './handbookCases'
+import { projectBuilder } from '../model/examples/builder/build'
+import { computeLabels } from '../model/project/labels'
+import type { Id, Item } from '../model/base/ids'
+import type { Project } from '../model/project/item'
 import { CHECKS, FAIL, PASS, REVIEW_KINDS, checksFor, decisionRequest, summarise } from './review'
 import { llmFor, loadLlm } from './ollama'
 import { validate } from '../model/validation/validate'
+
+export interface Built { p: Project; L: Record<Id, string>; it: Item }
+
+/** Builds a small in-memory project around an example so the review checks see linked items like they would in a real project. */
+export function buildExample(ex: Example): Built {
+  const b = projectBuilder()
+  const { add } = b
+  const mkHazards = (titles: string[] = []) => titles.map((t) => b.hazard(t, [b.loss(LOSSES[0])]))
+  let id: Id
+  switch (ex.kind) {
+    case 'loss':
+      id = b.loss(ex.text)
+      break
+    case 'hazard':
+      id = b.hazard(ex.text, (ex.losses ?? []).map((t) => b.loss(t)))
+      break
+    case 'constraint':
+      id = b.constraint(ex.text, mkHazards(ex.hazards))
+      break
+    default: {
+      const ctrl = b.node(ex.controller ?? BSCU.controller, 'controller')
+      const act = b.node('Aircraft', 'process')
+      const ca = b.ca(ex.action ?? BSCU.action, ctrl, act, { actuator: 'Brakes' })
+      const hazards = mkHazards(ex.hazards)
+      if (ex.kind === 'uca') id = b.uca(ca, ex.guide ?? 'provided', { override: ex.text, hazards, constraint: ex.constraint ?? '' })
+      else if (ex.kind === 'scenario') {
+        const u = ex.scenarioType === 'uca' ? b.uca(ca, 'not-provided', { override: ex.uca ?? '', hazards: mkHazards(['Deceleration is insufficient upon landing, rejected takeoff, or during taxiing']) }) : null
+        id = add('scenario', { title: ex.text, scenarioType: ex.scenarioType ?? 'uca', uca: u, ca: ex.scenarioType === 'ca' ? ca : null, hazards: ex.scenarioType === 'ca' ? hazards : [], adversarial: !!ex.adversarial, threat: ex.adversarial ? ex.text : '', stride: [] })
+      } else id = add(ex.kind, { title: ex.text })
+    }
+  }
+  const p = b.project
+  return { p, L: computeLabels(p), it: p.items[id] }
+}
 
 describe('handbook examples (offline)', () => {
   it('have unique ids and cover every reviewed kind except requirements', () => {
