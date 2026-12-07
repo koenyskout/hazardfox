@@ -3,7 +3,7 @@ import { Select } from '../common/Select'
 import { defaultOptions, type ExportOptions, type SectionKey, SECTIONS } from '../../export/tables'
 import { download, saveProject } from '../../state/persist'
 import { STATUSES } from '../../model/base/ids'
-import { toggled, useProject } from '../common/hooks'
+import { toggled, useProject } from '../common/projectHooks'
 
 
 export function ExportView() {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../model/project/create'
-import { exampleProject } from '../model/examples/projects/example'
+import { exampleProject } from '../model/examples/projects/pumpExample'
 import type { Project } from '../model/project/item'
 import { TOOLS } from './tools'
-import { loadExample } from '../model/examples/examples'
+import { loadExample } from '../model/examples/load'
 import { computeLabels } from '../model/project/labels'
 import { itemsOfKind } from '../model/project/tree'
 

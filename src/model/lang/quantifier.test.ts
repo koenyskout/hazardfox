@@ -4,18 +4,18 @@ import { relEnds } from '../domain/relationship'
 import { createItem, deleteItems, updateItem } from '../ops/edit'
 import { and, every, gt, inWords, is, none, some, val, variable } from '../expr/build'
 import type { Expr } from '../expr/ast'
-import { addSignal, updatedBy, updates } from '../formal/formal'
+import { addSignal, updatedBy, updates } from '../formal/layers'
 import { beliefsAbout, isMany, signalsOf } from '../query/relations'
-import { say } from './say'
-import { varsOf } from './atoms'
+import { say } from './sentence'
+import { varsOf } from './literals'
 import { deserialize, serialize } from '../io/serialize'
 import { diagnose, mismatches } from '../formal/diagnosis'
-import { draftTrace } from '../formal/draft'
+import { draftTrace } from '../formal/traceDraft'
 import { emptyUniverses } from '../formal/traceChecks'
-import { getter, laneInstanceIssues, syncInstances, whenHolds } from '../formal/traces'
-import { generateUcaText } from '../analysis/uca'
+import { getter, laneInstanceIssues, syncInstances, whenHolds } from '../formal/traceState'
+import { generateUcaText } from './ucaText'
 import { computeLabels } from '../project/labels'
-import { validate } from '../analysis/validate'
+import { validate } from '../validation/validate'
 import { Lane, stateOf } from '../trace/lane'
 import { mention } from '../base/mention'
 import { refsOf } from '../project/refs'
@@ -234,7 +234,7 @@ describe('closed-world instances of a trace', () => {
 
 describe('nested quantifiers read as one', () => {
   it('prints and parses a, b in X and a in X, b in Y', async () => {
-    const { formatExpr, printExpr } = await import('./text')
+    const { formatExpr, printExpr } = await import('./print')
     const { parseExpr } = await import('./parse')
     const s = setup()
     const same = some('a', s.train, some('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
@@ -265,7 +265,7 @@ describe('simplify', () => {
 
 describe('binder names that are also item titles', () => {
   it('parse as plain names', async () => {
-    const { printExpr } = await import('./text')
+    const { printExpr } = await import('./print')
     const { parseExpr } = await import('./parse')
     const s = setup()
     const person = s.add('entity', { title: 'Person' })

@@ -2,11 +2,11 @@ import type { ReactNode } from 'react'
 import { DELETED } from '../../model/project/labels'
 import { useStore } from '../../state/store'
 import type { Id } from '../../model/base/ids'
-import { useLabels, useProject } from './hooks'
+import { useLabels, useProject } from './projectHooks'
 import { HoverCard } from './HoverCard'
 import { ChipLabel } from './ChipLabel'
 import { ItemCard } from './ItemCard'
-import { VIEW_OF } from './viewOf'
+import { VIEW_OF } from './viewOfKind'
 
 
 /** Shows the item's hover card (title, description, traceability) when hovering the children. */

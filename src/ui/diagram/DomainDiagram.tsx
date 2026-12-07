@@ -3,7 +3,7 @@ import { layoutDomain, nudgeDomain, type DomainLayout } from '../../model/diagra
 import { updateItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { DomainSvg } from '../../render/DomainSvg'
-import { commit, select, useLabels, useProject } from '../common/hooks'
+import { commit, select, useLabels, useProject } from '../common/projectHooks'
 
 /** Domain model as a class diagram: entities with attributes (world variables) and operations, labelled relationships; a hollow triangle points to the general entity (specialisation), a filled diamond to the whole (part). */
 export function DomainDiagram() {

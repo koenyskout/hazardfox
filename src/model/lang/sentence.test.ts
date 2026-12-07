@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { loadExample } from '../examples/examples'
+import { loadExample } from '../examples/load'
 import { parseExpr } from './parse'
-import { printExpr } from './text'
+import { printExpr } from './print'
 
 
 describe('relationship written as its sentence', () => {

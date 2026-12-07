@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChipLabel } from './ChipLabel'
-import { generateUcaText } from '../../model/analysis/uca'
+import { generateUcaText } from '../../model/lang/ucaText'
 import { useStore } from '../../state/store'
 import { type Id, KIND_NAMES } from '../../model/base/ids'
 import type { Item } from '../../model/project/item'
-import { VIEW_OF } from './viewOf'
-import { useIds, useLabels, useProject } from './hooks'
+import { VIEW_OF } from './viewOfKind'
+import { useIds, useLabels, useProject } from './projectHooks'
 import { ItemCard, summary } from './ItemCard'
 
 

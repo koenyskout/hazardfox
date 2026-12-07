@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { add, and, between, cmp, eq, every, ge, gt, inWords, is, isNot, le, lt, not, num, or, some, val, variable } from '../expr/build'
-import { satisfiable } from './smtSolve'
-import { lower } from './smt'
-import { smtIssues } from './smtIssues'
-import { loadExample } from '../examples/examples'
+import { satisfiable } from './z3'
+import { lower } from './lowering'
+import { smtIssues } from './issues'
+import { loadExample } from '../examples/load'
 import { itemsOfKind } from '../project/tree'
-import { varsOf } from '../lang/atoms'
+import { varsOf } from '../lang/literals'
 import { updateItem } from '../ops/edit'
 
 
@@ -157,9 +157,9 @@ it('hazard-incomplete: sub-hazards that leave a state of the parent uncovered ar
 })
 
 it('contextStep: a trace step in which the UCA context holds', async () => {
-  const { contextStep } = await import('./smtTrace')
+  const { contextStep } = await import('./contextStep')
   const { contextHolds } = await import('../formal/diagnosis')
-  const { traceState } = await import('../formal/traces')
+  const { traceState } = await import('../formal/traceState')
     const p0 = loadExample('crossing')
   const s = itemsOfKind(p0, 'scenario').find((x) => x.scenarioType === 'uca' && itemsOfKind(p0, 'uca').find((u) => u.id === x.uca)?.when)
   const u = itemsOfKind(p0, 'uca').find((x) => x.when)!

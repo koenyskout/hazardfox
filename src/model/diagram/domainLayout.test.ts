@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { medicationExampleProject } from '../examples/projects/domainExample'
 import { layoutDomain, offsetLayout } from './domainLayout'
-import { validate } from '../analysis/validate'
-import { exampleProject } from '../examples/projects/example'
+import { validate } from '../validation/validate'
+import { exampleProject } from '../examples/projects/pumpExample'
 import { computeLabels } from '../project/labels'
 import { itemsOfKind } from '../project/tree'
 

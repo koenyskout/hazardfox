@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeItem } from '../project/create'
 import { deserialize, serialize } from '../io/serialize'
-import { setLayer } from './formal'
+import { setLayer } from './layers'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { aboutOf, isWorld, rulesOf } from '../domain/types'
 import { itemsOfKind } from '../project/tree'

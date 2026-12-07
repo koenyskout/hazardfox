@@ -5,8 +5,8 @@ import { FeasibilityCheck } from '../../condition/Feasibility'
 import type { Ctx } from '../../../model/lang/typing'
 import type { Expr } from '../../../model/expr/ast'
 import type { Variable } from '../../../model/domain/types'
-import { useProject } from '../../common/hooks'
-import { EditPopup } from './shared'
+import { useProject } from '../../common/projectHooks'
+import { EditPopup } from './detailsShared'
 
 
 

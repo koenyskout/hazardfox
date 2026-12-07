@@ -1,8 +1,8 @@
 import { newProject } from '../../model/project/create'
-import { exampleProject } from '../../model/examples/projects/example'
+import { exampleProject } from '../../model/examples/projects/pumpExample'
 import { openProject } from '../../state/persist'
 import { useStore } from '../../state/store'
-import { useProject } from '../common/hooks'
+import { useProject } from '../common/projectHooks'
 import { Icon } from '../../render/Icon'
 
 export function Welcome() {

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { EXAMPLES } from '../../llm/handbook'
+import { EXAMPLES } from '../../llm/handbookCases'
 import { type Check, CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE } from '../../llm/review'
 import { type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
 import { Icon } from '../../render/Icon'

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from './labels'
-import { effectiveLosses } from '../query/derived'
+import { effectiveLosses } from '../query/hazards'
 import { applyStructType, blankField, createItem, defineEnumType, defineRangeType, defineStructType, deleteItems, deleteRangeType, deleteStructType, renameRangeType, updateItem } from '../ops/edit'
-import { group, indent, merge, outdent, shift, split } from '../ops/tree'
+import { group, indent, merge, outdent, shift, split } from '../ops/restructure'
 import { emptyProject, makeItem } from './create'
 import { deserialize, serialize } from '../io/serialize'
-import { validate } from '../analysis/validate'
-import { guideApplies } from '../analysis/uca'
+import { validate } from '../validation/validate'
+import { guideApplies } from '../lang/ucaText'
 import type { Hazard } from '../stpa/types'
 import type { Patch, Project } from './item'
 import { structOf, type Variable } from '../domain/types'
@@ -124,7 +124,7 @@ describe('labels and tree ops', () => {
 
 describe('file round trip', () => {
   it('serialises stably and loads older scenario files', async () => {
-    const { exampleProject } = await import('../examples/projects/example')
+    const { exampleProject } = await import('../examples/projects/pumpExample')
     const { serialize, deserialize } = await import('../io/serialize')
     const p = exampleProject()
     const text = serialize(p)
@@ -188,7 +188,7 @@ describe('sensors and actuators', () => {
   it('are attributes of arrows, never nodes, in every example', async () => {
     const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/projects/handbookExamples')
     const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/projects/publishedExamples')
-    const { exampleProject } = await import('../examples/projects/example')
+    const { exampleProject } = await import('../examples/projects/pumpExample')
     const all = [exampleProject(), ...HANDBOOK_EXAMPLES.map((e) => handbookExampleProject(e.id)), ...PUBLISHED_EXAMPLES.map((e) => publishedExampleProject(e.id))]
     for (const q of all) for (const i of Object.values(q.items)) if (i.kind === 'node') expect(['controller', 'process', 'external']).toContain(i.role)
     const acc = Object.values(handbookExampleProject('hb-cs-acc').items)
@@ -212,7 +212,7 @@ describe('control action duration', () => {
 
 describe('variable types and conditions', () => {
   it('compares a variable with another variable', async () => {
-    const { say } = await import('../lang/say')
+    const { say } = await import('../lang/sentence')
     const { holds } = await import('../lang/eval')
     const { check } = await import('../lang/typing')
     const { gt, variable } = await import('../expr/build')
@@ -235,7 +235,7 @@ describe('variable types and conditions', () => {
     const { describeStates, opsFor } = await import('../domain/typeSpec')
     const { checkError } = await import('../lang/typing')
     const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../expr/build')
-    const { say } = await import('../lang/say')
+    const { say } = await import('../lang/sentence')
     const { makeItem } = await import('./create')
     const range = { ...makeItem('variable'), type: 'range' as const, unit: '%', min: 0, max: 100 }
     expect(describeStates(range)).toBe('0–100 %')
@@ -307,7 +307,7 @@ describe('range types', () => {
 
 describe('trace file format', () => {
   it('stores lanes and step values as structured objects and revives them', async () => {
-    const { loadExample } = await import('../examples/examples')
+    const { loadExample } = await import('../examples/load')
     const p = loadExample('alarm')
     const sc = Object.values(p.items).find((i) => i.kind === 'scenario' && i.trace?.steps.length)
     expect(sc).toBeTruthy()

@@ -5,8 +5,8 @@ import {
 import type { Project } from '../model/project/item'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
-import { KW_OPEN } from '../model/lang/text'
-import { KW_CLOSE } from '../model/lang/text'
+import { KW_OPEN } from '../model/lang/print'
+import { KW_CLOSE } from '../model/lang/print'
 import { buildTables, chapters, type ExportOptions, type Table as Tbl, type TraceGrid } from './tables'
 
 // Palette of the app (styles.css): navy --accent-2, orange --accent, status colours.

@@ -17,9 +17,9 @@ const ALLOWED: Record<string, string[]> = {
   lang: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io'],
   formal: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang'],
   diagram: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang'],
-  analysis: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram'],
-  solver: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis'],
-  examples: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
+  validation: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram'],
+  solver: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation'],
+  examples: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation', 'solver'],
 }
 
 const src = __dirname

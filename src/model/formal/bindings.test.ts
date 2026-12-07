@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loadExample } from '../examples/examples'
+import { loadExample } from '../examples/load'
 import { diagnose } from './diagnosis'
 import { itemsOfKind } from '../project/tree'
 import type { Scenario } from '../stpa/types'

@@ -1,8 +1,8 @@
 import type { Project } from '../model/project/item'
 import { ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
-import { KW_OPEN, plainKw } from '../model/lang/text'
-import { KW_CLOSE } from '../model/lang/text'
+import { KW_OPEN, plainKw } from '../model/lang/print'
+import { KW_CLOSE } from '../model/lang/print'
 import { buildTables, chapters, type ExportOptions, type Table as Tbl, type TraceGrid } from './tables'
 
 // Standalone, browsable HTML report: one self-contained file (no network, no libraries). The static HTML reads fine

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { DomainBox, DomainEdge, DomainLayout } from './domainLayout'
-import { markDiff } from './instance'
+import { markDiff } from './instanceLayout'
 
 const box = (id: string, attrs: string[]): DomainBox => ({ id, x: 0, y: 0, w: 1, h: 1, head: `${id} : E`, title: id, attrs: attrs.map((text, i) => ({ id: `${id}#${i}`, text, detail: '', indent: 0 })) }) as unknown as DomainBox
 const edge = (a: string, b: string): DomainEdge => ({ id: `${a}${b}`, a, b, kind: 'rel', pts: [], label: 'r', fromCard: '', toCard: '', self: false }) as unknown as DomainEdge

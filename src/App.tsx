@@ -1,24 +1,30 @@
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Icon } from './render/Icon'
 import { Select } from './ui/common/Select'
-import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { fsAccess, openProject, saveProject } from './state/persist'
 import { newProject } from './model/project/create'
 import { useStore, type View } from './state/store'
-import { validate } from './model/analysis/validate'
-import { loadExample } from './model/examples/examples'
+import { validate } from './model/validation/validate'
+import { loadExample } from './model/examples/load'
 import { HANDBOOK_EXAMPLES } from './model/examples/projects/handbookExamples'
 import { PUBLISHED_EXAMPLES } from './model/examples/projects/publishedExamples'
 import { Details, EditDialog } from './ui/tables/details/Details'
-import { DialogHost, askUnsaved } from './ui/common/dialogs'
-import { useProject } from './ui/common/hooks'
-import { Palette } from './ui/common/Palette'
+import { askUnsaved, DialogHost } from './ui/common/dialogs'
+import { useProject } from './ui/common/projectHooks'
+import { Palette } from './ui/common/CommandPalette'
 import { Structure } from './ui/diagram/Structure'
-import { Domain, Overview, Requirements, Scenarios, Step1, Ucas } from './ui/views/views1'
-import { Trace } from './ui/views/views2'
+import { Domain } from './ui/views/Domain'
+import { Overview } from './ui/views/Overview'
+import { Requirements } from './ui/views/Requirements'
+import { Scenarios } from './ui/views/Scenarios'
+import { Step1 } from './ui/views/Step1'
+import { Ucas } from './ui/views/Ucas'
+import { Trace } from './ui/views/TraceView'
 import { Validation } from './ui/review/Validation'
 import { Welcome } from './ui/views/Welcome'
-
 import { AutoReviewToggle, useAiIssues, useAutoReview } from './ui/review/Review'
+
+
 const ExportView = lazy(() => import('./ui/views/ExportView').then((m) => ({ default: m.ExportView })))
 
 const NAV: [View, string, string][] = [
@@ -125,3 +131,4 @@ export default function App() {
     </div>
   )
 }
+

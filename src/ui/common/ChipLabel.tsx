@@ -1,7 +1,7 @@
 import { relName, shortName, variableName } from '../../model/query/names'
 import type { Item } from '../../model/project/item'
 import { Icon, LayerIcon } from '../../render/Icon'
-import { isComputed, useProject } from './hooks'
+import { isComputed, useProject } from './projectHooks'
 
 
 /** Chip content: the item's label; a variable shown by name gets its layer icon and drops the owner (shown on hover). */

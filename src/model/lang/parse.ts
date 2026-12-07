@@ -7,7 +7,7 @@ import { predicateOf } from '../query/relations'
 import { readRel } from '../domain/relationship'
 import { ARITY } from '../expr/walk'
 import type { Ctx } from './typing'
-import { inferAt } from './text'
+import { inferAt } from './print'
 
 type NameEntry = [string, Id]
 

@@ -1,16 +1,16 @@
 import { worldVariables } from '../../../model/query/relations'
-import { requiredAtoms } from '../../../model/lang/atoms'
+import { requiredAtoms } from '../../../model/lang/literals'
 import type { Expr } from '../../../model/expr/ast'
 import type { ItemOf, Project } from '../../../model/project/item'
 import { rulesOf } from '../../../model/domain/types'
 import { renderText } from '../../../model/project/labels'
-import { refineUca } from '../../../model/formal/refinement'
+import { refineUca } from '../../../model/formal/ucaRefinement'
 import { itemsOfKind } from '../../../model/project/tree'
-import { commit, useLabels, useProject } from '../../common/hooks'
+import { commit, useLabels, useProject } from '../../common/projectHooks'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { ConditionPopup } from './ConditionPopup'
-import { SetPatch } from './shared'
+import { SetPatch } from './detailsShared'
 
 
 
