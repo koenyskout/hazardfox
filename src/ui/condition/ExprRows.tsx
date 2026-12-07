@@ -335,6 +335,98 @@ function BoolArms({ onFill }: { onFill: () => void }) {
   return null
 }
 
+type VarX = Extract<Expr, { k: 'var' }>
+type Choose = (display: ReactNode, value?: string) => ReactNode
+
+/** A variable operand: its pill, and a picker for each many-end (or the relationship's sentence). */
+function VarOperand({ env, x, path, cands, choose }: OperandProps & { x: VarX; cands: Candidate[]; choose: Choose }) {
+  const { p, vars, edit } = env
+  const here = (e: Expr) => edit(path, e)
+    const cand = cands.find((c): c is Extract<Candidate, { k: 'var' }> => c.k === 'var' && c.id === x.id)
+    const v = p.items[x.id]
+    const rel = v?.kind === 'variable' && isPredicate(p, v) ? (p.items[v.parent!] as Relationship) : null
+    /** instances reachable from an instance in scope through a relationship whose far end is single: "the House that has opening" */
+    const navs = (target: Id<'entity'>) => Object.entries(env.ctx.scope ?? {}).flatMap(([name, ent]) => itemsOfKind(p, 'relationship').flatMap((r) => {
+      const fi = r.ends.findIndex((m) => isA(p, ent, m.entity)), ti = r.ends.findIndex((m, i) => i !== fi && isA(p, target, m.entity))
+      if (fi < 0 || ti < 0 || !['1', '0..1'].includes(r.ends[ti].card)) return []
+      return [{ key: `${name}|${r.id}`, text: `${p.items[target]?.title.trim() || 'instance'} of ${name}` }]
+    }))
+    const pick1 = (end: number) => {
+      const e = cand?.ends.find((m) => m.end === end)
+      if (!e) return null
+      return e.many
+        ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel as Id<'relationship'>, e.entity) }; at[end] = n; here({ ...x, at }) }}>
+            <option value="">any {p.items[e.entity]?.title.trim() || 'instance'}</option>
+            {e.names.map((n) => <option key={n}>{n}</option>)}
+            {env.navigate && navs(e.entity).map((n) => <option key={n.key} value={'\0' + n.key}>{n.text}</option>)}
+          </Select>
+        : <EntityPill key={'en' + end} e={p.items[e.entity]} />
+    }
+    const sel = (display?: ReactNode) => choose(display ?? (v?.kind === 'variable' ? <VarPill v={v} vars={vars} /> : '?'), 'var\0' + x.id)
+    // a relationship predicate reads as its sentence: "tr1 approaches Crossing", ends as pickers, the words open the variable list
+    if (rel) {
+      const parts = readRel(rel, rel.ends.map((_, i) => `\0${i}\0`)).split('\0')
+      let words = false
+      return <span className="cond-sentence">{parts.map((t, i) => i % 2 ? pick1(+t) : !t.trim() ? null : words ? <span key={i} className="cond-word">{t.trim()}</span> : (words = true, <span key={i}>{sel(t.trim())}</span>))}</span>
+    }
+    return (
+      <>
+        {sel()}
+        {cand?.ends.filter((e) => e.many).map((e) => pick1(e.end))}
+      </>
+    )
+}
+
+type IteX = Extract<Expr, { k: 'ite' }>
+
+/** if / then / else. */
+function IteOperand({ env, x, path }: OperandProps & { x: IteX }) {
+  const { edit } = env
+  return (
+    <div className="ite-box">
+      <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond">{(() => {
+        const one = (x.c.k === 'and' || x.c.k === 'or') && x.c.of.length === 1
+        const g = one ? (x.c as Extract<Expr, { k: 'and' }>).of[0] : x.c
+        if (!one && (x.c.k === 'and' || x.c.k === 'or')) return <Group env={env} x={x.c} path={[...path, 0]} top />
+        return <><Row env={env} x={g} path={one ? [...path, 0, 0] : [...path, 0]} onRemove={() => edit([...path, 0], HOLE)} />{g.k !== 'hole' && <button type="button" className="hold-btn" title="Add a second condition" onClick={() => edit([...path, 0], { k: 'and', of: [g, HOLE] })}>+ condition</button>}</>
+      })()}</div></div>
+      <div className="ite-line"><span className="cond-word">then</span><Operand env={env} x={x.a} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /></div>
+      <div className="ite-line"><span className="cond-word">else</span><Operand env={env} x={x.b} path={[...path, 2]} ty={slotType(env.ctx, env.root, [...path, 2])} /><button type="button" className="hold-btn" title="Drop the condition and keep the 'then' value" onClick={() => edit(path, x.a)}>no condition</button></div>
+    </div>
+  )
+}
+
+type CaseX = Extract<Expr, { k: 'case' }>
+
+/** match … with: one line per case. */
+function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: ReturnType<typeof scopeAt> }) {
+  const { edit } = env
+    const ts = typeOf(sc, x.on)
+    const states = ts.t === 'enum' ? ts.states : ts.t === 'bool' ? ['true', 'false'] : []
+    const used = x.arms.flatMap((a) => a.vs)
+    const free = states.filter((s) => !used.includes(s))
+    const setArm = (i: number, a: { vs: string[]; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
+    return (
+      <div className="ite-box">
+        {ts.t === 'bool' && x.arms.length === 1 && !x.arms[0].vs.length && <BoolArms onFill={() => edit(path, { ...x, arms: [{ vs: ['true'], e: x.arms[0].e }, { vs: ['false'], e: HOLE }] })} />}
+        <div className="ite-line"><span className="cond-word">match</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">with</span></div>
+        {x.arms.map((a, i) => (
+          <div key={i} className="ite-line">
+            {a.vs.map((v) => <span key={v} className="cond-word">{v}<button type="button" className="x" title={`Take ${v} out of this case`} onClick={() => setArm(i, { ...a, vs: a.vs.filter((m) => m !== v) })}><Icon name="x" size={10} /></button></span>)}
+            {free.length > 0 && <Select value="" onChange={(ev) => setArm(i, { ...a, vs: [...a.vs, ev.target.value] })}><option value="" disabled hidden>{a.vs.length ? '+ state' : 'state…'}</option>{free.map((s) => <option key={s}>{s}</option>)}</Select>}
+            <span className="cond-word">→</span>
+            <Operand env={env} x={a.e} path={[...path, i + 1]} ty={slotType(env.ctx, env.root, [...path, i + 1])} />
+            <button type="button" className="x" title="Remove this case" onClick={() => edit(path, { ...x, arms: x.arms.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
+          </div>
+        ))}
+        <div className="ite-line">
+          {(states.length === 0 || free.length > 0) && <button type="button" className="hold-btn" title="Add a case for the states not covered yet" onClick={() => edit(path, { ...x, arms: [...x.arms, { vs: free.slice(0, 1), e: HOLE }] })}>+ case</button>}
+          {x.arms.length > 1 && <button type="button" className="hold-btn" title="Merge the cases that give the same value" onClick={() => edit(path, { ...x, arms: x.arms.reduce<{ vs: string[]; e: Expr }[]>((o, a) => { const m = o.find((q) => printExpr(q.e) === printExpr(a.e)); if (m) m.vs = [...m.vs, ...a.vs]; else o.push({ ...a, vs: [...a.vs] }); return o }, []) })}>merge equal</button>}
+        </div>
+      </div>
+    )
+}
+
 function OperandBase({ env, x, path, ty }: OperandProps) {
   const { p, edit, vars } = env
   const labels = useLabels()
@@ -367,41 +459,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
   const choose = (display: ReactNode, value?: string) => <Cascade className="cond-var" groups={groups} value={value} onPick={pick} display={display} />
   switch (x.k) {
     case 'hole': return choose(<span className="muted">…</span>)
-    case 'var': {
-      const cand = cands.find((c): c is Extract<Candidate, { k: 'var' }> => c.k === 'var' && c.id === x.id)
-      const v = p.items[x.id]
-      const rel = v?.kind === 'variable' && isPredicate(p, v) ? (p.items[v.parent!] as Relationship) : null
-      /** instances reachable from an instance in scope through a relationship whose far end is single: "the House that has opening" */
-      const navs = (target: Id<'entity'>) => Object.entries(env.ctx.scope ?? {}).flatMap(([name, ent]) => itemsOfKind(p, 'relationship').flatMap((r) => {
-        const fi = r.ends.findIndex((m) => isA(p, ent, m.entity)), ti = r.ends.findIndex((m, i) => i !== fi && isA(p, target, m.entity))
-        if (fi < 0 || ti < 0 || !['1', '0..1'].includes(r.ends[ti].card)) return []
-        return [{ key: `${name}|${r.id}`, text: `${p.items[target]?.title.trim() || 'instance'} of ${name}` }]
-      }))
-      const pick1 = (end: number) => {
-        const e = cand?.ends.find((m) => m.end === end)
-        if (!e) return null
-        return e.many
-          ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel as Id<'relationship'>, e.entity) }; at[end] = n; here({ ...x, at }) }}>
-              <option value="">any {p.items[e.entity]?.title.trim() || 'instance'}</option>
-              {e.names.map((n) => <option key={n}>{n}</option>)}
-              {env.navigate && navs(e.entity).map((n) => <option key={n.key} value={'\0' + n.key}>{n.text}</option>)}
-            </Select>
-          : <EntityPill key={'en' + end} e={p.items[e.entity]} />
-      }
-      const sel = (display?: ReactNode) => choose(display ?? (v?.kind === 'variable' ? <VarPill v={v} vars={vars} /> : '?'), 'var\0' + x.id)
-      // a relationship predicate reads as its sentence: "tr1 approaches Crossing", ends as pickers, the words open the variable list
-      if (rel) {
-        const parts = readRel(rel, rel.ends.map((_, i) => `\0${i}\0`)).split('\0')
-        let words = false
-        return <span className="cond-sentence">{parts.map((t, i) => i % 2 ? pick1(+t) : !t.trim() ? null : words ? <span key={i} className="cond-word">{t.trim()}</span> : (words = true, <span key={i}>{sel(t.trim())}</span>))}</span>
-      }
-      return (
-        <>
-          {sel()}
-          {cand?.ends.filter((e) => e.many).map((e) => pick1(e.end))}
-        </>
-      )
-    }
+    case 'var': return <VarOperand env={env} x={x} path={path} ty={ty} cands={cands} choose={choose} />
     case 'const': {
       if (ty.t === 'enum') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option value="" disabled hidden>value…</option>{ty.states.map((s) => <option key={s}>{s}</option>)}</Select>
       if (ty.t === 'bool') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option>true</option><option>false</option></Select>
@@ -420,44 +478,8 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
         </span>
       )
     }
-    case 'ite': return (
-      <div className="ite-box">
-        <div className="ite-line"><span className="cond-word">if</span><div className="ite-cond">{(() => {
-          const one = (x.c.k === 'and' || x.c.k === 'or') && x.c.of.length === 1
-          const g = one ? (x.c as Extract<Expr, { k: 'and' }>).of[0] : x.c
-          if (!one && (x.c.k === 'and' || x.c.k === 'or')) return <Group env={env} x={x.c} path={[...path, 0]} top />
-          return <><Row env={env} x={g} path={one ? [...path, 0, 0] : [...path, 0]} onRemove={() => edit([...path, 0], HOLE)} />{g.k !== 'hole' && <button type="button" className="hold-btn" title="Add a second condition" onClick={() => edit([...path, 0], { k: 'and', of: [g, HOLE] })}>+ condition</button>}</>
-        })()}</div></div>
-        <div className="ite-line"><span className="cond-word">then</span><Operand env={env} x={x.a} path={[...path, 1]} ty={slotType(env.ctx, env.root, [...path, 1])} /></div>
-        <div className="ite-line"><span className="cond-word">else</span><Operand env={env} x={x.b} path={[...path, 2]} ty={slotType(env.ctx, env.root, [...path, 2])} /><button type="button" className="hold-btn" title="Drop the condition and keep the 'then' value" onClick={() => edit(path, x.a)}>no condition</button></div>
-      </div>
-    )
-    case 'case': {
-      const ts = typeOf(sc, x.on)
-      const states = ts.t === 'enum' ? ts.states : ts.t === 'bool' ? ['true', 'false'] : []
-      const used = x.arms.flatMap((a) => a.vs)
-      const free = states.filter((s) => !used.includes(s))
-      const setArm = (i: number, a: { vs: string[]; e: Expr }) => edit(path, { ...x, arms: x.arms.map((m, j) => (j === i ? a : m)) })
-      return (
-        <div className="ite-box">
-          {ts.t === 'bool' && x.arms.length === 1 && !x.arms[0].vs.length && <BoolArms onFill={() => edit(path, { ...x, arms: [{ vs: ['true'], e: x.arms[0].e }, { vs: ['false'], e: HOLE }] })} />}
-          <div className="ite-line"><span className="cond-word">match</span><Operand env={env} x={x.on} path={[...path, 0]} ty={ANY} /><span className="cond-word">with</span></div>
-          {x.arms.map((a, i) => (
-            <div key={i} className="ite-line">
-              {a.vs.map((v) => <span key={v} className="cond-word">{v}<button type="button" className="x" title={`Take ${v} out of this case`} onClick={() => setArm(i, { ...a, vs: a.vs.filter((m) => m !== v) })}><Icon name="x" size={10} /></button></span>)}
-              {free.length > 0 && <Select value="" onChange={(ev) => setArm(i, { ...a, vs: [...a.vs, ev.target.value] })}><option value="" disabled hidden>{a.vs.length ? '+ state' : 'state…'}</option>{free.map((s) => <option key={s}>{s}</option>)}</Select>}
-              <span className="cond-word">→</span>
-              <Operand env={env} x={a.e} path={[...path, i + 1]} ty={slotType(env.ctx, env.root, [...path, i + 1])} />
-              <button type="button" className="x" title="Remove this case" onClick={() => edit(path, { ...x, arms: x.arms.filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
-            </div>
-          ))}
-          <div className="ite-line">
-            {(states.length === 0 || free.length > 0) && <button type="button" className="hold-btn" title="Add a case for the states not covered yet" onClick={() => edit(path, { ...x, arms: [...x.arms, { vs: free.slice(0, 1), e: HOLE }] })}>+ case</button>}
-            {x.arms.length > 1 && <button type="button" className="hold-btn" title="Merge the cases that give the same value" onClick={() => edit(path, { ...x, arms: x.arms.reduce<{ vs: string[]; e: Expr }[]>((o, a) => { const m = o.find((q) => printExpr(q.e) === printExpr(a.e)); if (m) m.vs = [...m.vs, ...a.vs]; else o.push({ ...a, vs: [...a.vs] }); return o }, []) })}>merge equal</button>}
-          </div>
-        </div>
-      )
-    }
+    case 'ite': return <IteOperand env={env} x={x} path={path} ty={ty} />
+    case 'case': return <CaseOperand env={env} x={x} path={path} ty={ty} sc={sc} />
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
 }
