@@ -1,4 +1,5 @@
-import { KINDS, specOf, type Id, type Item, type ItemOf, type Kind } from '../base/ids'
+import { type FieldOf, KINDS, specOf, type Id, type Item, type ItemOf, type Kind } from '../base/ids'
+import { linking, ofKind } from './index'
 import type { Project } from './item'
 
 
@@ -24,11 +25,7 @@ export function groupKey(it: Item): string {
 
 const byRank = (a: Item, b: Item) => a.rank - b.rank || (a.id < b.id ? -1 : 1)
 
-const isKind = <K extends Kind>(kind: K) => (i: Item): i is ItemOf<K> => i.kind === kind
-
-export function itemsOfKind<K extends Kind>(p: Project, kind: K): ItemOf<K>[] {
-  return Object.values(p.items).filter(isKind(kind))
-}
+export const itemsOfKind = <K extends Kind>(p: Project, kind: K): ItemOf<K>[] => ofKind(p, kind)
 
 /** Ordered siblings (including the item itself) in the item's group. */
 export function siblings(p: Project, it: Item): Item[] {
@@ -39,9 +36,7 @@ export function siblings(p: Project, it: Item): Item[] {
 }
 
 export function children<K extends Kind>(p: Project, id: Id | null, kind: K): ItemOf<K>[] {
-  return itemsOfKind(p, kind)
-    .filter((o) => o.parent === id)
-    .sort(byRank)
+  return linking(p, kind, 'parent' as FieldOf<K>, id).sort(byRank)
 }
 
 export function ancestors(p: Project, id: Id): Item[] {

@@ -1,4 +1,5 @@
 import { plainRich } from '../base/richtext'
+import { linking } from './index'
 import { children, flatten, itemsOfKind, treeKinds } from './tree'
 import { specOf, type Id, type Kind, type Labels } from '../base/ids'
 import type { Project } from './item'
@@ -53,7 +54,7 @@ export function computeLabels(p: Project): Labels {
   let n = 0
   const cas = itemsOfKind(p, 'ca').sort((a, b) => a.rank - b.rank)
   for (const ca of cas) {
-    for (const u of itemsOfKind(p, 'uca').filter((u) => u.ca === ca.id).sort((a, b) => a.rank - b.rank)) {
+    for (const u of linking(p, 'uca', 'ca', ca.id).sort((a, b) => a.rank - b.rank)) {
       const num = ++n
       out[u.id] = `UCA-${num}`
       itemsOfKind(p, 'scenario')

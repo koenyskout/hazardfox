@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { linking } from '../../model/project/index'
 import { useLabels, useProject } from '../common/projectHooks'
 import { StructViewToggle, useStructView } from '../common/structView'
 import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/domain/relations'
@@ -45,7 +46,7 @@ export function Domain() {
       {tab === 'entity' && (
         <TreeTable kind="entity" extraHeader="Attributes (variables) / operations"
           empty="Entities are the things in the domain: controllers, processes, devices, data…"
-          extra={(e) => <span className="muted">{itemsOfKind(p, 'variable').filter((v) => v.parent === e.id).length} attr · {operationsOf(p, e.id).length} ops</span>} />
+          extra={(e) => <span className="muted">{linking(p, 'variable', 'parent', e.id).length} attr · {operationsOf(p, e.id).length} ops</span>} />
       )}
       {tab === 'variable' && (
         <>

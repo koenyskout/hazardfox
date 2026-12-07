@@ -1,9 +1,9 @@
 import { produce } from 'immer'
+import { linking } from '../project/index'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { variablesIn } from '../domain/relations'
 import type { Feedback, Information } from './controlStructure'
-import { itemsOfKind } from '../project/tree'
 import { aboutOf, type Rule, type Variable, type VariableLayer, type WorldVariable } from '../domain/variable'
 import { variableName } from '../domain/names'
 import { createItem } from '../project/edit'
@@ -19,7 +19,7 @@ export const beliefsOf = (p: Project, node: Id<'node'>) => variablesIn(p, 'belie
 export const signalsOf = (p: Project, fb: Id<'feedback' | 'information'>) => variablesIn(p, 'signal', fb)
 
 /** Feedback and other information arriving at a node: both carry signals that update its beliefs. */
-export const feedbackInto = (p: Project, node: Id<'node'>): (Feedback | Information)[] => [...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information')].filter((f) => f.to === node)
+export const feedbackInto = (p: Project, node: Id<'node'>): (Feedback | Information)[] => [...linking(p, 'feedback', 'to', node), ...linking(p, 'information', 'to', node)]
 
 /** Signals a node receives. */
 export const signalsInto = (p: Project, node: Id<'node'>) => feedbackInto(p, node).flatMap((f) => signalsOf(p, f.id))
@@ -31,7 +31,7 @@ export const beliefsAbout = (p: Project, node: Id<'node'>, world: Id<'variable'>
 export const affectable = (p: Project, node: Id) => (p.items[node]?.kind === 'node' ? [...variablesIn(p, 'internal', node), ...beliefsOf(p, node)] : [])
 
 /** Control actions that affect (control) a world variable. */
-export const controlledBy = (p: Project, world: Id<'variable'>) => itemsOfKind(p, 'ca').filter((c) => c.affects.includes(world))
+export const controlledBy = (p: Project, world: Id<'variable'>) => linking(p, 'ca', 'affects', world)
 
 /** A variable of another layer about `world`, with the same type and value set. */
 const copyOf = (p: Project, world: Variable) => ({ title: variableName(p, world), type: world.type, states: [...world.states], unit: world.unit, min: world.min, max: world.max, rangeType: world.rangeType, enumType: world.enumType, ordered: world.ordered, unique: world.unique, monotonic: world.monotonic, sequential: world.sequential, symbolicType: world.symbolicType, about: world.id })

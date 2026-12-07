@@ -1,4 +1,5 @@
 import { itemsOfKind } from '../project/tree'
+import { linking } from '../project/index'
 import { aboutOf, isWorld, structOf, type Variable, type VariableLayer } from './variable'
 import type { RelEnd } from './relationship'
 import type { Id, Item } from '../base/ids'
@@ -9,7 +10,7 @@ import type { Project } from '../project/item'
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
 
 export const variablesIn = (p: Project, layer: VariableLayer, owner?: Id | null) =>
-  itemsOfKind(p, 'variable').filter((v) => v.layer === layer && (owner === undefined || v.parent === owner)).sort((a, b) => a.rank - b.rank)
+  (owner === undefined ? itemsOfKind(p, 'variable') : linking(p, 'variable', 'parent', owner)).filter((v) => v.layer === layer).sort((a, b) => a.rank - b.rank)
 
 /** All world variables (layer `domain`), unordered. */
 export const worldVariables = (p: Project) => itemsOfKind(p, 'variable').filter(isWorld)

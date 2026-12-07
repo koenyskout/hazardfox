@@ -1,5 +1,6 @@
 import { mention, mentions } from '../base/mention'
 import { type Id, type Item, type Kind, specOf } from '../base/ids'
+import { frozen } from './index'
 import type { Project } from './item'
 
 
@@ -30,9 +31,19 @@ export function refsOf(it: Item): Id[] {
   return out
 }
 
+/** Who refers to whom (parent, links, mentions), kept for a frozen project. */
+const INCOMING = new WeakMap<Project, Map<Id, Item[]>>()
+function incomingMap(p: Project): Map<Id, Item[]> {
+  const m = new Map<Id, Item[]>()
+  for (const o of Object.values(p.items)) for (const t of new Set([...(o.parent ? [o.parent] : []), ...refsOf(o)])) if (t !== o.id) { const l = m.get(t); if (l) l.push(o); else m.set(t, [o]) }
+  return m
+}
 /** Items that refer to `id` (via parent, refs or mentions). */
 export function incoming(p: Project, id: Id): Item[] {
-  return Object.values(p.items).filter((o) => o.id !== id && (o.parent === id || refsOf(o).includes(id)))
+  if (!frozen(p)) return [...(incomingMap(p).get(id) ?? [])]
+  let m = INCOMING.get(p)
+  if (!m) INCOMING.set(p, (m = incomingMap(p)))
+  return [...(m.get(id) ?? [])]
 }
 
 /** Items whose list references contain `id`. */

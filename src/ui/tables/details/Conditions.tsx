@@ -1,4 +1,5 @@
 import { worldVariables } from '../../../model/domain/relations'
+import { linking } from '../../../model/project/index'
 import { requiredAtoms } from '../../../model/lang/literals'
 import type { Expr } from '../../../model/expr/ast'
 import type { ItemOf } from '../../../model/base/ids'
@@ -55,7 +56,7 @@ const atomPath = (e: Expr | null, i: number) => atomPaths(e)[i] ?? []
 /** UCAs refined from this one (and the one it refines), with a button per context condition whose variable has rules. */
 export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const p = useProject()
-  const kids = itemsOfKind(p, 'uca').filter((u) => u.refines === it.id)
+  const kids = linking(p, 'uca', 'refines', it.id)
   const refinable = requiredAtoms(it.when, {}, p).flatMap((a, i) => (a.lit?.kind === 'value' ? [[a.lit, i] as const] : [])).filter(([l]) => { const v = p.items[l.id]; return v?.kind === 'variable' && rulesOf(v).length > 0 })
   return (
     <>

@@ -1,3 +1,4 @@
+import { freeze } from 'immer'
 import { create } from 'zustand'
 import type { FileRef } from './fileStore'
 import { syncParts } from '../model/domain/parts'
@@ -57,7 +58,7 @@ interface State {
 }
 
 export const useStore = create<State>((set, get) => ({
-  project: emptyProject(),
+  project: freeze(emptyProject(), true),
   past: [],
   future: [],
   dirty: false,
@@ -107,7 +108,7 @@ export const useStore = create<State>((set, get) => ({
     set({ project: { ...next, reviews: s.project.reviews }, past: [...s.past, s.project], future: rest, dirty: true, lastKey: '' })
   },
   load(p, fileName, handle = null, markDirty = false) {
-    set((s) => ({ project: p, past: [], future: [], dirty: markDirty, fileName, fileHandle: handle, selected: null, lastKey: '', view: s.view === 'welcome' ? 'overview' : s.view }))
+    set((s) => ({ project: freeze(p, true), past: [], future: [], dirty: markDirty, fileName, fileHandle: handle, selected: null, lastKey: '', view: s.view === 'welcome' ? 'overview' : s.view }))
   },
   setFile: (fileName, fileHandle) => set({ fileName, fileHandle }),
   markSaved: () => set({ dirty: false }),

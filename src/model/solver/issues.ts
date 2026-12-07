@@ -1,4 +1,5 @@
 import { computeLabels, DELETED } from '../project/labels'
+import { linking } from '../project/index'
 import { allParams, assignment, effectOf, opCtx } from '../operation/operations'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
@@ -191,7 +192,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   }
   // the sub-hazards together cover the parent: a state of the parent that none of them describes means a case is missing
   for (const par of itemsOfKind(p, 'hazard')) {
-    const kids = itemsOfKind(p, 'hazard').filter((h) => h.parent === par.id)
+    const kids = linking(p, 'hazard', 'parent', par.id)
     if (!par.when || !kids.length || kids.some((k) => !k.when)) continue
     const rest: Expr = { k: 'not', e: kids.length === 1 ? kids[0].when! : { k: 'or', of: kids.map((k) => k.when!) } }
     const r = await satisfiable(p, [{ expr: par.when, ctx }, { expr: rest, ctx }], opts)
@@ -230,7 +231,7 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   // If a control action realizes it, the state should be covered by a provided UCA of that action: otherwise it is a gap, with a draft UCA.
   for (const o of itemsOfKind(p, 'operation')) {
     if (!o.post.length) continue
-    const oc = opCtx(p, o), cas = itemsOfKind(p, 'ca').filter((c) => c.operation === o.id)
+    const oc = opCtx(p, o), cas = linking(p, 'ca', 'operation', o.id)
     for (const h of itemsOfKind(p, 'hazard')) {
       // a hazard split into sub-hazards is covered through them (UCAs link only to leaves)
       if (!h.when || itemsOfKind(p, 'hazard').some((x) => x.parent === h.id)) continue

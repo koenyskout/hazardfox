@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { linking } from '../../../model/project/index'
 import { aboutOf, isWorld, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, VARIABLE_OWNER, type VariableLayer } from '../../../model/domain/variable'
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
@@ -193,7 +194,7 @@ function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }
           <PostSummary it={it} set={set} field="interrupt" />
         </Field>
       )}
-      <Field label="Realized by"><div className="reflist">{itemsOfKind(p, 'ca').filter((c) => c.operation === it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!itemsOfKind(p, 'ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
+      <Field label="Realized by"><div className="reflist">{linking(p, 'ca', 'operation', it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!itemsOfKind(p, 'ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
     </>
   )
 }

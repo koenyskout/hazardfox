@@ -1,5 +1,5 @@
 import { createItem } from '../project/edit'
-import { itemsOfKind } from '../project/tree'
+import { linking } from '../project/index'
 import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from '../lang/literals'
 import { and, quant } from '../expr/build'
 import { mapChildren } from '../expr/walk'
@@ -158,7 +158,7 @@ export function refineUca(p: Project, uca: Id, path: number[]): { project: Proje
   if (c?.kind !== 'value' || v?.kind !== 'variable') return { project: p, ids: [] }
   const replaceAt = (e: Expr, path: number[], to: Expr): Expr => !path.length ? to : e.k === 'and' ? and(...e.of.map((x, i) => (i === path[0] ? replaceAt(x, path.slice(1), to) : x))) : e.k === 'quant' ? { ...e, body: replaceAt(e.body, path.slice(1), to) } : e
   const used = new Set(names(u.when))
-  const have = itemsOfKind(p, 'uca').filter((x) => x.refines === uca)
+  const have = linking(p, 'uca', 'refines', uca)
   const ids: Id[] = []
   for (const alt of expand(p, v, c.c) ?? []) {
     // names of the alternative clash with those already in the context: rename apart
