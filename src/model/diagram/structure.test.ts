@@ -3,7 +3,9 @@ import { projectBuilder } from '../examples/builder/build'
 import { handbookExampleProject } from '../examples/projects/handbookExamples'
 import { updateItem } from '../ops/edit'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
-import { applyOverrides, layoutStructure } from './structure'
+import { applyOverrides } from './overrides'
+import { layoutStructure } from './structure'
+
 
 describe('control structure layout', () => {
   it('puts controller above process, nests children, routes feedback', async () => {
@@ -279,3 +281,4 @@ describe('information arrows: routing across levels and element types', () => {
     expect(check(d)).toEqual([])
   })
 })
+

@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent 
 import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
 import { updateItem } from '../../model/ops/edit'
-import { applyOverrides, type Layout, layoutStructure } from '../../model/diagram/structure'
+import { applyOverrides } from '../../model/diagram/overrides'
+import type { Layout } from '../../model/diagram/geometry'
+import { layoutStructure } from '../../model/diagram/structure'
 import { useStore } from '../../state/store'
 import { signalsOf, worldVariables } from '../../model/query/relations'
 import { itemsOfKind } from '../../model/items/tree'
@@ -18,6 +20,7 @@ import { addItem, commit, select, useLabels, useProject } from '../common/hooks'
 import { VariableMap } from '../formal/VariableMap'
 import { StructureSvg } from '../../render/StructureSvg'
 import { DeleteDialog, TreeTable } from '../tables/TreeTable'
+
 
 
 type Tab = 'diagram' | 'map' | 'nodes' | 'ca' | 'feedback' | 'information'
@@ -196,4 +199,5 @@ function Diagram() {
     </div>
   )
 }
+
 

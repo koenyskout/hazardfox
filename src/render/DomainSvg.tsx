@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { DOM, type DomainEdge, type DomainLayout } from '../model/diagram/domainLayout'
-import type { Pt } from '../model/diagram/structure'
+import type { Pt } from '../model/diagram/geometry'
 import type { Id } from '../model/base/ids'
 import { Icon } from './Icon'
+
 
 
 const REL_SEL = 'hsl(300 75% 38%)'
@@ -84,4 +85,5 @@ export function DomainSvg({ layout, h = {} }: { layout: DomainLayout; h?: Domain
     </svg>
   )
 }
+
 

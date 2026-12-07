@@ -1,12 +1,13 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { clusterStructs, manyEntity, predicateOf, structPath, variablesIn } from '../query/relations'
 import { variableName } from '../query/names'
-import type { Pt } from './structure'
+import type { Pt } from './geometry'
 import { itemsOfKind } from '../items/tree'
 import { computedOf, type EntityRelation, structOf, type Variable } from '../domain/types'
 import type { Project } from '../items/item'
 import type { Id, Labels } from '../base/ids'
 import { describeStates } from '../domain/typeSpec'
+
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
 export type DiffMark = 'add' | 'del' | 'chg'
@@ -136,4 +137,5 @@ export function nudgeDomain(l: DomainLayout, p: Project): DomainLayout {
   const edges = l.edges.map((e) => (nudge(e.a) || nudge(e.b) ? { ...e, pts: route(by[e.a], by[e.b]) } : e))
   return { boxes, edges, width: Math.max(l.width, ...boxes.map((b) => b.x + b.w + 40)), height: Math.max(l.height, ...boxes.map((b) => b.y + b.h + 20)) }
 }
+
 

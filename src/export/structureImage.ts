@@ -3,10 +3,12 @@ import { createElement } from 'react'
 import { layoutDomain, nudgeDomain } from '../model/diagram/domainLayout'
 import { computeLabels } from '../model/items/labels'
 import { displayLabels } from '../model/query/names'
-import { applyOverrides, layoutStructure } from '../model/diagram/structure'
+import { applyOverrides } from '../model/diagram/overrides'
+import { layoutStructure } from '../model/diagram/structure'
 import type { Project } from '../model/items/item'
 import { DomainSvg } from '../render/DomainSvg'
 import { StructureSvg } from '../render/StructureSvg'
+
 
 
 export interface StructureImage { svg: string; width: number; height: number }
@@ -42,4 +44,5 @@ export async function domainSvg(p: Project): Promise<StructureImage | null> {
   if (!layout.boxes.length) return null
   return { svg: renderToStaticMarkup(createElement(DomainSvg, { layout })), width: layout.width, height: layout.height }
 }
+
 

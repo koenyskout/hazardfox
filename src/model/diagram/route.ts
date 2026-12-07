@@ -1,5 +1,8 @@
+import { EdgeRoute, MARGIN, NodeBox, Pt, SEP } from './geometry'
+import type { Offset } from '../domain/types'
+import type { Id } from '../base/ids'
+
 /** Obstacle-aware orthogonal router for arrows re-routed after elements moved. */
-export interface Pt { x: number; y: number }
 export interface Box { id: string; x: number; y: number; w: number; h: number }
 export interface Seg { a: Pt; b: Pt }
 /** An arrow end already sitting on a box side (so new ports keep their distance). */
@@ -146,4 +149,87 @@ export function routeAround(a: Box, b: Box, pref: 'down' | 'up', boxes: Box[], s
     else out.push(q)
   }
   return out.length >= 2 ? out : null
+}
+
+/**
+ * Route that obeys the drawing convention: a control action leaves the bottom of `a` and arrives at the top of `b`,
+ * feedback leaves the top of `a` and arrives at the bottom of `b` (`up` mirrors everything vertically).
+ * Straight when the boxes share enough width, else one jog; when `b` is not below `a`, around the outside.
+ */
+const routeVertical = (a: NodeBox, b: NodeBox, up: boolean, slot: number): Pt[] => {
+  const f = (n: NodeBox): NodeBox => (up ? { ...n, y: -(n.y + n.h) } : n)
+  const A = f(a), B = f(b)
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  const ya = A.y + A.h, yb = B.y
+  let pts: Pt[]
+  const lo = Math.max(A.x, B.x), hi = Math.min(A.x + A.w, B.x + B.w)
+  if (yb - ya >= 40) {
+    if (hi - lo >= 2 * MARGIN) {
+      const x = clamp((lo + hi) / 2 + slot, lo + MARGIN, hi - MARGIN)
+      pts = [{ x, y: ya }, { x, y: yb }]
+    } else {
+      const xa = clamp(B.x + B.w / 2 + slot, A.x + MARGIN, A.x + A.w - MARGIN), xb = clamp(A.x + A.w / 2 + slot, B.x + MARGIN, B.x + B.w - MARGIN)
+      const ym = (ya + yb) / 2 + slot
+      pts = [{ x: xa, y: ya }, { x: xa, y: ym }, { x: xb, y: ym }, { x: xb, y: yb }]
+    }
+  } else {
+    const xa = clamp(A.x + A.w / 2 + slot, A.x + MARGIN, A.x + A.w - MARGIN), xb = clamp(B.x + B.w / 2 + slot, B.x + MARGIN, B.x + B.w - MARGIN)
+    const right = Math.max(A.x + A.w, B.x + B.w) + 30, left = Math.min(A.x, B.x) - 30
+    const xo = Math.abs(xa - right) + Math.abs(xb - right) <= Math.abs(xa - left) + Math.abs(xb - left) ? right : left
+    pts = [{ x: xa, y: ya }, { x: xa, y: ya + 24 }, { x: xo, y: ya + 24 }, { x: xo, y: yb - 24 }, { x: xb, y: yb - 24 }, { x: xb, y: yb }]
+  }
+  return up ? pts.map((q) => ({ x: q.x, y: -q.y })) : pts
+}
+
+/**
+ * Dragging a route shifts its inner corners; the end points slide along their box side so every segment stays horizontal or vertical
+ * (the end point stops at the box margin and the corner follows it).
+ */
+export const bendRoute = (pts: Pt[], bend: Offset | null, a: NodeBox, b: NodeBox): Pt[] => {
+  if (!bend || pts.length < 3) return pts
+  const n = pts.length
+  const out = pts.map((q, i) => (i > 0 && i < n - 1 ? { x: q.x + bend.dx, y: q.y + bend.dy } : { ...q }))
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+  for (const [i, j, box] of [[0, 1, a], [n - 1, n - 2, b]] as const) {
+    if (!box) continue
+    if (Math.abs(pts[i].x - pts[j].x) < 1) { const x = clamp(pts[i].x + bend.dx, box.x + MARGIN, box.x + box.w - MARGIN); out[i].x = x; out[j].x = x }
+    else { const y = clamp(pts[i].y + bend.dy, box.y + MARGIN, box.y + box.h - MARGIN); out[i].y = y; out[j].y = y }
+  }
+  return out
+}
+
+/** Apply stored manual nudges / bends to the auto layout. */
+/** Route `todo` (ids in order) between `box`es with the obstacle-aware router; `fixed` routes stay put and are avoided. A few rip-up passes reduce the order dependence. */
+export function routeSet(box: Record<Id, NodeBox>, edges: EdgeRoute[], fixed: Map<string, Pt[]>, todo: string[], finish: (e: EdgeRoute, pts: Pt[]) => Pt[] = (_, q) => q): Map<string, Pt[]> {
+  const solid = Object.values(box).filter((n) => !n.compound)
+  const byId = new Map(edges.map((e) => [e.id, e]))
+  const segsOf = (pts: Pt[]) => pts.slice(1).map((q, i) => ({ a: pts[i], b: q }))
+  const routed = new Map<string, Pt[]>()
+  const pass = (id: string) => {
+    const e = byId.get(id)!
+    const others = [...fixed, ...routed].filter(([k]) => k !== id)
+    const us: Used[] = []
+    for (const [k, v] of others) { const o = byId.get(k); if (o) us.push({ box: o.from, y: v[0].y, x: v[0].x }, { box: o.to, y: v[v.length - 1].y, x: v[v.length - 1].x }) }
+    const segs = others.flatMap(([, v]) => segsOf(v))
+    let pts: Pt[]
+    if (e.kind === 'information') {
+      // sideways arrows: route in transposed coordinates, where left / right become top / bottom
+      const T = (n: NodeBox): NodeBox => ({ ...n, x: n.y, y: n.x, w: n.h, h: n.w })
+      const tp = (q: Pt): Pt => ({ x: q.y, y: q.x })
+      const left = box[e.to].x + box[e.to].w / 2 < box[e.from].x + box[e.from].w / 2
+      const t = routeAround(T(box[e.from]), T(box[e.to]), left ? 'up' : 'down', solid.map(T), segs.map((s) => ({ a: tp(s.a), b: tp(s.b) })), us.map((u) => ({ box: u.box, x: u.y, y: u.x })), SEP, MARGIN)
+      pts = t ? t.map(tp) : routeVertical(T(box[e.from]), T(box[e.to]), left, 0).map(tp)
+    } else {
+      const pref = e.kind === 'feedback' ? 'up' : 'down'
+      pts = routeAround(box[e.from], box[e.to], pref, solid, segs, us, SEP, MARGIN) ?? routeVertical(box[e.from], box[e.to], pref === 'up', 0)
+    }
+    routed.set(id, finish(e, pts))
+  }
+  for (const id of todo) pass(id)
+  if (todo.length > 1) for (let r = 0; r < 2; r++) for (const id of todo) pass(id)
+  return routed
+}
+
+export function segHitsBox(a: Pt, b: Pt, n: { x: number; y: number; w: number; h: number }) {
+  return Math.max(a.x, b.x) > n.x + 0.5 && Math.min(a.x, b.x) < n.x + n.w - 0.5 && Math.max(a.y, b.y) > n.y + 0.5 && Math.min(a.y, b.y) < n.y + n.h - 0.5
 }

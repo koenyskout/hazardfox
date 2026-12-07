@@ -1,7 +1,9 @@
 import type { MouseEvent } from 'react'
-import { DEVICE_STYLE, type Drawn, type EdgeRoute, labelLeader, type Pt, ROLE_FILL, ROLE_STROKE } from '../model/diagram/structure'
+import { DEVICE_STYLE, ROLE_FILL, ROLE_STROKE } from '../model/diagram/style'
+import { type Drawn, type EdgeRoute, labelLeader, type Pt } from '../model/diagram/geometry'
 import type { Id } from '../model/base/ids'
 import type { Project } from '../model/items/item'
+
 
 
 export interface SvgHandlers {
@@ -96,4 +98,5 @@ export function StructureSvg({ p, d, h = {} }: { p: Project; d: Drawn; h?: SvgHa
     </svg>
   )
 }
+
 
