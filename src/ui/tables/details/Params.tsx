@@ -10,11 +10,9 @@ import { renderText } from '../../../model/project/labels'
 import { worldVariables } from '../../../model/domain/relations'
 import { derivedOptions, derivedText, newDerivedName, paramText } from '../../../model/operation/operations'
 import { opCtx, preCtx } from '../../../model/operation/precondition'
-import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/stpa/actionParams'
-import { valuesOf } from '../../../model/types/typeSpec'
-import { type ConditionOp } from '../../../model/expr/comparison'
-import { isRangeOp, isSetOp, OP_LABELS, opsOfSpec } from '../../../model/lang/comparison'
-import type { ArgCondition, Param } from '../../../model/stpa/controlStructure'
+import { argError, paramCtx, paramSummary, usesParams } from '../../../model/stpa/actionParams'
+import { askConfirm } from '../../common/dialogs'
+import type { Param } from '../../../model/stpa/controlStructure'
 import type { DefParam } from '../../../model/domain/definition'
 import type { Derived, OpParam } from '../../../model/domain/operation'
 import type { Id, ItemOf } from '../../../model/base/ids'
@@ -23,7 +21,7 @@ import { promoteDefinition } from '../../../model/domain/promote'
 import { DataTypeSelect } from '../../formal/NamedTypes'
 import { itemsOfKind } from '../../../model/project/tree'
 import { mention } from '../../../model/base/mention'
-import { commit, select, toggled, useLabels, useProject } from '../../common/projectHooks'
+import { commit, select, useLabels, useProject } from '../../common/projectHooks'
 import { Icon } from '../../../render/Icon'
 import { SingleRef } from '../../common/Fields'
 import { OperationCheck } from '../../condition/Feasibility'
@@ -32,58 +30,37 @@ import { BLANK_PARAM, EditPopup, ParamRow, SetPatch } from './detailsShared'
 
 
 
-export function ParamsSummary({ params, onChange }: { params: Param[]; onChange: (p: Param[]) => void }) {
+/** `ca`: the control action the parameters belong to; removing one that a UCA's parameter condition mentions asks first. */
+export function ParamsSummary({ params, onChange, ca }: { params: Param[]; onChange: (p: Param[]) => void; ca?: Id<'ca'> }) {
   const p = useProject()
-  return <EditPopup title="Edit parameters" lines={params.filter((x) => x.name).map((x) => paramSummary(p, x))} empty="No parameters" button="Edit parameters…"><ParamsEditor params={params} onChange={onChange} /></EditPopup>
+  return <EditPopup title="Edit parameters" lines={params.filter((x) => x.name).map((x) => paramSummary(p, x))} empty="No parameters" button="Edit parameters…"><ParamsEditor params={params} onChange={onChange} ca={ca} /></EditPopup>
 }
 
-export function ArgsSummary({ ca, uca, onChange }: { ca: ItemOf<'ca'>; uca: ItemOf<'uca'>; onChange: (a: ArgCondition[]) => void }) {
+/** The condition on the parameters of the UCA's control action ("dose is greater than 5 mg"): the same condition editor, offering only the parameters. */
+export function ArgsSummary({ ca, uca, set }: { ca: ItemOf<'ca'>; uca: ItemOf<'uca'>; set: SetPatch }) {
+  const p = useProject()
+  const ctx = useMemo(() => paramCtx(p, ca), [p, ca])
+  const error = argError(p, uca)
+  return <ConditionPopup title="Edit condition on parameters" empty="No condition on parameters" button="Edit condition…" e={uca.argsWhen} onChange={(argsWhen) => set({ argsWhen })} vars={[]} ctx={ctx}
+    summaryExtra={uca.argsWhen && error ? <small className="cond-err">{error}</small> : undefined} />
+}
+
+function ParamsEditor({ params, onChange, ca }: { params: Param[]; onChange: (p: Param[]) => void; ca?: Id<'ca'> }) {
   const p = useProject()
   const labels = useLabels()
-  return <EditPopup title="Edit parameter conditions" lines={argTexts(p, uca).map((l) => renderText(labels, l))} empty="No conditions on parameters" button="Edit parameter conditions…"><ArgsEditor ca={ca} args={uca.args} onChange={onChange} /></EditPopup>
-}
-
-function ParamsEditor({ params, onChange }: { params: Param[]; onChange: (p: Param[]) => void }) {
+  const remove = async (i: number) => {
+    const uses = ca && params[i].name ? usesParams(p, ca, [params[i].name]) : []
+    if (uses.length && !(await askConfirm(`${params[i].name} is used in the condition on parameters of ${uses.map((u) => labels[u.id]).join(', ')}. Deleting it removes the comparisons that mention it.`, { title: 'Delete parameter in use', confirm: 'Delete' }))) return
+    onChange(params.filter((_, j) => j !== i))
+  }
   const upd = (i: number, patch: Partial<Param>) => onChange(params.map((x, j) => (j === i ? { ...x, ...patch } : x)))
   return (
     <div className="params">
       {params.map((x, i) => (
-        <ParamRow key={i} onRemove={() => onChange(params.filter((_, j) => j !== i))}
+        <ParamRow key={i} onRemove={() => void remove(i)}
           cells={[<input placeholder="name" value={x.name} onChange={(e) => upd(i, { name: e.target.value })} />, <DataTypeSelect x={x} onChange={(patch) => upd(i, patch)} />]} />
       ))}
       <div className="rule-add"><button onClick={() => onChange([...params, BLANK_PARAM])}><Icon name="plus" size={12} /> parameter</button></div>
-    </div>
-  )
-}
-
-/** Conditions on the parameters of a UCA's control action: "dose is greater than 5 mg". */
-function ArgsEditor({ ca, args, onChange }: { ca: ItemOf<'ca'>; args: ArgCondition[]; onChange: (a: ArgCondition[]) => void }) {
-  const p = useProject()
-  const upd = (i: number, patch: Partial<ArgCondition>) => onChange(args.map((x, j) => (j === i ? { ...x, ...patch } : x)))
-  return (
-    <div className="params">
-      {args.map((a, i) => {
-        const pa = paramOf(ca, a.param), pv = pa && paramVar(p, pa), values = valuesOf(pv), err = argError(p, ca, a)
-        return (
-          <div key={i} className="cond">
-            <Select value={a.param} onChange={(e) => onChange(args.map((x, j) => (j === i ? { param: e.target.value, op: '=', state: '' } : x)))}>
-              <option value="" disabled hidden>parameter…</option>
-              {ca.params.map((x) => <option key={x.name}>{x.name}</option>)}
-            </Select>
-            <Select value={a.op} onChange={(e) => upd(i, { op: e.target.value as ConditionOp, set: undefined })}>{opsOfSpec(pv).map((o) => <option key={o} value={o}>{OP_LABELS[o]}</option>)}</Select>
-            {isSetOp(a.op)
-              ? <span className="setpick"><span className="brace">{'{'}</span>{(pv?.states ?? []).map((s) => <button type="button" key={s} className={'opt' + (a.set?.includes(s) ? ' on' : '')} onClick={() => upd(i, { set: toggled(a.set ?? [], s) })}>{a.set?.includes(s) ? '✓ ' : ''}{s}</button>)}<span className="brace">{'}'}</span></span>
-              : values
-                ? <Select value={a.state} onChange={(e) => upd(i, { state: e.target.value })}><option value="" disabled hidden>value…</option>{values.map((s) => <option key={s}>{s}</option>)}</Select>
-                : <input className="time-amount" type={pv?.type === 'symbolic' ? 'text' : 'number'} placeholder={pv?.type === 'symbolic' ? 'symbol…' : 'value…'} value={a.state} onChange={(e) => upd(i, { state: e.target.value })} />}
-            {isRangeOp(a.op) && <><span className="cond-word">and</span><input className="time-amount" type="number" placeholder="value…" value={a.to ?? ''} onChange={(e) => upd(i, { to: e.target.value })} /></>}
-            {pv?.type === 'range' && pv.unit && <span className="muted">{pv.unit}</span>}
-            <button className="x" title="Remove" onClick={() => onChange(args.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button>
-            {err && a.param && (a.state || a.set?.length) ? <small className="cond-err">{err}</small> : null}
-          </div>
-        )
-      })}
-      <div className="rule-add"><button onClick={() => onChange([...args, { param: ca.params[0]?.name ?? '', op: '=', state: '' }])}><Icon name="plus" size={12} /> condition on a parameter</button></div>
     </div>
   )
 }

@@ -69,19 +69,26 @@ export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   if (m.k === 'text') return { ...m, text: mentions(m.text).reduce((t, id) => { const to = f(id); return to && to !== id ? t.split(mention(id)).join(mention(to)) : t }, m.text) }
   return m
 }
-/** The expression without what refers to `id`: a comparison that mentions it is dropped from its and / or (a group left empty, and a negation or quantifier of nothing, goes too); words keep the text. Null when nothing is left. */
-function dropRef(e: Expr, id: Id): Expr | null {
-  switch (e.k) {
-    case 'and': case 'or': {
-      const of = e.of.flatMap((c) => dropRef(c, id) ?? [])
-      return of.length === 0 ? null : of.length === 1 && of.length !== e.of.length ? of[0] : { ...e, of }
+/** The expression without the comparisons `hit` selects: such a comparison is dropped from its and / or (a group left empty, and a negation or quantifier of nothing, goes too); words keep the text. `header` also drops a quantifier or count whose own binder it selects. */
+function without(e: Expr, hit: (leaf: Expr) => boolean, header: (q: Extract<Expr, { k: 'quant' | 'count' }>) => boolean = () => false): Expr | null {
+  const go = (x: Expr): Expr | null => {
+    switch (x.k) {
+      case 'and': case 'or': {
+        const of = x.of.flatMap((c) => go(c) ?? [])
+        return of.length === 0 ? null : of.length === 1 && of.length !== x.of.length ? of[0] : { ...x, of }
+      }
+      case 'not': { const y = go(x.e); return y && { ...x, e: y } }
+      case 'quant': case 'count': { if (header(x)) return null; const b = go(x.body); return b && { ...x, body: b } }
+      case 'text': return x
+      default: return hit(x) ? null : x
     }
-    case 'not': { const x = dropRef(e.e, id); return x && { ...e, e: x } }
-    case 'quant': case 'count': { if (e.entity === id) return null; const b = dropRef(e.body, id); return b && { ...e, body: b } }
-    case 'text': return e
-    default: return refsOf(e).includes(id) ? null : e
   }
+  return go(e)
 }
+const dropRef = (e: Expr, id: Id) => without(e, (x) => refsOf(x).includes(id), (q) => q.entity === id)
+
+/** The condition without the comparisons that mention one of the instance or parameter names. */
+export const dropNames = (e: Expr, names: string[]): Expr | null => without(e, (x) => usesNames(x, names))
 
 /** Whether an expression names an instance or parameter among `names` (as `at` of a variable, a name or a parameter). */
 export function usesNames(e: Expr, names: string[]): boolean {

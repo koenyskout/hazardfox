@@ -8,7 +8,7 @@ import type { Id } from '../base/ids'
 import { laneOfVar, requiredAtoms, underNone } from '../lang/literals'
 import { aboutOf, type Variable } from '../domain/variable'
 import { stepOf, valuesOf } from '../types/typeSpec'
-import { type Comparison, type ConditionOp } from '../expr/comparison'
+import { type LitCmp, type LitOp } from '../lang/litCmp'
 import { symbolAfter, symbolBefore } from '../types/symbolic'
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
@@ -42,7 +42,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
       const w = p.items[c.id]
       if (w?.kind !== 'variable') continue
       const o = c.kind === 'var' ? p.items[c.other] : null
-      let cc: Comparison = c.kind === 'value' ? c.c : { op: c.op, state: '' }
+      let cc: LitCmp = c.kind === 'value' ? c.c : { op: c.op, state: '' }
       if (c.kind === 'var' && o?.kind === 'variable') {
         const ol = laneOfVar({ id: c.other, at: c.otherAt }), ref = init.values.get(ol) ?? initialValue(o)
         lanes.push(ol)
@@ -129,7 +129,7 @@ export function draftTrace(p: Project, s: Scenario): Trace {
 }
 
 /** A value that satisfies the condition (or, with `negate`, one that does not). */
-export function pickValue(v: Variable, c: Comparison, negate = false): string {
+export function pickValue(v: Variable, c: LitCmp, negate = false): string {
   const op = negate ? NEGATE[c.op] : c.op
   const vals = valuesOf(v)
   if (vals) {
@@ -163,7 +163,7 @@ export function pickValue(v: Variable, c: Comparison, negate = false): string {
 /** A neutral starting value. */
 const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === 'symbolic' ? 'x1' : String(v.min ?? 0)))
 
-const NEGATE: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
+const NEGATE: Record<LitOp, LitOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 
 const step = (t: string, note: string, values: State = new Map(), events: TraceStep['events'] = []): TraceStep => ({ t, note, values, events })
 

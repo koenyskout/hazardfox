@@ -6,8 +6,8 @@ import { mapChildren } from '../expr/walk'
 import type { Expr } from '../expr/ast'
 import { Lane } from '../trace/lane'
 import { stepOf, valuesOf } from '../types/typeSpec'
-import { type Comparison } from '../expr/comparison'
-import { satisfies } from '../lang/comparison'
+import { type LitCmp } from '../lang/litCmp'
+import { satisfies } from '../lang/litCmp'
 import { symbolAfter, symbolBefore } from '../types/symbolic'
 import { isMany } from '../domain/relations'
 import { otherwiseOf, rulesOf, type Variable } from '../domain/variable'
@@ -25,7 +25,7 @@ const dedupe = (cs: Expr[]) => [...new Map(cs.map((c) => [key(c), c])).values()]
 /** Whether some assignment satisfies all required conditions (checked per variable on its values, or on candidate numbers around the bounds).
  *  Conditions on the same named instance share a witness; "no instance" is "every instance not". */
 export function consistent(p: Project, atoms: Atom[]): boolean {
-  const by = new Map<string, { v?: Variable; cs: Comparison[]; words?: boolean[] }>()
+  const by = new Map<string, { v?: Variable; cs: LitCmp[]; words?: boolean[] }>()
   for (const a of atoms) {
     const l = a.lit
     if (a.time || !l) continue
@@ -124,7 +124,7 @@ function build(prefix: Binding[], alt: Expr[]): Expr {
 const ruleValues = (v: Variable) => [...new Set([...rulesOf(v).map((r) => r.state), otherwiseOf(v)].filter(Boolean))]
 
 /** The contexts over v's parts in which v satisfies c (rules are tried in order, so earlier rules for other values must not hold). Null if v has no rules. */
-export function expand(p: Project, v: Variable, c: Comparison, max = 64): Expr[] | null {
+export function expand(p: Project, v: Variable, c: LitCmp, max = 64): Expr[] | null {
   if (!rulesOf(v).length || isMany(p, v)) return null
   const out: { prefix: Binding[]; alt: Expr[] }[] = []
   const rules = rulesOf(v)

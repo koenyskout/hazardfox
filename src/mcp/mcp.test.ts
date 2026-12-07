@@ -33,6 +33,18 @@ describe('mcp tools', () => {
     expect(run(p, 'uca_coverage').r[0].missing).toHaveLength(3)
   })
 
+  it('takes the condition on a UCA\'s parameters as a string and gives it back', () => {
+    let p = emptyProject()
+    ;({ p } = run(p, 'create_items', { items: [
+      { kind: 'node', fields: { title: 'Nurse' }, alias: 'n' },
+      { kind: 'node', fields: { title: 'Patient' }, alias: 'q' },
+      { kind: 'ca', fields: { title: 'Set dose', from: '$n', to: '$q', params: [{ name: 'dose', type: 'range', min: 0, max: 10, unit: 'mg' }] }, alias: 'ca' },
+      { kind: 'uca', fields: { ca: '$ca', guide: 'provided', argsWhen: '$dose > 5' }, alias: 'u' },
+    ] }))
+    expect(run(p, 'get_item', { ref: 'UCA-1' }).r.argsWhen).toBe('$dose > 5')
+    expect(run(p, 'list_items', { kind: 'uca' }).r.items[0].statement).toBe('Nurse provides Set dose (dose is greater than 5 mg)')
+  })
+
   it('rejects bad input atomically', () => {
     const p = exampleProject()
     expect(() => run(p, 'create_items', { items: [{ kind: 'loss', fields: { title: 'ok' } }, { kind: 'constraint', fields: { hazards: ['L-1'] } }] })).toThrow(/items\[1\].*hazards: L-1 is a loss/)

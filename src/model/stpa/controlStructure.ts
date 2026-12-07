@@ -1,7 +1,7 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Offset } from '../base/geometry'
 import { TypeSpec } from '../types/typeSpec'
-import { Comparison } from '../expr/comparison'
+import { dropNames, renameName } from '../expr/walk'
 
 
 /** Control structure node; `parent` nests nodes (hierarchy / subsystems). */
@@ -66,9 +66,6 @@ export interface Information extends Base<'information'> {
 /** A typed parameter of a control action (e.g. a dose, a target temperature): typed like a variable, optionally following a named range / enum type. */
 export interface Param extends TypeSpec { name: string }
 
-/** A condition on a control-action parameter in a UCA ("provides Set dose with dose above 5 mg"); `param` is the parameter's name. */
-export interface ArgCondition extends Comparison { param: string }
-
 /** How a control action relates to the operation it realizes: `ideal` (the command is its effect: sending it is the operation occurring) or `explicit` (the command and the effect are separate events; the actuator is an assumption that can fail: no effect, a late one, or an effect nobody commanded). */
 export const ACTUATIONS = ['ideal', 'explicit'] as const
 
@@ -99,13 +96,16 @@ defineKind<'ca'>({
   kind: 'ca', name: 'Control action', targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
   defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
-  // renaming a parameter renames it in the UCAs' arguments, removing one drops them
+  // renaming a parameter renames it in the UCAs' parameter conditions, removing one drops the comparisons that mention it
   onUpdate: (d, ca, before, patch) => {
     if (!('params' in patch)) return
     const names = before.params.map((x) => x.name), now = ca.params.map((x) => x.name)
     const rename = new Map(names.flatMap((n, i) => (now.length === names.length && now[i] !== n ? [[n, now[i]] as const] : [])))
-    for (const u of Object.values(d.items)) if (u.kind === 'uca' && u.ca === ca.id)
-      u.args = u.args.flatMap((a) => { const n = rename.get(a.param) ?? a.param; return now.includes(n) ? [{ ...a, param: n }] : [] })
+    const gone = names.filter((n) => !now.includes(n) && !rename.has(n))
+    for (const u of Object.values(d.items)) if (u.kind === 'uca' && u.ca === ca.id && u.argsWhen) {
+      const renamed = [...rename].reduce((e, [from, to]) => renameName(e, from, to), u.argsWhen)
+      u.argsWhen = gone.length ? dropNames(renamed, gone) : renamed
+    }
   },
 })
 defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', targets: { from: ['node'], to: ['node'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })

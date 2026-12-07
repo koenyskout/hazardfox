@@ -1,6 +1,10 @@
-import { comparisonError, isRangeOp, isSetOp, OP_LABELS } from '../lang/comparison'
+import { check, tyOfSpec, type TypeCtx } from '../lang/typing'
+import { say } from '../lang/text/sentence'
+import { usesNames, walk } from '../expr/walk'
+import { linking } from '../project/index'
+import type { Id } from '../base/ids'
 import { describeStates } from '../types/typeSpec'
-import type { ArgCondition, ControlAction, Param } from './controlStructure'
+import type { ControlAction, Param } from './controlStructure'
 import type { Uca } from './uca'
 import type { Project } from '../project/item'
 import type { Variable } from '../domain/variable'
@@ -15,19 +19,23 @@ export function paramVar(p: Project, pa: Param): Variable {
 
 export const paramOf = (ca: ControlAction | undefined, name: string): Param | undefined => ca?.params.find((x) => x.name === name)
 
-/** Problem with an argument condition for the action's parameters, or null. */
-export function argError(p: Project, ca: ControlAction | undefined, a: ArgCondition): string | null {
-  const pa = paramOf(ca, a.param)
-  if (!pa) return `"${a.param}" is not a parameter of ${ca?.title || 'the control action'}`
-  return comparisonError(paramVar(p, pa), { op: a.op, state: a.state, to: a.to, set: a.set })
-}
+/** What a parameter condition may mention: the control action's parameters, typed like variables. */
+export const paramCtx = (p: Project, ca: ControlAction): TypeCtx => ({ p, params: Object.fromEntries(ca.params.filter((x) => x.name).map((x) => [x.name, tyOfSpec(paramVar(p, x))])) })
 
-function argText(p: Project, ca: ControlAction | undefined, a: ArgCondition): string {
-  const pa = paramOf(ca, a.param)
-  const u = pa && paramVar(p, pa).type === 'range' && paramVar(p, pa).unit ? ' ' + paramVar(p, pa).unit : ''
-  if (isSetOp(a.op)) return `${a.param} ${OP_LABELS[a.op]} {${(a.set ?? []).join(', ')}}`
-  return isRangeOp(a.op) ? `${a.param} ${OP_LABELS[a.op]} ${a.state} and ${a.to}${u}` : `${a.param} ${OP_LABELS[a.op]} ${a.state}${u}`
+/** The UCAs of a control action whose parameter condition mentions one of the parameters `names`. */
+export const usesParams = (p: Project, ca: Id<'ca'>, names: string[]): Uca[] => linking(p, 'uca', 'ca', ca).filter((u) => u.argsWhen && usesNames(u.argsWhen, names))
+
+/** Everything wrong with the parameter condition of a UCA: an unknown parameter, a type error, a value outside the range, anything but parameters. Unfinished parts are not reported (see `argText`). */
+function argProblems(p: Project, u: Uca): string[] {
+  const ca = p.items[u.ca]
+  if (!u.argsWhen || ca?.kind !== 'ca') return []
+  let other = false
+  walk(u.argsWhen, (x) => { if (x.k === 'var' || x.k === 'name' || x.k === 'event' || x.k === 'call' || x.k === 'quant' || x.k === 'count') other = true })
+  if (other) return ['a condition on parameters can mention only the parameters of the control action']
+  return check(paramCtx(p, ca), u.argsWhen).filter((d) => d.msg !== 'incomplete').map((d) => d.msg)
 }
+/** The first problem with the parameter condition of a UCA, or null. */
+export const argError = (p: Project, u: Uca): string | null => argProblems(p, u)[0] ?? null
 
 /** "dose (0–10 mg)", "mode {auto, manual}". */
 export function paramSummary(p: Project, pa: Param): string {
@@ -35,10 +43,10 @@ export function paramSummary(p: Project, pa: Param): string {
   return v.type === 'enum' ? `${pa.name} {${v.states.join(', ')}}` : v.type === 'symbolic' ? `${pa.name} (${describeStates(v)})` : v.type === 'boolean' ? `${pa.name} (true/false)` : `${pa.name} (${v.min ?? '…'}–${v.max ?? '…'}${v.unit ? ' ' + v.unit : ''})`
 }
 
-/** Arguments of the UCA that are filled in and valid, as text. */
-export const argTexts = (p: Project, u: Uca): string[] => {
+/** The parameter condition of the UCA as text (empty when absent or invalid): "dose is greater than 5 mg". */
+export function argText(p: Project, u: Uca): string {
   const ca = p.items[u.ca]
-  return u.args.filter((a) => ca?.kind === 'ca' && !argError(p, ca, a) && (a.state !== '' || a.set?.length)).map((a) => argText(p, ca as ControlAction, a))
+  if (!u.argsWhen || ca?.kind !== 'ca' || argProblems(p, u).length || check(paramCtx(p, ca), u.argsWhen).length) return ''
+  const units = Object.fromEntries(ca.params.flatMap((x) => { const v = paramVar(p, x); return v.type === 'range' && v.unit ? [[x.name, v.unit]] : [] }))
+  return say(p, u.argsWhen, true, units)
 }
-
-

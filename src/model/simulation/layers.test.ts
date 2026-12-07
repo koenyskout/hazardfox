@@ -13,8 +13,8 @@ import { actuationIssues, ruleConflicts } from './traceChecks'
 import { diagnose, witness } from './diagnosis'
 import { draftTrace, pickValue } from './traceDraft'
 import { ruleValue, traceState, valueAt } from './traceState'
-import { type Comparison } from '../expr/comparison'
-import { satisfies } from '../lang/comparison'
+import { type LitCmp } from '../lang/litCmp'
+import { satisfies } from '../lang/litCmp'
 import { expand, refineUca } from '../uca/ucaRefinement'
 import { itemsOfKind } from '../project/tree'
 import { say } from '../lang/text/sentence'
@@ -82,7 +82,7 @@ describe('formal variable layers', () => {
 describe('traces', () => {
   const range: Variable = { ...(base().p.items[base().level] as Variable), type: 'range', min: 0, max: 100, unit: '', states: [] }
   it('picks values that satisfy (or violate) a condition', () => {
-    const cs: Comparison[] = [{ op: '>', state: '50' }, { op: 'between', state: '20', to: '40' }, { op: 'not between', state: '0', to: '40' }]
+    const cs: LitCmp[] = [{ op: '>', state: '50' }, { op: 'between', state: '20', to: '40' }, { op: 'not between', state: '0', to: '40' }]
     for (const c of cs) {
       expect(satisfies(range, c, pickValue(range, c))).toBe(true)
       expect(satisfies(range, c, pickValue(range, c, true))).toBe(false)

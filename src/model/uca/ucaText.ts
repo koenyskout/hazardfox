@@ -1,5 +1,5 @@
 import { renderText } from '../project/labels'
-import { argTexts } from '../stpa/actionParams'
+import { argText } from '../stpa/actionParams'
 import { say } from '../lang/text/sentence'
 import type { ControlAction, GuideWord } from '../stpa/controlStructure'
 import type { Uca } from '../stpa/uca'
@@ -22,7 +22,7 @@ export function generateUcaText(p: Project, labels: Record<Id, string>, u: Uca):
   const from = ca && ca.kind === 'ca' ? p.items[ca.from] : null
   const bare = (t: string) => t.trim().replace(/^when\s+/i, '')
   const ctx = [say(p, u.when), u.context].map(t => bare(renderText(labels, t))).filter(Boolean).join(' and ')
-  const args = argTexts(p, u).join(' and ')
+  const args = argText(p, u)
   return `${from?.title || '⟨controller⟩'} ${PHRASE[u.guide]} ${ca?.title || '⟨control action⟩'}${args ? ` (${args})` : ''}${ctx ? (/^(with|without|while|after|before|if|once|because)\b/i.test(ctx) ? ' ' : ' when ') + ctx : ''}`
 }
 

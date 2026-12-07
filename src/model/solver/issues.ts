@@ -235,7 +235,7 @@ async function subHazardsCover(r: Run): Promise<void> {
 async function ucaPairs(r: Run): Promise<void> {
   const { p, L, ctx, opts, out } = r
   for (const c of itemsOfKind(p, 'ca')) {
-    const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
+    const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.argsWhen)
     const o = effectOf(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
     for (const a of us) for (const b of us) {
       if (a.id >= b.id) continue

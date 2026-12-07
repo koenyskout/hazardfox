@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
 import { describeStates, typeSpec } from '../types/typeSpec'
-import { type Comparison, type ConditionOp } from '../expr/comparison'
-import { satisfies, opsOfSpec } from '../lang/comparison'
+import { type LitCmp, type LitOp } from '../lang/litCmp'
+import { satisfies } from '../lang/litCmp'
 import { blankField, defineType, removeType, renameType } from '../domain/namedTypes'
 import { createItem, updateItem } from '../project/edit'
 import { deserialize, serialize } from '../project/serialize'
@@ -29,19 +29,16 @@ const setup = () => {
   const v = (i: string) => p.items[i] as Variable
   return { p: () => p, v, t1, t2, id, set: (f: (q: Project) => Project) => { p = f(p) } }
 }
-const c = (op: ConditionOp, state: string): Comparison => ({ op, state })
+const c = (op: LitOp, state: string): LitCmp => ({ op, state })
 
 describe('symbolic types', () => {
   it('a named type gives its properties to the variables', () => {
     const s = setup()
     expect(s.v(s.t1)).toMatchObject({ ordered: true })
     expect(s.v(s.id)).toMatchObject({ ordered: false })
-    expect(opsOfSpec(s.v(s.t1))).toContain('<')
-    expect(opsOfSpec(s.v(s.id))).toEqual(['=', '≠'])
     s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: true }))
     expect(s.v(s.id)).toMatchObject({ ordered: true })
     s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: false }))
-    expect(opsOfSpec(s.v(s.id))).toEqual(['=', '≠'])
     expect(checkError({ p: s.p() }, lt( variable(s.id), val('a')))).toMatch(/has no order/)
   })
 

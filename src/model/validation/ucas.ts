@@ -7,7 +7,7 @@ import { varsOf } from '../lang/literals'
 import { defineCheck, defineRules } from './rules'
 
 const rules = defineRules({
-  'arg-invalid': { title: 'Condition on a parameter is invalid', why: 'A UCA constrains a parameter that the control action does not have, or with a value that does not fit its type.', fix: 'Pick one of the control action’s parameters and a value of its type (or remove the condition).' },
+  'arg-invalid': { title: 'Condition on a parameter is invalid', why: 'The condition on parameters of a UCA mentions something that is not a parameter of its control action, or compares a parameter with a value that does not fit its type.', fix: 'Use only the control action’s parameters and values of their types (or remove the condition).' },
   'context-not-world': { title: 'UCA context uses a belief or signal', why: 'The context of a UCA states what is actually true in the world (or the controller\'s own mode). What the controller believes or observes is a cause and belongs in a loss scenario.', fix: 'Use the world variable this belief / signal is about, and explain the wrong belief in a scenario.' },
   'context-unrepresented': { title: 'Controller cannot know the UCA context', why: 'The controller can only tell apart situations it has beliefs about, so every world variable in a UCA context needs a belief.', fix: 'Add a belief about this variable to the controller and a feedback that reports it.' },
   'uca-impossible': { title: 'UCA context contradicts the operation\'s precondition', why: 'The UCA says the action is provided in a context, but the operation it carries out is not possible there according to its precondition. Either the UCA cannot happen as written, or the precondition is stricter than the real system.', fix: 'Check the context and the precondition: weaken the precondition if the action can in fact be provided there, or reconsider the UCA.' },
@@ -22,7 +22,8 @@ defineCheck(({ p, L, add, nonLeaf }) => {
   const ucas = itemsOfKind(p, 'uca')
   for (const u of ucas) {
     const ca = p.items[u.ca]
-    for (const a of u.args) { const e = ca?.kind === 'ca' ? argError(p, ca, a) : null; if (e) add('warning', u, 'arg-invalid', `${L[u.id]}: ${e}`) }
+    const argErr = argError(p, u)
+    if (argErr) add('warning', u, 'arg-invalid', `${L[u.id]}: ${argErr}`)
     for (const id of varsOf(u.when, p)) {
       const v = p.items[id]
       if (v?.kind !== 'variable') continue
@@ -32,7 +33,7 @@ defineCheck(({ p, L, add, nonLeaf }) => {
     }
     const imp = ucaImpossible(p, u)
     if (imp) add('warning', u, 'uca-impossible', `${L[u.id]}: ${imp.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there`)
-    if (!u.when && !u.context.trim() && u.args.length === 0) add('warning', u, 'uca-no-context', `${L[u.id]}: no context`)
+    if (!u.when && !u.context.trim() && !u.argsWhen) add('warning', u, 'uca-no-context', `${L[u.id]}: no context`)
     if (u.hazards.length === 0) add('warning', u, 'uca-no-hazard', `${L[u.id]}: no hazard linked`)
     nonLeaf(u, u.hazards)
     if (!u.constraint.trim()) add('info', u, 'uca-no-constraint', `${L[u.id]}: no controller constraint`)

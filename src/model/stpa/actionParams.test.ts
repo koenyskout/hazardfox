@@ -3,7 +3,8 @@ import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
 import { computeLabels } from '../project/labels'
 import { updateItem } from '../project/edit'
-import { argError } from './actionParams'
+import { argError, usesParams } from './actionParams'
+import { eq, gt, or, param, val } from '../expr/build'
 import { generateUcaText } from '../uca/ucaText'
 import { validate } from '../validation/validate'
 import type { ControlAction, Param } from './controlStructure'
@@ -19,7 +20,7 @@ function setup() {
   const n = b.node('Nurse', 'controller')
   const pr = b.node('Patient', 'process')
   const ca = b.ca('Set dose', n, pr, { params: [dose, mode] })
-  const u = b.uca(ca, 'provided', { args: [{ param: 'dose', op: '>', state: '5' }] })
+  const u = b.uca(ca, 'provided', { argsWhen: gt(param('dose'), val('5')) })
   return { b, ca, u }
 }
 
@@ -29,28 +30,37 @@ describe('control action parameters', () => {
     expect(generateUcaText(b.project, computeLabels(b.project), b.project.items[u] as Uca)).toBe('Nurse provides Set dose (dose is greater than 5 mg)')
   })
   it('are checked against their type', () => {
-    const { b, ca } = setup()
-    const c = b.project.items[ca] as ControlAction
-    expect(argError(b.project, c, { param: 'dose', op: '>', state: '5' })).toBeNull()
-    expect(argError(b.project, c, { param: 'dose', op: '>', state: '50' })).not.toBeNull()
-    expect(argError(b.project, c, { param: 'mode', op: '=', state: 'fast' })).not.toBeNull()
-    expect(argError(b.project, c, { param: 'speed', op: '=', state: '1' })).toMatch(/not a parameter/)
+    const { b, u } = setup()
+    const err = (argsWhen: Uca['argsWhen']) => argError(updateItem(b.project, u, { argsWhen }), updateItem(b.project, u, { argsWhen }).items[u] as Uca)
+    expect(err(gt(param('dose'), val('5')))).toBeNull()
+    expect(err(gt(param('dose'), val('50')))).not.toBeNull()
+    expect(err(eq(param('mode'), val('fast')))).not.toBeNull()
+    expect(err(eq(param('speed'), val('1')))).toMatch(/speed/)
+  })
+  it('can be combined like any condition', () => {
+    const { b, u } = setup()
+    const e = or(gt(param('dose'), val('8')), eq(param('mode'), val('manual')))
+    const p = updateItem(b.project, u, { argsWhen: e })
+    expect(argError(p, p.items[u] as Uca)).toBeNull()
+    expect(generateUcaText(p, computeLabels(p), p.items[u] as Uca)).toBe('Nurse provides Set dose (dose is greater than 8 mg or mode is manual)')
   })
   it('follow a rename and drop on removal', () => {
     const { b, ca, u } = setup()
     const r = updateItem(b.project, ca, { params: [{ ...dose, name: 'amount' }, mode] })
-    expect((r.items[u] as Uca).args[0].param).toBe('amount')
+    expect((r.items[u] as Uca).argsWhen).toEqual(gt(param('amount'), val('5')))
+    expect(usesParams(b.project, ca, ['dose']).map((x) => x.id)).toEqual([u])
+    expect(usesParams(b.project, ca, ['mode'])).toEqual([])
     const d = updateItem(b.project, ca, { params: [mode] })
-    expect((d.items[u] as Uca).args).toEqual([])
+    expect((d.items[u] as Uca).argsWhen).toBeNull()
   })
   it('are validated and saved', () => {
     const { b, ca, u } = setup()
-    const bad = updateItem(b.project, u, { args: [{ param: 'speed', op: '=', state: '1' }] })
+    const bad = updateItem(b.project, u, { argsWhen: eq(param('speed'), val('1')) })
     expect(validate(bad).some((i) => i.rule === 'arg-invalid')).toBe(true)
     expect(validate(b.project).some((i) => i.rule === 'arg-invalid')).toBe(false)
     const q = deserialize(serialize(b.project))
     expect((q.items[ca] as ControlAction).params).toEqual([dose, mode])
-    expect((q.items[u] as Uca).args).toHaveLength(1)
+    expect((q.items[u] as Uca).argsWhen).toEqual(gt(param('dose'), val('5')))
   })
 })
 

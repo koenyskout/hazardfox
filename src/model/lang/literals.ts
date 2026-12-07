@@ -2,7 +2,7 @@ import { type TimeBound } from '../expr/time'
 import { children, renameName } from '../expr/walk'
 import { unfold } from './unfold'
 import type { EventId, Expr, Quantifier } from '../expr/ast'
-import type { Comparison, ConditionOp } from '../expr/comparison'
+import type { LitCmp, LitOp } from './litCmp'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { Lane, type VarLane } from '../trace/lane'
@@ -11,22 +11,22 @@ import { Lane, type VarLane } from '../trace/lane'
 /** The shapes of simple conditions (what traces, drafts, diagnosis and refinement understand); anything else is opaque. */
 type Lit =
   | { kind: 'text'; text: string; neg: boolean }
-  | { kind: 'value'; id: Id<'variable'>; at: string[]; c: Comparison }
-  | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: ConditionOp }
+  | { kind: 'value'; id: Id<'variable'>; at: string[]; c: LitCmp }
+  | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: LitOp }
   | { kind: 'event'; event: EventId }
 /** `of`: the name in the expression when the binder was renamed apart from a sibling. */
 export interface Binder { q: Quantifier; entity: Id<'entity'>; of?: string }
 /** A required condition: the expression, its simple shape (if any), a timing bound on it, and the names bound around it. */
 export interface Atom { e: Expr; lit: Lit | null; time?: TimeBound; binders: Record<string, Binder> }
 
-const NOT: Record<ConditionOp, ConditionOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
-export const negateOp = (op: ConditionOp): ConditionOp => NOT[op]
+const NOT: Record<LitOp, LitOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
+export const negateOp = (op: LitOp): LitOp => NOT[op]
 
 /** The lane a `var` node reads. */
 export const laneOfVar = (e: { id: Id<'variable'>; at?: string[] }): VarLane => Lane.variable(e.id, e.at)
 
 const isConst = (e: Expr): e is Extract<Expr, { k: 'const' }> => e.k === 'const'
-const FLIP: Record<string, ConditionOp> = { '<': '>', '≤': '≥', '>': '<', '≥': '≤', '=': '=', '≠': '≠' }
+const FLIP: Record<string, LitOp> = { '<': '>', '≤': '≥', '>': '<', '≥': '≤', '=': '=', '≠': '≠' }
 const toVar = (e: Expr): { id: Id<'variable'>; at: string[] } | null => (e.k === 'var' ? { id: e.id, at: e.at ?? [] } : null)
 
 /** The simple shape of a condition expression, if it has one. */

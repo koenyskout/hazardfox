@@ -8,7 +8,6 @@ import { parseExpr } from '../model/lang/text/parse'
 import { printExpr } from '../model/lang/text/print'
 import type { Expr } from '../model/expr/ast'
 import { VARIABLE_TYPES, type VariableType } from '../model/types/typeSpec'
-import { CONDITION_OPS, type ConditionOp } from '../model/expr/comparison'
 import { normSym } from '../model/types/symbolic'
 import { Lane } from '../model/trace/lane'
 import { syncInstances } from '../model/simulation/traceState'
@@ -64,7 +63,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'latency') info.type = 'string: explicit actuation only: the longest time from the command to its effect, a number with a time unit ("200 ms"), empty = unspecified'
     if (f === 'duration' && kind === 'operation') info.type = 'string: how long the operation takes, a number with a time unit ("3 s"), empty = instantaneous; the postcondition then applies at the first trace step at or after start + duration (only when step times are numeric)'
     if (f === 'post') info.type = 'string[]: postcondition rows (order does not matter), TLA+ style: "@[V-1]\' = closed" assigns the new value (a name without \' is the old value; any row may read a new value that some row defines by = or in; circular definitions are errors), "UNCHANGED @[V-2]", "if c then a else b", constraints like "@[V-3]\' <= 10"; parameters are instance names or $value; variables of the parameters\' instances that no row assigns stay unchanged'
-    if (f === 'args') info.type = '{param: string (name of a parameter of the UCA\'s control action), op?: =, ≠, in, not in (set), < ≤ > ≥ between (range), state, to?, set?}[] (conditions on the control action\'s parameters, e.g. {param: "dose", op: ">", state: "5"})'
+    if (f === 'argsWhen') info.type = 'string | null: condition on the parameters of the UCA\'s control action only, e.g. "$dose > 5 and $mode = manual" (plain numbers in the parameter\'s own unit; and / or / not allowed)'
     if (f === 'when') info.type = kind === 'assumption' ? `${WHEN}, or null: only for role "invariant" (a domain law that holds in every state) or "initial" (true at the start). Only laws of the domain (physics, contract), never goals or safety conditions: a too-strong law hides real findings` : `${WHEN}, or null`
     if (f === 'rules') info.type = `{state: string (a value of this variable), when: ${WHEN} over lower-level world variables}[] (refinement of a world variable: the first rule whose condition holds gives its value, else otherwise)`
     if (f === 'min' || f === 'max') info.type = 'number | null'
@@ -243,11 +242,7 @@ const NAMED: Record<string, Convert> = {
     uniqueNames(rows)
     return rows.map((x) => ({ name: (x.name as string).trim(), ...paramData(x) }))
   },
-  args: (v) => rowsOf(v, (x) => isStr(x?.param), 'expected [{param, op?, state, to?, set?}]').map((x) => {
-    const op = (x.op ?? '=') as ConditionOp
-    if (!(CONDITION_OPS as readonly string[]).includes(op)) throw new Error(`op must be one of ${CONDITION_OPS.join(', ')}`)
-    return { param: x.param, op, state: x.state === undefined ? '' : String(x.state), ...(x.to !== undefined ? { to: String(x.to) } : {}), ...(Array.isArray(x.set) ? { set: x.set.filter(isStr) } : {}) }
-  }),
+  argsWhen: condition,
   notApplicable: (v) => {
     const rows = rowsOf(v, (n) => (GUIDE_WORDS as readonly string[]).includes(n?.guide as string), `expected [{guide, reason}] with guide among ${GUIDE_WORDS.join(', ')}`)
     return [...new Map(rows.map((n) => [n.guide, { guide: n.guide, reason: isStr(n.reason) ? n.reason : '' }])).values()]
@@ -342,6 +337,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     if (f === 'parent') out.parent = r.label(v as Id)
     else if (refs.has(f)) out[f] = Array.isArray(v) ? v.map((x) => r.label(x as Id)) : r.label(v as Id)
     else if (f === 'when') out[f] = whenView(v as Expr)
+    else if (f === 'argsWhen') out[f] = v ? r.externalText(printExpr(v as Expr)) : null
     else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '' }))
     else if (f === 'derived' && it.kind === 'operation') out[f] = it.derived.map((x) => ({ ...x, entity: r.label(x.entity), rel: r.label(x.rel) }))
     else if (f === 'params' && it.kind === 'definition') out[f] = it.params.map((x) => ({ name: x.name, entity: r.label(x.entity) }))

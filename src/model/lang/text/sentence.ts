@@ -1,15 +1,15 @@
 import { quantChain } from './print'
-import { type Expr, QUANT_LABELS } from '../../expr/ast'
+import { type CmpOp, type Expr, QUANT_LABELS } from '../../expr/ast'
 import { mention } from '../../base/mention'
 import type { ItemOf } from '../../base/ids'
-import { type ConditionOp } from '../../expr/comparison'
-import { OP_LABELS } from '../comparison'
 import { timeText, type TimeBound } from '../../expr/time'
 import type { Project } from '../../project/item'
 import { world } from '../scope'
 
 
-const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
+const CMP_LABELS: Record<CmpOp, string> = { '=': 'is', '≠': 'is not', '<': 'is less than', '≤': 'is at most', '>': 'is greater than', '≥': 'is at least' }
+/** Units of the parameters a sentence may mention (set while `say` runs for a parameter condition). */
+let paramUnits: Record<string, string> = {}
 const isPred = (p: Project, v: ItemOf<'variable'>) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
 
 /** A variable with the instances it is read at: "speed of t1", "Train t1 approaches Crossing c1" (a relationship's predicate). */
@@ -36,12 +36,17 @@ function operand(p: Project, e: Expr): string {
     default: return say(p, e)
   }
 }
-const unitOf = (p: Project, e: Expr): string => { const v = e.k === 'var' ? p.items[e.id] : null; return v?.kind === 'variable' && v.type === 'range' && v.unit ? ' ' + v.unit : '' }
+const unitOf = (p: Project, e: Expr): string => {
+  if (e.k === 'param') return paramUnits[e.name] ? ' ' + paramUnits[e.name] : ''
+  const v = e.k === 'var' ? p.items[e.id] : null
+  return v?.kind === 'variable' && v.type === 'range' && v.unit ? ' ' + v.unit : ''
+}
 const time = (e: Extract<Expr, { k: 'cmp' }>): string => (e.r.k === 'const' ? timeText({ op: e.op as TimeBound['op'], amount: e.r.v, unit: e.r.unit ?? 's' }) : '')
 
 /** A condition as a sentence ("speed of t1 is 0 and Train t1 approaches Crossing c1"); `@[id]` references stay for rendering with labels. */
-export function say(p: Project, e: Expr | null, top = true): string {
+export function say(p: Project, e: Expr | null, top = true, units?: Record<string, string>): string {
   if (!e) return ''
+  if (units) { const saved = paramUnits; paramUnits = units; try { return say(p, e, top) } finally { paramUnits = saved } }
   if ((e.k === 'and' || e.k === 'or') && e.of.length === 1) return say(p, e.of[0], top)
   switch (e.k) {
     case 'and': { const t = e.of.map((x) => say(p, x, false)).filter(Boolean); return !top && t.length > 1 ? `(${t.join(' and ')})` : t.join(' and ') }
@@ -69,7 +74,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
         const t = varText(p, e.l)
         return (e.r.v === 'true') === (e.op === '=') ? t : `not (${t})`
       }
-      return `${operand(p, e.l)} ${OP_LABELS[OPS[e.op]]} ${operand(p, e.r)}${e.r.k === "const" ? unitOf(p, e.l) : ""}`
+      return `${operand(p, e.l)} ${CMP_LABELS[e.op]} ${operand(p, e.r)}${e.r.k === "const" ? unitOf(p, e.l) : ""}`
     }
   }
 }

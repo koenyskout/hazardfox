@@ -359,7 +359,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
           {it.actuation === 'explicit' && <input className="ev-arg" placeholder="latency, e.g. 200 ms" value={it.latency} onChange={(e) => set({ latency: e.target.value })} title="Longest time from command to effect" />}
         </Field>
       )}
-      {it.kind === 'ca' && <Field label="Parameters" hint="Values the action carries. UCAs can refer to them."><ParamsSummary params={it.params} onChange={(params) => set({ params })} /></Field>}
+      {it.kind === 'ca' && <Field label="Parameters" hint="Values the action carries. UCAs can refer to them."><ParamsSummary params={it.params} ca={it.id} onChange={(params) => set({ params })} /></Field>}
       {it.kind === 'ca' && (
         <Field label="Guide words not applicable">
           {GUIDE_WORDS.filter((g) => guideApplies(it, g)).map((g) => {
@@ -389,7 +389,7 @@ function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
       <Field label="Context">
         <ContextSummary it={it} set={set} />
       </Field>
-      {p.items[it.ca]?.kind === 'ca' && (p.items[it.ca] as ItemOf<'ca'>).params.length > 0 && <Field label="Parameters"><ArgsSummary ca={p.items[it.ca] as ItemOf<'ca'>} uca={it} onChange={(args) => set({ args })} /></Field>}
+      {p.items[it.ca]?.kind === 'ca' && (p.items[it.ca] as ItemOf<'ca'>).params.length > 0 && <Field label="Parameters"><ArgsSummary ca={p.items[it.ca] as ItemOf<'ca'>} uca={it} set={set} /></Field>}
       <Field single label="Statement" hint="Generated from the fields above. Type to replace it; clear it to generate it again.">
         <textarea rows={3} value={it.override || generateUcaText(p, labels, it)} onChange={(e) => set({ override: e.target.value }, 'override')} />
       </Field>
