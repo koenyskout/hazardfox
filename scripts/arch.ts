@@ -145,9 +145,9 @@ const mid = (pts: P[]) => {
 }
 
 const defs = `<defs>
-<marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 Z" fill="#fff" stroke="context-stroke" stroke-width="1.4"/></marker>
-<marker id="dot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><circle cx="5" cy="5" r="3.2" fill="context-stroke"/></marker>
-<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="context-stroke" stroke-width="1.4"/></marker></defs>`
+<marker id="tri" markerUnits="userSpaceOnUse" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 Z" fill="#fff" stroke="context-stroke" stroke-width="1.4"/></marker>
+<marker id="dot" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><circle cx="5" cy="5" r="3.2" fill="context-stroke"/></marker>
+<marker id="ar" markerUnits="userSpaceOnUse" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="context-stroke" stroke-width="1.4"/></marker></defs>`
 
 // Edge kinds: plain import (`use`), inheritance (`inh`: extends/augments, hollow triangle) and registration (`reg`: side-effect import, dotted, round end).
 type EdgeRel = 'use' | 'inh' | 'reg'
