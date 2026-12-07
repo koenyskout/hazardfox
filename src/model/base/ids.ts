@@ -28,24 +28,8 @@ export const STATUSES = ['draft', 'review', 'approved'] as const
 
 export type Status = (typeof STATUSES)[number]
 
-export const KIND_NAMES: Record<Kind, string> = {
-  loss: 'Loss',
-  hazard: 'Hazard',
-  constraint: 'System constraint',
-  requirement: 'Requirement',
-  assumption: 'Assumption',
-  entity: 'Entity',
-  operation: 'Operation',
-  definition: 'Definition',
-  relationship: 'Relationship',
-  variable: 'Variable',
-  node: 'Control structure element',
-  ca: 'Control action',
-  feedback: 'Feedback',
-  information: 'Information',
-  uca: 'Unsafe control action',
-  scenario: 'Loss scenario',
-}
+/** What a kind is called ("Control action"): its spec's `name`. */
+export const kindName = (k: Kind): string => specOf(k)?.name ?? k
 
 /** Plural of a noun phrase ("Loss" → "Losses", "Entity" → "Entities", uncountable "Feedback" stays). */
 const pluralOf = (noun: string): string =>
@@ -54,7 +38,7 @@ const pluralOf = (noun: string): string =>
 /** "1 loss", "3 losses". */
 export const count = (n: number, noun: string): string => `${n} ${n === 1 ? noun : pluralOf(noun)}`
 
-export const KIND_PLURALS = Object.fromEntries((Object.keys(KIND_NAMES) as Kind[]).map((k) => [k, pluralOf(KIND_NAMES[k])])) as Record<Kind, string>
+export const kindPlural = (k: Kind): string => pluralOf(kindName(k))
 
 /** Any item: the union of everything registered in `ItemKinds`. */
 export type Item = ItemKinds[Kind]
@@ -73,11 +57,20 @@ export interface ProjectBase extends ProjectData { items: Record<Id, Item> }
 /** Names of the fields of kind K whose value type is V. */
 export type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
 
+/** Names of all fields of kind K (any member of a union). */
+export type FieldOf<K extends Kind> = ItemOf<K> extends infer I ? I extends unknown ? keyof I & string : never : never
+
 /** What the item kernel needs to know about one kind; each concept defines its own with `defineKind` (see `schema/register.ts`). */
 export interface KindSpec<K extends Kind> {
   kind: K
+  /** What the kind is called in the UI and in messages ("Control action"). */
+  name: string
   /** Label prefix (L, H, …). */
   prefix: string
+  /** Kinds each link field may point to (`null`: any item): what tools list and validate. */
+  targets?: { [F in FieldOf<K>]?: readonly Kind[] | null }
+  /** The allowed values of enumerated fields. */
+  enums?: { [F in FieldOf<K>]?: readonly string[] }
   /** Default values of the kind-specific fields. */
   defaults: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'>
   /** Required single links: the item is deleted with its target. */

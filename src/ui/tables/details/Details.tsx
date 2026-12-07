@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { type Item, KIND_NAMES, STATUSES } from '../../../model/base/ids'
+import { type Item, kindName, STATUSES } from '../../../model/base/ids'
 import { updateItem } from '../../../model/project/edit'
 import { incoming } from '../../../model/project/refs'
 import { useStore } from '../../../state/store'
@@ -59,7 +59,7 @@ function DetailsForm({ it, popup }: { it: Item; popup?: boolean }) {
   return (
     <>
       <h3>
-        <span className={'chip k-' + it.kind}><ChipLabel it={it} label={idLabels[it.id]} /></span> {KIND_NAMES[it.kind]}
+        <span className={'chip k-' + it.kind}><ChipLabel it={it} label={idLabels[it.id]} /></span> {kindName(it.kind)}
       </h3>
       {it.kind !== 'uca' && it.kind !== 'scenario' && (
         <Field single label="Title"><TextInput value={it.title} onChange={text('title')} /></Field>

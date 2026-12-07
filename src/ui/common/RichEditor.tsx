@@ -13,7 +13,7 @@ import { NAMED } from './Picker'
 import { ChipLabel } from './ChipLabel'
 import { byLabel } from '../../model/project/labels'
 import { isRef, parseRich, type Seg, serializeRich } from '../../model/base/richtext'
-import { type Id, type Item, KIND_NAMES } from '../../model/base/ids'
+import { type Id, type Item, kindName } from '../../model/base/ids'
 import { generateUcaText } from '../../model/uca/ucaText'
 import { Ref } from './Ref'
 import { VIEW_OF } from './viewOfKind'
@@ -95,7 +95,7 @@ function MentionMenu({ options }: { options: Item[] }) {
   const text = (it: Item) => it.title || (it.kind === 'uca' ? generateUcaText(p, labels, it) : '')
   const hits = useMemo(() => {
     const t = (query ?? '').toLowerCase().split(/\s+/).filter(Boolean)
-    const found = options.filter((o) => { const s = `${labels[o.id]} ${text(o)} ${KIND_NAMES[o.kind]}`.toLowerCase(); return t.every((w) => s.includes(w)) }).slice(0, 40)
+    const found = options.filter((o) => { const s = `${labels[o.id]} ${text(o)} ${kindName(o.kind)}`.toLowerCase(); return t.every((w) => s.includes(w)) }).slice(0, 40)
     // variables are listed together under their owner (entity, relationship, controller, feedback), placed where the owner's first variable occurs
     const own = (o: Item) => (o.kind === 'variable' && o.parent && p.items[o.parent] ? o.parent : '')
     const seen = new Set<string>()
@@ -131,8 +131,8 @@ function MentionMenu({ options }: { options: Item[] }) {
                     onMouseEnter={() => setHighlightedIndex(n)} onMouseDown={(e) => { e.preventDefault(); selectOptionAndCleanUp(o) }}>
                     <span className={'chip k-' + o.item.kind}><ChipLabel it={o.item} label={labels[o.item.id]} /></span>
                     <span className="pk-main">
-                      {!NAMED.has(o.item.kind) && <span className="pk-title">{text(o.item) || <i className="muted">{KIND_NAMES[o.item.kind]}</i>}</span>}
-                      <span className="pk-sub">{[mixed && KIND_NAMES[o.item.kind], summary(p, labels, o.item)].filter(Boolean).join(' · ')}</span>
+                      {!NAMED.has(o.item.kind) && <span className="pk-title">{text(o.item) || <i className="muted">{kindName(o.item.kind)}</i>}</span>}
+                      <span className="pk-sub">{[mixed && kindName(o.item.kind), summary(p, labels, o.item)].filter(Boolean).join(' · ')}</span>
                     </span>
                   </li></Fragment>
                 ) })}

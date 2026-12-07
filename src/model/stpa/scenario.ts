@@ -87,7 +87,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'scenario'>({
-  kind: 'scenario', prefix: 'LS',
+  kind: 'scenario', name: 'Loss scenario', targets: { uca: ['uca'], ca: ['ca'], hazards: ['hazard'], element: ['node'] }, enums: { scenarioType: SCENARIO_TYPES }, prefix: 'LS',
   defaults: () => ({
     scenarioType: 'uca', uca: null, ca: null, hazards: [], cause: '', element: null,
     stride: [], threat: '', adversarial: false, severity: 0, likelihood: 0, trace: { lanes: [], steps: [] },

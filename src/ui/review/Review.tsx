@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useMemo } from 'reac
 import { Select } from '../common/Select'
 import { computeLabels } from '../../model/project/labels'
 import { itemsOfKind } from '../../model/project/tree'
-import { count, type Id, type Item, type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
+import { count, type Id, type Item, type Kind, kindName, kindPlural } from '../../model/base/ids'
 import { type LlmSettings, llmFor, loadLlm, saveLlm } from '../../llm/ollama'
 import { canSuggest, type CheckResult, CHECKS, cleanSuggestion, decisionRequest, FAIL, type ItemReview, PASS, REVIEW_KINDS, suggestionPrompt, summarise, type Verdict, withTitle, WRITER_SYSTEM } from '../../llm/review'
 import { aiFindings, aiIssues, freshReview, getAuto, reviewProgress, reviewStale, saveReview, setAutoEnabled, subscribe } from '../../llm/autoReview'
@@ -161,7 +161,7 @@ function ReviewRunner({ kind, ids, settings }: { kind: Kind; ids: Id[]; settings
   return (
     <div className="review-run">
       <div className="toolbar">
-        <button className="primary" disabled={busy || ids.length === 0} onClick={run}><Icon name="sparkle" /> Review {count(ids.length, KIND_NAMES[kind].toLowerCase())}</button>
+        <button className="primary" disabled={busy || ids.length === 0} onClick={run}><Icon name="sparkle" /> Review {count(ids.length, kindName(kind).toLowerCase())}</button>
         {busy && <button onClick={() => ac.current?.abort()}><Icon name="x" /> Stop</button>}
         <span className="hint">{settings.model} · possible problem from {Math.round(FAIL * 100)}%, fine up to {Math.round(PASS * 100)}%</span>
       </div>
@@ -186,7 +186,7 @@ export function ReviewItem({ it }: { it: Item }) {
         <>
           <Settings value={settings} onChange={setSettings} />
           <ReviewRunner kind={it.kind} ids={[it.id]} settings={settings} />
-          <CriteriaButton kind={it.kind} label={`Criteria for ${KIND_PLURALS[it.kind].toLowerCase()}`} />
+          <CriteriaButton kind={it.kind} label={`Criteria for ${kindPlural(it.kind).toLowerCase()}`} />
         </>
       )}
     </div>
@@ -206,7 +206,7 @@ export function ReviewView({ embedded }: { embedded?: boolean }) {
       <Settings value={settings} onChange={setSettings} />
       <div className="tabs">
         {REVIEW_KINDS.map((k) => (
-          <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{KIND_PLURALS[k]} <i>{itemsOfKind(p, k).length}</i></button>
+          <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{kindPlural(k)} <i>{itemsOfKind(p, k).length}</i></button>
         ))}
       </div>
       <ReviewRunner kind={kind} ids={items.map((i) => i.id)} settings={settings} />

@@ -18,7 +18,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'definition'>({
-  kind: 'definition', prefix: 'DEF',
+  kind: 'definition', name: 'Definition', prefix: 'DEF',
   defaults: () => ({ params: [], body: null }),
   refs: (d) => [...d.params.map((x) => x.entity).filter(Boolean), ...(d.body ? refsOf(d.body) : [])],
   rewrite: (d, from, to) => {

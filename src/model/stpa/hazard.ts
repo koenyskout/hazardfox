@@ -21,7 +21,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'hazard'>({
-  kind: 'hazard',
+  kind: 'hazard', name: 'Hazard', targets: { lossLinks: ['loss'], lossExclude: ['loss'], variables: ['variable'] },
   tree: true, prefix: 'H',
   defaults: () => ({ lossLinks: [], lossExclude: [], variables: [], when: null, security: false }),
   list: ['lossLinks', 'lossExclude', 'variables'],

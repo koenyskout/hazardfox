@@ -16,7 +16,7 @@ import type { Expr } from '../model/expr/ast'
 import { satisfiable } from '../model/solver/satisfiable'
 import { smtIssues } from '../model/solver/issues'
 import { GUIDE_WORDS } from '../model/stpa/controlStructure'
-import { type Id, type Item, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
+import { type Id, type Item, type Kind, kindName, KINDS, STATUSES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import type { VariableLayer } from '../model/domain/variable'
 import { describeKind, internalize, Resolver, view } from './schema'
@@ -112,7 +112,7 @@ export const TOOLS = [
     shape: { kind: kindEnum.optional().describe('Only this kind; default all') },
     writes: false,
     run: (_p, { kind }) => ({
-      result: Object.fromEntries((kind ? [kind] : KINDS).map((k) => [k, { name: KIND_NAMES[k], fields: describeKind(k) }])),
+      result: Object.fromEntries((kind ? [kind] : KINDS).map((k) => [k, { name: kindName(k), fields: describeKind(k) }])),
     }),
   }),
 

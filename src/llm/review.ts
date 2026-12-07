@@ -4,7 +4,7 @@ import { updateItem } from '../model/project/edit'
 import { renderText } from '../model/project/labels'
 import { itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/uca/ucaText'
-import { type Id, type Item, type Kind, KIND_NAMES } from '../model/base/ids'
+import { type Id, type Item, type Kind, kindName } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import type { DecisionQuestion } from './backend'
 
@@ -240,7 +240,7 @@ export const WRITE_GUIDE: Partial<Record<Kind, string>> = {
 }
 
 export function suggestionPrompt(p: Project, L: Record<Id, string>, it: Item, failed: CheckResult[], tried: { text: string; failed: CheckResult[] }[]): string {
-  const kind = KIND_NAMES[it.kind].toLowerCase()
+  const kind = kindName(it.kind).toLowerCase()
   const fix = (id: string) => (CHECKS[it.kind] ?? []).find((x) => x.id === id)?.fix ?? ''
   const rules = (cs: CheckResult[]) => cs.map((x) => `- ${x.label}. ${fix(x.id)}`).join('\n')
   return [

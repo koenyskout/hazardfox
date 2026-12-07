@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { EXAMPLES } from '../../llm/handbookCases'
 import { type Check, CHECKS, PRIMERS, REVIEW_KINDS, WRITE_GUIDE } from '../../llm/review'
-import { type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
+import { type Kind, kindName, kindPlural } from '../../model/base/ids'
 import { Icon } from '../../render/Icon'
 import { Modal } from '../common/Modal'
 
@@ -25,7 +25,7 @@ function CriteriaPanel({ kind }: { kind: Kind }) {
     <div className="criteria">
       <h4>Background (STPA Handbook)</h4>
       {primer.map((l, i) => <p key={i}>{l}</p>)}
-      {WRITE_GUIDE[kind] && <><h4>What a good {KIND_NAMES[kind].toLowerCase()} looks like</h4><p>{WRITE_GUIDE[kind]}</p></>}
+      {WRITE_GUIDE[kind] && <><h4>What a good {kindName(kind).toLowerCase()} looks like</h4><p>{WRITE_GUIDE[kind]}</p></>}
       <h4>Criteria checked</h4>
       <ul>
         {(CHECKS[kind] ?? []).map((c) => (
@@ -60,7 +60,7 @@ export function CriteriaButton({ kind, label = 'Criteria & best practices' }: { 
       {open && (
         <Modal title="Review criteria & best practices" wide onClose={() => setOpen(false)}>
           <div className="tabs">
-            {REVIEW_KINDS.map((x) => <button key={x} className={k === x ? 'on' : ''} onClick={() => setK(x)}>{KIND_PLURALS[x]}</button>)}
+            {REVIEW_KINDS.map((x) => <button key={x} className={k === x ? 'on' : ''} onClick={() => setK(x)}>{kindPlural(x)}</button>)}
           </div>
           <CriteriaPanel kind={k} />
         </Modal>

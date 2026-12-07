@@ -15,4 +15,4 @@ declare module '../base/ids' {
   interface ItemKinds { requirement: Requirement }
 }
 
-defineKind<'requirement'>({ kind: 'requirement', tree: true, prefix: 'R', defaults: () => ({ sources: [], type: 'requirement' }), list: ['sources'] })
+defineKind<'requirement'>({ kind: 'requirement', name: 'Requirement', targets: { sources: null }, enums: { type: REQUIREMENT_TYPES }, tree: true, prefix: 'R', defaults: () => ({ sources: [], type: 'requirement' }), list: ['sources'] })

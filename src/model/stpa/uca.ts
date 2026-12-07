@@ -1,6 +1,6 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Expr } from '../expr/ast'
-import { ArgCondition, GuideWord } from './controlStructure'
+import { ArgCondition, GUIDE_WORDS, GuideWord } from './controlStructure'
 import { refsOf, reref } from '../expr/walk'
 
 
@@ -29,7 +29,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'uca'>({
-  kind: 'uca', prefix: 'UCA',
+  kind: 'uca', name: 'Unsafe control action', targets: { ca: ['ca'], hazards: ['hazard'], refines: ['uca'] }, enums: { guide: GUIDE_WORDS }, prefix: 'UCA',
   defaults: () => ({ ca: '', guide: 'not-provided', when: null, args: [], context: '', override: '', hazards: [], constraint: '', refines: null }),
   group: (u) => `uca:${u.ca}`,
   required: ['ca'], optional: ['refines'], list: ['hazards'], text: ['context', 'override', 'constraint'],

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { deleteItems, updateItem } from '../../model/project/edit'
 import { shift } from '../../model/project/restructure'
 import { useStore } from '../../state/store'
-import { type Id, type Item, type ItemOf, type Kind, KIND_NAMES, type Patch } from '../../model/base/ids'
+import { type Id, type Item, type ItemOf, type Kind, kindName, type Patch } from '../../model/base/ids'
 import { generateUcaText } from '../../model/uca/ucaText'
 import { Ref } from '../common/Ref'
 import { addItem, commit, select, useIds, useLabels, useProject } from '../common/projectHooks'
@@ -81,7 +81,7 @@ export function FlatTable<K extends Kind>(props: {
   return (
     <div className="tree">
       <div className="toolbar">
-        {(props.adds ?? [{ label: props.addLabel ?? `Add ${KIND_NAMES[props.kind].toLowerCase()}`, init: props.init }]).map((a) => (
+        {(props.adds ?? [{ label: props.addLabel ?? `Add ${kindName(props.kind).toLowerCase()}`, init: props.init }]).map((a) => (
           props.addTo
             ? <Picker key={a.label} options={props.addTo} onPick={(id) => id && addItem(props.kind, { ...a.init, parent: id } as Patch<K>)}><Icon name="plus" /> {a.label}</Picker>
             : <button key={a.label} onClick={() => addItem(props.kind, a.init)}><Icon name="plus" /> {a.label}</button>
@@ -113,7 +113,7 @@ export function FlatTable<K extends Kind>(props: {
           if ('head' in r) return <div key={'h' + i} className="row group sub" style={{ paddingLeft: 12 + r.depth * 18 }}><span className="muted">▸</span> <b>{r.head}</b></div>
           if ('group' in r) {
             const g = r.group
-            return <div key={'g' + i + (g ?? '')} className="row group" style={r.depth ? { paddingLeft: 12 + r.depth * 18, position: 'relative' } : undefined}>{g ? <>{r.depth > 0 && <span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span>}<Ref id={g} /><GroupTitle id={g} /></> : <span className="muted">No owner</span>}{props.groupAdd && <button className="add" title="Add to this group" onClick={() => addItem(props.kind, props.groupAdd!(g, r.first))}><Icon name="plus" size={12} /> {KIND_NAMES[props.kind].toLowerCase()}</button>}</div>
+            return <div key={'g' + i + (g ?? '')} className="row group" style={r.depth ? { paddingLeft: 12 + r.depth * 18, position: 'relative' } : undefined}>{g ? <>{r.depth > 0 && <span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span>}<Ref id={g} /><GroupTitle id={g} /></> : <span className="muted">No owner</span>}{props.groupAdd && <button className="add" title="Add to this group" onClick={() => addItem(props.kind, props.groupAdd!(g, r.first))}><Icon name="plus" size={12} /> {kindName(props.kind).toLowerCase()}</button>}</div>
           }
           const it = r.item
           return (
@@ -122,11 +122,11 @@ export function FlatTable<K extends Kind>(props: {
             {props.titleEditable !== false && (
               <span className={'ttl' + (props.sub ? ' wrap' : '')}>
                 <span className="tline">
-                {it.kind === 'scenario' ? <textarea rows={2} value={it.title} placeholder={`${KIND_NAMES[it.kind]} title`} onFocus={() => select(it.id)} onChange={(e) => commit((q) => updateItem(q, it.id, { title: e.target.value }), 'title:' + it.id)} /> : <input
+                {it.kind === 'scenario' ? <textarea rows={2} value={it.title} placeholder={`${kindName(it.kind)} title`} onFocus={() => select(it.id)} onChange={(e) => commit((q) => updateItem(q, it.id, { title: e.target.value }), 'title:' + it.id)} /> : <input
                   value={props.titleView?.(it) ?? it.title}
                   readOnly={props.titleView?.(it) != null}
                   title={props.titleView?.(it) != null ? it.title + ' (named by its struct type)' : undefined}
-                  placeholder={`${KIND_NAMES[it.kind]} title`}
+                  placeholder={`${kindName(it.kind)} title`}
                   onFocus={() => select(it.id)}
                   onChange={(e) => commit((q) => updateItem(q, it.id, { title: e.target.value }), 'title:' + it.id)}
                 />}

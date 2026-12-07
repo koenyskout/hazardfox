@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { ChipLabel } from './ChipLabel'
 import { generateUcaText } from '../../model/uca/ucaText'
 import { useStore } from '../../state/store'
-import { type Id, type Item, KIND_NAMES } from '../../model/base/ids'
+import { type Id, type Item, kindName } from '../../model/base/ids'
 import { VIEW_OF } from './viewOfKind'
 import { useIds, useLabels, useProject } from './projectHooks'
 import { ItemCard, summary } from './ItemCard'
@@ -26,7 +26,7 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
   const text = (it: Item) => it.title || (it.kind === 'uca' ? generateUcaText(p, labels, it) : '')
   const hits = useMemo(() => {
     const t = q.toLowerCase().split(/\s+/).filter(Boolean)
-    return options.filter((o) => { const s = `${labels[o.id]} ${ids[o.id]} ${text(o)} ${KIND_NAMES[o.kind]} ${summary(p, labels, o)}`.toLowerCase(); return t.every((w) => s.includes(w)) })
+    return options.filter((o) => { const s = `${labels[o.id]} ${ids[o.id]} ${text(o)} ${kindName(o.kind)} ${summary(p, labels, o)}`.toLowerCase(); return t.every((w) => s.includes(w)) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, options, labels, p])
   // variables are listed under the entity, relationship, controller or feedback they belong to (as in the condition picker)
@@ -80,8 +80,8 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
                 <li className={(n === sel ? 'on' : '') + (byOwner ? ' pk-in' : '')} ref={(el) => { if (el && n === sel) el.scrollIntoView({ block: 'nearest' }) }} onMouseEnter={() => setSel(n)} onClick={() => pick(o.id)}>
                   <span className={'chip k-' + o.kind}><ChipLabel it={o} label={labels[o.id]} /></span>
                   <span className="pk-main">
-                    {!NAMED.has(o.kind) && <span className="pk-title">{text(o) || <i className="muted">{KIND_NAMES[o.kind]}</i>}</span>}
-                    <span className="pk-sub">{[mixed && KIND_NAMES[o.kind], summary(p, labels, o)].filter(Boolean).join(' · ')}</span>
+                    {!NAMED.has(o.kind) && <span className="pk-title">{text(o) || <i className="muted">{kindName(o.kind)}</i>}</span>}
+                    <span className="pk-sub">{[mixed && kindName(o.kind), summary(p, labels, o)].filter(Boolean).join(' · ')}</span>
                   </span>
                 </li></Fragment>
               ) })}

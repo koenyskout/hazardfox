@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipLabel } from './ChipLabel'
 import { byLabel, renderText } from '../../model/project/labels'
 import { useStore } from '../../state/store'
-import { KIND_NAMES } from '../../model/base/ids'
+import { kindName } from '../../model/base/ids'
 import { ItemHover } from './Ref'
 import { VIEW_OF } from './viewOfKind'
 import { useIds, useLabels, useProject } from './projectHooks'
@@ -42,7 +42,7 @@ export function Palette() {
         <ul>
           {hits.map((h, n) => (
             <li key={h.it.id} className={n === i ? 'on' : ''} onMouseEnter={() => setI(n)} onClick={() => go(n)}>
-              <ItemHover id={h.it.id}><span className={'chip k-' + h.it.kind}><ChipLabel it={h.it} label={labels[h.it.id]} /></span></ItemHover> {h.it.title || <i className="muted">{KIND_NAMES[h.it.kind]}</i>}
+              <ItemHover id={h.it.id}><span className={'chip k-' + h.it.kind}><ChipLabel it={h.it} label={labels[h.it.id]} /></span></ItemHover> {h.it.title || <i className="muted">{kindName(h.it.kind)}</i>}
             </li>
           ))}
           {hits.length === 0 && <li className="muted">No matches</li>}

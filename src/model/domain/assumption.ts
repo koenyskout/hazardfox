@@ -18,4 +18,4 @@ declare module '../base/ids' {
   interface ItemKinds { assumption: Assumption }
 }
 
-defineKind<'assumption'>({ kind: 'assumption', prefix: 'A', defaults: () => ({ about: [], role: 'note', when: null }), list: ['about'] })
+defineKind<'assumption'>({ kind: 'assumption', name: 'Assumption', targets: { about: null }, enums: { role: ASSUMPTION_ROLES }, prefix: 'A', defaults: () => ({ about: [], role: 'note', when: null }), list: ['about'] })

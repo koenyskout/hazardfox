@@ -18,7 +18,7 @@ import { aboutOf, type VariableLayer } from '../../model/domain/variable'
 import { describeStates, VARIABLE_TYPE_LABELS } from '../../model/expr/typeSpec'
 import { CAUSE_LABELS } from '../../model/stpa/scenario'
 import { GUIDE_WORD_LABELS } from '../../model/stpa/controlStructure'
-import { type Id, type Item, type Kind, KIND_NAMES, KIND_PLURALS, type Labels } from '../../model/base/ids'
+import { type Id, type Item, type Kind, kindName, kindPlural, type Labels } from '../../model/base/ids'
 import type { Project } from '../../model/project/item'
 import { paramSummary } from '../../model/stpa/actionParams'
 import { operationsOf } from '../../model/operation/operations'
@@ -197,7 +197,7 @@ export function ItemCard({ it, p, labels, go }: { it: Item } & Ctx) {
   const linkRows = (title: string, groups: [Kind, Id[]][]) => groups.length > 0 && (
     <Section title={title}>
       {groups.map(([k, ids]) => (
-        <Row key={k} k={ids.length > 1 ? KIND_PLURALS[k] : KIND_NAMES[k]}><Chips ids={ids} c={c} /></Row>
+        <Row key={k} k={ids.length > 1 ? kindPlural(k) : kindName(k)}><Chips ids={ids} c={c} /></Row>
       ))}
     </Section>
   )
@@ -205,7 +205,7 @@ export function ItemCard({ it, p, labels, go }: { it: Item } & Ctx) {
     <>
       <div className="hc-top">
         <span className={'chip k-' + it.kind}><ChipLabel it={it} label={labels[it.id]} /></span>
-        <span className="hc-type">{KIND_NAMES[it.kind]}</span>
+        <span className="hc-type">{kindName(it.kind)}</span>
         <span className="hc-badges">
           {badges}
           <span className={'hc-badge st-' + it.status}><Icon name={it.status} size={12} /> {it.status}</span>

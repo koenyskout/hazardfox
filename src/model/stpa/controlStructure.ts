@@ -93,9 +93,9 @@ declare module '../base/ids' {
   interface ItemKinds { node: CsNode; ca: ControlAction; feedback: Feedback; information: Information }
 }
 
-defineKind<'node'>({ kind: 'node', tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
+defineKind<'node'>({ kind: 'node', name: 'Control structure element', targets: { entities: ['entity'] }, enums: { role: NODE_ROLES }, tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
 defineKind<'ca'>({
-  kind: 'ca', prefix: 'CA',
+  kind: 'ca', name: 'Control action', targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
   defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
   // renaming a parameter renames it in the UCAs' arguments, removing one drops them
@@ -107,8 +107,8 @@ defineKind<'ca'>({
       u.args = u.args.flatMap((a) => { const n = rename.get(a.param) ?? a.param; return now.includes(n) ? [{ ...a, param: n }] : [] })
   },
 })
-defineKind<'feedback'>({ kind: 'feedback', prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
-defineKind<'information'>({ kind: 'information', prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', targets: { from: ['node'], to: ['node'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'information'>({ kind: 'information', name: 'Information', targets: { from: ['node'], to: ['node'] }, prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
 
 export const GUIDE_WORDS = [
   'not-provided',

@@ -39,7 +39,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'relationship'>({
-  kind: 'relationship', prefix: 'REL',
+  kind: 'relationship', name: 'Relationship', prefix: 'REL',
   defaults: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', nudge: null }),
   refs: (r) => r.ends.map((e) => e.entity).filter(Boolean),
   rewrite: (r, from, to) => { if (to) r.ends = r.ends.map((e) => (e.entity === from ? { ...e, entity: to as Id<'entity'> } : e)) },

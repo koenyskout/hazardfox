@@ -10,13 +10,10 @@ import type { Expr } from '../model/expr/ast'
 import { CONDITION_OPS, type ConditionOp, normSym, VARIABLE_TYPES, type VariableType } from '../model/expr/typeSpec'
 import { Lane } from '../model/trace/lane'
 import { syncInstances } from '../model/simulation/traceState'
-import { ACTUATIONS, DURATIONS, GUIDE_WORDS, NODE_ROLES } from '../model/stpa/controlStructure'
+import { GUIDE_WORDS } from '../model/stpa/controlStructure'
 import { CAUSES, SCENARIO_TYPES, STRIDE } from '../model/stpa/scenario'
-import { REQUIREMENT_TYPES } from '../model/stpa/requirement'
-import { ASSUMPTION_ROLES } from '../model/domain/assumption'
-import { ENTITY_RELATIONS } from '../model/domain/entity'
 import { type Rule, VARIABLE_LAYERS } from '../model/domain/variable'
-import { type Id, type Item, type Kind, STATUSES } from '../model/base/ids'
+import { type Id, type Item, type Kind, specOf, STATUSES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import { type Trace, TRACE_EVENTS, type TraceEventKind } from '../model/trace/types'
 
@@ -27,31 +24,9 @@ type Rec = Record<string, unknown>
 /** Fields the agent may not set (managed by the model or purely visual). */
 const HIDDEN = new Set(['id', 'kind', 'rank', 'nudge', 'bend', 'labelShift', 'wide', 'tall'])
 
-/** Allowed target kinds of reference fields (`null` = any item). */
-const TARGETS: Partial<Record<Kind, Record<string, Kind[] | null>>> = {
-  hazard: { lossLinks: ['loss'], lossExclude: ['loss'], variables: ['variable'] },
-  constraint: { hazards: ['hazard'] },
-  requirement: { sources: null },
-  assumption: { about: null },
-  node: { entities: ['entity'] },
-  variable: { about: ['variable'] },
-  ca: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] },
-  feedback: { from: ['node'], to: ['node'] },
-  information: { from: ['node'], to: ['node'] },
-  uca: { ca: ['ca'], hazards: ['hazard'], refines: ['uca'] },
-  scenario: { uca: ['uca'], ca: ['ca'], hazards: ['hazard'], element: ['node'] },
-}
-
-const ENUMS: Partial<Record<Kind, Record<string, readonly string[]>>> = {
-  requirement: { type: REQUIREMENT_TYPES },
-  assumption: { role: ASSUMPTION_ROLES },
-  entity: { relation: ENTITY_RELATIONS },
-  node: { role: NODE_ROLES },
-  ca: { duration: DURATIONS, actuation: ACTUATIONS },
-  variable: { type: VARIABLE_TYPES, layer: VARIABLE_LAYERS },
-  uca: { guide: GUIDE_WORDS },
-  scenario: { scenarioType: SCENARIO_TYPES },
-}
+/** Allowed target kinds of a reference field (`null` = any item), from the kind's spec. */
+const targetsOf = (kind: Kind, f: string): readonly Kind[] | null | undefined => (specOf(kind)?.targets as Record<string, readonly Kind[] | null> | undefined)?.[f]
+const enumOf = (kind: Kind, f: string): readonly string[] | undefined => (specOf(kind)?.enums as Record<string, readonly string[]> | undefined)?.[f]
 
 const WHEN = 'string in the expression language over variable labels, e.g. "V-3 = open and V-4 < 5 and some t1 in E-2: V-5@t1 = stopped" (comparisons = ≠ < ≤ > ≥, x between a and b, x in {a, b}, and / or / not, quantifiers some|all|no <name> in <entity>: <body>, variable@name for the instance of a many-instance entity, heldFor(<condition>) ≥ 5 s, since(<ca or feedback>) < 200 ms, text("a condition in words"), + − × min max abs prev succ pred); ill-typed conditions are rejected'
 
@@ -69,7 +44,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (HIDDEN.has(f) || (f === 'parent' && !parentKinds(kind).length)) continue
     const v = defaults[f]
     const refs = refFields(kind)
-    const target = f === 'parent' ? parentKinds(kind) : TARGETS[kind]?.[f]
+    const target = f === 'parent' ? parentKinds(kind) : targetsOf(kind, f)
     const info: FieldInfo = { type: Array.isArray(v) ? 'string[]' : typeof v === 'object' && v !== null ? 'object' : typeof v }
     if (f === 'parent') info.type = 'ref | null'
     else if (refs.includes(f)) info.type = Array.isArray(v) ? 'ref[]' : 'ref'
@@ -98,8 +73,8 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'status') info.values = STATUSES
     if (f === 'stride') info.values = STRIDE
     if (f === 'cause') info.values = [...new Set(Object.values(CAUSES).flat().map((c) => c.value))]
-    if (ENUMS[kind]?.[f]) info.values = ENUMS[kind]![f]
-    if (target) info.targets = Array.isArray(target) ? target.join(' | ') : target
+    if (enumOf(kind, f)) info.values = enumOf(kind, f)!
+    if (target) info.targets = target.join(' | ')
     else if (target === null) info.targets = 'any item'
     if (requiredRefs(kind).includes(f)) info.required = true
     out[f] = info
@@ -172,7 +147,7 @@ export function internalize(r: Resolver, kind: Kind, fields: Rec, mode: 'create'
   const errors: string[] = []
   const out: Rec = {}
   const checkKind = (id: Id, f: string) => {
-    const allowed = f === 'parent' ? parentKinds(kind) : TARGETS[kind]?.[f]
+    const allowed = f === 'parent' ? parentKinds(kind) : targetsOf(kind, f)
     const got = r.p.items[id]?.kind
     if (allowed && got && !allowed.includes(got)) errors.push(`${f}: ${r.labels[id]} is a ${got}, expected ${allowed.join(' | ')}`)
   }

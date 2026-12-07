@@ -1,5 +1,5 @@
 import { Base, defineKind, Id, Kind } from '../base/ids'
-import { typeSpec, TypeSpec } from '../expr/typeSpec'
+import { typeSpec, TypeSpec, VARIABLE_TYPES } from '../expr/typeSpec'
 import { Expr } from '../expr/ast'
 import { refsOf, reref } from '../expr/walk'
 
@@ -79,7 +79,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'variable'>({
-  kind: 'variable', prefix: 'V',
+  kind: 'variable', name: 'Variable', targets: { about: ['variable'] }, enums: { type: VARIABLE_TYPES, layer: VARIABLE_LAYERS }, prefix: 'V',
   defaults: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
   optional: ['about'], text: ['definition'],
   parents: ['entity', 'relationship', 'feedback', 'information', 'node'], ownersOf: (v) => VARIABLE_OWNER[v.layer],

@@ -5,7 +5,7 @@ import { CHECKS } from '../../llm/review'
 import { useStore } from '../../state/store'
 import { computeLabels, renderText } from '../../model/project/labels'
 import { generateUcaText } from '../../model/uca/ucaText'
-import { count as plural, type Id, type Kind, KIND_NAMES } from '../../model/base/ids'
+import { count as plural, type Id, type Kind, kindName } from '../../model/base/ids'
 import { aboutOf } from '../../model/domain/variable'
 import { type Issue, type RuleId, RULES, SEVERITIES, type Severity, validate } from '../../model/validation/validate'
 import { Ref } from '../common/Ref'
@@ -169,7 +169,7 @@ export function Validation({ details }: { details?: boolean }) {
             <details key={g.key} className={'finding-group sev-' + g.severity} open={groups.length <= 6 || g.severity !== 'info'}>
               <summary>
                 <SevIcon s={g.severity} />
-                {by === 'rule' ? <b>{g.title}</b> : <><Ref id={g.key} /> <b>{p.items[g.key].title || (p.items[g.key].kind === 'uca' ? '' : 'untitled')}</b> <small className="muted">{KIND_NAMES[p.items[g.key].kind]}</small></>}
+                {by === 'rule' ? <b>{g.title}</b> : <><Ref id={g.key} /> <b>{p.items[g.key].title || (p.items[g.key].kind === 'uca' ? '' : 'untitled')}</b> <small className="muted">{kindName(p.items[g.key].kind)}</small></>}
                 {g.ai && by === 'rule' && <span className="ai-tag" title="From the AI review: a hint, not a verdict">AI</span>}
                 <span className="count">{g.rows.length}</span>
               </summary>

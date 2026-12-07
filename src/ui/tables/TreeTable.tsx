@@ -4,7 +4,7 @@ import { group, indent, merge, moveItem, outdent, shift, split } from '../../mod
 import { useStore } from '../../state/store'
 import { cascadeSet, incoming, linkedTo } from '../../model/project/refs'
 import { children, descendants, flatten, isLeaf } from '../../model/project/tree'
-import { count, type Id, type Item, type ItemOf, type Kind, KIND_NAMES, type Patch } from '../../model/base/ids'
+import { count, type Id, type Item, type ItemOf, type Kind, kindName, type Patch } from '../../model/base/ids'
 import { addItem, commit, select, toggled, useIds, useLabels, useProject } from '../common/projectHooks'
 import { Modal } from '../common/Modal'
 import { askText, showNotice } from '../common/dialogs'
@@ -134,7 +134,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
 
   const attempt = (run: () => void) => { try { run() } catch (e) { showNotice((e as Error).message, 'Cannot do that') } }
   const askGroup = async () => {
-    const title = await askText({ title: `Group ${count(ids.length, KIND_NAMES[kind].toLowerCase())} under a new parent`, label: 'Parent title', confirm: 'Group' })
+    const title = await askText({ title: `Group ${count(ids.length, kindName(kind).toLowerCase())} under a new parent`, label: 'Parent title', confirm: 'Group' })
     if (title !== null) attempt(() => commit((q) => group(q, ids, title).project))
   }
   const askMerge = async () => {
@@ -145,7 +145,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
   return (
     <div className="tree">
       <div className="toolbar">
-        <button onClick={() => add(null)}><Icon name="plus" /> Add {KIND_NAMES[kind].toLowerCase()}</button>
+        <button onClick={() => add(null)}><Icon name="plus" /> Add {kindName(kind).toLowerCase()}</button>
         <button disabled={!one} onClick={() => one && add(one.id)}><Icon name="plus" /> Child</button>
         <span className="sep" />
         <button disabled={ids.length < 1} onClick={() => askGroup()} title="Put the selected items under a new parent (Ctrl+G)"><Icon name="group" /> Group…</button>
@@ -162,7 +162,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
           {extraHeader && <span className="ext">{extraHeader}</span>}
           {extra2Header && <span className="ext ext2">{extra2Header}</span>}
         </div>
-        {rows.length === 0 && <div className="empty">{empty ? empty + ' ' : ''}Start with “Add {KIND_NAMES[kind].toLowerCase()}” above.</div>}
+        {rows.length === 0 && <div className="empty">{empty ? empty + ' ' : ''}Start with “Add {kindName(kind).toLowerCase()}” above.</div>}
         {rows.map(({ item, depth }, i) => {
           const hasKids = !isLeaf(p, item.id)
           const sel = multi.has(item.id)
@@ -203,7 +203,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
                   ref={(el) => void (refs.current[item.id] = el)}
                   value={item.title}
                   title={item.title || undefined}
-                  placeholder={`${KIND_NAMES[kind]} title`}
+                  placeholder={`${kindName(kind)} title`}
                   onFocus={() => select(item.id)}
                   onChange={(e) => commit((q) => updateItem(q, item.id, { title: e.target.value }), 'title:' + item.id)}
                   onKeyDown={(e) => onKey(e, item, i)}
