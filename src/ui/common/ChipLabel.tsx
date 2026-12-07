@@ -1,4 +1,4 @@
-import { relName, shortName, variableName } from '../../model/query/names'
+import { relName, shortName, variableName } from '../../model/domain/names'
 import type { Item } from '../../model/base/ids'
 import { Icon, LayerIcon } from '../../render/Icon'
 import { isComputed, useProject } from './projectHooks'

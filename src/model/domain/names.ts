@@ -1,6 +1,6 @@
 import type { Project } from '../project/item'
-import { readRel, type Relationship, type RelEnd } from '../domain/relationship'
-import type { Variable } from '../domain/variable'
+import { readRel, type Relationship, type RelEnd } from './relationship'
+import type { Variable } from './variable'
 import type { Labels } from '../base/ids'
 import { itemsOfKind } from '../project/tree'
 

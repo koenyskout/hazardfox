@@ -1,4 +1,4 @@
-import { isA } from '../query/relations'
+import { isA } from '../domain/relations'
 import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'

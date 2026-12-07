@@ -1,7 +1,6 @@
 import { itemsOfKind } from '../project/tree'
-import { aboutOf, isWorld, structOf, type Variable, type VariableLayer } from '../domain/variable'
-import type { RelEnd } from '../domain/relationship'
-import type { Feedback, Information } from '../stpa/controlStructure'
+import { aboutOf, isWorld, structOf, type Variable, type VariableLayer } from './variable'
+import type { RelEnd } from './relationship'
 import type { Id, Item } from '../base/ids'
 import type { Project } from '../project/item'
 
@@ -30,16 +29,6 @@ export const sameInstance = (p: Project, a: Id | null, b: Id | null) => a === b 
 export const attributesOf = (p: Project, e: Id): { v: Variable; from: Id; inherited: boolean }[] =>
   [e, ...generalisations(p, e)].flatMap((g) => variablesIn(p, 'domain', g).map((v) => ({ v, from: g, inherited: g !== e })))
 
-/** Process model of a controller. */
-export const beliefsOf = (p: Project, node: Id<'node'>) => variablesIn(p, 'belief', node)
-/** Observations carried by a feedback or by other information. */
-export const signalsOf = (p: Project, fb: Id<'feedback' | 'information'>) => variablesIn(p, 'signal', fb)
-
-/** Feedback and other information arriving at a node: both carry signals that update its beliefs. */
-export const feedbackInto = (p: Project, node: Id<'node'>): (Feedback | Information)[] => [...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information')].filter((f) => f.to === node)
-/** Signals a node receives. */
-export const signalsInto = (p: Project, node: Id<'node'>) => feedbackInto(p, node).flatMap((f) => signalsOf(p, f.id))
-
 /** The world variable a signal or belief is about (itself for world variables). */
 export const worldOf = (p: Project, v: Variable): Variable | null => {
   if (v.layer === 'domain') return v
@@ -50,15 +39,6 @@ export const worldOf = (p: Project, v: Variable): Variable | null => {
 /** The predicate of a relationship: the untitled boolean world variable that says whether R(from, to) holds. */
 export const predicateOf = (p: Project, rel: Id) => variablesIn(p, 'domain', rel).find((v) => v.type === 'boolean' && !v.title.trim()) ?? null
 export const isPredicate = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && predicateOf(p, v.parent!)?.id === v.id
-
-/** Beliefs of a controller about a world variable. */
-export const beliefsAbout = (p: Project, node: Id<'node'>, world: Id<'variable'>) => beliefsOf(p, node).filter((b) => aboutOf(b) === world)
-
-/** Non-world variables a control action to `node` can change: its internal state and beliefs. */
-export const affectable = (p: Project, node: Id) => (p.items[node]?.kind === 'node' ? [...variablesIn(p, 'internal', node), ...beliefsOf(p, node)] : [])
-
-/** Control actions that affect (control) a world variable. */
-export const controlledBy = (p: Project, world: Id<'variable'>) => itemsOfKind(p, 'ca').filter((c) => c.affects.includes(world))
 
 /** The groups a struct-generated variable sits under: the instance name, then the nested struct fields (`motion.position.x` → motion, position). */
 export const structPath = (v: Variable): string[] => (isWorld(v) && v.struct ? [v.struct.name, ...v.struct.path.split('.').slice(0, -1)] : [])

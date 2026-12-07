@@ -1,4 +1,4 @@
-import { worldVariables } from '../../../model/query/relations'
+import { worldVariables } from '../../../model/domain/relations'
 import { requiredAtoms } from '../../../model/lang/literals'
 import type { Expr } from '../../../model/expr/ast'
 import type { ItemOf } from '../../../model/base/ids'

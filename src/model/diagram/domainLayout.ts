@@ -1,6 +1,6 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { clusterStructs, manyEntity, predicateOf, structPath, variablesIn } from '../query/relations'
-import { variableName } from '../query/names'
+import { clusterStructs, manyEntity, predicateOf, structPath, variablesIn } from '../domain/relations'
+import { variableName } from '../domain/names'
 import type { Pt } from './geometry'
 import { itemsOfKind } from '../project/tree'
 import { computedOf, structOf, type Variable } from '../domain/variable'

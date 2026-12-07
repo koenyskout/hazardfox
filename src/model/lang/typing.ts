@@ -1,6 +1,6 @@
-import { endsOf, isA, manyEntity } from '../query/relations'
+import { endsOf, isA, manyEntity } from '../domain/relations'
 import { ARITY, at, children } from '../expr/walk'
-import { variableName } from '../query/names'
+import { variableName } from '../domain/names'
 import { itemsOfKind } from '../project/tree'
 import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
 import type { Id } from '../base/ids'

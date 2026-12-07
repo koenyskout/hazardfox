@@ -1,6 +1,6 @@
 import { and, eq, every, is, none, primed, some, val } from '../../expr/build'
 import { projectBuilder } from '../builder/build'
-import { predicateOf } from '../../query/relations'
+import { predicateOf } from '../../domain/relations'
 import type { Project } from '../../project/item'
 
 

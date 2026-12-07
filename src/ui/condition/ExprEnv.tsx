@@ -4,10 +4,10 @@ import type { Project } from '../../model/project/item'
 import type { Ctx } from '../../model/lang/typing'
 import type { Variable } from '../../model/domain/variable'
 import { useLabels, useProject } from '../common/projectHooks'
-import { relName, shortName } from '../../model/query/names'
+import { relName, shortName } from '../../model/domain/names'
 import { ChipLabel } from '../common/ChipLabel'
 import type { COpt } from '../common/Cascade'
-import { isPredicate } from '../../model/query/relations'
+import { isPredicate } from '../../model/domain/relations'
 import { walk } from '../../model/expr/walk'
 
 

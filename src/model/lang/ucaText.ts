@@ -1,5 +1,5 @@
 import { renderText } from '../project/labels'
-import { argTexts } from '../query/actionParams'
+import { argTexts } from '../stpa/actionParams'
 import { say } from './sentence'
 import type { ControlAction, GuideWord } from '../stpa/controlStructure'
 import type { Uca } from '../stpa/uca'

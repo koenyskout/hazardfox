@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { addBelief, addSignal, refines, updatedBy } from '../../model/formal/layers'
-import { beliefsAbout, clusterStructs, controlledBy, feedbackInto, signalsInto, structPath, variablesIn } from '../../model/query/relations'
+import { beliefsAbout, controlledBy, feedbackInto, signalsInto } from '../../model/stpa/processModel'
+import { clusterStructs, structPath, variablesIn } from '../../model/domain/relations'
 import { varsOf } from '../../model/lang/literals'
 import { StructViewToggle, useStructView } from '../common/structView'
 import { createItem } from '../../model/ops/edit'

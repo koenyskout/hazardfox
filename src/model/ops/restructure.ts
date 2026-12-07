@@ -4,7 +4,7 @@ import type { Project } from '../project/item'
 import { children, descendants, isTreeKind, ownerKinds, siblings } from '../project/tree'
 import { placeAt, renormalize } from './edit'
 import { makeItem } from '../project/create'
-import { effectiveLosses } from '../query/hazards'
+import { effectiveLosses } from '../stpa/hazards'
 import { getList, listRefs, replaceInLists, rewriteRefs, setField } from '../project/refs'
 
 

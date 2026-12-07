@@ -4,7 +4,7 @@ import { loadExample } from './load'
 import { itemsOfKind } from '../project/tree'
 import { printExpr } from '../lang/print'
 import { computeLabels, renderText } from '../project/labels'
-import { displayLabels } from '../query/names'
+import { displayLabels } from '../domain/names'
 import { mention } from '../base/mention'
 import { computedOf } from '../domain/variable'
 

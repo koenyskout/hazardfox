@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLabels, useProject } from '../common/projectHooks'
 import { StructViewToggle, useStructView } from '../common/structView'
-import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/query/relations'
+import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/domain/relations'
 import { useStore } from '../../state/store'
 import { Icon } from '../../render/Icon'
 import { itemsOfKind } from '../../model/project/tree'

@@ -1,7 +1,7 @@
 import { VARIABLE_OWNER } from '../model/domain/variable'
 import { z } from 'zod'
 import { buildTables, defaultOptions, SECTIONS } from '../export/tables'
-import { effectiveLosses, scenarioHazards } from '../model/query/hazards'
+import { effectiveLosses, scenarioHazards } from '../model/stpa/hazards'
 import { compareLabels } from '../model/project/labels'
 import { createItem, deleteItems, updateItem as patchItem, updateMeta } from '../model/ops/edit'
 import { moveItem, reorder } from '../model/ops/restructure'

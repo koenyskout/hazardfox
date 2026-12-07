@@ -1,7 +1,7 @@
 import { ancestors, descendants, itemsOfKind } from '../project/tree'
 import type { Id, Item, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Scenario } from '../stpa/scenario'
+import type { Scenario } from './scenario'
 
 
 

@@ -13,7 +13,7 @@ import type { Id, ItemOf } from '../base/ids'
 import type { Trace } from '../trace/types'
 import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { typeSpec } from '../domain/typeSpec'
-import { predicateOf } from '../query/relations'
+import { predicateOf } from '../domain/relations'
 import { pathTrace, reach } from './reach'
 
 

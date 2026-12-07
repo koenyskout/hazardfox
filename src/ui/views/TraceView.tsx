@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { hazardScope, hazardTrace } from '../../model/query/hazards'
+import { hazardScope, hazardTrace } from '../../model/stpa/hazards'
 import { flatten, itemsOfKind } from '../../model/project/tree'
 import { Ref } from '../common/Ref'
 import { byLabel } from '../../model/project/labels'

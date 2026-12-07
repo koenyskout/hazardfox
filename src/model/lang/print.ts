@@ -1,4 +1,4 @@
-import { isA, isPredicate } from '../query/relations'
+import { isA, isPredicate } from '../domain/relations'
 import { mapChildren } from '../expr/walk'
 import { mention } from '../base/mention'
 import type { Expr } from '../expr/ast'

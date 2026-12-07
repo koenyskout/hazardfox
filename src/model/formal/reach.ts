@@ -1,4 +1,4 @@
-import { isA, manyEntity } from '../query/relations'
+import { isA, manyEntity } from '../domain/relations'
 import { applyPost, operationOf, preHolds } from './operations'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'

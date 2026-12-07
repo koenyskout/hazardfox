@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { commit, useProject } from '../common/projectHooks'
 import { updateItem } from '../../model/ops/edit'
 import { newDerivedName } from '../../model/formal/operations'
-import { variableName } from '../../model/query/names'
+import { variableName } from '../../model/domain/names'
 import { itemsOfKind } from '../../model/project/tree'
 import type { Expr } from '../../model/expr/ast'
 import type { Id, ItemOf } from '../../model/base/ids'

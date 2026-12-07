@@ -1,6 +1,6 @@
 import { comparisonError, describeStates, isRangeOp, isSetOp, OP_LABELS } from '../domain/typeSpec'
-import type { ArgCondition, ControlAction, Param } from '../stpa/controlStructure'
-import type { Uca } from '../stpa/uca'
+import type { ArgCondition, ControlAction, Param } from './controlStructure'
+import type { Uca } from './uca'
 import type { Project } from '../project/item'
 import type { Variable } from '../domain/variable'
 

@@ -6,8 +6,8 @@ import { updateItem } from '../ops/edit'
 import { argError } from './actionParams'
 import { generateUcaText } from '../lang/ucaText'
 import { validate } from '../validation/validate'
-import type { ControlAction, Param } from '../stpa/controlStructure'
-import type { Uca } from '../stpa/uca'
+import type { ControlAction, Param } from './controlStructure'
+import type { Uca } from './uca'
 import { typeSpec } from '../domain/typeSpec'
 
 

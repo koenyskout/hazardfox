@@ -14,7 +14,7 @@ import { varsOf } from '../lang/literals'
 import { computeLabels } from '../project/labels'
 import { because, conflict } from './issues'
 import { allParams, assignment, opCtx, preCtx } from '../formal/operations'
-import { manyEntity, predicateOf } from '../query/relations'
+import { manyEntity, predicateOf } from '../domain/relations'
 import { itemsOfKind } from '../project/tree'
 
 

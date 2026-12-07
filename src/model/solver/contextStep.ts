@@ -3,7 +3,7 @@ import { satisfiable } from './z3'
 import { computedOf, rulesOf } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Scenario } from '../stpa/scenario'
-import { ucaItem } from '../query/hazards'
+import { ucaItem } from '../stpa/hazards'
 import type { Trace, TraceStep } from '../trace/types'
 
 

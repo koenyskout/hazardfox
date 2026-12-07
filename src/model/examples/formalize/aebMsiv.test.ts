@@ -4,13 +4,14 @@ import { formalizeAebMsiv } from './aebMsiv'
 import { validate } from '../../validation/validate'
 import { computeLabels } from '../../project/labels'
 import { generateUcaText } from '../../lang/ucaText'
-import { itemsOfKind, isLeaf } from '../../project/tree'
+import { isLeaf, itemsOfKind } from '../../project/tree'
 import { say } from '../../lang/sentence'
 import { varsOf } from '../../lang/literals'
 import { problem } from './trainVtt'
 import { deserialize, serialize } from '../../io/serialize'
-import { beliefsAbout } from '../../query/relations'
+import { beliefsAbout } from '../../stpa/processModel'
 import type { Project } from '../../project/item'
+
 
 const IDS = ['pub-aeb', 'pub-thomas-msiv'] as const
 
@@ -56,3 +57,4 @@ describe.each(IDS)('formalized %s', (id) => {
     console.log(`\n${id}\n  ` + out.join('\n  '))
   })
 })
+

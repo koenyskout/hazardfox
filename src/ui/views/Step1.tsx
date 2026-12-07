@@ -3,7 +3,7 @@ import { useLabels, useProject } from '../common/projectHooks'
 import { itemsOfKind } from '../../model/project/tree'
 import { TreeTable } from '../tables/TreeTable'
 import { chips } from './chips'
-import { effectiveLosses } from '../../model/query/hazards'
+import { effectiveLosses } from '../../model/stpa/hazards'
 import { renderText } from '../../model/project/labels'
 import { say } from '../../model/lang/sentence'
 

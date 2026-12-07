@@ -1,4 +1,5 @@
-import { beliefsAbout, manyEndsOf, sameInstance, worldOf } from '../query/relations'
+import { beliefsAbout } from '../stpa/processModel'
+import { manyEndsOf, sameInstance, worldOf } from '../domain/relations'
 import { type Env, evalExpr, holds as holdsExpr } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { textLanes } from '../lang/literals'

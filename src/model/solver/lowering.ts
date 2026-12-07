@@ -1,5 +1,5 @@
-import { isA, manyEntity, predicateOf } from '../query/relations'
-import { variableName } from '../query/names'
+import { isA, manyEntity, predicateOf } from '../domain/relations'
+import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
 import { compareSymbols } from '../domain/typeSpec'
 import { allParams, assignment, choice, quantAssign } from '../formal/operations'

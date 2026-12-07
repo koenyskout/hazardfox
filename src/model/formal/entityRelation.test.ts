@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
-import { attributesOf, generalisations, isA, isMany, sameInstance } from '../query/relations'
+import { attributesOf, generalisations, isA, isMany, sameInstance } from '../domain/relations'
 import { inheritedOperations } from './operations'
-import { endName, relName } from '../query/names'
+import { endName, relName } from '../domain/names'
 import { deleteItems } from '../ops/edit'
 
 

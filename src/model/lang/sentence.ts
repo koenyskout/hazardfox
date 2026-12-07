@@ -1,4 +1,4 @@
-import { endName, shortName } from '../query/names'
+import { endName, shortName } from '../domain/names'
 import { readRel } from '../domain/relationship'
 import { quantChain } from './print'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from './labels'
-import { effectiveLosses } from '../query/hazards'
+import { effectiveLosses } from '../stpa/hazards'
 import { applyStructType, blankField, createItem, defineEnumType, defineRangeType, defineStructType, deleteItems, deleteRangeType, deleteStructType, renameRangeType, updateItem } from '../ops/edit'
 import { group, indent, merge, outdent, shift, split } from '../ops/restructure'
 import { emptyProject, makeItem } from './create'

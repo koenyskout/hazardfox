@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { computeLabels } from '../../model/project/labels'
-import { displayLabels } from '../../model/query/names'
+import { displayLabels } from '../../model/domain/names'
 import { createItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/layers'
