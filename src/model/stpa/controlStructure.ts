@@ -93,7 +93,7 @@ declare module '../base/ids' {
   interface ItemKinds { node: CsNode; ca: ControlAction; feedback: Feedback; information: Information }
 }
 
-defineKind<'node'>({ kind: 'node', prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
+defineKind<'node'>({ kind: 'node', tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
 defineKind<'ca'>({
   kind: 'ca', prefix: 'CA',
   defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),

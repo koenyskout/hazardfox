@@ -22,7 +22,7 @@ declare module '../base/ids' {
 
 defineKind<'hazard'>({
   kind: 'hazard',
-  prefix: 'H',
+  tree: true, prefix: 'H',
   defaults: () => ({ lossLinks: [], lossExclude: [], variables: [], when: null, security: false }),
   list: ['lossLinks', 'lossExclude', 'variables'],
   refs: (h) => (h.when ? refsOf(h.when) : []),

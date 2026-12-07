@@ -9,4 +9,4 @@ declare module '../base/ids' {
   interface ItemKinds { constraint: Constraint }
 }
 
-defineKind<'constraint'>({ kind: 'constraint', prefix: 'SC', defaults: () => ({ hazards: [] }), list: ['hazards'] })
+defineKind<'constraint'>({ kind: 'constraint', tree: true, prefix: 'SC', defaults: () => ({ hazards: [] }), list: ['hazards'] })

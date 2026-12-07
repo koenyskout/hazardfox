@@ -1,3 +1,4 @@
+import { VARIABLE_OWNER } from '../domain/variable'
 import { computeLabels } from '../project/labels'
 import { endName } from '../query/names'
 import { readingValid } from '../domain/relationship'
@@ -12,7 +13,7 @@ import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } 
 import { actuationIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from '../formal/traceChecks'
 import { diagnose, witness } from '../formal/diagnosis'
 import { laneInstanceIssues } from '../formal/traceState'
-import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../project/tree'
+import { children, isLeaf, itemsOfKind } from '../project/tree'
 import { computedOf, LAYER_SHORT, otherwiseOf, rulesOf } from '../domain/variable'
 import type { Id, Item } from '../base/ids'
 import type { Project } from '../project/item'

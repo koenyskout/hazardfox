@@ -1,5 +1,5 @@
 import { plainRich } from '../base/richtext'
-import { children, flatten, itemsOfKind, TREE_KINDS } from './tree'
+import { children, flatten, itemsOfKind, treeKinds } from './tree'
 import { specOf, type Id, type Kind, type Labels } from '../base/ids'
 import type { Project } from './item'
 
@@ -8,7 +8,7 @@ export function computeLabels(p: Project): Labels {
   const prefix = (k: Kind) => specOf(k)?.prefix ?? ''
   const out: Labels = {}
 
-  for (const kind of TREE_KINDS) {
+  for (const kind of treeKinds()) {
     const walk = (pid: Id | null, path: string) => {
       children(p, pid, kind).forEach((c, i) => {
         const here = path ? `${path}.${i + 1}` : `${i + 1}`

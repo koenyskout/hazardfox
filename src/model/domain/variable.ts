@@ -1,4 +1,4 @@
-import { Base, defineKind, Id } from '../base/ids'
+import { Base, defineKind, Id, Kind } from '../base/ids'
 import { typeSpec, TypeSpec } from './typeSpec'
 import { Expr } from '../expr/ast'
 import { refsOf, reref } from '../expr/walk'
@@ -71,6 +71,9 @@ function layerFields(v: Record<string, unknown>) {
   else delete v.about
 }
 
+/** Owner kinds of a variable per layer (world variables belong to an entity, V(e), or a relationship, R(e1, e2)). */
+export const VARIABLE_OWNER: Record<VariableLayer, Kind[]> = { domain: ['entity', 'relationship'], signal: ['feedback', 'information'], belief: ['node'], internal: ['node'] }
+
 declare module '../base/ids' {
   interface ItemKinds { variable: Variable }
 }
@@ -79,6 +82,8 @@ defineKind<'variable'>({
   kind: 'variable', prefix: 'V',
   defaults: () => ({ ...typeSpec(), layer: 'domain', definition: '', rules: [], otherwise: '', computed: null }),
   optional: ['about'], text: ['definition'],
+  parents: ['entity', 'relationship', 'feedback', 'information', 'node'], ownersOf: (v) => VARIABLE_OWNER[v.layer],
+  group: (v) => `variable:${v.parent}`,
   refs: (v) => [...rulesOf(v).flatMap((r) => refsOf(r.when)), ...(computedOf(v) ? refsOf(computedOf(v)!) : [])],
   rewrite: (v, from, to) => {
     if (v.layer !== 'domain') return

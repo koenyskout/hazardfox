@@ -64,6 +64,9 @@ export type ItemOf<K extends Kind> = Extract<Item, { kind: K }>
 /** Changeable fields of an item of kind K (distributes over unions of kinds). */
 export type Patch<K extends Kind = Kind> = K extends Kind ? ItemOf<K> extends infer I ? I extends unknown ? Partial<Omit<I, 'id' | 'kind'>> : never : never : never
 
+/** Named data the project file stores next to its items (e.g. reusable types); each concept declares its own fields here, as it does for `ItemKinds`. */
+export interface ProjectData {}
+
 /** Names of the fields of kind K whose value type is V. */
 export type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
 
@@ -84,6 +87,14 @@ export interface KindSpec<K extends Kind> {
   text?: readonly Fields<K, string>[]
   /** Ids referred to from other fields (conditions, parameters, …). */
   refs?: (it: ItemOf<K>) => Id[]
+  /** Items of this kind form their own hierarchy through `parent`. */
+  tree?: boolean
+  /** Kinds an item's `parent` may have, when not the item's own kind (tree kinds default to their own kind). */
+  parents?: readonly Kind[]
+  /** Allowed kinds of this particular item's parent, when it depends on the item. */
+  ownersOf?: (it: ItemOf<K>) => readonly Kind[]
+  /** Siblings share a group key (ranks are 0..n-1 within a group); default: the kind plus the parent. */
+  group?: (it: ItemOf<K>) => string
   /** Ids whose deletion deletes this item (besides its required links): an owner, the target, related entities. */
   dependsOn?: (it: ItemOf<K>) => Id[]
   /** Normalise a freshly built item (drop fields that do not belong to it). */

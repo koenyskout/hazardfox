@@ -24,4 +24,4 @@ declare module '../base/ids' {
   interface ItemKinds { entity: Entity }
 }
 
-defineKind<'entity'>({ kind: 'entity', prefix: 'E', defaults: () => ({ nudge: null, relation: 'specialisation', many: false }) })
+defineKind<'entity'>({ kind: 'entity', tree: true, prefix: 'E', defaults: () => ({ nudge: null, relation: 'specialisation', many: false }) })

@@ -89,6 +89,7 @@ defineKind<'scenario'>({
     scenarioType: 'uca', uca: null, ca: null, hazards: [], cause: '', element: null,
     stride: [], threat: '', adversarial: false, severity: 0, likelihood: 0, trace: { lanes: [], steps: [] },
   }),
+  group: (s) => `scenario:${s.scenarioType === 'ca' ? s.ca : s.uca}`,
   optional: ['uca', 'ca', 'element'], list: ['hazards'], text: ['threat'],
   refs: (s) => traceRefs(s.trace),
   rewrite: (s, from, to) => {

@@ -31,6 +31,7 @@ declare module '../base/ids' {
 defineKind<'uca'>({
   kind: 'uca', prefix: 'UCA',
   defaults: () => ({ ca: '', guide: 'not-provided', when: null, args: [], context: '', override: '', hazards: [], constraint: '', refines: null }),
+  group: (u) => `uca:${u.ca}`,
   required: ['ca'], optional: ['refines'], list: ['hazards'], text: ['context', 'override', 'constraint'],
   refs: (u) => (u.when ? refsOf(u.when) : []),
   rewrite: (u, from, to) => { u.when = reref(u.when, from, to) },

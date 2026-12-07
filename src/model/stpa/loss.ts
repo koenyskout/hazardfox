@@ -8,4 +8,4 @@ declare module '../base/ids' {
   interface ItemKinds { loss: Loss }
 }
 
-defineKind<'loss'>({ kind: 'loss', prefix: 'L', defaults: () => ({}) })
+defineKind<'loss'>({ kind: 'loss', tree: true, prefix: 'L', defaults: () => ({}) })

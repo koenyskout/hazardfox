@@ -1,33 +1,25 @@
-import type { Id, Item, ItemOf, Kind } from '../base/ids'
+import { KINDS, specOf, type Id, type Item, type ItemOf, type Kind } from '../base/ids'
 import type { Project } from './item'
-import type { VariableLayer } from '../domain/variable'
 
 
 
 /** Kinds that form their own hierarchy through `parent`. */
-export const TREE_KINDS = ['loss', 'hazard', 'constraint', 'requirement', 'entity', 'node'] as const satisfies readonly Kind[]
-export type TreeKind = (typeof TREE_KINDS)[number]
+export const treeKinds = (): Kind[] => KINDS.filter((k) => specOf(k)?.tree)
 
-export const isTreeKind = (k: Kind): k is TreeKind => (TREE_KINDS as readonly Kind[]).includes(k)
+export const isTreeKind = (k: Kind): boolean => !!specOf(k)?.tree
 
-/** Owner kinds of a variable per layer (world variables belong to an entity, V(e), or a relationship, R(e1, e2)). */
-export const VARIABLE_OWNER: Record<VariableLayer, Kind[]> = { domain: ['entity', 'relationship'], signal: ['feedback', 'information'], belief: ['node'], internal: ['node'] }
-
-/** Kinds a `parent` may have: tree kinds nest under their own kind, variables belong to an entity, relationship, feedback or node (by layer); others have none. */
-export const parentKinds = (k: Kind): Kind[] => (k === 'variable' ? ['entity', 'relationship', 'feedback', 'information', 'node'] : isTreeKind(k) ? [k] : [])
+/** Kinds a `parent` may have: tree kinds nest under their own kind, variables under their owners (by layer); others have none. */
+export const parentKinds = (k: Kind): Kind[] => [...(specOf(k)?.parents ?? (isTreeKind(k) ? [k] : []))]
 /** Allowed owner kinds of this item's parent. */
-export const ownerKinds = (it: Item): Kind[] | null => (it.kind === 'variable' ? VARIABLE_OWNER[it.layer] : isTreeKind(it.kind) ? [it.kind] : null)
+export const ownerKinds = (it: Item): Kind[] | null => {
+  const s = specOf(it.kind) as { ownersOf?: (i: Item) => readonly Kind[] } | undefined
+  return s?.ownersOf ? [...s.ownersOf(it)] : isTreeKind(it.kind) ? [it.kind] : null
+}
 
 /** Items that are siblings share a group key; ranks are 0..n-1 within a group. */
 export function groupKey(it: Item): string {
-  switch (it.kind) {
-    case 'uca':
-      return `uca:${it.ca}`
-    case 'scenario':
-      return `scenario:${it.scenarioType === 'ca' ? it.ca : it.uca}`
-    default:
-      return parentKinds(it.kind).length ? `${it.kind}:${it.parent}` : it.kind
-  }
+  const g = (specOf(it.kind) as { group?: (i: Item) => string } | undefined)?.group
+  return g ? g(it) : parentKinds(it.kind).length ? `${it.kind}:${it.parent}` : it.kind
 }
 
 const byRank = (a: Item, b: Item) => a.rank - b.rank || (a.id < b.id ? -1 : 1)
