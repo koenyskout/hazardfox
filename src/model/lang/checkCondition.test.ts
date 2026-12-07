@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
-import { checkCondition, checkOperation } from '../solver/smtIssues'
+import { checkCondition, checkOperation } from '../solver/feasibility'
 import { and, not } from '../expr/build'
 import { itemsOfKind } from '../items/tree'
+
 
 
 describe('checkCondition', () => {
@@ -29,4 +30,5 @@ describe('checkCondition', () => {
     if (n.status === 'never') expect(n.core.some((c) => c.from === 'pre')).toBe(true)
   }, 60000)
 })
+
 

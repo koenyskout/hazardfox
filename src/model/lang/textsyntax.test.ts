@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { complete, highlight } from './textsyntax'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
-import { formatExpr, namesOf, parseExpr, printExpr } from './text'
+import { formatExpr, printExpr } from './text'
+import { namesOf, parseExpr } from './parse'
 import { and, cmp, num, or } from '../expr/build'
 import type { Expr } from '../expr/ast'
+
 
 
 const p = crossingExampleProject()
@@ -78,4 +80,5 @@ describe('unicode and ASCII connectives', () => {
     expect(formatExpr(a)).toContain('∨')
   })
 })
+
 

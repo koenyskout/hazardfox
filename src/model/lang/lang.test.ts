@@ -4,12 +4,14 @@ import { createItem, defineSymbolicType, updateItem } from '../ops/edit'
 import { add, and, between, caseOf, cmp, count, div, eq, every, ge, heldFor, iff, implies, inWords, is, isNot, lt, mul, nameRef, not, num, oneOf, or, prev, primed, since, some, succ, val, variable } from '../expr/build'
 import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'
-import { elideAt, formatExpr, inferAt, parseExpr, plainKw, printExpr } from './text'
+import { elideAt, formatExpr, inferAt, plainKw, printExpr } from './text'
+import { parseExpr } from './parse'
 import { check, checkError, type Ctx, fills, opsFor, slotType, tyOfSpec, typeOf } from './typing'
 import { type Env, evalExpr, holds } from './eval'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { Project } from '../items/item'
+
 
 
 const setup = () => {
@@ -331,4 +333,5 @@ describe('formatExpr words (report)', () => {
     expect(printExpr(m)).toContain('open, closed → 3')
   })
 })
+
 

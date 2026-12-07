@@ -234,7 +234,8 @@ describe('closed-world instances of a trace', () => {
 
 describe('nested quantifiers read as one', () => {
   it('prints and parses a, b in X and a in X, b in Y', async () => {
-    const { formatExpr, parseExpr, printExpr } = await import('./text')
+    const { formatExpr, printExpr } = await import('./text')
+    const { parseExpr } = await import('./parse')
     const s = setup()
     const same = some('a', s.train, some('b', s.train, gt(variable(s.speed, 'a'), variable(s.speed, 'b'))))
     const mixed = some('a', s.train, some('s', s.station, is(predOf(s, s.rel), 'true', '', 'a', 's')))
@@ -264,7 +265,8 @@ describe('simplify', () => {
 
 describe('binder names that are also item titles', () => {
   it('parse as plain names', async () => {
-    const { parseExpr, printExpr } = await import('./text')
+    const { printExpr } = await import('./text')
+    const { parseExpr } = await import('./parse')
     const s = setup()
     const person = s.add('entity', { title: 'Person' })
     s.p = createItem(s.p, 'definition', { title: 'intruder', params: [{ name: 'p', entity: person }], body: { k: 'const', v: 'true' } } as never).project

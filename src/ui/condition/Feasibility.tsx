@@ -8,7 +8,7 @@ import { useLabels, useProject } from '../common/hooks'
 import { renderText } from '../../model/items/labels'
 import type { Id } from '../../model/base/ids'
 import type { ItemOf } from '../../model/items/item'
-import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/smtIssues'
+import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/feasibility'
 import { interruptSolver } from '../../model/solver/smtSolve'
 import type { Ctx } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
@@ -230,4 +230,5 @@ function DraggableDomain({ layout }: { layout: DomainLayout }) {
   }
   return <DomainSvg layout={offsetLayout(layout, off)} h={{ onDown }} />
 }
+
 

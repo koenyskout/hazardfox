@@ -20,7 +20,8 @@ import { complete, type Completion, highlight } from '../../model/lang/textsynta
 import { at, children, renameName, replaceAt, simplify, walk } from '../../model/expr/walk'
 import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { FeasibilityCheck } from './Feasibility'
-import { elideAt, formatExpr, namesOf, parseExpr, printExpr } from '../../model/lang/text'
+import { elideAt, formatExpr, printExpr } from '../../model/lang/text'
+import { namesOf, parseExpr } from '../../model/lang/parse'
 import { ANY, BOOL, type Candidate, check, checkError, type Ctx, fills, isTime, opsFor, scopeAt, slotType, type Ty, typeOf } from '../../model/lang/typing'
 
 

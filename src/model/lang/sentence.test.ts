@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
-import { parseExpr, printExpr } from './text'
+import { parseExpr } from './parse'
+import { printExpr } from './text'
+
 
 describe('relationship written as its sentence', () => {
   const p = loadExample('eshop')
@@ -12,3 +14,4 @@ describe('relationship written as its sentence', () => {
     expect(printExpr(parseExpr(p, 'some s in Session: some c in Customer: not s is used by c'))).toContain('not')
   })
 })
+
