@@ -7,14 +7,16 @@ import { type Var } from './scope'
 
 
 /** Syntax colouring and completion for the condition text editor. Tolerant: never throws, whatever the text. */
-export interface Seg { text: string; cls: string }
+/** What a piece of condition text is (the editor colours by role). */
+export type Role = '' | 'kw' | 'and' | 'or' | 'not' | 'var' | 'ent' | 'ev' | 'fn' | 'num' | 'str' | 'inst' | 'op' | 'err'
+export interface Seg { text: string; role: Role }
 type NameEntry = [string, Id]
-interface Tok { start: number; end: number; t: 'ws' | 'num' | 'str' | 'word' | 'ref' | 'op' | 'bad'; v: string; id?: Id; cls: string }
+interface Tok { start: number; end: number; t: 'ws' | 'num' | 'str' | 'word' | 'ref' | 'op' | 'bad'; v: string; id?: Id; role: Role }
 
 const WORD = /^[\p{L}_][\p{L}\p{N}_.]*/u
 const KEYWORDS = ['and', 'or', 'iff', 'not', 'match', 'with', 'some', 'all', 'no', 'count', 'in', 'between', 'true', 'false']
-const KW_CLS: Record<string, string> = { and: 'tx-and', or: 'tx-or', not: 'tx-not' }
-const KIND_CLS: Record<string, string> = { variable: 'tx-var', entity: 'tx-ent', ca: 'tx-ev', feedback: 'tx-ev', operation: 'tx-ev' }
+const KW_ROLE: Record<string, Role> = { and: 'and', or: 'or', not: 'not' }
+const KIND_ROLE: Record<string, Role> = { variable: 'var', entity: 'ent', ca: 'ev', feedback: 'ev', operation: 'ev' }
 
 const instanceNames = (src: string) => {
   const out = new Set([...src.matchAll(/\bcount\s*\(\s*([\p{L}_][\p{L}\p{N}_]*)\s+in\b/gu)].map((m) => m[1]))
@@ -42,34 +44,34 @@ function scan(p: Project, src: string, names: NameEntry[]): Tok[] {
   const out: Tok[] = []
   const inst = instanceNames(src)
   let i = 0
-  const push = (t: Tok['t'], n: number, cls: string, id?: Id) => { out.push({ start: i, end: i + n, t, v: src.slice(i, i + n), id, cls }); i += n }
+  const push = (t: Tok['t'], n: number, role: Role, id?: Id) => { out.push({ start: i, end: i + n, t, v: src.slice(i, i + n), id, role }); i += n }
   while (i < src.length) {
     const rest = src.slice(i)
     let m: RegExpExecArray | null
     if ((m = /^\s+/.exec(rest))) { push('ws', m[0].length, ''); continue }
-    if ((m = /^@\[([^\]]+)\]/.exec(rest))) { push('ref', m[0].length, KIND_CLS[p.items[m[1]]?.kind ?? ''] ?? 'tx-err', m[1] as Id); continue }
+    if ((m = /^@\[([^\]]+)\]/.exec(rest))) { push('ref', m[0].length, KIND_ROLE[p.items[m[1]]?.kind ?? ''] ?? 'err', m[1] as Id); continue }
     const nm = names.find(([n]) => rest.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest[n.length] ?? ''))
-    if (nm) { push('ref', nm[0].length, KIND_CLS[p.items[nm[1]]?.kind ?? ''] ?? '', nm[1]); continue }
-    if ((m = /^\d+(\.\d+)?/.exec(rest))) { push('num', m[0].length, 'tx-num'); continue }
-    if ((m = /^"[^"]*"?/.exec(rest))) { push('str', m[0].length, 'tx-str'); continue }
+    if (nm) { push('ref', nm[0].length, KIND_ROLE[p.items[nm[1]]?.kind ?? ''] ?? '', nm[1]); continue }
+    if ((m = /^\d+(\.\d+)?/.exec(rest))) { push('num', m[0].length, 'num'); continue }
+    if ((m = /^"[^"]*"?/.exec(rest))) { push('str', m[0].length, 'str'); continue }
     if ((m = WORD.exec(rest))) {
       const w = m[0]
       const prev = out.filter((x) => x.t !== 'ws').at(-1)
-      const cls = KW_CLS[w] ?? (KEYWORDS.includes(w) ? 'tx-kw'
-        : (w === 'text' || (FNS as readonly string[]).includes(w)) && /^\s*\(/.test(rest.slice(w.length)) ? 'tx-fn'
-        : prev?.t === 'num' && (TIME_UNITS as readonly string[]).includes(w) ? 'tx-num'
-        : inst.has(w) ? 'tx-inst' : '')
-      push('word', w.length, cls); continue
+      const role: Role = KW_ROLE[w] ?? (KEYWORDS.includes(w) ? 'kw'
+        : (w === 'text' || (FNS as readonly string[]).includes(w)) && /^\s*\(/.test(rest.slice(w.length)) ? 'fn'
+        : prev?.t === 'num' && (TIME_UNITS as readonly string[]).includes(w) ? 'num'
+        : inst.has(w) ? 'inst' : '')
+      push('word', w.length, role); continue
     }
-    if ((m = /^(\/\\|\\\/|->|→|∧|∨|<=|>=|!=|[=<>+\-−×÷*/(),{}:;?@|$≠≤≥'])/.exec(rest))) { push('op', m[0].length, m[0] === '/\\' || m[0] === '∧' ? 'tx-and' : m[0] === '\\/' || m[0] === '∨' ? 'tx-or' : 'tx-op'); continue }
-    push('bad', 1, 'tx-err')
+    if ((m = /^(\/\\|\\\/|->|→|∧|∨|<=|>=|!=|[=<>+\-−×÷*/(),{}:;?@|$≠≤≥'])/.exec(rest))) { push('op', m[0].length, m[0] === '/\\' || m[0] === '∧' ? 'and' : m[0] === '\\/' || m[0] === '∨' ? 'or' : 'op'); continue }
+    push('bad', 1, 'err')
   }
   return out
 }
 
 /** The text split into coloured segments; their texts concatenate to exactly `src`. */
 export function highlight(p: Project, src: string, names: NameEntry[] = namesOf(p)): Seg[] {
-  return scan(p, src, names).map((t) => ({ text: t.v, cls: t.cls }))
+  return scan(p, src, names).map((t) => ({ text: t.v, role: t.role }))
 }
 
 export interface Completion { /** where the replaced text starts */ from: number; text: string; insert: string; kind: 'variable' | 'entity' | 'event' | 'definition' | 'keyword' | 'function' | 'instance' | 'value'; /** move the caret this many characters back after inserting */ back: number }

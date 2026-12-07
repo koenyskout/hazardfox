@@ -3,15 +3,15 @@ import { mention } from '../base/mention'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import { type Ctx, ownerEnds } from './typing'
+import { type TypeCtx, ownerEnds } from './typing'
 import { world } from './scope'
 
 
 // ---- text
 
 /** Rewrites the instance names of every variable: `fix` gets the stored names, the end they are for and the only name in scope that fits that end (if exactly one does). */
-function remapAt(p: Project, e: Expr, scope: Ctx['scope'], fix: (at: string, only: string | null) => string): Expr {
-  const go = (x: Expr, sc: NonNullable<Ctx['scope']>): Expr => {
+function remapAt(p: Project, e: Expr, scope: TypeCtx['scope'], fix: (at: string, only: string | null) => string): Expr {
+  const go = (x: Expr, sc: NonNullable<TypeCtx['scope']>): Expr => {
     if (x.k === 'var') {
       const v = p.items[x.id]
       if (v?.kind !== 'variable' || world.isPredicate(p, v)) return x
@@ -31,9 +31,9 @@ function remapAt(p: Project, e: Expr, scope: Ctx['scope'], fix: (at: string, onl
   return go(e, scope ?? {})
 }
 /** Fills the instance name a variable leaves out when exactly one name in scope fits that end (`Order status` inside `all o in Order:` means `Order status@o`). */
-export const inferAt = (p: Project, e: Expr, scope: Ctx['scope'] = {}): Expr => remapAt(p, e, scope, (at, only) => at || only || '')
+export const inferAt = (p: Project, e: Expr, scope: TypeCtx['scope'] = {}): Expr => remapAt(p, e, scope, (at, only) => at || only || '')
 /** The inverse for printing: leaves out the instance names that `inferAt` would restore. */
-export const elideAt = (p: Project, e: Expr, scope: Ctx['scope'] = {}): Expr => remapAt(p, e, scope, (at, only) => (at && at === only ? '' : at))
+export const elideAt = (p: Project, e: Expr, scope: TypeCtx['scope'] = {}): Expr => remapAt(p, e, scope, (at, only) => (at && at === only ? '' : at))
 
 /** Directly nested quantifiers of one kind (some / all) read as one: the binders and the innermost body. */
 export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name: string; entity: Id<'entity'> }[]; body: Expr } {

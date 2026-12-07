@@ -4,7 +4,7 @@ import { idOf, Lane } from '../trace/lane'
 import { compareSymbols } from '../expr/typeSpec'
 import { allParams, assignment, choice, quantAssign } from '../operation/operations'
 import { laneFor, secs } from '../lang/eval'
-import { type Ctx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
+import { type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
@@ -27,7 +27,7 @@ import type { Project } from '../project/item'
 export class Unsupported extends Error {}
 
 type Bind = Record<string, string>
-export interface SmtPart { expr: Expr; ctx: Ctx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
+export interface SmtPart { expr: Expr; ctx: TypeCtx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
 /** The formal domain laws: assumptions of role `invariant` with a condition. They hold in every state. */
 export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
 /** Name of the i-th (0-based) solver instance of an entity. */
@@ -95,7 +95,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   const scaled = (v: Variable, t: string) => (v.type === 'range' && secs(v.unit.trim()) !== 1 ? `(* ${t} ${real(secs(v.unit.trim()))})` : t)
   const sum = (xs: string[]) => (xs.length === 0 ? '0' : xs.length === 1 ? xs[0] : `(+ ${xs.join(' ')})`)
 
-  function low(ctx: Ctx, bind: Bind, e: Expr, want: Ty = { t: 'any' }): string {
+  function low(ctx: TypeCtx, bind: Bind, e: Expr, want: Ty = { t: 'any' }): string {
     const lo = (x: Expr, w?: Ty) => low(ctx, bind, x, w)
     const numUnit = (t: Ty) => (t.t === 'num' ? t.unit : null)
     switch (e.k) {
@@ -189,7 +189,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       case 'and': return e.of.length === 0 ? 'true' : `(and ${e.of.map((x) => lo(x)).join(' ')})`
       case 'or': return e.of.length === 0 ? 'false' : `(or ${e.of.map((x) => lo(x)).join(' ')})`
       case 'quant': case 'count': {
-        const inner: Ctx = { ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }
+        const inner: TypeCtx = { ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }
         // names of the same entity already bound stand for other instances
         const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && (isA(p, en, e.entity) || isA(p, e.entity, en))).map(([n]) => bind[n])
         const insts = universe(e.entity, universes).filter((i) => !taken.includes(i))
@@ -290,7 +290,7 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
       cur = st
       const rules = rulesOf(v), comp = computedOf(v)
       if (!rules.length && !comp) continue
-      const own = scaled(v, varLane(v, id, st)), ctx: Ctx = { p }
+      const own = scaled(v, varLane(v, id, st)), ctx: TypeCtx = { p }
       if (comp) asserts.push(`(= ${own} ${low(ctx, {}, comp, tyOfSpec(v))})`)
       else {
         const whens = rules.map((r) => low(ctx, {}, r.when, { t: 'bool' }))

@@ -3,7 +3,7 @@ import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
 import type { Id } from '../base/ids'
 import { compareSymbols, symbolAfter, symbolBefore } from '../expr/typeSpec'
-import { type Ctx, infer, isConst, isTime } from './typing'
+import { type TypeCtx, infer, isConst, isTime } from './typing'
 import { world } from './scope'
 
 // ---- evaluation
@@ -30,7 +30,7 @@ type Bind = Record<string, string>
 
 /** The lane a variable reads once its instance names are bound. */
 export const laneFor = (id: Id, at: string[] | undefined, bind: Bind): VarLane => Lane.variable(id, (at ?? []).map((n) => (n ? bind[n] ?? '' : '')))
-const tyUnit = (ctx: Ctx, e: Expr): string | null => { const t = infer(ctx, e, [], []); return t.t === 'num' ? t.unit : null }
+const tyUnit = (ctx: TypeCtx, e: Expr): string | null => { const t = infer(ctx, e, [], []); return t.t === 'num' ? t.unit : null }
 export const secs = (unit: string | null | undefined) => (isTime(unit ?? null) ? UNIT_S[unit as TimeUnit] : 1)
 const numeric = (x: Val): number | null => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : null)
 const kleeneAnd = (xs: (boolean | null)[]): boolean | null => (xs.includes(false) ? false : xs.includes(null) ? null : true)
@@ -38,7 +38,7 @@ const kleeneOr = (xs: (boolean | null)[]): boolean | null => (xs.includes(true) 
 const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null)
 
 /** The values a side of a comparison may take: a variable with no instance named stands for its aggregate lane and each instance lane (some). */
-function alts(ctx: Ctx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] {
+function alts(ctx: TypeCtx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] {
   const one = evalExpr(ctx, e, env, bind, u)
   if (e.k !== 'var' || e.next || e.at?.some((n) => n && n in bind) || !env.lanes) return [one]
   const v = ctx.p.items[e.id]
@@ -49,7 +49,7 @@ function alts(ctx: Ctx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] 
 }
 const some_ = (xs: (boolean | null)[]) => kleeneOr(xs)
 /** Value of an expression at a step: numbers (times in seconds), strings, booleans (three-valued: null = unknown). */
-export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit: string | null = null): Val {
+export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantUnit: string | null = null): Val {
   const { p } = ctx
   const ev = (x: Expr, u: string | null = null) => evalExpr(ctx, x, env, bind, u)
   const evb = (x: Expr) => asBool(ev(x))
@@ -141,7 +141,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     }
   }
 }
-function compare(ctx: Ctx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boolean | null {
+function compare(ctx: TypeCtx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boolean | null {
   const a = typeof l === 'boolean' || typeof r === 'boolean' ? null : numeric(l), b = numeric(r)
   if (a !== null && b !== null) return op === '=' ? a === b : op === '≠' ? a !== b : op === '<' ? a < b : op === '≤' ? a <= b : op === '>' ? a > b : a >= b
   const x = String(l), y = String(r)
@@ -158,7 +158,7 @@ function compare(ctx: Ctx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boole
   const k = compareSymbols(x, y)
   return op === '<' ? k < 0 : op === '≤' ? k <= 0 : op === '>' ? k > 0 : k >= 0
 }
-const tyOfSide = (ctx: Ctx, e: Expr) => infer(ctx, e, [], [])
+const tyOfSide = (ctx: TypeCtx, e: Expr) => infer(ctx, e, [], [])
 /** Whether a condition holds at a step (null: unknown). */
-export const holds = (ctx: Ctx, e: Expr, env: Env): boolean | null => asBool(evalExpr(ctx, e, env))
+export const holds = (ctx: TypeCtx, e: Expr, env: Env): boolean | null => asBool(evalExpr(ctx, e, env))
 

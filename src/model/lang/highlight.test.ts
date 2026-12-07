@@ -14,14 +14,14 @@ describe('text syntax', () => {
     const src = 'some tr1 in Train: Gate position = open and not tr1 approaches Crossing'
     const segs = highlight(p, src)
     expect(segs.map((s) => s.text).join('')).toBe(src)
-    const cls = (t: string) => segs.find((s) => s.text === t)?.cls
-    expect(cls('some')).toBe('tx-kw')
-    expect(cls('Train')).toBe('tx-ent')
-    expect(cls('Gate position')).toBe('tx-var')
-    expect(cls('and')).toBe('tx-and')
-    expect(cls('tr1')).toBe('tx-inst')
+    const role = (t: string) => segs.find((s) => s.text === t)?.role
+    expect(role('some')).toBe('kw')
+    expect(role('Train')).toBe('ent')
+    expect(role('Gate position')).toBe('var')
+    expect(role('and')).toBe('and')
+    expect(role('tr1')).toBe('inst')
   })
-  it('primes are not errors', () => { expect(highlight(p, "Gate position' = open").some((s) => s.cls === 'tx-err')).toBe(false) })
+  it('primes are not errors', () => { expect(highlight(p, "Gate position' = open").some((s) => s.role === 'err')).toBe(false) })
   it('never throws', () => { expect(highlight(p, 'a ¤ "open').map((s) => s.text).join('')).toBe('a ¤ "open') })
   it('completes names, keywords and values', () => {
     expect(complete(p, 'Gate po', 7).map((c) => c.text)).toContain('Gate position')

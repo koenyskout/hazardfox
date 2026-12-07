@@ -7,7 +7,8 @@ import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'
 import { elideAt, formatExpr, inferAt, plainKw, printExpr } from './print'
 import { parseExpr } from './parse'
-import { check, checkError, type Ctx, fills, opsFor, slotType, tyOfSpec, typeOf } from './typing'
+import { fills, opsFor, slotType } from './slots'
+import { check, checkError, type TypeCtx, tyOfSpec, typeOf } from './typing'
 import { type Env, evalExpr, holds } from './eval'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
@@ -40,7 +41,7 @@ const steps = (rows: { t?: number; v: Record<string, string>; since?: Record<str
 describe('typed expression language', () => {
   it('types variables, constants and operators', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     expect(checkError(c, is(s.door, 'open'))).toBeNull()
     expect(checkError(c, is(s.door, 'ajar'))).toMatch(/not one of/)
     expect(checkError(c, lt(variable(s.door), val('open')))).toMatch(/no order/)
@@ -70,7 +71,7 @@ describe('typed expression language', () => {
 
   it('scopes instance names to their quantifier', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     expect(checkError(c, some('t1', s.train, is(s.door, 'open', 't1')))).toBeNull()
     expect(checkError(c, is(s.door, 'open', 't1'))).toMatch(/not introduced/)
     expect(checkError(c, some('t1', s.train, some('t1', s.train, inWords('x'))))).toMatch(/already/)
@@ -79,7 +80,7 @@ describe('typed expression language', () => {
 
   it('implication: typed, three-valued, printed and parsed as "if A then B"', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     const rows = [{ t: 0, v: { [s.door]: 'open' } }]
     const h = (e: Expr) => holds(c, e, steps(rows, 0))
     const unk = lt(variable(s.speed), num(20))
@@ -97,7 +98,7 @@ describe('typed expression language', () => {
 
   it('equivalence: three-valued, printed and parsed as "A iff B"', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     const h = (e: Expr) => holds(c, e, steps([{ t: 0, v: { [s.door]: 'open' } }], 0))
     const unk = lt(variable(s.speed), num(20))
     expect(h(iff(is(s.door, 'open'), is(s.door, 'open')))).toBe(true)
@@ -133,7 +134,7 @@ describe('typed expression language', () => {
 
   it('evaluates with Kleene logic, prev, heldFor, since and quantifiers', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     const rows = [{ t: 0, v: { [s.door]: 'open' } }, { t: 2, v: { [s.door]: 'open', [s.speed]: '10' } }, { t: 5, v: { [s.door]: 'closed', [s.speed]: '10' } }]
     const h = (e: Expr, i: number) => holds(c, e, steps(rows, i))
     expect(h(is(s.door, 'open'), 0)).toBe(true)
@@ -161,7 +162,7 @@ describe('typed expression language', () => {
 
   it('divides, with division by zero unknown', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     const rows = [{ t: 0, v: { [s.speed]: '10', [s.gap]: '4' } }, { t: 1, v: { [s.speed]: '10', [s.gap]: '0' } }]
     const e = eq(div(variable(s.speed), variable(s.gap)), num(2.5))
     expect(checkError(c, e)).toBeNull()
@@ -175,7 +176,7 @@ describe('typed expression language', () => {
   it('counts the instances that satisfy a condition', () => {
     const s = setup()
     const p = s.p
-    const c: Ctx = { p }
+    const c: TypeCtx = { p }
     const e = ge(count('t', s.train, lt(variable(s.speed, 't'), num(20))), num(2))
     expect(checkError(c, e)).toBeNull()
     expect(checkError(c, count('t', s.train, variable(s.speed)))).toMatch(/true \/ false/)
@@ -218,7 +219,7 @@ describe('typed expression language', () => {
 
   it('offers only well-typed choices', () => {
     const s = setup()
-    const c: Ctx = { p: s.p, scope: { t1: s.train } }
+    const c: TypeCtx = { p: s.p, scope: { t1: s.train } }
     expect(opsFor(typeOf(c, variable(s.door)))).toEqual(['=', '≠', 'in'])
     expect(opsFor(typeOf(c, variable(s.speed)))).toContain('between')
     expect(opsFor(typeOf(c, variable(s.n)))).toContain('<')
@@ -251,7 +252,7 @@ describe('ordered enumerations', () => {
     const s = setup()
     const size = createItem(s.p, 'variable', { title: 'Size', parent: s.train, type: 'enum', states: ['s', 'm', 'l', 'xl'] } as never)
     let p = updateItem(size.project, size.id, { ordered: true } as never)
-    const c: Ctx = { p }
+    const c: TypeCtx = { p }
     const v = variable(size.id as Id<'variable'>)
     expect(checkError(c, ge(v, val('m')))).toBeNull()
     const at = (x: string): Env => steps([{ v: { [size.id]: x } }], 0)
@@ -274,7 +275,7 @@ describe('named conditions (definitions)', () => {
   }
   const call = (d: Id<'definition'>, ...args: string[]): Expr => ({ k: 'call', def: d, args })
   it('type checks arguments and evaluates like its body', () => {
-    const s = mkDef(), c: Ctx = { p: s.p, scope: { x: s.train } }
+    const s = mkDef(), c: TypeCtx = { p: s.p, scope: { x: s.train } }
     expect(checkError(c, call(s.d, 'x'))).toBeNull()
     expect(checkError(c, call(s.d, 'y'))).toMatch(/not introduced/)
     expect(checkError(c, call(s.d))).toMatch(/takes 1/)
@@ -307,7 +308,7 @@ describe('formatExpr words (report)', () => {
   })
   it('case on an enum: types, evaluates, prints and parses', () => {
     const s = setup()
-    const c: Ctx = { p: s.p }
+    const c: TypeCtx = { p: s.p }
     const e = caseOf(variable(s.door), [['open', num(1)], ['closed', num(2)]])
     const t = cmp('>', e, num(1))
     expect(checkError(c, t)).toBeNull()

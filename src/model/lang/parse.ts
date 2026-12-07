@@ -3,7 +3,7 @@ import type { Project } from '../project/item'
 import { itemsOfKind } from '../project/tree'
 import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
 import { ARITY } from '../expr/walk'
-import type { Ctx } from './typing'
+import type { TypeCtx } from './typing'
 import { inferAt } from './print'
 import { world } from './scope'
 
@@ -299,7 +299,7 @@ function binderWords(p: Project, ts: Tok[]): void {
 }
 
 /** Read a condition from text (`@[id]` references or names as written); throws an Error with a readable message. Not type checked: use `check`. */
-export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(p), scope: Ctx['scope'] = {}): Expr {
+export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(p), scope: TypeCtx['scope'] = {}): Expr {
   const ts = tokens(src, names)
   if (!ts.length) throw new Error('empty')
   binderWords(p, ts)

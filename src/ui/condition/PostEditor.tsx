@@ -11,7 +11,8 @@ import type { Variable } from '../../model/domain/variable'
 import { caseOf, eq, HOLE, ite, primed, variable } from '../../model/expr/build'
 import { children, replaceAt } from '../../model/expr/walk'
 import { isUnchanged } from '../../model/lang/print'
-import { ANY, check, type Ctx, slotType } from '../../model/lang/typing'
+import { slotType } from '../../model/lang/slots'
+import { ANY, check, type TypeCtx } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
 import { ConditionEditor, TextEdit, useNavigate } from './ExprEditor'
 import { Env, varOpts } from './ExprEnv'
@@ -185,7 +186,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
 /** The value a world variable has in every state, as one expression over other world variables: "x = [value]", with if…then…else and a text form. */
 export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null; onChange: (e: Expr | null) => void }) {
   const p = useProject()
-  const ctx = useMemo<Ctx>(() => ({ p }), [p])
+  const ctx = useMemo<TypeCtx>(() => ({ p }), [p])
   const vars = useMemo(() => worldVariables(p).filter((w) => w.id !== v.id), [p, v.id])
   const [text, setText] = useState(false)
   const row = eq(variable(v.id as Id<'variable'>), e ?? HOLE)

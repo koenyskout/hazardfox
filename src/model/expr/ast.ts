@@ -61,3 +61,6 @@ export type Quantifier = (typeof QUANTIFIERS)[number]
 
 /** How each quantifier reads in a sentence. */
 export const QUANT_LABELS: Record<Quantifier, string> = { some: 'some', all: 'every', none: 'no' }
+
+/** For the `default` of a switch over every variant: adding a variant to `Expr` then fails to compile here instead of being silently skipped. */
+export const unreachable = (e: never): never => { throw new Error(`unhandled expression ${JSON.stringify(e)}`) }

@@ -1,6 +1,5 @@
-import { ARITY, at, children } from '../expr/walk'
-import { itemsOfKind } from '../project/tree'
-import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
+import { ARITY } from '../expr/walk'
+import { type Expr, TIME_UNITS } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { TypeSpec } from '../expr/typeSpec'
 import type { Project } from '../project/item'
@@ -30,7 +29,7 @@ export const isTime = (unit: string | null): boolean => !!unit && (TIME_UNITS as
 const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTime(a) && isTime(b))
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 /** Whether a value of type `from` may stand where `to` is expected. */
-function assignable(p: Project, from: Ty, to: Ty): boolean {
+export function assignable(p: Project, from: Ty, to: Ty): boolean {
   if (from.t === 'any' || to.t === 'any') return true
   if (from.t !== to.t) return false
   switch (from.t) {
@@ -56,7 +55,7 @@ function tyName(t: Ty): string {
 // ---- typing
 
 /** What is in scope for typing: instance names bound by quantifiers (name → entity) and control-action parameters. */
-export interface Ctx {
+export interface TypeCtx {
   p: Project; scope?: Record<string, Id<'entity'>>; params?: Record<string, Ty>
   /** primed variables (x') are allowed: postconditions only */
   primes?: boolean
@@ -77,7 +76,7 @@ export function ownerEnds(p: Project, v: Var) {
 
 export const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'
 
-export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): Ty {
+export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: Ty = ANY): Ty {
   const { p } = ctx
   const err = (msg: string, level: Diag['level'] = 'error') => d.push({ path, msg, level })
   const sub = (x: Expr, i: number, ex: Ty = ANY) => infer(ctx, x, [...path, i], d, ex)
@@ -241,84 +240,12 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
 }
 
 /** Problems of a condition: it must be true / false. Holes give a warning (incomplete), everything else an error. */
-export function check(ctx: Ctx, e: Expr): Diag[] {
+export function check(ctx: TypeCtx, e: Expr): Diag[] {
   const d: Diag[] = []
   const t = infer(ctx, e, [], d, BOOL)
   if (!assignable(ctx.p, t, BOOL)) d.push({ path: [], msg: `a condition must be true / false, found ${tyName(t)}`, level: 'error' })
   return d
 }
 /** The first error message, or null when the condition is well typed and complete enough. */
-export const checkError = (ctx: Ctx, e: Expr): string | null => check(ctx, e).find((x) => x.level === 'error')?.msg ?? null
-export function typeOf(ctx: Ctx, e: Expr, expect: Ty = ANY): Ty { return infer(ctx, e, [], [], expect) }
-
-// ---- type-directed editing: what may go where
-
-/** Scope at a path: the names the quantifiers on the way down introduce. */
-export function scopeAt(ctx: Ctx, root: Expr, path: number[]): Ctx {
-  let scope = { ...ctx.scope }
-  let x: Expr | undefined = root
-  for (const i of path) {
-    if (!x) break
-    if (x.k === 'quant' || x.k === 'count') scope = { ...scope, [x.name]: x.entity }
-    x = children(x)[i]
-  }
-  return { ...ctx, scope }
-}
-/** The type the slot at `path` expects (any when anything may go there, e.g. the left side of a comparison). */
-export function slotType(ctx: Ctx, root: Expr, path: number[]): Ty {
-  if (!path.length) return BOOL
-  const parent = at(root, path.slice(0, -1))
-  const i = path[path.length - 1]
-  if (!parent) return ANY
-  const c = scopeAt(ctx, root, path.slice(0, -1))
-  switch (parent.k) {
-    case 'not': case 'and': case 'or': case 'imp': case 'iff': case 'quant': case 'count': return BOOL
-    case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
-    case 'case': return i <= 1 ? ANY : typeOf(c, parent.arms[0].e)
-    case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
-    case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
-    case 'in': return i === 0 ? ANY : typeOf(c, parent.e)
-    case 'app':
-      switch (parent.fn) {
-        case 'since': return { t: 'event' }
-        case 'heldFor': return BOOL
-        case 'abs': return { t: 'num', unit: null }
-        case 'succ': case 'pred': case 'prev': return ANY
-        default: return i === 1 ? typeOf(c, parent.args[0]) : { t: 'num', unit: null }
-      }
-    default: return ANY
-  }
-}
-/** Operators that may follow a left side of this type. */
-export const opsFor = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
-  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
-export type Candidate =
-  | { k: 'var'; id: Id<'variable'>; ends: { end: number; entity: Id<'entity'>; many: boolean; names: string[] }[] }
-  | { k: 'const'; v: string }
-  | { k: 'number'; min: number | null; max: number | null; unit: string | null }
-  | { k: 'duration' }
-  | { k: 'symbol' }
-  | { k: 'name'; name: string }
-  | { k: 'param'; name: string }
-  | { k: 'fn'; fn: Fn; args: number }
-/** Everything that may fill a slot of type `ty` (always well typed): variables with the instance names their ends accept, constants, instance names, parameters, functions. */
-export function fills(ctx: Ctx, ty: Ty): Candidate[] {
-  const { p } = ctx
-  const out: Candidate[] = []
-  for (const v of itemsOfKind(p, 'variable')) {
-    if (!assignable(p, tyOfSpec(v), ty)) continue
-    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity as Id<'entity'>, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity as Id<'entity'>)).map(([n]) => n) : [] }))
-    out.push({ k: 'var', id: v.id, ends })
-  }
-  if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })
-  if (ty.t === 'enum') ty.states.forEach((v) => out.push({ k: 'const', v }))
-  if (ty.t === 'num') { out.push({ k: 'number', min: ty.min ?? null, max: ty.max ?? null, unit: ty.unit }); if (isTime(ty.unit) || ty.unit === null) out.push({ k: 'duration' }) }
-  if (ty.t === 'sym') out.push({ k: 'symbol' })
-  if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
-  for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
-  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)]]
-  for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
-  return out
-}
-
-
+export const checkError = (ctx: TypeCtx, e: Expr): string | null => check(ctx, e).find((x) => x.level === 'error')?.msg ?? null
+export function typeOf(ctx: TypeCtx, e: Expr, expect: Ty = ANY): Ty { return infer(ctx, e, [], [], expect) }

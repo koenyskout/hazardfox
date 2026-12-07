@@ -10,7 +10,7 @@ import { renderText } from '../../model/project/labels'
 import type { Id, ItemOf } from '../../model/base/ids'
 import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/feasibility'
 import { interruptSolver } from '../../model/solver/satisfiable'
-import type { Ctx } from '../../model/lang/typing'
+import type { TypeCtx } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
 
 
@@ -118,7 +118,7 @@ function ExampleNav({ ex }: { ex: { back: () => void; next: () => void; canBack:
 }
 
 /** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
-export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: Ctx }) {
+export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: TypeCtx }) {
   const [open, setOpen] = useState(false)
   const key = JSON.stringify(e)
   const c = useAutoCheck<Feasibility>(key, (stopped) => checkCondition(ctx.p, e, ctx, stopped))

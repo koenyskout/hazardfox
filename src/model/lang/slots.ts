@@ -1,0 +1,79 @@
+import { ARITY, at, children } from '../expr/walk'
+import { itemsOfKind } from '../project/tree'
+import type { CmpOp, Expr, Fn } from '../expr/ast'
+import type { Id } from '../base/ids'
+import { world } from './scope'
+import { ANY, assignable, BOOL, isTime, ownerEnds, type Ty, tyOfSpec, type TypeCtx, typeOf } from './typing'
+
+/** Type-directed editing: what may go where. Drives the condition editor, so ill-typed choices are never offered. */
+
+
+/** Scope at a path: the names the quantifiers on the way down introduce. */
+export function scopeAt(ctx: TypeCtx, root: Expr, path: number[]): TypeCtx {
+  let scope = { ...ctx.scope }
+  let x: Expr | undefined = root
+  for (const i of path) {
+    if (!x) break
+    if (x.k === 'quant' || x.k === 'count') scope = { ...scope, [x.name]: x.entity }
+    x = children(x)[i]
+  }
+  return { ...ctx, scope }
+}
+/** The type the slot at `path` expects (any when anything may go there, e.g. the left side of a comparison). */
+export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
+  if (!path.length) return BOOL
+  const parent = at(root, path.slice(0, -1))
+  const i = path[path.length - 1]
+  if (!parent) return ANY
+  const c = scopeAt(ctx, root, path.slice(0, -1))
+  switch (parent.k) {
+    case 'not': case 'and': case 'or': case 'imp': case 'iff': case 'quant': case 'count': return BOOL
+    case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
+    case 'case': return i <= 1 ? ANY : typeOf(c, parent.arms[0].e)
+    case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
+    case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
+    case 'in': return i === 0 ? ANY : typeOf(c, parent.e)
+    case 'app':
+      switch (parent.fn) {
+        case 'since': return { t: 'event' }
+        case 'heldFor': return BOOL
+        case 'abs': return { t: 'num', unit: null }
+        case 'succ': case 'pred': case 'prev': return ANY
+        default: return i === 1 ? typeOf(c, parent.args[0]) : { t: 'num', unit: null }
+      }
+    default: return ANY
+  }
+}
+/** Operators that may follow a left side of this type. */
+export const opsFor = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
+  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
+export type Candidate =
+  | { k: 'var'; id: Id<'variable'>; ends: { end: number; entity: Id<'entity'>; many: boolean; names: string[] }[] }
+  | { k: 'const'; v: string }
+  | { k: 'number'; min: number | null; max: number | null; unit: string | null }
+  | { k: 'duration' }
+  | { k: 'symbol' }
+  | { k: 'name'; name: string }
+  | { k: 'param'; name: string }
+  | { k: 'fn'; fn: Fn; args: number }
+/** Everything that may fill a slot of type `ty` (always well typed): variables with the instance names their ends accept, constants, instance names, parameters, functions. */
+export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
+  const { p } = ctx
+  const out: Candidate[] = []
+  for (const v of itemsOfKind(p, 'variable')) {
+    if (!assignable(p, tyOfSpec(v), ty)) continue
+    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity as Id<'entity'>, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity as Id<'entity'>)).map(([n]) => n) : [] }))
+    out.push({ k: 'var', id: v.id, ends })
+  }
+  if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })
+  if (ty.t === 'enum') ty.states.forEach((v) => out.push({ k: 'const', v }))
+  if (ty.t === 'num') { out.push({ k: 'number', min: ty.min ?? null, max: ty.max ?? null, unit: ty.unit }); if (isTime(ty.unit) || ty.unit === null) out.push({ k: 'duration' }) }
+  if (ty.t === 'sym') out.push({ k: 'symbol' })
+  if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
+  for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
+  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)]]
+  for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
+  return out
+}
+
+

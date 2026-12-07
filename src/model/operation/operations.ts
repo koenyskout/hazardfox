@@ -1,7 +1,7 @@
 import { itemsOfKind } from '../project/tree'
 import { readRel } from '../domain/relationship'
 import { paramSummary } from '../stpa/actionParams'
-import { check, type Ctx, tyOfSpec } from '../lang/typing'
+import { check, type TypeCtx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
@@ -50,7 +50,7 @@ export const isOccurrence = (p: Project, e: TraceEvent, target: Id): boolean =>
 
 type Op = ItemOf<'operation'>
 /** What a postcondition may mention: the parameters (an instance of an entity or relationship is an instance name, a value parameter a `param`); primed variables are allowed. */
-export function opCtx(p: Project, o: Op): Ctx {
+export function opCtx(p: Project, o: Op): TypeCtx {
   const scope: Record<string, Id<'entity'>> = {}, rels: Record<string, Id> = {}, params: Record<string, ReturnType<typeof tyOfSpec>> = {}
   for (const x of allParams(o)) {
     if (!x.name) continue
@@ -61,7 +61,7 @@ export function opCtx(p: Project, o: Op): Ctx {
   return { p, scope, rels, params, primes: true }
 }
 /** What a precondition may mention: the same as a postcondition, but only old values (no primes). */
-export const preCtx = (p: Project, o: Op): Ctx => ({ ...opCtx(p, o), primes: false })
+export const preCtx = (p: Project, o: Op): TypeCtx => ({ ...opCtx(p, o), primes: false })
 /** Type problems of the precondition. */
 export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pre) : [])
 /** The arguments of an occurrence with the instances of `via` parameters filled in: the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
@@ -164,7 +164,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
   const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : inFootprint(p, o, args, l) ? old(l) : undefined) }
-  const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: Ctx) => {
+  const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: TypeCtx) => {
     const qa = quantAssign(row)
     if (qa) {
       const [q, ...rest] = qa.qs

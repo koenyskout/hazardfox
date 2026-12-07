@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { WhenView } from '../../common/WhenView'
 import { ConditionEditor } from '../../condition/ExprEditor'
 import { FeasibilityCheck } from '../../condition/Feasibility'
-import type { Ctx } from '../../../model/lang/typing'
+import type { TypeCtx } from '../../../model/lang/typing'
 import type { Expr } from '../../../model/expr/ast'
 import type { Variable } from '../../../model/domain/variable'
 import { useProject } from '../../common/projectHooks'
@@ -16,7 +16,7 @@ export function ConditionPopup({ title, e, onChange, vars, ctx, head, navigate, 
   e: Expr | null
   onChange: (e: Expr | null) => void
   vars?: Variable[]
-  ctx?: Ctx
+  ctx?: TypeCtx
   head?: ReactNode
   navigate?: Parameters<typeof ConditionEditor>[0]['navigate']
   empty?: string

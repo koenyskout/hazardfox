@@ -13,7 +13,7 @@ import { HOLE } from '../../model/expr/build'
 import { FeasibilityCheck } from './Feasibility'
 import { elideAt, formatExpr } from '../../model/lang/print'
 import { namesOf, parseExpr } from '../../model/lang/parse'
-import { checkError, type Ctx } from '../../model/lang/typing'
+import { checkError, type TypeCtx } from '../../model/lang/typing'
 import { Env } from './ExprEnv'
 import { Group } from './ExprRows'
 
@@ -32,13 +32,13 @@ export function useNavigate(op: ItemOf<'operation'>): Env['navigate'] {
 }
 
 /** The condition (the root, or a sub-condition); `null` while empty. Edits are always well typed: slots offer only what fits. */
-export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate, compact }: { /** no Rows/Text tabs (the caller offers text itself) */ compact?: boolean; e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: Ctx; navigate?: Env['navigate'] }) {
+export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navigate, compact }: { /** no Rows/Text tabs (the caller offers text itself) */ compact?: boolean; e: Expr | null; onChange: (e: Expr | null) => void; vars?: Variable[]; head?: ReactNode; /** replaces the feasibility bar */ bar?: ReactNode; /** what names the condition may mention besides variables (an operation's parameters) */ ctx?: TypeCtx; navigate?: Env['navigate'] }) {
   const p = useProject()
   const [mode, setMode] = useState<'rows' | 'text'>('rows')
   const [bad, setBad] = useState(false)
   const root = e ?? HOLE
   const all = vars ?? itemsOfKind(p, 'variable')
-  const ctx: Ctx = given ?? { p }
+  const ctx: TypeCtx = given ?? { p }
   const set = (x: Expr) => onChange(x.k === 'hole' ? null : x)
   // tidy up (single-member and/or, ...) once editing is over, i.e. when the dialog or panel closes
   const last = useRef({ e, onChange })
@@ -81,7 +81,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
   )
 }
 
-export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx: Ctx; onChange: (e: Expr) => void; brief?: boolean; onInvalid?: (bad: boolean) => void }) {
+export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx: TypeCtx; onChange: (e: Expr) => void; brief?: boolean; onInvalid?: (bad: boolean) => void }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
   const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)
@@ -144,7 +144,7 @@ export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx:
   return (
     <div>
       <div className="tx">
-        <pre aria-hidden>{segs.map((s, i) => s.cls ? <span key={i} className={s.cls}>{s.text}</span> : s.text)}{'\u200b'}</pre>
+        <pre aria-hidden>{segs.map((s, i) => s.role ? <span key={i} className={'tx-' + s.role}>{s.text}</span> : s.text)}{'\u200b'}</pre>
         <textarea ref={area} spellCheck={false} value={draft} onFocus={(x) => { setFocus(true); sync(x.currentTarget) }}
           onChange={(x) => { setDraft(x.target.value); sync(x.target); setShut(false); setHi(0) }}
           onSelect={(x) => sync(x.currentTarget)} onKeyDown={key} onBlur={commit} />

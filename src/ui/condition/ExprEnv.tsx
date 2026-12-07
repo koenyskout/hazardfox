@@ -1,7 +1,7 @@
 import type { Expr, Fn } from '../../model/expr/ast'
 import type { Id, Item } from '../../model/base/ids'
 import type { Project } from '../../model/project/item'
-import type { Ctx } from '../../model/lang/typing'
+import type { TypeCtx } from '../../model/lang/typing'
 import type { Variable } from '../../model/domain/variable'
 import { useLabels, useProject } from '../common/projectHooks'
 import { relName, shortName } from '../../model/domain/names'
@@ -16,7 +16,7 @@ export type Q = Extract<Expr, { k: 'quant' }>
 
 export type Edit = (path: number[], to: Expr) => void
 
-export interface Env { /** adds (or finds) a parameter of the operation that is the instance of `entity` related to the instance `from` by `rel`; returns its name (only inside operations) */ navigate?: (from: string, rel: Id<'relationship'>, entity: Id<'entity'>) => string; /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: Ctx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
+export interface Env { /** adds (or finds) a parameter of the operation that is the instance of `entity` related to the instance `from` by `rel`; returns its name (only inside operations) */ navigate?: (from: string, rel: Id<'relationship'>, entity: Id<'entity'>) => string; /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: TypeCtx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
 
 export const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for' }
 

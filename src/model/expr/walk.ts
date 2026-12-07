@@ -1,5 +1,5 @@
 import { mention, mentions } from '../base/mention'
-import type { Expr, Fn } from './ast'
+import { type Expr, type Fn, unreachable } from './ast'
 import type { Id } from '../base/ids'
 
 /** The data layer of the expression language: traversal (constructors are in build.ts) (no typing, evaluation or text; see lang/). */
@@ -18,7 +18,8 @@ export const children = (e: Expr): Expr[] => {
     case 'ite': return [e.c, e.a, e.b]
     case 'case': return [e.on, ...e.arms.map((a) => a.e)]
     case 'imp': case 'iff': return [e.a, e.b]
-    default: return []
+    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': return []
+    default: return unreachable(e)
   }
 }
 /** The same condition without redundant structure: a one-member and/or is its member, nested and-in-and / or-in-or are one list, `not not x` is x. Same meaning; unfilled slots stay. */
@@ -44,7 +45,8 @@ export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
     case 'ite': return { ...e, c: f(e.c, 0), a: f(e.a, 1), b: f(e.b, 2) }
     case 'case': return { ...e, on: f(e.on, 0), arms: e.arms.map((a, i) => ({ ...a, e: f(a.e, i + 1) })) }
     case 'imp': case 'iff': return { ...e, a: f(e.a, 0), b: f(e.b, 1) }
-    default: return e
+    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': return e
+    default: return unreachable(e)
   }
 }
 export const walk = (e: Expr, f: (x: Expr) => void): void => { f(e); children(e).forEach((c) => walk(c, f)) }

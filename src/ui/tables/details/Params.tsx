@@ -4,7 +4,7 @@ import { useNavigate } from '../../condition/ExprEditor'
 import { PostEditor } from '../../condition/PostEditor'
 import { refsOf, renameName, usesNames } from '../../../model/expr/walk'
 import { elideAt, printExpr } from '../../../model/lang/print'
-import type { Ctx } from '../../../model/lang/typing'
+import type { TypeCtx } from '../../../model/lang/typing'
 import { renderText } from '../../../model/project/labels'
 import { worldVariables } from '../../../model/domain/relations'
 import { derivedOptions, derivedText, newDerivedName, opCtx, paramText, preCtx } from '../../../model/operation/operations'
@@ -164,7 +164,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
 
 export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
-  const ctx = useMemo<Ctx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
+  const ctx = useMemo<TypeCtx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
   const vars = useMemo(() => worldVariables(p), [p])
   return <ConditionPopup title={`Condition of ${it.title || 'definition'}`} e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
 }
