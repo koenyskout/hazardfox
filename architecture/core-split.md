@@ -88,4 +88,10 @@ read without domain-model or trace noise; the ~20 files with one consumer packag
    4. `domain/` and `stpa/` (split `types.ts`, `variables.ts`, `labels.ts`, `relations.ts`, `derived.ts`, `params.ts`);
    5. `items/` (what remains of core, split `ops.ts`), delete `model/core`;
    6. update `architecture.test.ts` layering and the CLAUDE.md architecture section.
-3. Package cycles fixed (see above). The big files above are left as they are; read them before splitting.
+3. Package cycles fixed (see above). Big files read and split along the seams they already had (one commit each):
+   * `formal/traces.ts` 609 → `traces` (state, clock, instances, settle, schedule), `traceChecks` (post/rule/symbol/law/actuation issues), `diagnosis` (context, witness, mismatches, diagnose), `draft` (draftTrace);
+   * `diagram/structure.ts` 564 → `geometry` (types, rectangles, wrapping), `route`, `placement` (labels, devices), `overrides` (user nudges), `style`, `structure` (ELK layout only);
+   * `lang/text.ts` 448 → `parse` (tokens, parser) and `text` (printer, elide/infer instance names);
+   * `solver/smtIssues.ts` 400 → `feasibility` (checkCondition, checkOperation) and `smtIssues`;
+   * `ui/condition/ExprEditor.tsx` 637 → `ExprEditor`, `ExprEnv` (env type, pills, option lists), `ExprRows` (rows, leaves, operands).
+   Unused exports: only `ucaOf` (documented accessor, kept) and the compile-time `KINDS_MATCH` are never referenced; the rest are exported types.
