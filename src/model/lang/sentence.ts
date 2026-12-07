@@ -1,7 +1,7 @@
 import { quantChain } from './print'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
 import { mention } from '../base/mention'
-import { type ConditionOp, OP_LABELS } from '../expr/typeSpec'
+import { type ConditionOp, OP_LABELS } from '../expr/comparison'
 import { timeText } from '../expr/time'
 import type { Project } from '../project/item'
 import { world, type Var } from './scope'

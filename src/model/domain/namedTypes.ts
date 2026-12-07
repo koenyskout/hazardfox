@@ -1,6 +1,7 @@
 import { produce } from 'immer'
 import { isWorld, structOf, type Variable, type WorldVariable } from './variable'
-import { type EnumType, normSym, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from '../expr/typeSpec'
+import { type EnumType, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from '../expr/typeSpec'
+import { normSym } from '../expr/symbolic'
 import { createItem, deleteItems, Draft, updateItem } from '../project/edit'
 import type { Project } from '../project/item'
 import { specOf, type Id, type Patch } from '../base/ids'

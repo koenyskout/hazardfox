@@ -2,7 +2,7 @@ import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, symbolAfter, symbolBefore } from '../expr/typeSpec'
+import { compareSymbols, symbolAfter, symbolBefore } from '../expr/symbolic'
 import { type TypeCtx, infer, isConst, isTime } from './typing'
 import { world } from './scope'
 

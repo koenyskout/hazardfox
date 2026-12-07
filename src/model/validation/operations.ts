@@ -1,4 +1,6 @@
-import { allParams, postDiags, preDiags, viaError } from '../operation/operations'
+import { allParams, viaError } from '../operation/operations'
+import { postDiags } from '../operation/postcondition'
+import { preDiags } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import { parseTime } from '../expr/time'
 import { unnamedType } from '../expr/typeSpec'
