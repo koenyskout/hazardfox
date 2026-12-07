@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import './model/schema/register'
 import { restoreAutosave, startAutosave } from './state/persist'
 import { useStore } from './state/store'
 import './styles.css'

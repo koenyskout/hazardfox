@@ -13,14 +13,14 @@ import { NAMED } from './Picker'
 import { ChipLabel } from './ChipLabel'
 import { byLabel } from '../../model/project/labels'
 import { isRef, parseRich, type Seg, serializeRich } from '../../model/base/richtext'
-import { type Id, KIND_NAMES } from '../../model/base/ids'
-import type { Item } from '../../model/project/item'
+import { type Id, type Item, KIND_NAMES } from '../../model/base/ids'
 import { generateUcaText } from '../../model/lang/ucaText'
 import { Ref } from './Ref'
 import { VIEW_OF } from './viewOfKind'
 import { useStore } from '../../state/store'
 import { useLabels, useProject } from './projectHooks'
 import { ItemCard, summary } from './ItemCard'
+
 
 
 type SerializedMention = Spread<{ id: Id }, SerializedLexicalNode>
@@ -266,4 +266,5 @@ function SelectPillFirst() {
   }, [editor])
   return null
 }
+
 

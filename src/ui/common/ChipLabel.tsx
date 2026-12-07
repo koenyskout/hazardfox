@@ -1,7 +1,8 @@
 import { relName, shortName, variableName } from '../../model/query/names'
-import type { Item } from '../../model/project/item'
+import type { Item } from '../../model/base/ids'
 import { Icon, LayerIcon } from '../../render/Icon'
 import { isComputed, useProject } from './projectHooks'
+
 
 
 /** Chip content: the item's label; a variable shown by name gets its layer icon and drops the owner (shown on hover). */
@@ -25,4 +26,5 @@ export function ChipLabel({ it, label }: { it: Item; label: string }) {
   const [, first, rest] = /^(\S*)([^]*)$/.exec(label)!
   return <><span className="nowrap"><LayerIcon layer={it.layer} size={12} computed={isComputed(p, it)} />{first}</span>{rest}</>
 }
+
 

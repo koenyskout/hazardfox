@@ -1,5 +1,7 @@
-import { lower, Unsupported, type Lowered, type SmtPart } from './lowering'
-import type { ItemOf, Project } from '../project/item'
+import { lower, type Lowered, type SmtPart, Unsupported } from './lowering'
+import type { ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
+
 
 /** Runs SMT-LIB from `smt.ts` on z3 (WASM, loaded on first use: ~40 MB, never needed by text-only projects). */
 export type SmtResult =
@@ -69,3 +71,4 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   })
   return { status: 'sat', witness, block: eqs.length ? `(not (and ${eqs.join(' ')}))` : 'false' }
 }
+

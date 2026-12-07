@@ -1,6 +1,7 @@
-import type { Id, Kind } from '../base/ids'
-import type { Item, ItemOf, Project } from './item'
+import type { Id, Item, ItemOf, Kind } from '../base/ids'
+import type { Project } from './item'
 import type { VariableLayer } from '../domain/types'
+
 
 /** Kinds that form their own hierarchy through `parent`. */
 export const TREE_KINDS = ['loss', 'hazard', 'constraint', 'requirement', 'entity', 'node'] as const satisfies readonly Kind[]
@@ -95,4 +96,5 @@ export function flatten<K extends Kind>(p: Project, kind: K): { item: ItemOf<K>;
   walk(null, 0)
   return out
 }
+
 

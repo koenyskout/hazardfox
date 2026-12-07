@@ -5,8 +5,7 @@ import { newDerivedName } from '../../model/formal/operations'
 import { variableName } from '../../model/query/names'
 import { itemsOfKind } from '../../model/project/tree'
 import type { Expr } from '../../model/expr/ast'
-import type { Id } from '../../model/base/ids'
-import type { ItemOf } from '../../model/project/item'
+import type { Id, ItemOf } from '../../model/base/ids'
 import type { Variable } from '../../model/domain/types'
 import { complete, type Completion, highlight } from '../../model/lang/highlight'
 import { at, children, replaceAt, simplify } from '../../model/expr/walk'
@@ -159,4 +158,5 @@ export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx:
     </div>
   )
 }
+
 

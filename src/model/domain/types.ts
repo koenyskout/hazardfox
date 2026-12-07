@@ -186,3 +186,14 @@ export interface Rule { state: string; when: Expr }
 
 /** Manual layout offset in px. */
 export interface Offset { dx: number; dy: number }
+
+declare module '../base/ids' {
+  interface ItemKinds {
+    assumption: Assumption
+    entity: Entity
+    operation: Operation
+    definition: Definition
+    relationship: Relationship
+    variable: Variable
+  }
+}

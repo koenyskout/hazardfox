@@ -4,9 +4,10 @@ import { makeItem } from '../project/create'
 import { cascadeSet, rewriteRefs } from '../project/refs'
 import { children, descendants, groupKey, isTreeKind, parentKinds, siblings } from '../project/tree'
 import { type EnumType, isWorld, type RangeType, type StructField, structOf, type StructType, type SymbolicType, type Variable, type WorldVariable } from '../domain/types'
-import type { Item, Patch, Project } from '../project/item'
+import type { Id, Item, Kind, Patch } from '../base/ids'
+import type { Project } from '../project/item'
 import type { ScenarioType } from '../stpa/types'
-import type { Id, Kind } from '../base/ids'
+
 
 enableMapSet()
 
@@ -253,4 +254,5 @@ export function deleteItems(p: Project, ids: Id[], opts: { promote?: boolean } =
     renormalize(d)
   })
 }
+
 

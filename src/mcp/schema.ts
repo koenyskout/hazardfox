@@ -12,9 +12,9 @@ import { Lane } from '../model/trace/lane'
 import { syncInstances } from '../model/formal/traceState'
 import { ACTUATIONS, CAUSES, DURATIONS, GUIDE_WORDS, NODE_ROLES, REQUIREMENT_TYPES, SCENARIO_TYPES, STRIDE } from '../model/stpa/types'
 import { ASSUMPTION_ROLES, CONDITION_OPS, type ConditionOp, ENTITY_RELATIONS, type Rule, VARIABLE_LAYERS, VARIABLE_TYPES, type VariableType } from '../model/domain/types'
-import type { Item, Project } from '../model/project/item'
+import { type Id, type Item, type Kind, STATUSES } from '../model/base/ids'
+import type { Project } from '../model/project/item'
 import { type Trace, TRACE_EVENTS, type TraceEventKind } from '../model/trace/types'
-import { type Id, type Kind, STATUSES } from '../model/base/ids'
 
 
 

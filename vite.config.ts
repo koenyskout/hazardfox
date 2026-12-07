@@ -11,5 +11,5 @@ export default defineConfig({
   server: { headers: isolation },
   preview: { headers: isolation },
   optimizeDeps: { include: ['z3-solver/build/browser.js'] },
-  test: { environment: 'node', exclude: ['**/node_modules/**', '.claude/**'] },
+  test: { environment: 'node', setupFiles: ['src/model/schema/register.ts'], exclude: ['**/node_modules/**', '.claude/**'] },
 })

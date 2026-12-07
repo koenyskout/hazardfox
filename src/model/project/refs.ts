@@ -2,14 +2,13 @@ import { Lane } from '../trace/lane'
 import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from '../expr/walk'
 import { mention, mentions } from '../base/mention'
 import { computedOf, rulesOf } from '../domain/types'
-import type { Item, ItemOf, Project } from './item'
+import { specOf, type Fields, type Id, type Item, type Kind } from '../base/ids'
+import type { Project } from './item'
 import type { Trace } from '../trace/types'
 import type { Expr } from '../expr/ast'
-import type { Id, Kind } from '../base/ids'
 import { scenarioTarget } from '../stpa/types'
 
-/** Names of the fields of kind K whose value type is V. */
-type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
+
 type Registry<V> = { [K in Kind]?: readonly Fields<K, V>[] }
 
 /** Required single references: if the target disappears, the item is deleted too (besides the entities at the ends of a relationship). */
@@ -28,7 +27,6 @@ const OPTIONAL_REFS: Registry<Id | null> = {
 }
 /** List references: entries are removed when the target disappears. */
 const LIST_REFS: Registry<Id[]> = {
-  hazard: ['lossLinks', 'lossExclude', 'variables'],
   constraint: ['hazards'],
   requirement: ['sources'],
   assumption: ['about'],
@@ -44,11 +42,11 @@ const TEXT_FIELDS: Registry<string> = {
   scenario: ['threat'],
 }
 
-export const requiredRefs = (kind: Kind): readonly string[] => REQUIRED_REFS[kind] ?? []
-export const optionalRefs = (kind: Kind): readonly string[] => OPTIONAL_REFS[kind] ?? []
+export const requiredRefs = (kind: Kind): readonly string[] => specOf(kind)?.required ?? REQUIRED_REFS[kind] ?? []
+export const optionalRefs = (kind: Kind): readonly string[] => specOf(kind)?.optional ?? OPTIONAL_REFS[kind] ?? []
 export const singleRefs = (kind: Kind) => [...requiredRefs(kind), ...optionalRefs(kind)]
-export const listRefs = (kind: Kind): readonly string[] => LIST_REFS[kind] ?? []
-export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(TEXT_FIELDS[kind] ?? [])]
+export const listRefs = (kind: Kind): readonly string[] => specOf(kind)?.list ?? LIST_REFS[kind] ?? []
+export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(specOf(kind)?.text ?? TEXT_FIELDS[kind] ?? [])]
 
 /** Dynamic field access by a registry field name; the only untyped view on items. */
 const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
@@ -65,7 +63,8 @@ export function refsOf(it: Item): Id[] {
     if (typeof v === 'string' && v) out.push(v)
   }
   for (const f of listRefs(it.kind)) out.push(...getList(it, f))
-  if ((it.kind === 'uca' || it.kind === 'hazard') && it.when) out.push(...exprRefs(it.when))
+  if (it.kind === 'uca' && it.when) out.push(...exprRefs(it.when))
+  out.push(...(specOf(it.kind)?.refs as ((i: Item) => Id[]) | undefined)?.(it) ?? [])
   if (it.kind === 'relationship') out.push(...it.ends.map((e) => e.entity).filter(Boolean))
   if (it.kind === 'operation') out.push(...it.params.map((x) => x.entity).filter(Boolean), ...it.derived.flatMap((x) => [x.entity, x.rel]))
   if (it.kind === 'operation' && it.pre) out.push(...exprRefs(it.pre))
@@ -106,7 +105,8 @@ export function rewriteRefs(it: Item, from: Id, to: Id | null) {
     }
     setField(it, f, next)
   }
-  if (it.kind === 'uca' || it.kind === 'hazard') it.when = reref(it.when, from, to)
+  if (it.kind === 'uca') it.when = reref(it.when, from, to)
+  ;(specOf(it.kind)?.rewrite as ((i: Item, f: Id, t: Id | null) => void) | undefined)?.(it, from, to)
   if (it.kind === 'relationship' && to) it.ends = it.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e))
   if (it.kind === 'operation') {
     const gone = [...it.params.filter((x) => x.entity === from && !to), ...it.derived.filter((x) => (x.entity === from || x.rel === from) && !to)].map((x) => x.name)
@@ -166,4 +166,5 @@ export function cascadeSet(p: Project, seed: Iterable<Id>): Set<Id> {
   }
   return dead
 }
+
 

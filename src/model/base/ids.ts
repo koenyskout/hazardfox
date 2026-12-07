@@ -1,7 +1,8 @@
-/** All kinds, in canonical order (Step 1 → Step 4). `types.ts` checks at compile time that the `Item` union has exactly these. */
-const KIND_LIST = ['loss', 'hazard', 'constraint', 'requirement', 'assumption', 'entity', 'operation', 'definition', 'relationship', 'variable', 'node', 'ca', 'feedback', 'information', 'uca', 'scenario'] as const
-export type Kind = (typeof KIND_LIST)[number]
-export const KINDS: Kind[] = [...KIND_LIST]
+/** Registry of item kinds (kind → item type). Empty here: every concept declares its own kinds next to their types (`declare module '../base/ids' { interface ItemKinds { … } }`), so this layer knows no concrete item. */
+export interface ItemKinds {}
+export type Kind = keyof ItemKinds
+/** All kinds, in canonical order (Step 1 → Step 4). */
+export const KINDS: Kind[] = ['loss', 'hazard', 'constraint', 'requirement', 'assumption', 'entity', 'operation', 'definition', 'relationship', 'variable', 'node', 'ca', 'feedback', 'information', 'uca', 'scenario']
 
 /** Item id; `Id<K>` is an id of an item of kind K (a bare `Id` is any string, converts in freely; an id of another kind does not). */
 export type Id<K extends Kind = never> = [K] extends [never] ? string : string & { readonly __kind?: K }
@@ -55,3 +56,38 @@ export const count = (n: number, noun: string): string => `${n} ${n === 1 ? noun
 
 export const KIND_PLURALS = Object.fromEntries((Object.keys(KIND_NAMES) as Kind[]).map((k) => [k, pluralOf(KIND_NAMES[k])])) as Record<Kind, string>
 
+/** Any item: the union of everything registered in `ItemKinds`. */
+export type Item = ItemKinds[Kind]
+
+export type ItemOf<K extends Kind> = Extract<Item, { kind: K }>
+
+/** Changeable fields of an item of kind K (distributes over unions of kinds). */
+export type Patch<K extends Kind = Kind> = K extends Kind ? ItemOf<K> extends infer I ? I extends unknown ? Partial<Omit<I, 'id' | 'kind'>> : never : never : never
+
+/** Names of the fields of kind K whose value type is V. */
+export type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
+
+/** What the item kernel needs to know about one kind; each concept defines its own with `defineKind` (see `schema/register.ts`). */
+export interface KindSpec<K extends Kind> {
+  kind: K
+  /** Label prefix (L, H, …). */
+  prefix: string
+  /** Default values of the kind-specific fields. */
+  defaults: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'>
+  /** Required single links: the item is deleted with its target. */
+  required?: readonly Fields<K, Id>[]
+  /** Optional single links: cleared with their target. */
+  optional?: readonly Fields<K, Id | null>[]
+  /** List links: entries are removed with their target. */
+  list?: readonly Fields<K, Id[]>[]
+  /** Free-text fields (besides description and notes) that may hold `@[id]` mentions. */
+  text?: readonly Fields<K, string>[]
+  /** Ids referred to from other fields (conditions, parameters, …). */
+  refs?: (it: ItemOf<K>) => Id[]
+  /** Replace (`to`) or remove (`null`) references to `from` in those other fields. */
+  rewrite?: (it: ItemOf<K>, from: Id, to: Id | null) => void
+}
+
+const SPECS: { [K in Kind]?: KindSpec<K> } = {}
+export const defineKind = <K extends Kind>(spec: KindSpec<K>): KindSpec<K> => ((SPECS[spec.kind] as KindSpec<K>) = spec)
+export const specOf = <K extends Kind>(kind: K): KindSpec<K> | undefined => SPECS[kind] as KindSpec<K> | undefined

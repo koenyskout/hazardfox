@@ -4,8 +4,8 @@ import { updateItem } from '../model/ops/edit'
 import { renderText } from '../model/project/labels'
 import { itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/lang/ucaText'
-import { type Id, type Kind, KIND_NAMES } from '../model/base/ids'
-import type { Item, Project } from '../model/project/item'
+import { type Id, type Item, type Kind, KIND_NAMES } from '../model/base/ids'
+import type { Project } from '../model/project/item'
 import type { DecisionQuestion } from './ollama'
 
 

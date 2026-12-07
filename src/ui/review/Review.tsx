@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useMemo } from 'reac
 import { Select } from '../common/Select'
 import { computeLabels } from '../../model/project/labels'
 import { itemsOfKind } from '../../model/project/tree'
-import { count, type Id, type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
-import type { Item } from '../../model/project/item'
+import { count, type Id, type Item, type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
 import { chat, decide, listDecisionModels, type LlmSettings, loadLlm, saveLlm } from '../../llm/ollama'
 import { canSuggest, type CheckResult, CHECKS, cleanSuggestion, decisionRequest, FAIL, type ItemReview, PASS, REVIEW_KINDS, suggestionPrompt, summarise, type Verdict, withTitle, WRITER_SYSTEM } from '../../llm/review'
 import { aiFindings, aiIssues, freshReview, getAuto, reviewProgress, reviewStale, saveReview, setAutoEnabled, subscribe } from '../../llm/autoReview'
@@ -12,6 +11,7 @@ import { commit, useLabels, useProject } from '../common/projectHooks'
 import { Icon } from '../../render/Icon'
 import { ItemHover } from '../common/Ref'
 import { CheckHelp, CriteriaButton } from './Criteria'
+
 
 
 /** Connection settings for the local Ollama server; checks the endpoint and lists installed decision models. */
@@ -281,4 +281,5 @@ export function useAiFindings() {
   useAuto()
   return useMemo(() => aiFindings(p), [p.items, p.reviews]) // eslint-disable-line react-hooks/exhaustive-deps
 }
+
 

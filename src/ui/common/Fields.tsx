@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
-import type { Id } from '../../model/base/ids'
-import type { Item } from '../../model/project/item'
+import type { Id, Item } from '../../model/base/ids'
 import { useLabels, useProject } from './projectHooks'
 import { Picker } from './Picker'
 import { RichEditor } from './RichEditor'
@@ -72,4 +71,5 @@ export function Tags(props: { value: string[]; onChange: (v: string[]) => void }
     />
   )
 }
+
 

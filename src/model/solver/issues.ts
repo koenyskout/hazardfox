@@ -1,6 +1,7 @@
 import { computeLabels, DELETED } from '../project/labels'
 import { allParams, assignment, effectOf, opCtx } from '../formal/operations'
-import type { ItemOf, Project } from '../project/item'
+import type { Id, ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './z3'
 import { lawsOf, type SmtPart } from './lowering'
 import { and, eq, is, quant, val, variable } from '../expr/build'
@@ -11,9 +12,9 @@ import type { Expr } from '../expr/ast'
 import { say } from '../lang/sentence'
 import { replaceMentions } from '../base/mention'
 import { itemsOfKind } from '../project/tree'
-import type { Id } from '../base/ids'
 import { varsOf } from '../lang/literals'
 import type { Issue } from '../validation/validate'
+
 
 
 /**
@@ -262,4 +263,5 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
   }
   return out
 }
+
 

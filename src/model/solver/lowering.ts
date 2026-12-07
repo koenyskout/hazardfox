@@ -10,8 +10,9 @@ import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
 import { itemsOfKind } from '../project/tree'
 import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/types'
-import type { ItemOf, Project } from '../project/item'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
+
 
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
@@ -329,4 +330,5 @@ export function lower(p: Project, parts: SmtPart[], opts: { instances?: number; 
   }
   return { smt: [...decls.values(), ...bounds.map((b) => `(assert ${b})`), ...asserts.map((a) => `(assert ${a})`)].join('\n'), lanes: [...lanes.values()] }
 }
+
 

@@ -1,11 +1,9 @@
 import { plainRich } from '../base/richtext'
 import { children, flatten, itemsOfKind, TREE_KINDS } from './tree'
-import type { Id, Kind, Labels } from '../base/ids'
+import { specOf, type Id, type Kind, type Labels } from '../base/ids'
 import type { Project } from './item'
 
-const PREFIX: Record<Kind, string> = {
-  loss: 'L',
-  hazard: 'H',
+const PREFIX: Record<Exclude<Kind, 'loss' | 'hazard'>, string> = {
   constraint: 'SC',
   requirement: 'R',
   assumption: 'A',
@@ -24,13 +22,14 @@ const PREFIX: Record<Kind, string> = {
 
 /** Derive all display labels from kind + position. Labels are never stored. */
 export function computeLabels(p: Project): Labels {
+  const prefix = (k: Kind) => specOf(k)?.prefix ?? (PREFIX as Record<string, string>)[k]
   const out: Labels = {}
 
   for (const kind of TREE_KINDS) {
     const walk = (pid: Id | null, path: string) => {
       children(p, pid, kind).forEach((c, i) => {
         const here = path ? `${path}.${i + 1}` : `${i + 1}`
-        out[c.id] = `${PREFIX[kind]}-${here}`
+        out[c.id] = `${prefix(kind)}-${here}`
         walk(c.id, here)
       })
     }
@@ -57,7 +56,7 @@ export function computeLabels(p: Project): Labels {
     itemsOfKind(p, kind)
       .sort((a, b) => a.rank - b.rank)
       .filter((x) => !(x.kind === 'relationship' && x.part))
-      .forEach((x, i) => (out[x.id] = `${PREFIX[kind]}-${i + 1}`))
+      .forEach((x, i) => (out[x.id] = `${prefix(kind)}-${i + 1}`))
   flat('relationship')
   for (const r of itemsOfKind(p, 'relationship')) if (r.part) out[r.id] = r.title
   flat('operation')

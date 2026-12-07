@@ -1,10 +1,10 @@
 import { satisfiable, type SmtResult } from './z3'
-import type { ItemOf, Project } from '../project/item'
+import type { Id, ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
 import type { Expr } from '../expr/ast'
 import { instanceName, type SmtPart } from './lowering'
 import { diffLayouts, type Forbidden, instanceLayout, markDiff } from '../diagram/instanceLayout'
 import { Lane } from '../trace/lane'
-import type { Id } from '../base/ids'
 import { type Env, evalExpr } from '../lang/eval'
 import { unfold } from '../lang/unfold'
 import { and, eq, is, or, val } from '../expr/build'
@@ -16,6 +16,7 @@ import { because, conflict } from './issues'
 import { allParams, assignment, opCtx, preCtx } from '../formal/operations'
 import { manyEntity, predicateOf } from '../query/relations'
 import { itemsOfKind } from '../project/tree'
+
 
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 
@@ -153,3 +154,4 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
   const L = computeLabels(p), core = await conflict(p, parts, { instances: 3, frame: o })
   return { status: 'never', why: because(p, L, core) || 'it contradicts itself or the domain rules', core: core.map((c) => ({ text: say(p, c.expr), law: c.law, from: c.from })) }
 }
+

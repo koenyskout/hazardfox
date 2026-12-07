@@ -2,8 +2,9 @@ import { syncParts } from '../ops/parts'
 import { emptyProject, makeItem } from '../project/create'
 import { groupKey } from '../project/tree'
 import { Lane, type LaneJSON } from '../trace/lane'
-import { KINDS } from '../base/ids'
-import type { Item, Patch, Project } from '../project/item'
+import { type Item, KINDS, type Patch } from '../base/ids'
+import type { Project } from '../project/item'
+
 
 const sortKeys = (_: string, v: unknown) =>
   v instanceof Map
@@ -41,4 +42,5 @@ export function deserialize(text: string): Project {
   for (const [id, r] of Object.entries((raw.reviews ?? {}) as NonNullable<Project['reviews']>)) if (p.items[id]) (p.reviews ??= {})[id] = r
   return syncParts(p)
 }
+
 

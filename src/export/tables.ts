@@ -16,9 +16,9 @@ import { iconMark } from './icons'
 import { elideAt, formatExpr, KW_CLOSE, KW_OPEN, plainKw, type Reader } from '../model/lang/print'
 import type { Expr } from '../model/expr/ast'
 import { aboutOf, computedOf, LAYER_SHORT, otherwiseOf, rulesOf, structOf, type Variable } from '../model/domain/types'
-import type { Item, Project } from '../model/project/item'
+import type { Id, Item, Kind, Status } from '../model/base/ids'
+import type { Project } from '../model/project/item'
 import { TRACE_EVENT_LABELS } from '../model/trace/types'
-import type { Id, Kind, Status } from '../model/base/ids'
 
 
 

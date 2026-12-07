@@ -14,8 +14,8 @@ import { diagnose, witness } from '../formal/diagnosis'
 import { laneInstanceIssues } from '../formal/traceState'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../project/tree'
 import { computedOf, LAYER_SHORT, otherwiseOf, rulesOf } from '../domain/types'
-import type { Item, Project } from '../project/item'
-import type { Id } from '../base/ids'
+import type { Id, Item } from '../base/ids'
+import type { Project } from '../project/item'
 import { guideApplies } from '../lang/ucaText'
 import { varsOf } from '../lang/literals'
 import { check } from '../lang/typing'
@@ -25,6 +25,7 @@ import { refsOf as refsOf2 } from '../expr/walk'
 import { idOf } from '../trace/lane'
 import { parseTime } from '../expr/time'
 import { valuesOf } from '../domain/typeSpec'
+
 
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const

@@ -4,9 +4,10 @@ import { itemsOfKind } from '../../model/project/tree'
 import { byLabel } from '../../model/project/labels'
 import { scenarioTarget } from '../../model/stpa/types'
 import { FlatTable } from '../tables/FlatTable'
-import type { ItemOf } from '../../model/project/item'
+import type { ItemOf } from '../../model/base/ids'
 import { Modal } from '../common/Modal'
 import { ScenarioTrace } from '../formal/TraceEditor'
+
 
 export function Scenarios() {
   const p = useProject()
@@ -45,3 +46,4 @@ export function Scenarios() {
     </div>
   )
 }
+

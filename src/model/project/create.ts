@@ -1,7 +1,8 @@
-import type { Base, Id, Kind } from '../base/ids'
-import type { ItemOf, Patch, Project } from './item'
+import { specOf, type Base, type Id, type ItemOf, type Kind, type Patch } from '../base/ids'
+import type { Project } from './item'
 import { relEnds } from '../domain/relationship'
 import { typeSpec } from '../domain/typeSpec'
+
 
 const newId = (): Id =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
@@ -25,9 +26,7 @@ const DEFAULT_RANGE_TYPES: NonNullable<Project['rangeTypes']> = {
 export const newProject = (): Project => ({ ...emptyProject(), rangeTypes: structuredClone(DEFAULT_RANGE_TYPES) })
 
 /** Default values of the kind-specific fields. */
-const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } = {
-  loss: () => ({}),
-  hazard: () => ({ lossLinks: [], lossExclude: [], variables: [], when: null, security: false }),
+const DEFAULTS: { [K in Exclude<Kind, 'loss' | 'hazard'>]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } = {
   constraint: () => ({ hazards: [] }),
   requirement: () => ({ sources: [], type: 'requirement' }),
   assumption: () => ({ about: [], role: 'note', when: null }),
@@ -45,6 +44,12 @@ const DEFAULTS: { [K in Kind]: () => Omit<ItemOf<K>, keyof Base<K> | 'kind'> } =
     scenarioType: 'uca', uca: null, ca: null, hazards: [], cause: '', element: null,
     stride: [], threat: '', adversarial: false, severity: 0, likelihood: 0, trace: { lanes: [], steps: [] },
   }),
+}
+
+const defaultsOf = (kind: Kind): object => {
+  const f = specOf(kind)?.defaults ?? (DEFAULTS as Record<string, () => object>)[kind]
+  if (!f) throw new Error(`item kind '${kind}' is not registered (import model/schema/register)`)
+  return f()
 }
 
 /** Keep only the fields that belong to a variable's layer: rules / otherwise / struct on world variables, `about` on signals and beliefs. */
@@ -67,9 +72,10 @@ export function makeItem<K extends Kind>(kind: K, init: Patch<K> = {} as Patch<K
     status: 'draft',
     tags: [],
   }
-  const it = { ...base, ...DEFAULTS[kind](), ...init, kind } as unknown as Record<string, unknown>
+  const it = { ...base, ...defaultsOf(kind), ...init, kind } as unknown as Record<string, unknown>
   if (kind === 'variable') layerFields(it)
   if (kind === 'scenario') { if (it.scenarioType === 'uca') { delete it.ca; delete it.hazards } else delete it.uca }
   return it as unknown as ItemOf<K>
 }
+
 

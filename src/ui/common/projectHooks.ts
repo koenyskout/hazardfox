@@ -4,8 +4,8 @@ import { displayLabels } from '../../model/query/names'
 import { createItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/layers'
-import type { Id, Kind, Labels } from '../../model/base/ids'
-import type { Patch, Project } from '../../model/project/item'
+import type { Id, Kind, Labels, Patch } from '../../model/base/ids'
+import type { Project } from '../../model/project/item'
 import type { Variable } from '../../model/domain/types'
 
 

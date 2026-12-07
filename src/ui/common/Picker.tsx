@@ -3,11 +3,11 @@ import { createPortal } from 'react-dom'
 import { ChipLabel } from './ChipLabel'
 import { generateUcaText } from '../../model/lang/ucaText'
 import { useStore } from '../../state/store'
-import { type Id, KIND_NAMES } from '../../model/base/ids'
-import type { Item } from '../../model/project/item'
+import { type Id, type Item, KIND_NAMES } from '../../model/base/ids'
 import { VIEW_OF } from './viewOfKind'
 import { useIds, useLabels, useProject } from './projectHooks'
 import { ItemCard, summary } from './ItemCard'
+
 
 
 /** Kinds whose chip already shows the name, so the title line is left out. */
@@ -147,4 +147,5 @@ export function ChoicePicker<T extends string>({ options, value, onPick, icon, l
     </>
   )
 }
+
 

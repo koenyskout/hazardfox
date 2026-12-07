@@ -19,6 +19,7 @@ const ALLOWED: Record<string, string[]> = {
   diagram: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang'],
   validation: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram'],
   solver: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation'],
+  schema: ['base', 'expr', 'trace', 'domain', 'stpa'],
   examples: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation', 'solver'],
 }
 

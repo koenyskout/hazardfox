@@ -1,11 +1,12 @@
 import { produce } from 'immer'
-import type { ItemOf, Project } from '../project/item'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
 import { children, descendants, isTreeKind, ownerKinds, siblings } from '../project/tree'
 import { placeAt, renormalize } from './edit'
 import { makeItem } from '../project/create'
 import { effectiveLosses } from '../query/hazards'
 import { getList, listRefs, replaceInLists, rewriteRefs, setField } from '../project/refs'
+
 
 export function moveItem(p: Project, id: Id, parent: Id | null, index: number): Project {
   const it = p.items[id]
@@ -153,3 +154,4 @@ export function merge(p: Project, ids: Id[], title?: string): Project {
     renormalize(d)
   })
 }
+

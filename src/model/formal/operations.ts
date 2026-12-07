@@ -10,9 +10,10 @@ import { walk } from '../expr/walk'
 import { Lane, type State } from '../trace/lane'
 import { generalisations, isA, manyEntity, predicateOf } from '../query/relations'
 import type { Derived, OpParam, Variable } from '../domain/types'
-import type { ItemOf, Project } from '../project/item'
+import type { Id, ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
 import type { TraceEvent } from '../trace/types'
-import type { Id } from '../base/ids'
+
 
 /** Operations with a parameter of this entity or relationship, in order. */
 export const operationsOf = (p: Project, entity: Id): ItemOf<'operation'>[] => itemsOfKind(p, 'operation').filter((o) => o.params.some((x) => x.entity === entity)).sort((a, b) => a.rank - b.rank)
@@ -232,4 +233,5 @@ export function newDerivedName(p: Project, o: ItemOf<'operation'>, entity: Id<'e
   while (taken.has(name)) name = base + k++
   return name
 }
+
 

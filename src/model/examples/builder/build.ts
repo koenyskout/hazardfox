@@ -5,9 +5,10 @@ import { itemsOfKind } from '../../project/tree'
 import { addBelief, addSignal } from '../../formal/layers'
 import { predicateOf } from '../../query/relations'
 import { syncParts } from '../../ops/parts'
-import type { Id, Kind } from '../../base/ids'
-import type { ItemOf, Patch, Project } from '../../project/item'
+import type { Id, ItemOf, Kind, Patch } from '../../base/ids'
+import type { Project } from '../../project/item'
 import type { NodeRole } from '../../stpa/types'
+
 
 export type Init<K extends Kind> = Patch<K> & { operations?: string[] }
 
@@ -100,4 +101,5 @@ export function projectBuilder(meta: Partial<Project['meta']> = {}, opts: { from
   const scenario = (uca: Id<'uca'>, title: string, init: Rest<'scenario', 'uca' | 'title' | 'scenarioType'> = {}) => add('scenario', { uca, title, ...init } as Init<'scenario'>)
   return { add, find, boolean, enumeration, range, signal, belief, predicate, loss, hazard, constraint, requirement, mitigation, relationship, node, ca, uca, scenario, caScenario, entity, variable, operation, feedback, assumption, definition, information, set, update, get project() { return project } }
 }
+
 

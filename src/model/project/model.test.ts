@@ -7,10 +7,10 @@ import { emptyProject, makeItem } from './create'
 import { deserialize, serialize } from '../io/serialize'
 import { validate } from '../validation/validate'
 import { guideApplies } from '../lang/ucaText'
-import type { Hazard } from '../stpa/types'
-import type { Patch, Project } from './item'
+import type { Hazard } from '../stpa/hazard'
+import type { Id, Kind, Patch } from '../base/ids'
+import type { Project } from './item'
 import { structOf, type Variable } from '../domain/types'
-import type { Id, Kind } from '../base/ids'
 
 
 

@@ -15,9 +15,9 @@ import type { Expr } from '../model/expr/ast'
 import { satisfiable } from '../model/solver/z3'
 import { smtIssues } from '../model/solver/issues'
 import { GUIDE_WORDS } from '../model/stpa/types'
-import type { Item, Project } from '../model/project/item'
+import { type Id, type Item, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
+import type { Project } from '../model/project/item'
 import type { VariableLayer } from '../model/domain/types'
-import { type Id, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
 import { describeKind, internalize, Resolver, view } from './schema'
 
 

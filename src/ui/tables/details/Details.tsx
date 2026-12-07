@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KIND_NAMES, STATUSES } from '../../../model/base/ids'
-import type { Item } from '../../../model/project/item'
+import { type Item, KIND_NAMES, STATUSES } from '../../../model/base/ids'
 import { updateItem } from '../../../model/ops/edit'
 import { incoming } from '../../../model/project/refs'
 import { useStore } from '../../../state/store'
@@ -16,6 +15,7 @@ import { Ref } from '../../common/Ref'
 import { VIEW_OF } from '../../common/viewOfKind'
 import { SetPatch, SHOWN_ALSO } from './detailsShared'
 import { KindFields } from './KindFields'
+
 
 
 export function Details() {
@@ -89,4 +89,5 @@ function DetailsForm({ it, popup }: { it: Item; popup?: boolean }) {
     </>
   )
 }
+
 

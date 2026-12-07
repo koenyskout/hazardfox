@@ -10,7 +10,8 @@ import { eq, lt, val, variable } from '../expr/build'
 import { checkError, opsFor as opsForTy, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../query/actionParams'
 import type { Comparison, ConditionOp, Variable } from '../domain/types'
-import type { ItemOf, Project } from '../project/item'
+import type { ItemOf } from '../base/ids'
+import type { Project } from '../project/item'
 
 
 

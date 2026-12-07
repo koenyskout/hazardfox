@@ -55,24 +55,6 @@ export const REQUIREMENT_TYPES = ['requirement', 'mitigation'] as const
 
 export type RequirementType = (typeof REQUIREMENT_TYPES)[number]
 
-export interface Loss extends Base<'loss', Id<'loss'>> {
-  kind: 'loss'
-}
-
-export interface Hazard extends Base<'hazard', Id<'hazard'>> {
-  kind: 'hazard'
-  /** Explicit loss links (in addition to inherited ones). */
-  lossLinks: Id<'loss'>[]
-  /** Inherited loss links that are switched off for this hazard. */
-  lossExclude: Id<'loss'>[]
-  /** World (domain) variables describing the system state or environment conditions that make this a hazard. */
-  variables: Id<'variable'>[]
-  /** Logical definition of the hazardous state over world variables (`null` = none given). */
-  when: Expr | null
-  /** STPA-Sec: hazard is caused by / relevant for adversarial actions. */
-  security: boolean
-}
-
 export interface Constraint extends Base<'constraint', Id<'constraint'>> {
   kind: 'constraint'
   hazards: Id<'hazard'>[]
@@ -231,3 +213,16 @@ export const ucaOf = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.u
 
 /** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
 export const scenarioTarget = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : s.ca)
+
+declare module '../base/ids' {
+  interface ItemKinds {
+    constraint: Constraint
+    requirement: Requirement
+    node: CsNode
+    ca: ControlAction
+    feedback: Feedback
+    information: Information
+    uca: Uca
+    scenario: Scenario
+  }
+}
