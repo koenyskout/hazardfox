@@ -234,17 +234,17 @@ describe('variable types and conditions', () => {
   })
   it('describes states, validates conditions per type', async () => {
     const { describeStates } = await import('../expr/typeSpec')
-    const { opsFor } = await import('../expr/comparison')
+    const { opsOfSpec } = await import('../lang/comparison')
     const { checkError } = await import('../lang/typing')
     const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../expr/build')
     const { say } = await import('../lang/sentence')
     const { makeItem } = await import('./create')
     const range = { ...makeItem('variable'), type: 'range' as const, unit: '%', min: 0, max: 100 }
     expect(describeStates(range)).toBe('0–100 %')
-    expect(opsFor(range)).toContain('between')
-    expect(opsFor({ ...makeItem('variable'), type: 'boolean' })).toEqual(['=', '≠'])
+    expect(opsOfSpec(range)).toContain('between')
+    expect(opsOfSpec({ ...makeItem('variable'), type: 'boolean' })).toEqual(['=', '≠'])
     const en = { ...makeItem('variable'), title: 'Mode', states: ['a', 'b', 'c'] }
-    expect(opsFor(en)).toEqual(['=', '≠', 'in', 'not in'])
+    expect(opsOfSpec(en)).toEqual(['=', '≠', 'in', 'not in'])
     let p = emptyProject()
     const r = createItem(p, 'variable', { ...range, title: 'Rate' }); p = r.project
     const m = createItem(p, 'variable', { ...en, title: 'Mode' }); p = m.project

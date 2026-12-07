@@ -1,4 +1,4 @@
-import { comparisonError, isRangeOp, isSetOp, OP_LABELS } from '../expr/comparison'
+import { comparisonError, isRangeOp, isSetOp, OP_LABELS } from '../lang/comparison'
 import { describeStates } from '../expr/typeSpec'
 import type { ArgCondition, ControlAction, Param } from './controlStructure'
 import type { Uca } from './uca'

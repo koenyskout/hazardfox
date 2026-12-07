@@ -11,7 +11,8 @@ import { derivedOptions, derivedText, newDerivedName, paramText } from '../../..
 import { opCtx, preCtx } from '../../../model/operation/precondition'
 import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/stpa/actionParams'
 import { valuesOf } from '../../../model/expr/typeSpec'
-import { type ConditionOp, isRangeOp, isSetOp, OP_LABELS, opsFor } from '../../../model/expr/comparison'
+import { type ConditionOp } from '../../../model/expr/comparison'
+import { isRangeOp, isSetOp, OP_LABELS, opsOfSpec } from '../../../model/lang/comparison'
 import type { ArgCondition, Param } from '../../../model/stpa/controlStructure'
 import type { DefParam } from '../../../model/domain/definition'
 import type { Derived, OpParam } from '../../../model/domain/operation'
@@ -68,7 +69,7 @@ function ArgsEditor({ ca, args, onChange }: { ca: ItemOf<'ca'>; args: ArgConditi
               <option value="" disabled hidden>parameter…</option>
               {ca.params.map((x) => <option key={x.name}>{x.name}</option>)}
             </Select>
-            <Select value={a.op} onChange={(e) => upd(i, { op: e.target.value as ConditionOp, set: undefined })}>{opsFor(pv).map((o) => <option key={o} value={o}>{OP_LABELS[o]}</option>)}</Select>
+            <Select value={a.op} onChange={(e) => upd(i, { op: e.target.value as ConditionOp, set: undefined })}>{opsOfSpec(pv).map((o) => <option key={o} value={o}>{OP_LABELS[o]}</option>)}</Select>
             {isSetOp(a.op)
               ? <span className="setpick"><span className="brace">{'{'}</span>{(pv?.states ?? []).map((s) => <button type="button" key={s} className={'opt' + (a.set?.includes(s) ? ' on' : '')} onClick={() => upd(i, { set: toggled(a.set ?? [], s) })}>{a.set?.includes(s) ? '✓ ' : ''}{s}</button>)}<span className="brace">{'}'}</span></span>
               : values
