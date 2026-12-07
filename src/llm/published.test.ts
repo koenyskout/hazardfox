@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { PUBLISHED_EXAMPLES, publishedExampleProject } from '../model/examples/projects/publishedExamples'
 import { computeLabels } from '../model/project/labels'
 import { REVIEW_KINDS, decisionRequest, itemsForReview, summarise } from './review'
-import { decide, loadLlm } from './ollama'
+import { llmFor, loadLlm } from './ollama'
 
 describe('published analyses (offline)', () => {
   it('give every reviewable item a decision request', () => {
@@ -31,7 +31,7 @@ describe.skipIf(!live)('published analyses (decision model)', () => {
       const L = computeLabels(p)
       for (const k of REVIEW_KINDS) for (const it of itemsForReview(p, k)) {
         const { state, questions } = decisionRequest(p, L, it)
-        const r = summarise(it, await decide(settings, state, questions))
+        const r = summarise(it, await llmFor(settings).decide(state, questions))
         const t = (tally[`${e.id} ${k}`] ??= { items: 0, fail: 0, unsure: 0 })
         t.items++
         if (r.verdict === 'fail') t.fail++

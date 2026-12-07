@@ -3,7 +3,7 @@ import { useStore } from '../state/store'
 import type { Issue } from '../model/validation/validate'
 import type { Id, Item } from '../model/base/ids'
 import type { Project } from '../model/project/item'
-import { decide, loadLlm } from './ollama'
+import { llmFor, loadLlm } from './ollama'
 import { decisionRequest, type ItemReview, REVIEW_KINDS, summarise } from './review'
 
 
@@ -52,7 +52,7 @@ export async function reviewStale(p: Project, signal: AbortSignal) {
   set({ busy: true, error: '' })
   try {
     for (const x of todo) {
-      const probs = await decide(s, x.req.state, x.req.questions, signal)
+      const probs = await llmFor(s).decide(x.req.state, x.req.questions, signal)
       if (signal.aborted) return
       useStore.getState().saveReviews({ [x.it.id]: { key: keyOf(x.req, s.model), p: probs } })
     }

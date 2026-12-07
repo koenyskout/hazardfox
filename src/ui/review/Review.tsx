@@ -3,7 +3,7 @@ import { Select } from '../common/Select'
 import { computeLabels } from '../../model/project/labels'
 import { itemsOfKind } from '../../model/project/tree'
 import { count, type Id, type Item, type Kind, KIND_NAMES, KIND_PLURALS } from '../../model/base/ids'
-import { chat, decide, listDecisionModels, type LlmSettings, loadLlm, saveLlm } from '../../llm/ollama'
+import { type LlmSettings, llmFor, loadLlm, saveLlm } from '../../llm/ollama'
 import { canSuggest, type CheckResult, CHECKS, cleanSuggestion, decisionRequest, FAIL, type ItemReview, PASS, REVIEW_KINDS, suggestionPrompt, summarise, type Verdict, withTitle, WRITER_SYSTEM } from '../../llm/review'
 import { aiFindings, aiIssues, freshReview, getAuto, reviewProgress, reviewStale, saveReview, setAutoEnabled, subscribe } from '../../llm/autoReview'
 import { updateItem } from '../../model/project/edit'
@@ -20,7 +20,7 @@ function Settings({ value, onChange }: { value: LlmSettings; onChange: (s: LlmSe
   const [err, setErr] = useState('')
   useEffect(() => {
     const ac = new AbortController()
-    listDecisionModels(value, ac.signal)
+    llmFor(value).models(ac.signal)
       .then((m) => { setModels(m); setErr('') })
       .catch((e) => { if (!ac.signal.aborted) { setModels(null); setErr(String(e.message ?? e)) } })
     return () => ac.abort()
@@ -114,11 +114,11 @@ function ReviewRunner({ kind, ids, settings }: { kind: Kind; ids: Id[]; settings
     const tried: { text: string; failed: CheckResult[] }[] = []
     try {
       for (let n = 1; n <= MAX_TRIES; n++) {
-        const text = cleanSuggestion(await chat(settings, WRITER_SYSTEM, suggestionPrompt(p, L, it, failed, tried), signal))
+        const text = cleanSuggestion(await llmFor(settings).write(WRITER_SYSTEM, suggestionPrompt(p, L, it, failed, tried), signal))
         if (!text || text === it.title) continue
         const q = withTitle(p, it, text)
         const { state, questions } = decisionRequest(q, L, q.items[it.id])
-        const bad = summarise(q.items[it.id], await decide(settings, state, questions, signal)).checks.filter((x) => x.verdict !== 'pass')
+        const bad = summarise(q.items[it.id], await llmFor(settings).decide(state, questions, signal)).checks.filter((x) => x.verdict !== 'pass')
         if (!bad.length) return { status: 'ok', text, tries: n }
         tried.push({ text, failed: bad })
       }
@@ -140,7 +140,7 @@ function ReviewRunner({ kind, ids, settings }: { kind: Kind; ids: Id[]; settings
         if (!it) continue
         const req = decisionRequest(p, L, it)
         const { state, questions } = req
-        const probs = await decide(settings, state, questions, c.signal)
+        const probs = await llmFor(settings).decide(state, questions, c.signal)
         saveReview(id, req, probs)
         const review = summarise(it, probs)
         const wants = review.verdict !== 'pass' && canSuggest(it)

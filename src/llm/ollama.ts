@@ -1,3 +1,5 @@
+import { customLlm, type DecisionQuestion, type LlmBackend } from './backend'
+
 export interface LlmSettings { endpoint: string; model: string; writer: string }
 
 const KEY = 'hazardfox.decision'
@@ -17,7 +19,7 @@ export function saveLlm(s: LlmSettings) {
 const base = (s: LlmSettings) => s.endpoint.replace(/\/+$/, '')
 
 /** Installed models that can answer decision questions (falls back to all models if capabilities are unknown). */
-export async function listDecisionModels(s: LlmSettings, signal?: AbortSignal): Promise<string[]> {
+async function listDecisionModels(s: LlmSettings, signal?: AbortSignal): Promise<string[]> {
   const r = await fetch(`${base(s)}/api/tags`, { signal })
   if (!r.ok) throw new Error(`Ollama answered ${r.status}`)
   const names = ((await r.json()) as { models?: { name: string }[] }).models?.map((m) => m.name) ?? []
@@ -33,14 +35,8 @@ export async function listDecisionModels(s: LlmSettings, signal?: AbortSignal): 
   return dec.length ? dec : names
 }
 
-export interface DecisionQuestion {
-  type: 'noul'
-  instructions: string
-  criteria: { true: string; false: string }
-}
-
 /** Ask a decision model (Ollama `/v1/systemone`) yes/no questions about `state`; returns P(true) per question. */
-export async function decide(
+async function decide(
   s: LlmSettings,
   state: string,
   questions: Record<string, DecisionQuestion>,
@@ -63,7 +59,7 @@ export async function decide(
 }
 
 /** One-shot chat completion from a regular (generative) model, used to draft improved wording. */
-export async function chat(s: LlmSettings, system: string, user: string, signal?: AbortSignal): Promise<string> {
+async function chat(s: LlmSettings, system: string, user: string, signal?: AbortSignal): Promise<string> {
   const r = await fetch(`${base(s)}/api/chat`, {
     method: 'POST',
     signal,
@@ -78,3 +74,12 @@ export async function chat(s: LlmSettings, system: string, user: string, signal?
   if (!r.ok) throw new Error(`Ollama answered ${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}`)
   return ((await r.json()) as { message?: { content?: string } }).message?.content ?? ''
 }
+
+const ollamaBackend = (s: LlmSettings): LlmBackend => ({
+  models: (signal) => listDecisionModels(s, signal),
+  decide: (state, questions, signal) => decide(s, state, questions, signal),
+  write: (system, user, signal) => chat(s, system, user, signal),
+})
+
+/** The language model to use: the injected one, else Ollama as configured in `s`. */
+export const llmFor = (s: LlmSettings): LlmBackend => customLlm() ?? ollamaBackend(s)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXAMPLES, agrees, buildExample } from './handbookCases'
 import { CHECKS, FAIL, PASS, REVIEW_KINDS, checksFor, decisionRequest, summarise } from './review'
-import { decide, loadLlm } from './ollama'
+import { llmFor, loadLlm } from './ollama'
 import { validate } from '../model/validation/validate'
 
 describe('handbook examples (offline)', () => {
@@ -46,7 +46,7 @@ describe.skipIf(!live)('handbook examples (decision model)', () => {
     for (const e of EXAMPLES) {
       const { p, L, it: item } = buildExample(e)
       const { state, questions } = decisionRequest(p, L, item)
-      const probs = await decide(settings, state, questions)
+      const probs = await llmFor(settings).decide(state, questions)
       const ok = agrees(e, probs, PASS, FAIL)
       const t = (tally[e.kind] ??= { good: 0, goodOk: 0, bad: 0, badOk: 0 })
       if (e.good) { t.good++; if (ok) t.goodOk++ } else { t.bad++; if (ok) t.badOk++ }

@@ -6,7 +6,7 @@ import { itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/uca/ucaText'
 import { type Id, type Item, type Kind, KIND_NAMES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
-import type { DecisionQuestion } from './ollama'
+import type { DecisionQuestion } from './backend'
 
 
 
