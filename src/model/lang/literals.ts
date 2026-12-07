@@ -1,6 +1,6 @@
 import { children, renameName } from '../expr/walk'
 import { unfold } from './unfold'
-import type { EventId, Expr, Quant, TimeBound } from '../expr/ast'
+import type { EventId, Expr, Quantifier, TimeBound } from '../expr/ast'
 import type { Comparison, ConditionOp } from '../expr/comparison'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
@@ -14,7 +14,7 @@ type Lit =
   | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: ConditionOp }
   | { kind: 'event'; event: EventId }
 /** `of`: the name in the expression when the binder was renamed apart from a sibling. */
-export interface Binder { q: Quant; entity: Id<'entity'>; of?: string }
+export interface Binder { q: Quantifier; entity: Id<'entity'>; of?: string }
 /** A required condition: the expression, its simple shape (if any), a timing bound on it, and the names bound around it. */
 export interface Atom { e: Expr; lit: Lit | null; time?: TimeBound; binders: Record<string, Binder> }
 

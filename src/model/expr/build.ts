@@ -1,4 +1,4 @@
-import type { CmpOp, EventId, Expr, Fn, Quant, TimeUnit } from './ast'
+import type { CmpOp, EventId, Expr, Fn, Quantifier, TimeUnit } from './ast'
 import type { Id } from '../base/ids'
 
 export const num = (v: number | string, unit?: TimeUnit): Expr => ({ k: 'const', v: String(v), ...(unit ? { unit } : {}) })
@@ -69,7 +69,7 @@ export const not = (e: Expr): Expr => ({ k: 'not', e })
 
 export const inWords = (text: string): Expr => ({ k: 'text', text })
 
-export const quant = (q: Quant, name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'quant', q, name, entity, body })
+export const quant = (q: Quantifier, name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'quant', q, name, entity, body })
 
 export const count = (name: string, entity: Id<'entity'>, body: Expr): Expr => ({ k: 'count', name, entity, body })
 

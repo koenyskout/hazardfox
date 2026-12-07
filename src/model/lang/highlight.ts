@@ -1,8 +1,7 @@
 import { FNS, TIME_UNITS } from '../expr/ast'
 import { namesOf } from './parse'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
-import { type Var } from './scope'
 
 
 
@@ -101,7 +100,7 @@ export function complete(p: Project, src: string, caret: number, names: NameEntr
     while (j >= 0 && (toks[j].t === 'word' || (toks[j].t === 'op' && (toks[j].v === '@' || toks[j].v === '|')))) j--
     const v = j >= 0 && toks[j].t === 'ref' ? p.items[toks[j].id!] : undefined
     if (v?.kind === 'variable') {
-      const vv = v as Var
+      const vv = v as ItemOf<'variable'>
       const states = vv.type === 'boolean' ? ['true', 'false'] : vv.type === 'enum' ? vv.states : []
       const rest = before.slice(toks[opAt].end).replace(/^\s+/, '')
       for (const s of states) if (s.toLowerCase().startsWith(rest.toLowerCase()) && s.toLowerCase() !== rest.toLowerCase()) out.push({ from: caret - rest.length, text: s, insert: s, kind: 'value', back: 0 })

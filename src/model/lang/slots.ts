@@ -45,7 +45,7 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
   }
 }
 /** Operators that may follow a left side of this type. */
-export const opsFor = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
+export const opsForType = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
   t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
 export type Candidate =
   | { k: 'var'; id: Id<'variable'>; ends: { end: number; entity: Id<'entity'>; many: boolean; names: string[] }[] }

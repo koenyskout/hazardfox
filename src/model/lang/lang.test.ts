@@ -7,7 +7,7 @@ import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'
 import { elideAt, formatExpr, inferAt, plainKw, printExpr } from './print'
 import { parseExpr } from './parse'
-import { fills, opsFor, slotType } from './slots'
+import { fills, opsForType, slotType } from './slots'
 import { check, checkError, type TypeCtx, tyOfSpec, typeOf } from './typing'
 import { type Env, evalExpr, holds } from './eval'
 import type { Expr } from '../expr/ast'
@@ -220,10 +220,10 @@ describe('typed expression language', () => {
   it('offers only well-typed choices', () => {
     const s = setup()
     const c: TypeCtx = { p: s.p, scope: { t1: s.train } }
-    expect(opsFor(typeOf(c, variable(s.door)))).toEqual(['=', '≠', 'in'])
-    expect(opsFor(typeOf(c, variable(s.speed)))).toContain('between')
-    expect(opsFor(typeOf(c, variable(s.n)))).toContain('<')
-    expect(opsFor(typeOf(c, variable(s.flag)))).toEqual(['=', '≠'])
+    expect(opsForType(typeOf(c, variable(s.door)))).toEqual(['=', '≠', 'in'])
+    expect(opsForType(typeOf(c, variable(s.speed)))).toContain('between')
+    expect(opsForType(typeOf(c, variable(s.n)))).toContain('<')
+    expect(opsForType(typeOf(c, variable(s.flag)))).toEqual(['=', '≠'])
     const root = cmp('=', variable(s.door), { k: 'hole' })
     const ty = slotType({ p: s.p }, root, [1])
     expect(ty).toEqual(tyOfSpec(s.p.items[s.door] as never))

@@ -1,9 +1,9 @@
 import { ARITY } from '../expr/walk'
 import { type Expr, TIME_UNITS } from '../expr/ast'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
 import type { TypeSpec } from '../expr/typeSpec'
 import type { Project } from '../project/item'
-import { world, aboutOf, type Var } from './scope'
+import { world } from './scope'
 
 
 // ---- types
@@ -69,8 +69,9 @@ export interface TypeCtx {
 interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 
 /** The ends of what a variable is about: its owner's, or for a signal / belief those of the world variable it designates. */
-export function ownerEnds(p: Project, v: Var) {
-  const w = v.layer === 'domain' ? v : aboutOf(v) ? p.items[aboutOf(v)!] : undefined
+export function ownerEnds(p: Project, v: ItemOf<'variable'>) {
+  const about = 'about' in v ? v.about : null
+  const w = v.layer === 'domain' ? v : about ? p.items[about] : undefined
   return w?.kind === 'variable' ? world.endsOf(p, w) : []
 }
 

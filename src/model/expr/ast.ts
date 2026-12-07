@@ -8,10 +8,6 @@ export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ',
 
 export type Fn = (typeof FNS)[number]
 
-const QUANTS = ['some', 'all', 'none'] as const
-
-export type Quant = (typeof QUANTS)[number]
-
 export type EventId = Id<'ca' | 'feedback' | 'operation'>
 
 export type Expr =
@@ -35,7 +31,7 @@ export type Expr =
   /** if a then b (implication): holds unless a holds and b does not. */
   | { k: 'imp'; a: Expr; b: Expr }
   | { k: 'iff'; a: Expr; b: Expr }
-  | { k: 'quant'; q: Quant; name: string; entity: Id<'entity'>; body: Expr }
+  | { k: 'quant'; q: Quantifier; name: string; entity: Id<'entity'>; body: Expr }
   /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
   | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
   /** A call of a named condition (`Definition`): the instance names (in scope) it is applied to, one per parameter. Inlined (`unfold`) wherever the condition is evaluated or solved. */

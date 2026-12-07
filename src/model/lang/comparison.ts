@@ -34,7 +34,7 @@ export function comparisonError(v: TypeSpec, c: Comparison): string | null {
 }
 
 /** Whether `value` satisfies the condition (null when unknown). */
-export function holds(v: TypeSpec, c: Comparison, value: string | undefined): boolean | null {
+export function satisfies(v: TypeSpec, c: Comparison, value: string | undefined): boolean | null {
   if (value === undefined || value === '') return null
   if (isSetOp(c.op)) return (c.set ?? []).includes(value) === (c.op === 'in')
   if (v.type === 'symbolic') {

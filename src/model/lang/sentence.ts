@@ -1,15 +1,16 @@
 import { quantChain } from './print'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
 import { mention } from '../base/mention'
+import type { ItemOf } from '../base/ids'
 import { type ConditionOp } from '../expr/comparison'
 import { OP_LABELS } from '../lang/comparison'
 import { timeText } from '../expr/time'
 import type { Project } from '../project/item'
-import { world, type Var } from './scope'
+import { world } from './scope'
 
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
-const isPred = (p: Project, v: Var) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
+const isPred = (p: Project, v: ItemOf<'variable'>) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
 
 /** A variable with the instances it is read at: "speed of t1", "Train t1 approaches Crossing c1" (a relationship's predicate). */
 function varText(p: Project, e: Extract<Expr, { k: 'var' }>, bare = true): string {
@@ -64,7 +65,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'cmp': {
       if (e.l.k === 'app' && e.l.fn === 'heldFor') return `${say(p, e.l.args[0], false)} for ${time(e)}`
       if (e.l.k === 'app' && e.l.fn === 'since') return `${time(e)} after ${operand(p, e.l.args[0])}`
-      if (e.l.k === 'var' && e.r.k === 'const' && (e.r.v === 'true' || e.r.v === 'false') && isPred(p, p.items[e.l.id] as Var) && (e.op === '=' || e.op === '≠')) {
+      if (e.l.k === 'var' && e.r.k === 'const' && (e.r.v === 'true' || e.r.v === 'false') && isPred(p, p.items[e.l.id] as ItemOf<'variable'>) && (e.op === '=' || e.op === '≠')) {
         const t = varText(p, e.l)
         return (e.r.v === 'true') === (e.op === '=') ? t : `not (${t})`
       }

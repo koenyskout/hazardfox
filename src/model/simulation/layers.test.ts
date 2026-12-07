@@ -14,7 +14,7 @@ import { diagnose, witness } from './diagnosis'
 import { draftTrace, pickValue } from './traceDraft'
 import { ruleValue, traceState, valueAt } from './traceState'
 import { type Comparison } from '../expr/comparison'
-import { holds } from '../lang/comparison'
+import { satisfies } from '../lang/comparison'
 import { expand, refineUca } from '../uca/ucaRefinement'
 import { itemsOfKind } from '../project/tree'
 import { say } from '../lang/sentence'
@@ -84,8 +84,8 @@ describe('traces', () => {
   it('picks values that satisfy (or violate) a condition', () => {
     const cs: Comparison[] = [{ op: '>', state: '50' }, { op: 'between', state: '20', to: '40' }, { op: 'not between', state: '0', to: '40' }]
     for (const c of cs) {
-      expect(holds(range, c, pickValue(range, c))).toBe(true)
-      expect(holds(range, c, pickValue(range, c, true))).toBe(false)
+      expect(satisfies(range, c, pickValue(range, c))).toBe(true)
+      expect(satisfies(range, c, pickValue(range, c, true))).toBe(false)
     }
   })
 

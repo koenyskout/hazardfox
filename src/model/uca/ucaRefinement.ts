@@ -7,7 +7,7 @@ import type { Expr } from '../expr/ast'
 import { Lane } from '../trace/lane'
 import { stepOf, valuesOf } from '../expr/typeSpec'
 import { type Comparison } from '../expr/comparison'
-import { holds } from '../lang/comparison'
+import { satisfies } from '../lang/comparison'
 import { symbolAfter, symbolBefore } from '../expr/symbolic'
 import { isMany } from '../domain/relations'
 import { otherwiseOf, rulesOf, type Variable } from '../domain/variable'
@@ -48,7 +48,7 @@ export function consistent(p: Project, atoms: Atom[]): boolean {
     const d = stepOf(v) / 10
     const cand = valuesOf(v) ?? (v.type === 'symbolic' ? g.cs.flatMap((c) => (c.state ? [symbolBefore(c.state), c.state, symbolAfter(c.state)] : [])).filter(Boolean) : [v.min, v.max, ...g.cs.flatMap((c) => [c.state, c.to ?? ''].filter(Boolean).map(Number).flatMap((x) => [x - d, x, x + d]))]
       .filter((x): x is number => x !== null && Number.isFinite(x)).map(String))
-    if (!cand.some((x) => g.cs.every((c) => holds(v, c, x) !== false))) return false
+    if (!cand.some((x) => g.cs.every((c) => satisfies(v, c, x) !== false))) return false
   }
   return true
 }
@@ -128,7 +128,7 @@ export function expand(p: Project, v: Variable, c: Comparison, max = 64): Expr[]
   if (!rulesOf(v).length || isMany(p, v)) return null
   const out: { prefix: Binding[]; alt: Expr[] }[] = []
   const rules = rulesOf(v)
-  for (const s of ruleValues(v).filter((x) => holds(v, c, x))) {
+  for (const s of ruleValues(v).filter((x) => satisfies(v, c, x))) {
     const guard = (upto: number, prefix: Binding[]): Dnf => rules.slice(0, upto).filter((r) => r.state !== s).reduce<Dnf>((acc, r) => conj(p, acc, dnf(p, r.when, true, prefix), Object.fromEntries(prefix.map((b) => [b.name, b]))), [[]])
     const mine = (prefix: Binding[], d: Dnf) => d.forEach((alt) => out.push({ prefix, alt }))
     rules.forEach((r, i) => {

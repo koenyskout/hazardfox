@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
 import { describeStates, typeSpec } from '../expr/typeSpec'
 import { type Comparison, type ConditionOp } from '../expr/comparison'
-import { holds, opsOfSpec } from '../lang/comparison'
+import { satisfies, opsOfSpec } from '../lang/comparison'
 import { blankField, defineType, removeType, renameType } from '../domain/namedTypes'
 import { createItem, updateItem } from '../project/edit'
 import { deserialize, serialize } from '../project/serialize'
@@ -10,7 +10,7 @@ import { pickValue } from './traceDraft'
 import { symbolViolations } from './traceChecks'
 import { Lane, stateOf } from '../trace/lane'
 import { eq, lt, val, variable } from '../expr/build'
-import { opsFor as opsForTy } from '../lang/slots'
+import { opsForType as opsForTy } from '../lang/slots'
 import { checkError, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../stpa/actionParams'
 import type { Variable } from '../domain/variable'
@@ -62,14 +62,14 @@ describe('symbolic types', () => {
   it('conditions compare symbols; order is natural', () => {
     const s = setup()
     const t = s.v(s.t1)
-    expect(holds(t, c('<', 't10'), 't2')).toBe(true)
-    expect(holds(t, c('≥', 't10'), 't2')).toBe(false)
-    expect(holds(s.v(s.id), c('=', 'a1'), 'a1')).toBe(true)
-    expect(holds(s.v(s.id), c('<', 'a1'), 'a0')).toBeNull()
+    expect(satisfies(t, c('<', 't10'), 't2')).toBe(true)
+    expect(satisfies(t, c('≥', 't10'), 't2')).toBe(false)
+    expect(satisfies(s.v(s.id), c('=', 'a1'), 'a1')).toBe(true)
+    expect(satisfies(s.v(s.id), c('<', 'a1'), 'a0')).toBeNull()
     for (const op of ['=', '≠', '<', '≤', '>', '≥'] as const) {
       const cond = c(op, 't5')
-      expect(holds(t, cond, pickValue(t, cond))).toBe(true)
-      expect(holds(t, cond, pickValue(t, cond, true))).toBe(false)
+      expect(satisfies(t, cond, pickValue(t, cond))).toBe(true)
+      expect(satisfies(t, cond, pickValue(t, cond, true))).toBe(false)
     }
   })
 

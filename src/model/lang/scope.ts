@@ -29,7 +29,3 @@ export const world: Scope = new Proxy({} as Scope, {
   },
 })
 
-/** A world variable (of any layer). */
-export type Var = ItemOf<'variable'>
-/** The world variable a signal or belief designates. */
-export const aboutOf = (v: Var): Id<'variable'> | null => ('about' in v ? v.about : null)

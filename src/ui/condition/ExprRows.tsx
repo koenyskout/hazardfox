@@ -11,7 +11,7 @@ import { isA, isPredicate, manyEntity } from '../../model/domain/relations'
 import { RichText, TextInput } from '../common/Fields'
 import type { Id } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
-import { type Candidate, fills, opsFor, scopeAt, slotType } from '../../model/lang/slots'
+import { type Candidate, fills, opsForType, scopeAt, slotType } from '../../model/lang/slots'
 import { ANY, BOOL, check, isTime, type Ty, typeOf } from '../../model/lang/typing'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { readRel, type Relationship } from '../../model/domain/relationship'
@@ -239,7 +239,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
   const lpath = [...path, 0]
   const sc = scopeAt(env.ctx, env.root, path)
   const lt = x.k === 'var' || x.k === 'name' || x.k === 'const' ? BOOL : typeOf(sc, l)
-  const ops = opsFor(lt)
+  const ops = opsForType(lt)
   // a yes/no variable: "holds" / "does not hold" instead of "= true"
   const bvar = x.k === 'var' ? x : x.k === 'cmp' && x.l.k === 'var' ? x.l : null
   const truth: boolean | null = x.k === 'var' ? true : x.k === 'cmp' && bvar && (x.op === '=' || x.op === '≠') && x.r.k === 'const' && (x.r.v === 'true' || x.r.v === 'false') && env.p.items[bvar.id]?.kind === 'variable' && (env.p.items[bvar.id] as Variable).type === 'boolean' ? (x.op === '=') === (x.r.v === 'true') : null

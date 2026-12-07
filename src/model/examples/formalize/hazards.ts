@@ -2,7 +2,7 @@ import { type Builder, projectBuilder } from '../builder/build'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
 import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../expr/build'
-import type { CmpOp, Expr, Quant } from '../../expr/ast'
+import type { CmpOp, Expr, Quantifier } from '../../expr/ast'
 
 
 /**
@@ -17,7 +17,7 @@ const conditions = (b: Builder, title: string, decls: Decl[], ...cs: Expr[]) => 
   const body = cs.length === 1 ? cs[0] : and(...cs)
   b.set(hazardTitled(b, title), { when: decls.reduceRight((e, [name, entity, q = 'some']) => quant(q, name, entity, e), body) })
 }
-type Decl = [name: string, entity: Id<'entity'>, q?: Quant]
+type Decl = [name: string, entity: Id<'entity'>, q?: Quantifier]
 
 const isIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => oneOf(variable(v, ...at), ...set)
 const notIn = (v: Id<'variable'>, set: string[], ...at: string[]): Expr => not(isIn(v, set, ...at))
