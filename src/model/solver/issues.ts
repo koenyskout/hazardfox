@@ -1,5 +1,5 @@
 import { computeLabels, DELETED } from '../project/labels'
-import { allParams, assignment, effectOf, opCtx } from '../formal/operations'
+import { allParams, assignment, effectOf, opCtx } from '../operation/operations'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './z3'

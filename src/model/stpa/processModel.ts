@@ -1,9 +1,14 @@
+import { produce } from 'immer'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { variablesIn } from '../domain/relations'
 import type { Feedback, Information } from './controlStructure'
 import { itemsOfKind } from '../project/tree'
-import { aboutOf } from '../domain/variable'
+import { aboutOf, type Rule, type Variable, type VariableLayer, type WorldVariable } from '../domain/variable'
+import { variableName } from '../domain/names'
+import { createItem } from '../project/edit'
+import type { Expr } from '../expr/ast'
+
 
 /** Process model of a controller. */
 export const beliefsOf = (p: Project, node: Id<'node'>) => variablesIn(p, 'belief', node)
@@ -25,3 +30,36 @@ export const affectable = (p: Project, node: Id) => (p.items[node]?.kind === 'no
 
 /** Control actions that affect (control) a world variable. */
 export const controlledBy = (p: Project, world: Id<'variable'>) => itemsOfKind(p, 'ca').filter((c) => c.affects.includes(world))
+
+/** A variable of another layer about `world`, with the same type and value set. */
+const copyOf = (p: Project, world: Variable) => ({ title: variableName(p, world), type: world.type, states: [...world.states], unit: world.unit, min: world.min, max: world.max, rangeType: world.rangeType, enumType: world.enumType, ordered: world.ordered, unique: world.unique, monotonic: world.monotonic, sequential: world.sequential, symbolicType: world.symbolicType, about: world.id })
+
+/** Add a belief about a world variable to a controller (no-op if it has one). */
+export function addBelief(p: Project, node: Id<'node'>, world: Id<'variable'>): { project: Project; id: Id<'variable'> } {
+  const have = beliefsAbout(p, node, world)[0]
+  const w = p.items[world]
+  if (have || w?.kind !== 'variable') return { project: p, id: have?.id ?? '' }
+  return createItem(p, 'variable', { ...copyOf(p, w), layer: 'belief', parent: node })
+}
+
+/** Let a feedback (or other information) report a world variable: a signal on it, plus the receiving controller's belief when missing. */
+export function addSignal(p: Project, fb: Id<'feedback' | 'information'>, world: Id<'variable'>): { project: Project; id: Id<'variable'> } {
+  const f = p.items[fb]
+  const w = p.items[world]
+  if ((f?.kind !== 'feedback' && f?.kind !== 'information') || w?.kind !== 'variable') return { project: p, id: '' }
+  const have = signalsOf(p, fb).find((s) => aboutOf(s) === world)
+  if (have) return { project: p, id: have.id }
+  const r = createItem(p, 'variable', { ...copyOf(p, w), layer: 'signal', parent: fb })
+  const to = r.project.items[f.to]
+  return { project: to?.kind === 'node' && to.role === 'controller' ? addBelief(r.project, f.to, world).project : r.project, id: r.id }
+}
+
+/** Change a variable's layer; it keeps its id and links, and gets an owner of the right kind. */
+export const setLayer = (p: Project, id: Id, layer: VariableLayer, parent: Id | null): Project =>
+  produce(p, (d) => {
+    const v = d.items[id]
+    if (v?.kind !== 'variable') return
+    const { about: _a, rules: _r, otherwise: _o, computed: _c, struct: _s, ...rest } = v as Variable & { about?: Id | null; rules?: Rule[]; otherwise?: string; computed?: Expr | null; struct?: WorldVariable['struct'] }
+    const base = { ...rest, parent }
+    d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '', computed: null } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
+  })

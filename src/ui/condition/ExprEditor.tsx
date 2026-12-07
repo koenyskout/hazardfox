@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { commit, useProject } from '../common/projectHooks'
 import { updateItem } from '../../model/project/edit'
-import { newDerivedName } from '../../model/formal/operations'
+import { newDerivedName } from '../../model/operation/operations'
 import { variableName } from '../../model/domain/names'
 import { itemsOfKind } from '../../model/project/tree'
 import type { Expr } from '../../model/expr/ast'

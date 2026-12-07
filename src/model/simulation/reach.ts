@@ -1,5 +1,5 @@
 import { isA, manyEntity } from '../domain/relations'
-import { applyPost, operationOf, preHolds } from './operations'
+import { applyPost, operationOf, preHolds } from '../operation/operations'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traceState'

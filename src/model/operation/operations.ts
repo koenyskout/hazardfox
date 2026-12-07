@@ -1,7 +1,7 @@
 import { itemsOfKind } from '../project/tree'
 import { readRel } from '../domain/relationship'
 import { requiredAtoms } from '../lang/literals'
-import { consistent } from './ucaRefinement'
+import { consistent } from '../refinement/ucaRefinement'
 import { paramSummary } from '../stpa/actionParams'
 import { check, type Ctx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr, laneFor, secs } from '../lang/eval'

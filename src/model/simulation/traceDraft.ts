@@ -11,7 +11,7 @@ import { type Comparison, type ConditionOp, stepOf, symbolAfter, symbolBefore, v
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
 import { syncInstances } from './traceState'
-import { operationOfCa } from './operations'
+import { operationOfCa } from '../operation/operations'
 
 
 

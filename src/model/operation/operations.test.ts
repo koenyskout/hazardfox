@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
-import { actuationIssues, postIssues, unexplained } from './traceChecks'
-import { clockAt, traceState } from './traceState'
+import { actuationIssues, postIssues, unexplained } from '../simulation/traceChecks'
+import { clockAt, traceState } from '../simulation/traceState'
 import { deleteItems } from '../project/edit'
 import { allParams, operationOfCa, operationsOf, postDiags, postOrder, preDiags, viaError } from './operations'
 import { validate } from '../validation/validate'
@@ -14,7 +14,7 @@ import type { Trace } from '../trace/types'
 import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { typeSpec } from '../domain/typeSpec'
 import { predicateOf } from '../domain/relations'
-import { pathTrace, reach } from './reach'
+import { pathTrace, reach } from '../simulation/reach'
 
 
 
