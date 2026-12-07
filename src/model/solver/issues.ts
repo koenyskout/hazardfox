@@ -103,24 +103,34 @@ export const because = (p: Project, L: Record<string, string>, core: Core[]): st
   return core.length === 1 ? `${d(core[0])} can never hold (it contradicts itself or the domain rules)` : `${core.map(d).join(' and ')} cannot hold together`
 }
 
-export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
-  const L = computeLabels(p), out: Issue[] = []
-  const ctx = { p }
-  // the domain laws must be consistent (with each other, the domain rules and the initial condition); if not, the other findings ignore them
-  const laws = lawsOf(p), inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
+/** What every check reads: the project, its labels, the solver options (the law check may switch the laws off for the rest), the domain laws and initial conditions, and the findings so far. */
+interface Run { p: Project; L: Record<string, string>; ctx: { p: Project }; opts: { instances?: number; laws?: boolean }; out: Issue[]; laws: ReturnType<typeof lawsOf>; inits: ItemOf<'assumption'>[]; initParts: SmtPart[] }
+
+/** The domain laws must be consistent (with each other, the domain rules and the initial condition); if not, the other findings ignore them. */
+async function lawsConsistent(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out, laws } = r
   if (opts.laws !== false && laws.length) {
     const lp: SmtPart[] = laws.map((l) => ({ expr: l.expr, ctx }))
     if ((await satisfiable(p, lp, { ...opts, laws: false })).status === 'unsat') {
       const why = because(p, L, await conflict(p, [], { ...opts, laws: true }))
       out.push({ severity: 'warning', item: laws[0].id, rule: 'law-inconsistent', message: `${L[laws[0].id]}: the domain laws contradict each other or the domain rules${why ? `: ${why}` : ''}`, related: laws.slice(1).map((l) => l.id) })
-      opts = { ...opts, laws: false }
+      r.opts = { ...opts, laws: false }
     }
   }
-  const initParts: SmtPart[] = inits.map((a) => ({ expr: a.when!, ctx }))
+}
+
+/** The initial condition must be satisfiable. */
+async function initialConsistent(r: Run): Promise<void> {
+  const { p, L, opts, out, inits, initParts } = r
   if (inits.length && (await satisfiable(p, initParts, opts)).status === 'unsat') {
     const why = because(p, L, await conflict(p, initParts, opts))
     out.push({ severity: 'warning', item: inits[0].id, rule: 'law-inconsistent', message: `${L[inits[0].id]}: the initial condition cannot hold${why ? `: ${why}` : ' (it contradicts itself or the domain laws)'}` })
   }
+}
+
+/** Hazard and UCA conditions that can never hold, and provided UCAs whose context contradicts the realizing operation's precondition. */
+async function conditionsNeverHold(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
   const never = async (when: NonNullable<ReturnType<typeof itemsOfKind<'uca'>>[number]['when']>) => (await satisfiable(p, [{ expr: when, ctx }], opts)).status === 'unsat'
   for (const h of itemsOfKind(p, 'hazard'))
     if (h.when && await never(h.when)) {
@@ -140,7 +150,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       out.push({ severity: 'warning', item: u.id, rule: 'uca-impossible', message: `${L[u.id]}: ${o.title || 'the operation'} is impossible in this context (its precondition contradicts it), so the action cannot be provided there${why ? `: ${why}` : ''}`, related: [o.id] })
     }
   }
-  // every operation must preserve the domain laws (from a state where all laws hold)
+}
+
+/** Every operation must preserve the domain laws (from a state where all laws hold). */
+async function lawsPreserved(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out, laws } = r
   if (opts.laws !== false && laws.length)
     for (const o of itemsOfKind(p, 'operation')) {
       if (!o.post.length) continue
@@ -150,7 +164,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
         if (r.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'law-preserved', message: `${L[o.id]}: ${o.title || 'the operation'} can break the domain law ${L[l.id]} (it can be done in a state where the laws hold and leaves one where ${L[l.id]} fails)`, related: [l.id] })
       }
     }
-  // from the initial state: hazardous at the start, or reachable by a short sequence of operations (bounded search, pruned at infeasible prefixes)
+}
+
+/** From the initial state: hazardous at the start, or reachable by a short sequence of operations (bounded search, pruned at infeasible prefixes). */
+async function initialHazards(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out, inits, initParts } = r
   if (inits.length) {
     const pending = itemsOfKind(p, 'hazard').filter((h) => h.when)
     for (const h of [...pending]) {
@@ -183,14 +201,22 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       level = next
     }
   }
-  // a sub-hazard is a case of its parent: its condition must imply the parent's
+}
+
+/** A sub-hazard is a case of its parent: its condition must imply the parent's. */
+async function subHazardsRefine(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
   for (const h of itemsOfKind(p, 'hazard')) {
     const par = h.parent ? p.items[h.parent] : null
     if (!h.when || par?.kind !== 'hazard' || !par.when) continue
     const r = await satisfiable(p, [{ expr: h.when, ctx }, { expr: { k: 'not', e: par.when }, ctx }], opts)
     if (r.status === 'sat') out.push({ severity: 'info', item: h.id, rule: 'hazard-refine', message: `${L[h.id]}: its condition can hold without ${L[par.id]}'s, so it is not a case of its parent hazard`, related: [par.id] })
   }
-  // the sub-hazards together cover the parent: a state of the parent that none of them describes means a case is missing
+}
+
+/** The sub-hazards together cover the parent: a state of the parent that none of them describes means a case is missing. */
+async function subHazardsCover(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
   for (const par of itemsOfKind(p, 'hazard')) {
     const kids = linking(p, 'hazard', 'parent', par.id)
     if (!par.when || !kids.length || kids.some((k) => !k.when)) continue
@@ -201,7 +227,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       out.push({ severity: 'info', item: par.id, rule: 'hazard-incomplete', message: `${L[par.id]}: a state of this hazard is covered by none of its sub-hazards${w ? `: ${w}` : ''}`, related: kids.map((k) => k.id) })
     }
   }
-  // pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant)
+}
+
+/** Pairs of UCAs of one control action: providing and not providing both unsafe in one context (dilemma); a context included in another's (redundant). */
+async function ucaPairs(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
   for (const c of itemsOfKind(p, 'ca')) {
     const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.args.length)
     const o = effectOf(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
@@ -227,8 +257,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       }
     }
   }
-  // an operation that can take the system from a state that is not hazardous into one that is (not necessarily a reachable state: a hint).
-  // If a control action realizes it, the state should be covered by a provided UCA of that action: otherwise it is a gap, with a draft UCA.
+}
+
+/** An operation that can take the system from a state that is not hazardous into one that is (not necessarily reachable: a hint). If a control action realizes it, the state should be covered by a provided UCA of that action: otherwise it is a gap, with a draft UCA. */
+async function operationHazards(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
   for (const o of itemsOfKind(p, 'operation')) {
     if (!o.post.length) continue
     const oc = opCtx(p, o), cas = linking(p, 'ca', 'operation', o.id)
@@ -277,7 +310,11 @@ export async function smtIssues(p: Project, opts: { instances?: number; laws?: b
       }
     }
   }
-  return out
 }
 
-
+export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
+  const ctx = { p }, inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
+  const r: Run = { p, L: computeLabels(p), ctx, opts, out: [], laws: lawsOf(p), inits, initParts: inits.map((a) => ({ expr: a.when!, ctx })) }
+  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
+  return r.out
+}
