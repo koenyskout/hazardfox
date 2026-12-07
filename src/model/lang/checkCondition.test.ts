@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
 import { checkCondition, checkOperation } from '../solver/feasibility'
 import { and, not } from '../expr/build'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 
 
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject } from '../items/create'
+import { emptyProject } from '../project/create'
 import { describeStates, holds, opsFor, typeSpec } from '../domain/typeSpec'
 import { blankField, createItem, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType, updateItem } from '../ops/edit'
 import { deserialize, serialize } from '../io/serialize'
@@ -10,7 +10,7 @@ import { eq, lt, val, variable } from '../expr/build'
 import { checkError, opsFor as opsForTy, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../query/params'
 import type { Comparison, ConditionOp, Variable } from '../domain/types'
-import type { ItemOf, Project } from '../items/item'
+import type { ItemOf, Project } from '../project/item'
 
 
 

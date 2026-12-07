@@ -1,6 +1,6 @@
 import { type Builder, projectBuilder } from '../builder/build'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 import { and, between, cmp as cmpE, gt, is, isNot, not, num, oneOf, or, quant, variable } from '../../expr/build'
 import type { CmpOp, Expr, Quant } from '../../expr/ast'
 

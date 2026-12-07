@@ -3,7 +3,7 @@ import { mapChildren } from '../expr/walk'
 import { mention } from '../base/mention'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import { type Ctx, ownerEnds } from './typing'
 
 

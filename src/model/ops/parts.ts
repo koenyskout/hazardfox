@@ -1,6 +1,6 @@
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
-import { itemsOfKind } from '../items/tree'
+import type { Project } from '../project/item'
+import { itemsOfKind } from '../project/tree'
 import { createItem, deleteItems, updateItem } from './edit'
 
 /** The implicit "has <part>" relationships: one per part entity with a parent entity (whole `1` end, part `*` end), kept in line with the hierarchy. */

@@ -1,4 +1,4 @@
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Scenario } from '../stpa/types'
 import type { Trace, TraceStep } from '../trace/types'
 import { ucaItem } from '../query/derived'

@@ -8,9 +8,9 @@ import { type Ctx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/types'
-import type { ItemOf, Project } from '../items/item'
+import type { ItemOf, Project } from '../project/item'
 import type { Id } from '../base/ids'
 
 /**

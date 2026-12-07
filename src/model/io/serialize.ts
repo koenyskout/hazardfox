@@ -1,9 +1,9 @@
 import { syncParts } from '../ops/parts'
-import { emptyProject, makeItem } from '../items/create'
-import { groupKey } from '../items/tree'
+import { emptyProject, makeItem } from '../project/create'
+import { groupKey } from '../project/tree'
 import { Lane, type LaneJSON } from '../trace/lane'
 import { KINDS } from '../base/ids'
-import type { Item, Patch, Project } from '../items/item'
+import type { Item, Patch, Project } from '../project/item'
 
 const sortKeys = (_: string, v: unknown) =>
   v instanceof Map

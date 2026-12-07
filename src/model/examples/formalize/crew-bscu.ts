@@ -1,13 +1,13 @@
 import { typeSpec } from '../../domain/typeSpec'
 import { defineRangeType } from '../../ops/edit'
 import { projectBuilder } from '../builder/build'
-import { itemsOfKind } from '../../items/tree'
+import { itemsOfKind } from '../../project/tree'
 import { mention } from '../../base/mention'
 import { varsOf } from '../../lang/atoms'
 import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../expr/build'
 import type { CmpOp, Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 
 
 

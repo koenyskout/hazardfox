@@ -1,4 +1,4 @@
-import { newProject } from '../../model/items/create'
+import { newProject } from '../../model/project/create'
 import { exampleProject } from '../../model/examples/projects/example'
 import { openProject } from '../../state/persist'
 import { useStore } from '../../state/store'

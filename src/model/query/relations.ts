@@ -1,7 +1,7 @@
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import { aboutOf, isWorld, type RelEnd, structOf, type Variable, type VariableLayer } from '../domain/types'
 import type { Feedback, Information } from '../stpa/types'
-import type { Item, Project } from '../items/item'
+import type { Item, Project } from '../project/item'
 import type { Id } from '../base/ids'
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */

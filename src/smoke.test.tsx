@@ -13,7 +13,7 @@ import { loadExample } from './model/examples/examples'
 import { deserialize, serialize } from './model/io/serialize'
 import { useStore, type View } from './state/store'
 import { validate } from './model/analysis/validate'
-import { itemsOfKind } from './model/items/tree'
+import { itemsOfKind } from './model/project/tree'
 import { TraceEditor } from './ui/formal/Trace'
 import { VariableMap } from './ui/formal/VariableMap'
 

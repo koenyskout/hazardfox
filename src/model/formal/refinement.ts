@@ -1,5 +1,5 @@
 import { createItem } from '../ops/edit'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from '../lang/atoms'
 import { and, quant } from '../expr/build'
 import { mapChildren } from '../expr/walk'
@@ -8,7 +8,7 @@ import { Lane } from '../trace/lane'
 import { holds, stepOf, symbolAfter, symbolBefore, valuesOf } from '../domain/typeSpec'
 import { isMany } from '../query/relations'
 import { type Comparison, otherwiseOf, rulesOf, type Variable } from '../domain/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
 /** Conjunctions of literals: a context in disjunctive normal form (quantifiers are pulled out front while normalising). */

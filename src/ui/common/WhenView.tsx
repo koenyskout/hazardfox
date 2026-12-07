@@ -1,5 +1,5 @@
 import { useLabels, useProject } from './hooks'
-import { renderText } from '../../model/items/labels'
+import { renderText } from '../../model/project/labels'
 import { type Expr, QUANT_LABELS } from '../../model/expr/ast'
 import { say } from '../../model/lang/say'
 

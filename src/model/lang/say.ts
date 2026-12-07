@@ -6,7 +6,7 @@ import { mention } from '../base/mention'
 import { OP_LABELS } from '../domain/typeSpec'
 import { timeText } from '../expr/time'
 import type { ConditionOp, Variable } from '../domain/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
 const isPred = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()

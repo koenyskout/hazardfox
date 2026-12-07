@@ -3,7 +3,7 @@ import { stateOf, stateRecord } from '../../trace/lane'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'
-import { itemsOfKind } from '../../items/tree'
+import { itemsOfKind } from '../../project/tree'
 import { validate } from '../../analysis/validate'
 import { postIssues } from '../../formal/traceChecks'
 import { traceState } from '../../formal/traces'
@@ -12,7 +12,7 @@ import { formalizeAutoholdHtv } from './autohold-htv'
 import { formalizeAebMsiv } from './aeb-msiv'
 import { formalizeCrewBscu } from './crew-bscu'
 import { formalizeTrainVtt } from './train-vtt'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 
 
 /** The operations (pre/postconditions) of every formalized example are well-typed, linked to their control actions and valid. */

@@ -8,8 +8,8 @@ import { reach } from './reach'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { postIssues } from './traceChecks'
 import { traceState } from './traces'
-import { itemsOfKind } from '../items/tree'
-import type { Project } from '../items/item'
+import { itemsOfKind } from '../project/tree'
+import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 
 

@@ -1,6 +1,6 @@
 import { comparisonError, describeStates, isRangeOp, isSetOp, OP_LABELS } from '../domain/typeSpec'
 import type { ArgCondition, ControlAction, Param, Uca } from '../stpa/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Variable } from '../domain/types'
 
 /** The parameter as a variable-like value (named range / enum types applied), to reuse the condition helpers. */

@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { computeLabels } from '../../model/items/labels'
+import { computeLabels } from '../../model/project/labels'
 import { displayLabels } from '../../model/query/names'
 import { createItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/formal'
 import type { Id, Kind, Labels } from '../../model/base/ids'
-import type { Patch, Project } from '../../model/items/item'
+import type { Patch, Project } from '../../model/project/item'
 import type { Variable } from '../../model/domain/types'
 
 

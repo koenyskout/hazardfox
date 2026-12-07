@@ -2,7 +2,7 @@ import { children, renameName } from '../expr/walk'
 import { unfold } from './unfold'
 import type { EventId, Expr, Quant, TimeBound } from '../expr/ast'
 import type { Comparison, ConditionOp } from '../domain/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { Lane, type VarLane } from '../trace/lane'
 

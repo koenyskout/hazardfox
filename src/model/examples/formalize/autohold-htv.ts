@@ -1,12 +1,12 @@
 import { typeSpec } from '../../domain/typeSpec'
 import { type Builder, projectBuilder } from '../builder/build'
-import { itemsOfKind } from '../../items/tree'
+import { itemsOfKind } from '../../project/tree'
 import { defineRangeType } from '../../ops/edit'
 import { varsOf } from '../../lang/atoms'
 import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../expr/build'
 import type { CmpOp, Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 
 
 

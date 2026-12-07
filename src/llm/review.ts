@@ -1,11 +1,11 @@
 import { effectiveLosses, scenarioHazards } from '../model/query/derived'
 import { SCENARIO_TYPE_LABELS, scenarioTarget } from '../model/stpa/types'
 import { updateItem } from '../model/ops/edit'
-import { renderText } from '../model/items/labels'
-import { itemsOfKind } from '../model/items/tree'
+import { renderText } from '../model/project/labels'
+import { itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/analysis/uca'
 import { type Id, type Kind, KIND_NAMES } from '../model/base/ids'
-import type { Item, Project } from '../model/items/item'
+import type { Item, Project } from '../model/project/item'
 import type { DecisionQuestion } from './ollama'
 
 

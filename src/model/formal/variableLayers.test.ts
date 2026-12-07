@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { makeItem } from '../items/create'
+import { makeItem } from '../project/create'
 import { deserialize, serialize } from '../io/serialize'
 import { setLayer } from './formal'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { aboutOf, isWorld, rulesOf } from '../domain/types'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 
 
 describe('variables by layer', () => {

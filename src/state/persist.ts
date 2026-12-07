@@ -1,6 +1,6 @@
 import { deserialize, serialize } from '../model/io/serialize'
 import { useStore } from './store'
-import type { Project } from '../model/items/item'
+import type { Project } from '../model/project/item'
 
 /** File System Access API pickers (Chromium only, not in the DOM typings). */
 interface PickerOptions { types: { description: string; accept: Record<string, string[]> }[]; suggestedName?: string }

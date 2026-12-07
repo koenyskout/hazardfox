@@ -3,7 +3,7 @@ import { DOM, type DomainBox, type DomainEdge, type DomainLayout, elk } from './
 import { isPredicate, manyEntity } from '../query/relations'
 import { endName } from '../query/names'
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Variable } from '../domain/types'
 import { ownerEnds } from '../lang/typing'
 import { requiredAtoms } from '../lang/atoms'

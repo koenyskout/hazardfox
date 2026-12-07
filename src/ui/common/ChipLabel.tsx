@@ -1,5 +1,5 @@
 import { relName, shortName, variableName } from '../../model/query/names'
-import type { Item } from '../../model/items/item'
+import type { Item } from '../../model/project/item'
 import { Icon, LayerIcon } from '../../render/Icon'
 import { isComputed, useProject } from './hooks'
 

@@ -3,8 +3,8 @@ import { medicationExampleProject } from '../examples/projects/domainExample'
 import { layoutDomain, offsetLayout } from './domainLayout'
 import { validate } from '../analysis/validate'
 import { exampleProject } from '../examples/projects/example'
-import { computeLabels } from '../items/labels'
-import { itemsOfKind } from '../items/tree'
+import { computeLabels } from '../project/labels'
+import { itemsOfKind } from '../project/tree'
 
 describe('domain diagram layout', () => {
   it('places every entity and routes every relationship', async () => {

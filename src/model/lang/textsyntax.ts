@@ -1,7 +1,7 @@
 import { FNS, TIME_UNITS } from '../expr/ast'
 import { namesOf } from './parse'
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Variable } from '../domain/types'
 
 

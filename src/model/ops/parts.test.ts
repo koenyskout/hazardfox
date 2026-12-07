@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
-import { itemsOfKind } from '../items/tree'
-import { computeLabels } from '../items/labels'
+import { itemsOfKind } from '../project/tree'
+import { computeLabels } from '../project/labels'
 
 describe('implicit has-part relationships', () => {
   it('follow the entity hierarchy', () => {

@@ -1,4 +1,4 @@
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Cause, Scenario, Uca } from '../stpa/types'
 import { Lane, type State } from '../trace/lane'
 import { Clock, clockAt, envOf, getter, traceState, universe, whenHolds } from './traces'

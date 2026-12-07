@@ -1,13 +1,13 @@
 import { defineRangeType } from '../../ops/edit'
 import { type Builder, projectBuilder } from '../builder/build'
-import { itemsOfKind } from '../../items/tree'
+import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/atoms'
 import { typeSpec } from '../../domain/typeSpec'
 import { and, div, eq, gt, is, lt, mul, num, or, param, primed, some, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
 import type { Entity, Variable } from '../../domain/types'
 import type { Hazard, Uca } from '../../stpa/types'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 import type { Id } from '../../base/ids'
 
 

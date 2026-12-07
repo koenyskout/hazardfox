@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { syncParts } from '../model/ops/parts'
-import { emptyProject } from '../model/items/create'
+import { emptyProject } from '../model/project/create'
 import type { Id } from '../model/base/ids'
-import type { Project, SavedReview } from '../model/items/item'
+import type { Project, SavedReview } from '../model/project/item'
 
 
 const MAX_HISTORY = 200

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { DELETED } from '../../model/items/labels'
+import { DELETED } from '../../model/project/labels'
 import { useStore } from '../../state/store'
 import type { Id } from '../../model/base/ids'
 import { useLabels, useProject } from './hooks'

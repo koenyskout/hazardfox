@@ -1,6 +1,6 @@
 import type { Expr, Fn } from '../../model/expr/ast'
 import type { Id } from '../../model/base/ids'
-import type { Item, Project } from '../../model/items/item'
+import type { Item, Project } from '../../model/project/item'
 import type { Ctx } from '../../model/lang/typing'
 import type { Variable } from '../../model/domain/types'
 import { useLabels, useProject } from '../common/hooks'

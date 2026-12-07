@@ -11,10 +11,10 @@ import { formalizeAutoholdHtv } from './formalize/autohold-htv'
 import { formalizeAebMsiv } from './formalize/aeb-msiv'
 import { formalizeTrainVtt } from './formalize/train-vtt'
 import { updateItem } from '../ops/edit'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import { varsOf } from '../lang/atoms'
 import { and, not } from '../expr/build'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */
 export function loadExample(id: string): Project {

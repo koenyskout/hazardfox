@@ -10,7 +10,7 @@ import { add, and, eq, every, ite, le, not, num, oneOf, or, param, primed, val, 
 import { formatExpr, printExpr } from '../lang/text'
 import { parseExpr } from '../lang/parse'
 import type { Id } from '../base/ids'
-import type { ItemOf } from '../items/item'
+import type { ItemOf } from '../project/item'
 import type { Trace } from '../trace/types'
 import { Lane, stateOf, stateRecord } from '../trace/lane'
 import { typeSpec } from '../domain/typeSpec'

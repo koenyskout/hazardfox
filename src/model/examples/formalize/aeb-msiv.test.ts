@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { formalizeAebMsiv } from './aeb-msiv'
 import { validate } from '../../analysis/validate'
-import { computeLabels } from '../../items/labels'
+import { computeLabels } from '../../project/labels'
 import { generateUcaText } from '../../analysis/uca'
-import { itemsOfKind, isLeaf } from '../../items/tree'
+import { itemsOfKind, isLeaf } from '../../project/tree'
 import { say } from '../../lang/say'
 import { varsOf } from '../../lang/atoms'
 import { problem } from './train-vtt'
 import { deserialize, serialize } from '../../io/serialize'
 import { beliefsAbout } from '../../query/relations'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 
 const IDS = ['pub-aeb', 'pub-thomas-msiv'] as const
 

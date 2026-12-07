@@ -1,11 +1,11 @@
 import { isA, manyEntity } from '../query/relations'
 import { applyPost, operationOf, preHolds } from './operations'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traces'
 import { setAll, type State } from '../trace/lane'
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
 
 export interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }

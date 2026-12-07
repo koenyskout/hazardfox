@@ -3,23 +3,23 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 
 /** Layering of src/model: each folder may import only from the folders below it (and itself); no file cycles. Tests are exempt.
- *  base (ids, text) < expr (AST) < trace, domain, stpa (item types + pure behaviour) < items (union, Project, tree, labels, links) < query (derived views) < ops < io < lang … */
+ *  base (ids, text) < expr (AST) < trace, domain, stpa (item types + pure behaviour) < project (union, Project, tree, labels, links) < query (derived views) < ops < io < lang … */
 const ALLOWED: Record<string, string[]> = {
   base: [],
   expr: ['base'],
   trace: ['base', 'expr'],
   domain: ['base', 'expr', 'trace'],
   stpa: ['base', 'expr', 'trace', 'domain'],
-  items: ['base', 'expr', 'trace', 'domain', 'stpa'],
-  query: ['base', 'expr', 'trace', 'domain', 'stpa', 'items'],
-  ops: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query'],
-  io: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops'],
-  lang: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io'],
-  formal: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io', 'lang'],
-  diagram: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io', 'lang'],
-  analysis: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io', 'lang', 'formal', 'diagram'],
-  solver: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis'],
-  examples: ['base', 'expr', 'trace', 'domain', 'stpa', 'items', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
+  project: ['base', 'expr', 'trace', 'domain', 'stpa'],
+  query: ['base', 'expr', 'trace', 'domain', 'stpa', 'project'],
+  ops: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query'],
+  io: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops'],
+  lang: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io'],
+  formal: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang'],
+  diagram: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang'],
+  analysis: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram'],
+  solver: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis'],
+  examples: ['base', 'expr', 'trace', 'domain', 'stpa', 'project', 'query', 'ops', 'io', 'lang', 'formal', 'diagram', 'analysis', 'solver'],
 }
 
 const src = __dirname

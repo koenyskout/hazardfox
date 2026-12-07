@@ -8,7 +8,7 @@ import { refineUca } from '../../formal/refinement'
 import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../formal/draft'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../items/item'
+import type { Project } from '../../project/item'
 import type { Scenario } from '../../stpa/types'
 import type { Variable } from '../../domain/types'
 

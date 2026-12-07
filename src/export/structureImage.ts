@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import { layoutDomain, nudgeDomain } from '../model/diagram/domainLayout'
-import { computeLabels } from '../model/items/labels'
+import { computeLabels } from '../model/project/labels'
 import { displayLabels } from '../model/query/names'
 import { applyOverrides } from '../model/diagram/overrides'
 import { layoutStructure } from '../model/diagram/structure'
-import type { Project } from '../model/items/item'
+import type { Project } from '../model/project/item'
 import { DomainSvg } from '../render/DomainSvg'
 import { StructureSvg } from '../render/StructureSvg'
 

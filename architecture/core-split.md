@@ -1,7 +1,7 @@
 # Proposal: dissolving `model/core`
 
 Basis: the generated diagram (`architecture/index.html`, `npm run arch`) plus a per-symbol consumer analysis of every export of `model/core`.
-Status: done (steps 1–6). Differences from the sketch below: domain/stpa/items/query/ops/io are separate layers (item-dependent queries and edits cannot sit below the `Item` union), `unfold` lives in `lang/`, `Offset` and the comparison types are in `domain/`, `variableName`-style naming is `query/names.ts`.
+Status: done (steps 1–6). Differences from the sketch below: domain/stpa/project/query/ops/io are separate layers (item-dependent queries and edits cannot sit below the `Item` union), `unfold` lives in `lang/`, `Offset` and the comparison types are in `domain/`, `variableName`-style naming is `query/names.ts`.
 
 ## What is wrong with core today
 
@@ -52,7 +52,7 @@ model/
             queries.ts   relations.ts (variablesIn, worldVariables, attributesOf, isA, beliefsOf, signalsOf, …), manyEntity/endsOf/isMany, structPath, clusterStructs
   stpa/     types.ts     Loss, Hazard, Constraint, Requirement, Assumption, CsNode, ControlAction, Feedback, Information, Uca, Scenario(+Cause tables), enums
             queries.ts   derived.ts (effectiveLosses, scenarioHazards, hazardTrace, …), params.ts, ucaOf/ucaItem/scenarioTarget
-  items/    item.ts      Item union, ItemOf, Patch, Project, SavedReview
+  project/    item.ts      Item union, ItemOf, Patch, Project, SavedReview
             tree.ts  labels.ts  refs.ts (registry, cascade, rewrite)  create.ts
             ops/tree.ts      moveItem, reorder, shift, indent, outdent, group, split, merge, deleteItems
             ops/edit.ts      createItem, updateItem, updateMeta, setScenarioType
@@ -62,8 +62,8 @@ model/
 state/      store.ts (zustand), persist.ts (File System Access, autosave)   ← new top-level layer: imports model, used by ui/llm/root
 ```
 
-Allowed imports: `base` < `expr` < `trace`, `domain`, `stpa` (siblings, no imports between them) < `items` < existing `lang` < `formal`/`diagram` < …
-`Kind` becomes a literal list in `base/ids.ts`; `items/item.ts` asserts at compile time that the `Item` union has exactly those kinds, which removes the
+Allowed imports: `base` < `expr` < `trace`, `domain`, `stpa` (siblings, no imports between them) < `project` < existing `lang` < `formal`/`diagram` < …
+`Kind` becomes a literal list in `base/ids.ts`; `project/item.ts` asserts at compile time that the `Item` union has exactly those kinds, which removes the
 current `Id` ↔ `Item` type cycle. `domain` and `stpa` only reference each other through `Id<'…'>`, so they stay independent (a hazard never needs the
 variable type, only its id).
 
@@ -86,7 +86,7 @@ read without domain-model or trace noise; the ~20 files with one consumer packag
    2. `base/` (ids, kinds, text) and `expr/` (ast, build, walk);
    3. `trace/` (lane, types, edit);
    4. `domain/` and `stpa/` (split `types.ts`, `variables.ts`, `labels.ts`, `relations.ts`, `derived.ts`, `params.ts`);
-   5. `items/` (what remains of core, split `ops.ts`), delete `model/core`;
+   5. `project/` (what remains of core, split `ops.ts`), delete `model/core`;
    6. update `architecture.test.ts` layering and the CLAUDE.md architecture section.
 3. Package cycles fixed (see above). Big files read and split along the seams they already had (one commit each):
    * `formal/traces.ts` 609 → `traces` (state, clock, instances, settle, schedule), `traceChecks` (post/rule/symbol/law/actuation issues), `diagnosis` (context, witness, mismatches, diagnose), `draft` (draftTrace);

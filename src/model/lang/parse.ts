@@ -1,6 +1,6 @@
 import type { Id } from '../base/ids'
-import type { Project } from '../items/item'
-import { itemsOfKind } from '../items/tree'
+import type { Project } from '../project/item'
+import { itemsOfKind } from '../project/tree'
 import { variableName } from '../query/names'
 import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
 import { predicateOf } from '../query/relations'

@@ -5,7 +5,7 @@ import { satisfiable } from './smtSolve'
 import { lower } from './smt'
 import { smtIssues } from './smtIssues'
 import { loadExample } from '../examples/examples'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 import { varsOf } from '../lang/atoms'
 import { updateItem } from '../ops/edit'
 

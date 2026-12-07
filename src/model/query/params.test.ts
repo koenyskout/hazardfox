@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../io/serialize'
-import { computeLabels } from '../items/labels'
+import { computeLabels } from '../project/labels'
 import { updateItem } from '../ops/edit'
 import { argError } from './params'
 import { generateUcaText } from '../analysis/uca'

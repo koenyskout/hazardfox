@@ -1,5 +1,5 @@
 import { produce } from 'immer'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { mapChildren, refsOf } from '../expr/walk'
 import { createItem, deleteItems } from './edit'

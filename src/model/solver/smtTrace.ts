@@ -1,7 +1,7 @@
 import { Lane } from '../trace/lane'
 import { satisfiable } from './smtSolve'
 import { computedOf, rulesOf } from '../domain/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Scenario } from '../stpa/types'
 import { ucaItem } from '../query/derived'
 import type { Trace, TraceStep } from '../trace/types'

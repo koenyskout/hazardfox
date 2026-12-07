@@ -1,4 +1,4 @@
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Expr } from '../expr/ast'
 import { mapChildren, walk } from '../expr/walk'
 

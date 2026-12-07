@@ -1,5 +1,5 @@
 import { satisfiable, type SmtResult } from './smtSolve'
-import type { ItemOf, Project } from '../items/item'
+import type { ItemOf, Project } from '../project/item'
 import type { Expr } from '../expr/ast'
 import { instanceName, type SmtPart } from './smt'
 import { diffLayouts, type Forbidden, instanceLayout, markDiff } from '../diagram/instance'
@@ -11,11 +11,11 @@ import { and, eq, is, or, val } from '../expr/build'
 import { say } from '../lang/say'
 import type { DomainLayout } from '../diagram/domainLayout'
 import { varsOf } from '../lang/atoms'
-import { computeLabels } from '../items/labels'
+import { computeLabels } from '../project/labels'
 import { because, conflict } from './smtIssues'
 import { allParams, assignment, opCtx, preCtx } from '../formal/operations'
 import { manyEntity, predicateOf } from '../query/relations'
-import { itemsOfKind } from '../items/tree'
+import { itemsOfKind } from '../project/tree'
 
 type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 

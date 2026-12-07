@@ -1,8 +1,8 @@
-import { renderText } from '../items/labels'
+import { renderText } from '../project/labels'
 import { argTexts } from '../query/params'
 import { say } from '../lang/say'
 import type { ControlAction, GuideWord, Uca } from '../stpa/types'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
 const PHRASE: Record<Uca['guide'], string> = {

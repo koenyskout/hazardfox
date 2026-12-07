@@ -1,6 +1,6 @@
 import type { Id } from '../base/ids'
 import { EdgeKind, EdgeRoute, hitsRect, NodeBox, pointAt, Pt, Rect, segHits } from './geometry'
-import type { Project } from '../items/item'
+import type { Project } from '../project/item'
 
 /**
  * Put every label beside one of its edge's segments (control actions left/above, feedback right/below, they run in pairs),
