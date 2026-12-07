@@ -1,7 +1,5 @@
 import { itemsOfKind } from '../project/tree'
 import { readRel } from '../domain/relationship'
-import { requiredAtoms } from '../lang/literals'
-import { consistent } from '../refinement/ucaRefinement'
 import { paramSummary } from '../stpa/actionParams'
 import { check, type Ctx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
@@ -206,16 +204,6 @@ export function viaError(p: Project, o: Op, x: OpParam): string | null {
   if (fi < 0 || ti < 0) return `${rel.title || 'the relationship'} does not connect ${p.items[from.entity]?.title || 'the other parameter'} with ${p.items[x.entity]?.title || 'this one'}`
   if (!['1', '0..1'].includes(rel.ends[ti].card)) return `${rel.title || 'the relationship'} may relate several ${p.items[x.entity]?.title || 'instances'} to one ${p.items[from.entity]?.title || 'instance'}`
   return null
-}
-
-const conjuncts = (e: Expr | null): Expr[] => (!e || e.k === 'hole' ? [] : e.k === 'and' ? e.of.flatMap(conjuncts) : e.k === 'or' || e.k === 'quant' || (e.k === 'not' && ['and', 'or', 'not', 'quant'].includes(e.e.k)) ? [] : [e])
-/** A UCA that provides the control action in a context where the operation it realizes is impossible: the plain (not per-instance) conditions of the context and of the operation's precondition contradict each other. Only certain conjuncts are compared, so a report is a real contradiction. */
-export function ucaImpossible(p: Project, u: ItemOf<'uca'>): ItemOf<'operation'> | null {
-  if (u.guide !== 'provided' || !u.when) return null
-  const o = effectOf(p, u.ca)
-  if (!o?.pre) return null
-  const atoms = [...conjuncts(u.when), ...conjuncts(o.pre)].flatMap((e) => requiredAtoms(e, {}, p)).filter((a) => a.lit && (a.lit.kind === 'text' || (a.lit.kind === 'value' && !a.lit.at.length)))
-  return atoms.length && !consistent(p, atoms) ? o : null
 }
 
 /** "House of opening". */

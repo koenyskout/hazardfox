@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { ChipLabel } from './ChipLabel'
-import { generateUcaText } from '../../model/lang/ucaText'
+import { generateUcaText } from '../../model/uca/ucaText'
 import { useStore } from '../../state/store'
 import { type Id, type Item, KIND_NAMES } from '../../model/base/ids'
 import { VIEW_OF } from './viewOfKind'

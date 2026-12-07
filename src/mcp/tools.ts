@@ -7,7 +7,7 @@ import { createItem, deleteItems, updateItem as patchItem, updateMeta } from '..
 import { moveItem, reorder } from '../model/project/restructure'
 import { incoming } from '../model/project/refs'
 import { children, flatten, isTreeKind, itemsOfKind } from '../model/project/tree'
-import { generateUcaText, guideApplies } from '../model/lang/ucaText'
+import { generateUcaText, guideApplies } from '../model/uca/ucaText'
 import { SEVERITIES, validate } from '../model/validation/validate'
 import { checkError } from '../model/lang/typing'
 import { parseExpr } from '../model/lang/parse'

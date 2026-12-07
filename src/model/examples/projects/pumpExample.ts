@@ -4,7 +4,7 @@ import { defineEnumType, defineRangeType, defineSymbolicType } from '../../domai
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
-import { refineUca } from '../../refinement/ucaRefinement'
+import { refineUca } from '../../uca/ucaRefinement'
 import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../simulation/traceDraft'
 import type { Id } from '../../base/ids'

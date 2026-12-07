@@ -13,7 +13,7 @@ import { walk } from '../expr/walk'
 import { holds as holdsExpr } from '../lang/eval'
 import { ucaItem } from '../stpa/hazards'
 import { laneOfVar, requiredAtoms } from '../lang/literals'
-import { partsOf } from '../refinement/variableRefinement'
+import { partsOf } from '../lang/variableRefinement'
 import { aboutOf, type Variable } from '../domain/variable'
 import { variableName } from '../domain/names'
 

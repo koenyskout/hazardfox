@@ -1,4 +1,4 @@
-import { varsOf } from '../lang/literals'
+import { varsOf } from './literals'
 import { mentions } from '../base/mention'
 import { beliefsOf, signalsInto } from '../stpa/processModel'
 import { itemsOfKind } from '../project/tree'
