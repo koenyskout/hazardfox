@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { add, and, between, cmp, eq, every, ge, gt, inWords, is, isNot, le, lt, not, num, or, some, val, variable } from '../expr/build'
-import { satisfiable } from './z3'
+import { satisfiable } from './satisfiable'
 import { lower } from './lowering'
 import { smtIssues } from './issues'
 import { loadExample } from '../examples/load'

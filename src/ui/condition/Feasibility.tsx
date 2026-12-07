@@ -8,7 +8,7 @@ import { useLabels, useProject } from '../common/projectHooks'
 import { renderText } from '../../model/project/labels'
 import type { Id, ItemOf } from '../../model/base/ids'
 import { checkCondition, checkOperation, type Feasibility, type OpFeasibility } from '../../model/solver/feasibility'
-import { interruptSolver } from '../../model/solver/z3'
+import { interruptSolver } from '../../model/solver/satisfiable'
 import type { Ctx } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
 

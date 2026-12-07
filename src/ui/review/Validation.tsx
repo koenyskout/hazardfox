@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { smtIssues } from '../../model/solver/issues'
-import { solverAvailable, warmUp } from '../../model/solver/z3'
+import { solverAvailable, warmUp } from '../../model/solver/satisfiable'
 import { CHECKS } from '../../llm/review'
 import { useStore } from '../../state/store'
 import { computeLabels, renderText } from '../../model/project/labels'

@@ -1,5 +1,5 @@
 import { Lane } from '../trace/lane'
-import { satisfiable } from './z3'
+import { satisfiable } from './satisfiable'
 import { computedOf, rulesOf } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Scenario } from '../stpa/scenario'

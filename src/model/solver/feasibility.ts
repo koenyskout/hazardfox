@@ -1,4 +1,4 @@
-import { satisfiable, type SmtResult } from './z3'
+import { satisfiable, type SmtResult } from './satisfiable'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Expr } from '../expr/ast'
