@@ -1,4 +1,5 @@
-import type { CmpOp, EventId, Expr, Fn, Quantifier, TimeUnit } from './ast'
+import { type TimeUnit } from './time'
+import type { CmpOp, EventId, Expr, Fn, Quantifier } from './ast'
 import type { Id } from '../base/ids'
 
 export const num = (v: number | string, unit?: TimeUnit): Expr => ({ k: 'const', v: String(v), ...(unit ? { unit } : {}) })

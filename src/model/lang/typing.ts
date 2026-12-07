@@ -1,5 +1,6 @@
+import { isTimeUnit } from '../expr/time'
 import { ARITY } from '../expr/walk'
-import { type Expr, TIME_UNITS } from '../expr/ast'
+import { type Expr } from '../expr/ast'
 import type { Id, ItemOf } from '../base/ids'
 import type { TypeSpec } from '../expr/typeSpec'
 import type { Project } from '../project/item'
@@ -25,8 +26,7 @@ export const tyOfSpec = (s: TypeSpec): Ty =>
   s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : { t: 'enum', states: s.states, ordered: !!s.ordered }
 /** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */
 const hasOrder = (t: Ty): boolean => t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered) || (t.t === 'enum' && !!t.ordered)
-export const isTime = (unit: string | null): boolean => !!unit && (TIME_UNITS as readonly string[]).includes(unit)
-const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTime(a) && isTime(b))
+const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTimeUnit(a) && isTimeUnit(b))
 const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 /** Whether a value of type `from` may stand where `to` is expected. */
 export function assignable(p: Project, from: Ty, to: Ty): boolean {
@@ -98,7 +98,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       if (e.unit) {
         if (e.v.trim() === '') err('incomplete', 'warning')
         else if (!Number.isFinite(Number(e.v))) err(`"${e.v}" is not a number`)
-        if (expect.t !== 'any' && !(expect.t === 'num' && (expect.unit === null || isTime(expect.unit)))) err(`a duration is not ${tyName(expect)}`)
+        if (expect.t !== 'any' && !(expect.t === 'num' && (expect.unit === null || isTimeUnit(expect.unit)))) err(`a duration is not ${tyName(expect)}`)
         return { t: 'num', unit: e.unit }
       }
       switch (expect.t) {

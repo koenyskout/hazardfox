@@ -1,10 +1,10 @@
 import { quantChain } from './print'
-import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
+import { type Expr, QUANT_LABELS } from '../expr/ast'
 import { mention } from '../base/mention'
 import type { ItemOf } from '../base/ids'
 import { type ConditionOp } from '../expr/comparison'
 import { OP_LABELS } from '../lang/comparison'
-import { timeText } from '../expr/time'
+import { timeText, type TimeBound } from '../expr/time'
 import type { Project } from '../project/item'
 import { world } from './scope'
 

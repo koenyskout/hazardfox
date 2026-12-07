@@ -1,5 +1,6 @@
+import { secs } from '../expr/time'
 import { check, type TypeCtx } from '../lang/typing'
-import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
+import { type Env, evalExpr, laneFor } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { Lane, type State } from '../trace/lane'

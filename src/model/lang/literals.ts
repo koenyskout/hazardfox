@@ -1,6 +1,7 @@
+import { type TimeBound } from '../expr/time'
 import { children, renameName } from '../expr/walk'
 import { unfold } from './unfold'
-import type { EventId, Expr, Quantifier, TimeBound } from '../expr/ast'
+import type { EventId, Expr, Quantifier } from '../expr/ast'
 import type { Comparison, ConditionOp } from '../expr/comparison'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'

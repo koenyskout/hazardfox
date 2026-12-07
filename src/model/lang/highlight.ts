@@ -1,4 +1,5 @@
-import { FNS, TIME_UNITS } from '../expr/ast'
+import { isTimeUnit } from '../expr/time'
+import { FNS } from '../expr/ast'
 import { namesOf } from './parse'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
@@ -58,7 +59,7 @@ function scan(p: Project, src: string, names: NameEntry[]): Tok[] {
       const prev = out.filter((x) => x.t !== 'ws').at(-1)
       const role: Role = KW_ROLE[w] ?? (KEYWORDS.includes(w) ? 'kw'
         : (w === 'text' || (FNS as readonly string[]).includes(w)) && /^\s*\(/.test(rest.slice(w.length)) ? 'fn'
-        : prev?.t === 'num' && (TIME_UNITS as readonly string[]).includes(w) ? 'num'
+        : prev?.t === 'num' && isTimeUnit(w) ? 'num'
         : inst.has(w) ? 'inst' : '')
       push('word', w.length, role); continue
     }

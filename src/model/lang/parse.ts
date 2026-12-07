@@ -1,7 +1,8 @@
+import { isTimeUnit } from '../expr/time'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import { itemsOfKind } from '../project/tree'
-import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
+import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS } from '../expr/ast'
 import { ARITY } from '../expr/walk'
 import type { TypeCtx } from './typing'
 import { inferAt } from './print'
@@ -180,7 +181,7 @@ class Parser {
     if (t.t === 'word' || t.t === 'ref') { const s = this.sentence(at); if (s) return s }
     if (t.t === 'num') {
       const u = this.peek()
-      if (u?.t === 'word' && (TIME_UNITS as readonly string[]).includes(u.v)) { this.i++; return { k: 'const', v: t.v, unit: u.v as TimeUnit } }
+      if (u?.t === 'word' && isTimeUnit(u.v)) { this.i++; return { k: 'const', v: t.v, unit: u.v } }
       return { k: 'const', v: t.v }
     }
     if (t.t === 'str') return { k: 'const', v: t.v }
@@ -277,7 +278,7 @@ class Parser {
     if (t.v === '(') { const e = this.or(); this.eat(')'); return e }
     if (t.v === '?') {
       const u = this.peek()
-      if (u?.t === 'word' && (TIME_UNITS as readonly string[]).includes(u.v)) { this.i++; return { k: 'const', v: '', unit: u.v as TimeUnit } }
+      if (u?.t === 'word' && isTimeUnit(u.v)) { this.i++; return { k: 'const', v: '', unit: u.v } }
       return { k: 'hole' }
     }
     if (t.v === '$') { const n = this.ts[this.i++]; if (n?.t !== 'word') throw new Error('$ needs a parameter name'); return { k: 'param', name: n.v } }

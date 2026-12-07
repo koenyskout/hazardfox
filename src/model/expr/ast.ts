@@ -1,4 +1,5 @@
-import { Id } from '../base/ids'
+import type { Id } from '../base/ids'
+import type { TimeUnit } from './time'
 
 export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
 
@@ -39,16 +40,6 @@ export type Expr =
   | { k: 'text'; text: string }
   | { k: 'event'; id: EventId }
   | { k: 'hole' }
-
-export const TIME_UNITS = ['ms', 's', 'min', 'h'] as const
-
-export type TimeUnit = (typeof TIME_UNITS)[number]
-
-/** Seconds per time unit. */
-export const UNIT_S: Record<TimeUnit, number> = { ms: 0.001, s: 1, min: 60, h: 3600 }
-
-/** A duration bound: "at least" (`≥`) or "less than" (`<`) `amount` of `unit`. */
-export interface TimeBound { op: '≥' | '<'; amount: string; unit: TimeUnit }
 
 /** How a declared instance name ranges over the instances of a `many` entity (or links of a many-valued relationship): some of them (default), every one, none. Declarations nest in the order they occur in the context. */
 export const QUANTIFIERS = ['some', 'all', 'none'] as const

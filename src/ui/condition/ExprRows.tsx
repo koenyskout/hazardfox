@@ -1,6 +1,7 @@
+import { TIME_UNITS, type TimeUnit, isTimeUnit } from '../../model/expr/time'
 import { type ReactNode, useState, useMemo, useEffect } from 'react'
 import { ARITY_WORD, EntityPill, Env, freshName, Q, varOpts, VarPill } from './ExprEnv'
-import { type CmpOp, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS, TIME_UNITS, type TimeUnit } from '../../model/expr/ast'
+import { type CmpOp, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS } from '../../model/expr/ast'
 import { itemsOfKind } from '../../model/project/tree'
 import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { at, renameName, walk } from '../../model/expr/walk'
@@ -12,7 +13,7 @@ import { RichText, TextInput } from '../common/Fields'
 import type { Id } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
 import { type Candidate, fills, opsForType, scopeAt, slotType } from '../../model/lang/slots'
-import { ANY, BOOL, check, isTime, type Ty, typeOf } from '../../model/lang/typing'
+import { ANY, BOOL, check, type Ty, typeOf } from '../../model/lang/typing'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { readRel, type Relationship } from '../../model/domain/relationship'
 import type { Variable } from '../../model/domain/variable'
@@ -439,7 +440,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     switch (k) {
       case 'var': return ensureNames(env, path, mkVar(a as Id<'variable'>), (e) => here(x.k === 'var' && x.next && e.k === 'var' ? { ...e, next: true } : e))
       case 'const': return here({ k: 'const', v: a })
-      case 'number': return here({ k: 'const', v: '', ...(isTime(unit) ? { unit: unit as never } : {}) })
+      case 'number': return here({ k: 'const', v: '', ...(isTimeUnit(unit) ? { unit: unit as never } : {}) })
       case 'duration': return here({ k: 'const', v: '', unit: 's' })
       case 'symbol': return here({ k: 'const', v: '' })
       case 'name': return here({ k: 'name', name: a })
@@ -463,7 +464,7 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     case 'const': {
       if (ty.t === 'enum') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option value="" disabled hidden>value…</option>{ty.states.map((s) => <option key={s}>{s}</option>)}</Select>
       if (ty.t === 'bool') return <Select value={x.v} onChange={(ev) => here({ k: 'const', v: ev.target.value })}><option>true</option><option>false</option></Select>
-      if (ty.t === 'num' && !isTime(x.unit ?? null)) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
+      if (ty.t === 'num' && !isTimeUnit(x.unit ?? null)) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
       return <TextInput value={x.v} onChange={(v) => here({ ...x, v })} placeholder={ty.t === 'num' ? 'number' : 'value'} />
     }
     case 'name': return choose(x.name, 'name\0' + x.name)

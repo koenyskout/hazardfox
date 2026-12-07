@@ -1,9 +1,10 @@
+import { isTimeUnit } from '../expr/time'
 import { ARITY, at, children } from '../expr/walk'
 import { itemsOfKind } from '../project/tree'
 import type { CmpOp, Expr, Fn } from '../expr/ast'
 import type { Id } from '../base/ids'
 import { world } from './scope'
-import { ANY, assignable, BOOL, isTime, ownerEnds, type Ty, tyOfSpec, type TypeCtx, typeOf } from './typing'
+import { ANY, assignable, BOOL, ownerEnds, type Ty, tyOfSpec, type TypeCtx, typeOf } from './typing'
 
 /** Type-directed editing: what may go where. Drives the condition editor, so ill-typed choices are never offered. */
 
@@ -67,11 +68,11 @@ export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
   }
   if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })
   if (ty.t === 'enum') ty.states.forEach((v) => out.push({ k: 'const', v }))
-  if (ty.t === 'num') { out.push({ k: 'number', min: ty.min ?? null, max: ty.max ?? null, unit: ty.unit }); if (isTime(ty.unit) || ty.unit === null) out.push({ k: 'duration' }) }
+  if (ty.t === 'num') { out.push({ k: 'number', min: ty.min ?? null, max: ty.max ?? null, unit: ty.unit }); if (isTimeUnit(ty.unit) || ty.unit === null) out.push({ k: 'duration' }) }
   if (ty.t === 'sym') out.push({ k: 'symbol' })
   if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
   for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
-  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTime(ty.unit) || ty.unit === null)]]
+  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)]]
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
   return out
 }

@@ -1,9 +1,10 @@
+import { secs, UNIT_S } from '../expr/time'
 import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
-import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
+import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import { compareSymbols, symbolAfter, symbolBefore } from '../expr/symbolic'
-import { type TypeCtx, infer, isConst, isTime } from './typing'
+import { type TypeCtx, infer, isConst } from './typing'
 import { world } from './scope'
 
 // ---- evaluation
@@ -31,7 +32,6 @@ type Bind = Record<string, string>
 /** The lane a variable reads once its instance names are bound. */
 export const laneFor = (id: Id, at: string[] | undefined, bind: Bind): VarLane => Lane.variable(id, (at ?? []).map((n) => (n ? bind[n] ?? '' : '')))
 const tyUnit = (ctx: TypeCtx, e: Expr): string | null => { const t = infer(ctx, e, [], []); return t.t === 'num' ? t.unit : null }
-export const secs = (unit: string | null | undefined) => (isTime(unit ?? null) ? UNIT_S[unit as TimeUnit] : 1)
 const numeric = (x: Val): number | null => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : null)
 const kleeneAnd = (xs: (boolean | null)[]): boolean | null => (xs.includes(false) ? false : xs.includes(null) ? null : true)
 const kleeneOr = (xs: (boolean | null)[]): boolean | null => (xs.includes(true) ? true : xs.includes(null) ? null : false)
