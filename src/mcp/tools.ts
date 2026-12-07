@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { buildTables, defaultOptions, SECTIONS } from '../export/tables'
-import { effectiveLosses, scenarioHazards } from '../model/core/derived'
-import { compareLabels } from '../model/core/labels'
-import { createItem, deleteItems, moveItem, reorder, updateItem as patchItem, updateMeta } from '../model/core/ops'
-import { incoming } from '../model/core/refs'
-import { children, flatten, isTreeKind, itemsOfKind, VARIABLE_OWNER } from '../model/core/tree'
+import { effectiveLosses, scenarioHazards } from '../model/query/derived'
+import { compareLabels } from '../model/items/labels'
+import { createItem, deleteItems, updateItem as patchItem, updateMeta } from '../model/ops/edit'
+import { moveItem, reorder } from '../model/ops/tree'
+import { incoming } from '../model/items/refs'
+import { children, flatten, isTreeKind, itemsOfKind, VARIABLE_OWNER } from '../model/items/tree'
 import { generateUcaText, guideApplies } from '../model/analysis/uca'
 import { SEVERITIES, validate } from '../model/analysis/validate'
 import { checkError } from '../model/lang/typing'
@@ -12,9 +13,12 @@ import { parseExpr, printExpr } from '../model/lang/text'
 import type { Expr } from '../model/expr/ast'
 import { satisfiable } from '../model/solver/smtSolve'
 import { smtIssues } from '../model/solver/smtIssues'
-import { GUIDE_WORDS, type Item, type Project, type VariableLayer } from '../model/core/types'
+import { GUIDE_WORDS } from '../model/stpa/types'
+import type { Item, Project } from '../model/items/item'
+import type { VariableLayer } from '../model/domain/types'
 import { type Id, type Kind, KIND_NAMES, KINDS, STATUSES } from '../model/base/ids'
 import { describeKind, internalize, Resolver, view } from './schema'
+
 
 
 type Rec = Record<string, unknown>
@@ -358,4 +362,5 @@ function markdownReport(p: Project, sections?: string[]): string {
   }
   return out.filter((l) => l !== '').join('\n')
 }
+
 

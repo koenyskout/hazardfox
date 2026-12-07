@@ -3,15 +3,15 @@ import { stateRecord, stateOf } from '../../trace/lane'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'
-import { itemsOfKind } from '../../core/tree'
+import { itemsOfKind } from '../../items/tree'
 import { validate } from '../../analysis/validate'
 import { postIssues, traceState } from '../../formal/traces'
-import { serialize } from '../../core/serialize'
+import { serialize } from '../../io/serialize'
 import { formalizeAutoholdHtv } from './autohold-htv'
 import { formalizeAebMsiv } from './aeb-msiv'
 import { formalizeCrewBscu } from './crew-bscu'
 import { formalizeTrainVtt } from './train-vtt'
-import type { Project } from '../../core/types'
+import type { Project } from '../../items/item'
 
 /** The operations (pre/postconditions) of every formalized example are well-typed, linked to their control actions and valid. */
 const cases: [string, () => Project, (p: Project) => Project][] = [

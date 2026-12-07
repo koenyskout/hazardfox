@@ -1,7 +1,4 @@
-import type { Id } from '../base/ids'
-import type { Comparison, ConditionOp, Item, Project, RelEnd, SymbolicType, Variable } from './types'
-
-
+import type { Comparison, ConditionOp, SymbolicType, TypeSpec, Variable } from './types'
 
 const RANGE_OPS: readonly ConditionOp[] = ['=', '≠', '<', '≤', '>', '≥', 'between', 'not between']
 const ENUM_OPS: readonly ConditionOp[] = ['=', '≠', 'in', 'not in']
@@ -57,27 +54,6 @@ export function stepOf(v: Variable): number {
   return 10 ** Math.floor(Math.log10(span / 100 || 1))
 }
 
-/** Whether an entity has several instances; a specialisation of a many-instance entity does too. */
-export function manyEntity(p: Project, id: Id): boolean {
-  const seen = new Set<Id>()
-  let x: Item | undefined = p.items[id]
-  while (x?.kind === 'entity' && !seen.has(x.id)) { if (x.many) return true; seen.add(x.id); x = x.relation === 'specialisation' && x.parent ? p.items[x.parent] : undefined }
-  return false
-}
-/** Whether an end of a relationship ranges over several instances: its entity is `many` or its cardinality says so. */
-const manyEnd = (p: Project, e: RelEnd): boolean => manyEntity(p, e.entity) || e.card === '*' || e.card === '1..*'
-/** One end of what a world variable is about: an entity variable has one, a relationship variable one per relationship end (same index). `many`: it ranges over several instances. */
-interface VarEnd { entity: Id; many: boolean }
-export function endsOf(p: Project, v: Variable): VarEnd[] {
-  const o = v.layer === 'domain' && v.parent ? p.items[v.parent] : null
-  if (o?.kind === 'entity') return [{ entity: o.id, many: manyEntity(p, o.id) }]
-  return o?.kind === 'relationship' ? o.ends.map((e) => ({ entity: e.entity, many: p.items[e.entity]?.kind === 'entity' && manyEnd(p, e) })) : []
-}
-/** The ends that can be named or quantified, with their index. */
-export const manyEndsOf = (p: Project, v: Variable): (VarEnd & { end: number })[] => endsOf(p, v).flatMap((e, end) => (e.many ? [{ ...e, end }] : []))
-/** Whether a world variable describes several instances: some of its ends is `many`. */
-export const isMany = (p: Project, v: Variable): boolean => endsOf(p, v).some((e) => e.many)
-
 /** Problem with a comparison's value for the variable's type, or null. */
 export function comparisonError(v: Variable, c: Comparison): string | null {
   if (!opsFor(v).includes(c.op)) return `operator ${c.op} does not apply to ${v.type} variables`
@@ -122,4 +98,7 @@ export function holds(v: Variable, c: Comparison, value: string | undefined): bo
   }
   return null
 }
+
+/** A value type with its defaults: an enum without states; `over` overrides. */
+export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, symbolicType: '', ...over })
 

@@ -1,11 +1,13 @@
 import { test } from 'vitest'
 import { writeFileSync } from 'node:fs'
 import { loadExample } from './examples'
-import { itemsOfKind } from '../core/tree'
+import { itemsOfKind } from '../items/tree'
 import { printExpr } from '../lang/text'
-import { computeLabels, displayLabels, renderText } from '../core/labels'
+import { computeLabels, renderText } from '../items/labels'
+import { displayLabels } from '../query/names'
 import { mention } from '../base/mention'
-import { computedOf } from '../core/types'
+import { computedOf } from '../domain/types'
+
 
 /** Opt-in audit (`AUDIT=1 npx vitest run src/model/audit.test.ts`): lists every formal statement that the solver treats as a fact
  *  (computed values, operation preconditions, domain laws, initial conditions) of all examples in `audit-goals.txt`, to review whether
@@ -23,3 +25,4 @@ test.runIf(process.env.AUDIT)('audit facts that may be goals', () => {
   }
   writeFileSync('audit-goals.txt', out)
 })
+

@@ -1,8 +1,7 @@
 import type { Id } from '../base/ids'
-import type { Project } from './types'
-import { itemsOfKind } from './tree'
-import { createItem, deleteItems, updateItem } from './ops'
-
+import type { Project } from '../items/item'
+import { itemsOfKind } from '../items/tree'
+import { createItem, deleteItems, updateItem } from './edit'
 
 /** The implicit "has <part>" relationships: one per part entity with a parent entity (whole `1` end, part `*` end), kept in line with the hierarchy. */
 export const partTitle = (title: string) => `has ${title.trim().toLowerCase() || 'part'}`

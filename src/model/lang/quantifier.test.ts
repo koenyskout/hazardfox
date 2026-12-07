@@ -1,23 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject, relEnds } from '../core/create'
-import { createItem, deleteItems, updateItem } from '../core/ops'
+import { emptyProject } from '../items/create'
+import { relEnds } from '../domain/relationship'
+import { createItem, deleteItems, updateItem } from '../ops/edit'
 import { and, every, gt, inWords, is, none, some, val, variable } from '../expr/build'
 import type { Expr } from '../expr/ast'
 import { addSignal, updatedBy, updates } from '../formal/formal'
-import { beliefsAbout, signalsOf } from '../core/relations'
+import { beliefsAbout, isMany, signalsOf } from '../query/relations'
 import { say } from './say'
 import { varsOf } from './atoms'
-import { deserialize, serialize } from '../core/serialize'
+import { deserialize, serialize } from '../io/serialize'
 import { diagnose, draftTrace, emptyUniverses, getter, laneInstanceIssues, mismatches, syncInstances, whenHolds } from '../formal/traces'
 import { generateUcaText } from '../analysis/uca'
-import { computeLabels } from '../core/labels'
+import { computeLabels } from '../items/labels'
 import { validate } from '../analysis/validate'
-import { isMany } from '../core/variables'
 import { Lane, stateOf } from '../trace/lane'
 import { mention } from '../base/mention'
-import { refsOf } from '../core/refs'
+import { refsOf } from '../items/refs'
 import type { Id } from '../base/ids'
-import type { Project, Scenario } from '../core/types'
+import type { Project } from '../items/item'
+import type { Scenario } from '../stpa/types'
+
 
 
 function setup() {
@@ -289,4 +291,5 @@ describe('trace instance declarations', () => {
     expect(laneInstanceIssues(s.p, trace(Lane.parse(`${s.speed}@a|b`), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
   })
 })
+
 

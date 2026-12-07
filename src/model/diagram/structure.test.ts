@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
 import { handbookExampleProject } from '../examples/projects/handbookExamples'
-import { updateItem } from '../core/ops'
+import { updateItem } from '../ops/edit'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { applyOverrides, layoutStructure } from './structure'
 
@@ -161,7 +161,7 @@ describe('moved diagrams', () => {
 
 describe('element height', () => {
   it('a container grows to contain a child moved outside it', async () => {
-    const { split } = await import('../core/ops')
+    const { split } = await import('../ops/tree')
     const p0 = (await import('../examples/projects/handbookExamples')).handbookExampleProject('hb-cs-proscan')
     const n = Object.values(p0.items).find((x) => x.kind === 'node' && x.title.startsWith('Operations'))!
     const { project, ids } = split(p0, n.id, ['x1', 'x2'])
@@ -178,7 +178,7 @@ describe('element height', () => {
     }
   })
   it('a split element is only as tall as its children need', async () => {
-    const { split } = await import('../core/ops')
+    const { split } = await import('../ops/tree')
     const p0 = (await import('../examples/projects/handbookExamples')).handbookExampleProject('hb-cs-proscan')
     const n = Object.values(p0.items).find((x) => x.kind === 'node' && x.title.startsWith('Operations'))!
     const { project, ids } = split(p0, n.id, ['x1', 'x2'])

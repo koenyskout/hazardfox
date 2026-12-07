@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { stateOf, stateRecord } from '../../trace/lane'
-import { computeLabels, renderText } from '../../core/labels'
+import { computeLabels, renderText } from '../../items/labels'
 import { publishedExampleProject } from '../projects/publishedExamples'
-import { deserialize, serialize } from '../../core/serialize'
-import { itemsOfKind } from '../../core/tree'
+import { deserialize, serialize } from '../../io/serialize'
+import { itemsOfKind } from '../../items/tree'
 import { postIssues, traceState } from '../../formal/traces'
 import { reach } from '../../formal/reach'
 import { generateUcaText } from '../../analysis/uca'
 import { validate } from '../../analysis/validate'
-import { canPromoteDefinition, promoteBlocker, promoteDefinition, updateItem } from '../../core/ops'
-import { computedOf, type ItemOf } from '../../core/types'
+import { canPromoteDefinition, promoteBlocker, promoteDefinition } from '../../ops/definition'
+import { updateItem } from '../../ops/edit'
+import { computedOf } from '../../domain/types'
+import type { ItemOf } from '../../items/item'
 import { refsOf } from '../../expr/walk'
 import { say } from '../../lang/say'
 import { formalizeTrainVtt, problem } from './train-vtt'
+
 
 const IDS = ['pub-train-door', 'pub-vtt-am'] as const
 
@@ -115,3 +118,4 @@ describe('promoting a named condition to a variable', () => {
     expect(promoteDefinition(r, d.id, itemsOfKind(p, 'entity')[0].id)).toBeNull()
   })
 })
+

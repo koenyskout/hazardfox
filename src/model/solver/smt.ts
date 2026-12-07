@@ -1,17 +1,17 @@
-import { isA, predicateOf } from '../core/relations'
-import { variableName } from '../core/labels'
+import { isA, manyEntity, predicateOf } from '../query/relations'
+import { variableName } from '../query/names'
 import { idOf, Lane } from '../trace/lane'
-import { compareSymbols, manyEntity } from '../core/variables'
+import { compareSymbols } from '../domain/typeSpec'
 import { allParams, assignment, choice, quantAssign } from '../formal/operations'
 import { laneFor, secs } from '../lang/eval'
 import { type Ctx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
-import { itemsOfKind } from '../core/tree'
-import { computedOf, type ItemOf, otherwiseOf, type Project, rulesOf, type Variable } from '../core/types'
+import { itemsOfKind } from '../items/tree'
+import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/types'
+import type { ItemOf, Project } from '../items/item'
 import type { Id } from '../base/ids'
-
 
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).

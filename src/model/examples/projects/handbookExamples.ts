@@ -1,6 +1,8 @@
 import { projectBuilder } from '../build'
-import type { GuideWord, NodeRole, Project } from '../../core/types'
+import type { GuideWord, NodeRole } from '../../stpa/types'
+import type { Project } from '../../items/item'
 import type { Id } from '../../base/ids'
+
 
 
 /** Worked examples from the appendices of the STPA Handbook (Appendix A: hazard lists, Appendix B: control structures, Appendix C: UCA tables). */
@@ -296,4 +298,5 @@ export function handbookExampleProject(id: string): Project {
   for (const [c, type, text, hs] of spec.ucas ?? []) b.uca(ca[c], GUIDE[type], { override: text, hazards: hs.map((h) => haz[h]) })
   return b.project
 }
+
 

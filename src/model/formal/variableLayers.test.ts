@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { makeItem } from '../core/create'
-import { deserialize, serialize } from '../core/serialize'
+import { makeItem } from '../items/create'
+import { deserialize, serialize } from '../io/serialize'
 import { setLayer } from './formal'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
-import { aboutOf, isWorld, rulesOf } from '../core/types'
-import { itemsOfKind } from '../core/tree'
+import { aboutOf, isWorld, rulesOf } from '../domain/types'
+import { itemsOfKind } from '../items/tree'
+
 
 describe('variables by layer', () => {
   it('carry only the fields of their layer', () => {
@@ -38,7 +39,7 @@ describe('variables by layer', () => {
 
 describe('scenarios by type', () => {
   it('carry only the fields of their type and convert', async () => {
-    const { setScenarioType } = await import('../core/ops')
+    const { setScenarioType } = await import('../ops/edit')
     const { describeKind } = await import('../../mcp/schema')
     const u = makeItem('scenario', { scenarioType: 'uca' }) as unknown as Record<string, unknown>
     const c = makeItem('scenario', { scenarioType: 'ca' }) as unknown as Record<string, unknown>
@@ -55,3 +56,4 @@ describe('scenarios by type', () => {
     expect(serialize(deserialize(serialize(q)))).toBe(serialize(q))
   })
 })
+

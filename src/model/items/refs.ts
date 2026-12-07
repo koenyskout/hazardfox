@@ -1,12 +1,12 @@
 import { Lane } from '../trace/lane'
 import { dropRef, mapRefs, refsOf as exprRefs, usesNames } from '../expr/walk'
 import { mention, mentions } from '../base/mention'
-import { computedOf, type Item, type ItemOf, type Project, rulesOf, type Scenario } from './types'
+import { computedOf, rulesOf } from '../domain/types'
+import type { Item, ItemOf, Project } from './item'
 import type { Trace } from '../trace/types'
 import type { Expr } from '../expr/ast'
 import type { Id, Kind } from '../base/ids'
-
-
+import { scenarioTarget } from '../stpa/types'
 
 /** Names of the fields of kind K whose value type is V. */
 type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
@@ -56,15 +56,6 @@ export const setField = (it: Item, f: string, v: unknown) => {
   ;(it as unknown as Record<string, unknown>)[f] = v
 }
 export const getList = (it: Item, f: string) => (getField(it, f) as Id[] | undefined) ?? []
-
-/** The UCA a type 'uca' scenario explains (its id, or the item). */
-export const ucaOf = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : null)
-export const ucaItem = (p: Project, s: Scenario): ItemOf<'uca'> | null => {
-  const u = s.scenarioType === 'uca' && s.uca ? p.items[s.uca] : null
-  return u?.kind === 'uca' ? u : null
-}
-/** The UCA (type 'uca') or control action (type 'ca') a scenario explains. */
-export const scenarioTarget = (s: Scenario): Id | null => (s.scenarioType === 'uca' ? s.uca : s.ca)
 
 /** All ids an item refers to (excluding its tree parent). */
 export function refsOf(it: Item): Id[] {
@@ -175,5 +166,4 @@ export function cascadeSet(p: Project, seed: Iterable<Id>): Set<Id> {
   }
   return dead
 }
-
 

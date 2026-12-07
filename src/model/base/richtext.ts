@@ -1,6 +1,5 @@
 import type { Id } from './ids'
 
-
 /** Rich free text is stored as a plain string: paragraphs split by `\n`, `**bold**`, `*italic*`, `@[id]` references, `\` escapes. */
 export type Run = { text: string; bold: boolean; italic: boolean }
 export type Seg = Run | { id: Id }

@@ -1,9 +1,9 @@
-import { renderText } from '../core/labels'
-import { argTexts } from '../core/params'
+import { renderText } from '../items/labels'
+import { argTexts } from '../query/params'
 import { say } from '../lang/say'
-import type { ControlAction, GuideWord, Project, Uca } from '../core/types'
+import type { ControlAction, GuideWord, Uca } from '../stpa/types'
+import type { Project } from '../items/item'
 import type { Id } from '../base/ids'
-
 
 const PHRASE: Record<Uca['guide'], string> = {
   'not-provided': 'does not provide',

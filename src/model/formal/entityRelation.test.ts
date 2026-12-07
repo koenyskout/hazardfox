@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { attributesOf, generalisations, isA, sameInstance } from '../core/relations'
+import { attributesOf, generalisations, isA, isMany, sameInstance } from '../query/relations'
 import { inheritedOperations } from './operations'
-import { isMany } from '../core/variables'
-import { endName, relName } from '../core/labels'
-import { deleteItems } from '../core/ops'
+import { endName, relName } from '../query/names'
+import { deleteItems } from '../ops/edit'
+
 
 function setup() {
   const b = projectBuilder()
@@ -61,3 +61,4 @@ describe('relationship ends', () => {
     expect(deleteItems(b.project, [d]).items[r]).toBeUndefined()
   })
 })
+

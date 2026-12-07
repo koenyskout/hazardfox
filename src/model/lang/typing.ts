@@ -1,12 +1,11 @@
-import { isA } from '../core/relations'
+import { endsOf, isA, manyEntity } from '../query/relations'
 import { ARITY, at, children } from '../expr/walk'
-import { variableName } from '../core/labels'
-import { itemsOfKind } from '../core/tree'
+import { variableName } from '../query/names'
+import { itemsOfKind } from '../items/tree'
 import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { aboutOf, type Project, type TypeSpec, type Variable } from '../core/types'
-import { endsOf, manyEntity } from '../core/variables'
-
+import { aboutOf, type TypeSpec, type Variable } from '../domain/types'
+import type { Project } from '../items/item'
 
 // ---- types
 

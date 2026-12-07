@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { handbookExampleProject } from '../projects/handbookExamples'
-import { deserialize, serialize } from '../../core/serialize'
-import { itemsOfKind } from '../../core/tree'
+import { deserialize, serialize } from '../../io/serialize'
+import { itemsOfKind } from '../../items/tree'
 import { validate } from '../../analysis/validate'
 import { say } from '../../lang/say'
 import { problem } from './train-vtt'
-import { computeLabels } from '../../core/labels'
+import { computeLabels } from '../../items/labels'
 import { FORMALIZED_HAZARD_EXAMPLES, formalizeHazardExample } from './hazards'
 
 describe('formalized hazard examples', () => {

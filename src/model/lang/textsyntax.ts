@@ -1,8 +1,8 @@
 import { FNS, TIME_UNITS } from '../expr/ast'
 import { namesOf } from './text'
 import type { Id } from '../base/ids'
-import type { Project, Variable } from '../core/types'
-
+import type { Project } from '../items/item'
+import type { Variable } from '../domain/types'
 
 /** Syntax colouring and completion for the condition text editor. Tolerant: never throws, whatever the text. */
 export interface Seg { text: string; cls: string }

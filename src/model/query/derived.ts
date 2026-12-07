@@ -1,7 +1,7 @@
-import { ancestors, descendants, itemsOfKind } from './tree'
+import { ancestors, descendants, itemsOfKind } from '../items/tree'
 import type { Id } from '../base/ids'
-import type { Item, ItemOf, Project, Scenario } from './types'
-
+import type { Item, ItemOf, Project } from '../items/item'
+import type { Scenario } from '../stpa/types'
 
 /** Losses of a hazard: its own links plus inherited ones, minus exclusions along the way. */
 export function effectiveLosses(p: Project, hazardId: Id<'hazard'>): Id<'loss'>[] {
@@ -67,5 +67,10 @@ export function upstream(p: Project, it: Item): { hazards: Id<'hazard'>[]; losse
   walk(it)
   const hs = [...hazards].filter((h) => p.items[h])
   return { hazards: hs, losses: [...new Set(hs.flatMap((h) => effectiveLosses(p, h)))] }
+}
+
+export const ucaItem = (p: Project, s: Scenario): ItemOf<'uca'> | null => {
+  const u = s.scenarioType === 'uca' && s.uca ? p.items[s.uca] : null
+  return u?.kind === 'uca' ? u : null
 }
 

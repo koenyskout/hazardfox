@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject } from '../core/create'
-import { createItem, defineSymbolicType, updateItem } from '../core/ops'
+import { emptyProject } from '../items/create'
+import { createItem, defineSymbolicType, updateItem } from '../ops/edit'
 import { add, and, between, caseOf, cmp, count, div, eq, every, ge, heldFor, iff, implies, inWords, is, isNot, lt, mul, nameRef, not, num, oneOf, or, prev, primed, since, some, succ, val, variable } from '../expr/build'
 import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'
@@ -9,7 +9,7 @@ import { check, checkError, type Ctx, fills, opsFor, slotType, tyOfSpec, typeOf 
 import { type Env, evalExpr, holds } from './eval'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Project } from '../core/types'
+import type { Project } from '../items/item'
 
 
 const setup = () => {

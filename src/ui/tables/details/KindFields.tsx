@@ -2,16 +2,21 @@ import { Fragment } from 'react'
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
 import { elideAt, printExpr } from '../../../model/lang/text'
-import { defaultReading, endName, readingValid, readRel, renderText } from '../../../model/core/labels'
-import { affectable, attributesOf, beliefsAbout, beliefsOf, generalisations, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/core/relations'
+import { defaultReading, readingValid, readRel } from '../../../model/domain/relationship'
+import { endName } from '../../../model/query/names'
+import { renderText } from '../../../model/items/labels'
+import { affectable, attributesOf, beliefsAbout, beliefsOf, generalisations, predicateOf, signalsOf, variablesIn, worldVariables } from '../../../model/query/relations'
 import { addBelief, addSignal, setLayer } from '../../../model/formal/formal'
-import { isLeaf, itemsOfKind, VARIABLE_OWNER } from '../../../model/core/tree'
+import { isLeaf, itemsOfKind, VARIABLE_OWNER } from '../../../model/items/tree'
 import { generateUcaText, guideApplies } from '../../../model/analysis/uca'
 import { inheritedOperations, opCtx, operationsOf, opSignature } from '../../../model/formal/operations'
-import { aboutOf, type Actuation, ACTUATION_LABELS, ACTUATIONS, ASSUMPTION_ROLES, type AssumptionRole, type Cause, CAUSES, type Duration, DURATION_LABELS, DURATIONS, GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord, isWorld, type Item, type ItemOf, NODE_ROLES, type NodeRole, type Patch, type Project, type RelEnd, REQUIREMENT_TYPES, type RequirementType, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, STRIDE, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, type VariableLayer } from '../../../model/core/types'
+import { aboutOf, ASSUMPTION_ROLES, type AssumptionRole, isWorld, type RelEnd, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, type VariableLayer } from '../../../model/domain/types'
+import { type Actuation, ACTUATION_LABELS, ACTUATIONS, type Cause, CAUSES, type Duration, DURATION_LABELS, DURATIONS, GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord, NODE_ROLES, type NodeRole, REQUIREMENT_TYPES, type RequirementType, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, STRIDE } from '../../../model/stpa/types'
+import type { Item, ItemOf, Patch, Project } from '../../../model/items/item'
 import type { Id } from '../../../model/base/ids'
-import { effectiveLosses, inheritedLosses } from '../../../model/core/derived'
-import { promoteBlocker, setScenarioType, updateItem } from '../../../model/core/ops'
+import { effectiveLosses, inheritedLosses } from '../../../model/query/derived'
+import { promoteBlocker } from '../../../model/ops/definition'
+import { setScenarioType, updateItem } from '../../../model/ops/edit'
 import { ApplyStruct, DataTypeSelect, SymbolicPicker } from '../../formal/RangeTypes'
 import { mention } from '../../../model/base/mention'
 import { addItemInDialog, commit, toggled, useLabels, useProject } from '../../common/hooks'
@@ -25,6 +30,7 @@ import { CardSelect, EditPopup, LAYER_HINTS, Rating, ROLE_LABELS, SetPatch } fro
 import { ContextSummary, HazardCondition, UcaRefinement } from './Conditions'
 import { ArgsSummary, DefBodySummary, DefParamsSummary, OpParamsSummary, ParamsSummary, PostSummary, PreSummary, PromoteDefinition } from './Params'
 import { EnumTypePicker, OwnedVars, RangeFields, RulesSummary, VariableLinks } from './Variables'
+
 
 
 /** Leaf hazards, plus any non-leaf ones still linked (so they can be removed). */
@@ -463,4 +469,5 @@ function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) 
     </>
   )
 }
+
 

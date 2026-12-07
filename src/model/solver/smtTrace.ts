@@ -1,9 +1,10 @@
 import { Lane } from '../trace/lane'
 import { satisfiable } from './smtSolve'
-import { computedOf, type Project, rulesOf, type Scenario } from '../core/types'
-import { ucaItem } from '../core/refs'
+import { computedOf, rulesOf } from '../domain/types'
+import type { Project } from '../items/item'
+import type { Scenario } from '../stpa/types'
+import { ucaItem } from '../query/derived'
 import type { Trace, TraceStep } from '../trace/types'
-
 
 export type ContextStep = { status: 'found'; step: TraceStep } | { status: 'never' | 'unknown' | 'none'; reason: string }
 

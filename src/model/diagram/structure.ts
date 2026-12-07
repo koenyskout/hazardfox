@@ -1,9 +1,10 @@
 import type { ElkNode, ElkExtendedEdge } from 'elkjs/lib/elk.bundled.js'
 import { routeAround, type Used } from './route'
-import { children, itemsOfKind } from '../core/tree'
-import type { CsNode, NodeRole, Offset, Project } from '../core/types'
+import { children, itemsOfKind } from '../items/tree'
+import type { CsNode, NodeRole } from '../stpa/types'
+import type { Offset } from '../domain/types'
+import type { Project } from '../items/item'
 import type { Id } from '../base/ids'
-
 
 export interface Pt { x: number; y: number }
 /** Control actions and feedback run vertically (top / bottom of the boxes), information between controllers horizontally (left / right). */

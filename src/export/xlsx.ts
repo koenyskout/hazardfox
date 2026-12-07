@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs'
-import type { Project } from '../model/core/types'
+import type { Project } from '../model/items/item'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { buildTables, type ExportOptions } from './tables'
 

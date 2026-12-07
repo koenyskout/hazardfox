@@ -10,12 +10,11 @@ import { formalizeCrewBscu } from './formalize/crew-bscu'
 import { formalizeAutoholdHtv } from './formalize/autohold-htv'
 import { formalizeAebMsiv } from './formalize/aeb-msiv'
 import { formalizeTrainVtt } from './formalize/train-vtt'
-import { updateItem } from '../core/ops'
-import { itemsOfKind } from '../core/tree'
+import { updateItem } from '../ops/edit'
+import { itemsOfKind } from '../items/tree'
 import { varsOf } from '../lang/atoms'
 import { and, not } from '../expr/build'
-import type { Project } from '../core/types'
-
+import type { Project } from '../items/item'
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */
 export function loadExample(id: string): Project {

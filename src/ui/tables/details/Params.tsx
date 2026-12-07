@@ -5,16 +5,18 @@ import { PostEditor } from '../../condition/PostEditor'
 import { refsOf, renameName, usesNames } from '../../../model/expr/walk'
 import { elideAt, printExpr } from '../../../model/lang/text'
 import type { Ctx } from '../../../model/lang/typing'
-import { renderText } from '../../../model/core/labels'
-import { worldVariables } from '../../../model/core/relations'
+import { renderText } from '../../../model/items/labels'
+import { worldVariables } from '../../../model/query/relations'
 import { derivedOptions, derivedText, newDerivedName, opCtx, paramText, preCtx } from '../../../model/formal/operations'
-import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/core/params'
-import { isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../../../model/core/variables'
-import type { ArgCondition, ConditionOp, DefParam, Derived, ItemOf, OpParam, Param, Project } from '../../../model/core/types'
+import { argError, argTexts, paramOf, paramSummary, paramVar } from '../../../model/query/params'
+import { isRangeOp, isSetOp, OP_LABELS, opsFor, valuesOf } from '../../../model/domain/typeSpec'
+import type { ArgCondition, Param } from '../../../model/stpa/types'
+import type { ConditionOp, DefParam, Derived, OpParam } from '../../../model/domain/types'
+import type { ItemOf, Project } from '../../../model/items/item'
 import type { Id } from '../../../model/base/ids'
-import { promoteDefinition } from '../../../model/core/ops'
+import { promoteDefinition } from '../../../model/ops/definition'
 import { DataTypeSelect } from '../../formal/RangeTypes'
-import { itemsOfKind } from '../../../model/core/tree'
+import { itemsOfKind } from '../../../model/items/tree'
 import { mention } from '../../../model/base/mention'
 import { commit, select, toggled, useLabels, useProject } from '../../common/hooks'
 import { Icon } from '../../../render/Icon'
@@ -22,6 +24,7 @@ import { SingleRef } from '../../common/Fields'
 import { OperationCheck } from '../../condition/Feasibility'
 import { ConditionPopup } from './ConditionPopup'
 import { BLANK_PARAM, EditPopup, ParamRow, SetPatch } from './shared'
+
 
 
 export function ParamsSummary({ params, onChange }: { params: Param[]; onChange: (p: Param[]) => void }) {
@@ -188,4 +191,5 @@ export function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation
     </EditPopup>
   )
 }
+
 

@@ -1,10 +1,13 @@
 import { useMemo } from 'react'
-import { computeLabels, displayLabels } from '../../model/core/labels'
-import { createItem } from '../../model/core/ops'
+import { computeLabels } from '../../model/items/labels'
+import { displayLabels } from '../../model/query/names'
+import { createItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/formal'
 import type { Id, Kind, Labels } from '../../model/base/ids'
-import type { Patch, Project, Variable } from '../../model/core/types'
+import type { Patch, Project } from '../../model/items/item'
+import type { Variable } from '../../model/domain/types'
+
 
 
 export const useProject = () => useStore((s) => s.project)
@@ -51,4 +54,5 @@ export const isComputed = (p: Project, v: Variable) => v.layer === 'domain' && (
 
 /** `list` with `x` removed if present, else appended. */
 export const toggled = <T,>(list: readonly T[], x: T): T[] => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+
 

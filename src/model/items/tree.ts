@@ -1,6 +1,6 @@
 import type { Id, Kind } from '../base/ids'
-import type { Item, ItemOf, Project, VariableLayer } from './types'
-
+import type { Item, ItemOf, Project } from './item'
+import type { VariableLayer } from '../domain/types'
 
 /** Kinds that form their own hierarchy through `parent`. */
 export const TREE_KINDS = ['loss', 'hazard', 'constraint', 'requirement', 'entity', 'node'] as const satisfies readonly Kind[]

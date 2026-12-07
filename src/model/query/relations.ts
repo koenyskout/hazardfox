@@ -1,7 +1,8 @@
-import { itemsOfKind } from './tree'
-import { aboutOf, type Feedback, type Information, isWorld, type Project, structOf, type Variable, type VariableLayer } from './types'
+import { itemsOfKind } from '../items/tree'
+import { aboutOf, isWorld, type RelEnd, structOf, type Variable, type VariableLayer } from '../domain/types'
+import type { Feedback, Information } from '../stpa/types'
+import type { Item, Project } from '../items/item'
 import type { Id } from '../base/ids'
-
 
 /** Relations of the formalization (world variable v, signal o, belief v̂, internal q) between the variables of a project. */
 
@@ -64,3 +65,28 @@ export function clusterStructs<T extends Variable>(vars: T[]): T[] {
   return [...vars.filter((v) => !structOf(v)), ...ids.flatMap((id) => vars.filter((v) => structOf(v)?.id === id).sort((a, b) => a.rank - b.rank))]
 }
 
+/** Whether an entity has several instances; a specialisation of a many-instance entity does too. */
+export function manyEntity(p: Project, id: Id): boolean {
+  const seen = new Set<Id>()
+  let x: Item | undefined = p.items[id]
+  while (x?.kind === 'entity' && !seen.has(x.id)) { if (x.many) return true; seen.add(x.id); x = x.relation === 'specialisation' && x.parent ? p.items[x.parent] : undefined }
+  return false
+}
+
+export function endsOf(p: Project, v: Variable): VarEnd[] {
+  const o = v.layer === 'domain' && v.parent ? p.items[v.parent] : null
+  if (o?.kind === 'entity') return [{ entity: o.id, many: manyEntity(p, o.id) }]
+  return o?.kind === 'relationship' ? o.ends.map((e) => ({ entity: e.entity, many: p.items[e.entity]?.kind === 'entity' && manyEnd(p, e) })) : []
+}
+
+/** The ends that can be named or quantified, with their index. */
+export const manyEndsOf = (p: Project, v: Variable): (VarEnd & { end: number })[] => endsOf(p, v).flatMap((e, end) => (e.many ? [{ ...e, end }] : []))
+
+/** Whether a world variable describes several instances: some of its ends is `many`. */
+export const isMany = (p: Project, v: Variable): boolean => endsOf(p, v).some((e) => e.many)
+
+/** One end of what a world variable is about: an entity variable has one, a relationship variable one per relationship end (same index). `many`: it ranges over several instances. */
+interface VarEnd { entity: Id; many: boolean }
+
+/** Whether an end of a relationship ranges over several instances: its entity is `many` or its cardinality says so. */
+export const manyEnd = (p: Project, e: RelEnd): boolean => manyEntity(p, e.entity) || e.card === '*' || e.card === '1..*'

@@ -1,14 +1,13 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
 import { DOM, type DomainBox, type DomainEdge, type DomainLayout, elk } from './domainLayout'
-import { manyEntity } from '../core/variables'
-import { isPredicate } from '../core/relations'
-import { endName } from '../core/labels'
+import { isPredicate, manyEntity } from '../query/relations'
+import { endName } from '../query/names'
 import type { Id } from '../base/ids'
-import type { Project, Variable } from '../core/types'
+import type { Project } from '../items/item'
+import type { Variable } from '../domain/types'
 import { ownerEnds } from '../lang/typing'
 import { requiredAtoms } from '../lang/atoms'
 import type { Expr } from '../expr/ast'
-
 
 /** Solver numbers for opaque values read as names: "Delivery address" 0 → ad1. Variables sharing a named symbolic type share a prefix; others get distinct ones (the shortest letters of the last word that tell them apart). */
 const symKey = (v: Variable) => (v.type === 'symbolic' && v.symbolicType) || v.id

@@ -2,7 +2,7 @@ import {
   AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType,
 } from 'docx'
-import type { Project } from '../model/core/types'
+import type { Project } from '../model/items/item'
 import { domainSvg, structureSvg, svgToPng } from './structureImage'
 import { ICON_NAMES, ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { KW_OPEN } from '../model/lang/text'

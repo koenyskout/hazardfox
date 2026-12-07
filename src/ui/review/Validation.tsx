@@ -3,21 +3,22 @@ import { smtIssues } from '../../model/solver/smtIssues'
 import { solverAvailable, warmUp } from '../../model/solver/smtSolve'
 import { CHECKS } from '../../llm/review'
 import { useStore } from '../../state/store'
-import { computeLabels, renderText } from '../../model/core/labels'
+import { computeLabels, renderText } from '../../model/items/labels'
 import { generateUcaText } from '../../model/analysis/uca'
 import { count as plural, type Id, type Kind, KIND_NAMES } from '../../model/base/ids'
-import { aboutOf } from '../../model/core/types'
+import { aboutOf } from '../../model/domain/types'
 import { type Issue, type RuleId, RULES, SEVERITIES, type Severity, validate } from '../../model/analysis/validate'
 import { Ref } from '../common/Ref'
 import { VIEW_OF } from '../common/viewOf'
 import { addItem, commit, useProject } from '../common/hooks'
 import { askConfirm } from '../common/dialogs'
 import { addBelief } from '../../model/formal/formal'
-import { updateItem } from '../../model/core/ops'
+import { updateItem } from '../../model/ops/edit'
 import { and } from '../../model/expr/build'
 import { draftTrace } from '../../model/formal/traces'
 import { Icon, type IconName } from '../../render/Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
+
 
 
 const SEV_ICON: Record<Severity, IconName> = { error: 'error', warning: 'warn', info: 'info' }
@@ -202,4 +203,5 @@ export function Validation({ details }: { details?: boolean }) {
     </div>
   )
 }
+
 

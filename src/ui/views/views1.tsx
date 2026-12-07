@@ -1,20 +1,19 @@
-import { StructViewToggle, useStructView } from '../diagram/structView'
-import { structOf } from '../../model/core/types'
-import type { ItemOf } from '../../model/core/types'
 import { useEffect, useState } from 'react'
+import { StructViewToggle, useStructView } from '../diagram/structView'
+import { structOf } from '../../model/domain/types'
+import type { ItemOf } from '../../model/items/item'
 import { useStore } from '../../state/store'
 import { operationsOf } from '../../model/formal/operations'
-import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/core/relations'
-import { effectiveLosses } from '../../model/core/derived'
-import { describeStates } from '../../model/core/variables'
+import { clusterStructs, isPredicate, structPath, worldVariables } from '../../model/query/relations'
+import { effectiveLosses } from '../../model/query/derived'
+import { GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord, scenarioTarget } from '../../model/stpa/types'
+import { describeStates } from '../../model/domain/typeSpec'
 import { say } from '../../model/lang/say'
-import { byLabel, renderText } from '../../model/core/labels'
+import { byLabel, renderText } from '../../model/items/labels'
 import { Icon } from '../../render/Icon'
-import { updateItem, updateMeta } from '../../model/core/ops'
-import { scenarioTarget } from '../../model/core/refs'
-import { itemsOfKind } from '../../model/core/tree'
+import { updateItem, updateMeta } from '../../model/ops/edit'
+import { itemsOfKind } from '../../model/items/tree'
 import { generateUcaText, guideApplies } from '../../model/analysis/uca'
-import { GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord } from '../../model/core/types'
 import { Field, TextInput } from '../common/Fields'
 import { ItemHover, Ref } from '../common/Ref'
 import { FlatTable } from '../tables/FlatTable'
@@ -24,6 +23,8 @@ import { TreeTable } from '../tables/TreeTable'
 import { RangeCell, TypesPage } from '../formal/RangeTypes'
 import { ScenarioTrace } from '../formal/Trace'
 import { Modal } from '../common/Modal'
+
+
 
 const chips = (ids: string[]) => <span className="reflist">{ids.map((i) => <Ref key={i} id={i} />)}</span>
 
@@ -246,3 +247,5 @@ export function Requirements() {
 
 /** Variables stay ordered by owner, but those of one struct instance are gathered under the owner. */
 const clusterByOwner = (vars: ItemOf<'variable'>[]): ItemOf<'variable'>[] => [...new Set(vars.map((v) => v.parent ?? ''))].flatMap((o) => clusterStructs(vars.filter((v) => (v.parent ?? '') === o)))
+
+

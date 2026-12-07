@@ -1,6 +1,6 @@
 import { projectBuilder } from '../build'
-import { typeSpec } from '../../core/create'
-import { defineEnumType, defineRangeType, defineSymbolicType } from '../../core/ops'
+import { typeSpec } from '../../domain/typeSpec'
+import { defineEnumType, defineRangeType, defineSymbolicType } from '../../ops/edit'
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
@@ -8,7 +8,10 @@ import { refineUca } from '../../formal/refinement'
 import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../formal/traces'
 import type { Id } from '../../base/ids'
-import type { Project, Scenario, Variable } from '../../core/types'
+import type { Project } from '../../items/item'
+import type { Scenario } from '../../stpa/types'
+import type { Variable } from '../../domain/types'
+
 
 
 /**
@@ -293,4 +296,5 @@ export function exampleProject(): Project {
 }
 
 const cmpNe = (a: Id<'variable'>, c: Id<'variable'>) => ({ k: 'cmp' as const, op: '≠' as const, l: variable(a), r: variable(c) })
+
 

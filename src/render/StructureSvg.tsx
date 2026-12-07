@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { DEVICE_STYLE, type Drawn, type EdgeRoute, labelLeader, type Pt, ROLE_FILL, ROLE_STROKE } from '../model/diagram/structure'
 import type { Id } from '../model/base/ids'
-import type { Project } from '../model/core/types'
+import type { Project } from '../model/items/item'
 
 
 export interface SvgHandlers {

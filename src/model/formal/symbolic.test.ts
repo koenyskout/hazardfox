@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { emptyProject, typeSpec } from '../core/create'
-import { blankField, createItem, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType, updateItem } from '../core/ops'
-import { deserialize, serialize } from '../core/serialize'
-import { describeStates, holds, opsFor } from '../core/variables'
+import { emptyProject } from '../items/create'
+import { describeStates, holds, opsFor, typeSpec } from '../domain/typeSpec'
+import { blankField, createItem, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType, updateItem } from '../ops/edit'
+import { deserialize, serialize } from '../io/serialize'
 import { pickValue, symbolViolations } from './traces'
 import { Lane, stateOf } from '../trace/lane'
 import { eq, lt, val, variable } from '../expr/build'
 import { checkError, opsFor as opsForTy, tyOfSpec } from '../lang/typing'
-import { paramVar } from '../core/params'
-import type { Comparison, ConditionOp, ItemOf, Project, Variable } from '../core/types'
+import { paramVar } from '../query/params'
+import type { Comparison, ConditionOp, Variable } from '../domain/types'
+import type { ItemOf, Project } from '../items/item'
+
 
 
 const setup = () => {
@@ -125,4 +127,5 @@ describe('named types follow renames and deletes everywhere', () => {
     expect(read(gone)).toEqual({ ca: '', op: '', field: '' })
   })
 })
+
 

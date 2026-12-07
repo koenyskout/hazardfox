@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipLabel } from './ChipLabel'
-import { byLabel, renderText } from '../../model/core/labels'
+import { byLabel, renderText } from '../../model/items/labels'
 import { useStore } from '../../state/store'
 import { KIND_NAMES } from '../../model/base/ids'
 import { ItemHover } from './Ref'

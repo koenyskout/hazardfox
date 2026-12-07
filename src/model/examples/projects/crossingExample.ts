@@ -1,7 +1,7 @@
 import { and, eq, every, is, none, primed, some, val } from '../../expr/build'
 import { projectBuilder } from '../build'
-import { predicateOf } from '../../core/relations'
-import type { Project } from '../../core/types'
+import { predicateOf } from '../../query/relations'
+import type { Project } from '../../items/item'
 
 
 /** Level crossing with several trains: shows many-instance entities and some / every / no conditions. */

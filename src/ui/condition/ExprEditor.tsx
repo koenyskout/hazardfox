@@ -5,21 +5,24 @@ import { Icon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { RichText, TextInput } from '../common/Fields'
 import { commit, useLabels, useProject } from '../common/hooks'
-import { updateItem } from '../../model/core/ops'
+import { updateItem } from '../../model/ops/edit'
 import { newDerivedName } from '../../model/formal/operations'
-import { readRel, relName, renderText, shortName, variableName } from '../../model/core/labels'
-import { isA, isPredicate } from '../../model/core/relations'
-import { itemsOfKind } from '../../model/core/tree'
-import { manyEntity } from '../../model/core/variables'
+import { readRel } from '../../model/domain/relationship'
+import { relName, shortName, variableName } from '../../model/query/names'
+import { renderText } from '../../model/items/labels'
+import { isA, isPredicate, manyEntity } from '../../model/query/relations'
+import { itemsOfKind } from '../../model/items/tree'
 import { type CmpOp, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS, TIME_UNITS, type TimeUnit } from '../../model/expr/ast'
 import type { Id } from '../../model/base/ids'
-import type { Item, ItemOf, Project, Relationship, Variable } from '../../model/core/types'
+import type { Item, ItemOf, Project } from '../../model/items/item'
+import type { Relationship, Variable } from '../../model/domain/types'
 import { complete, type Completion, highlight } from '../../model/lang/textsyntax'
 import { at, children, renameName, replaceAt, simplify, walk } from '../../model/expr/walk'
 import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { FeasibilityCheck } from './Feasibility'
 import { elideAt, formatExpr, namesOf, parseExpr, printExpr } from '../../model/lang/text'
 import { ANY, BOOL, type Candidate, check, checkError, type Ctx, fills, isTime, opsFor, scopeAt, slotType, type Ty, typeOf } from '../../model/lang/typing'
+
 
 
 type Q = Extract<Expr, { k: 'quant' }>
@@ -637,4 +640,5 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
     default: return <span className="cond-word">{printExpr(x)}</span>
   }
 }
+
 

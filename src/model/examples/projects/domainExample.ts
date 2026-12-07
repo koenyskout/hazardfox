@@ -1,5 +1,5 @@
 import { projectBuilder } from '../build'
-import type { Project } from '../../core/types'
+import type { Project } from '../../items/item'
 
 /** Hospital medication management: an example with a large domain model (entity hierarchy, many attributes and relationships) and a small STPA analysis on top. */
 export function medicationExampleProject(): Project {

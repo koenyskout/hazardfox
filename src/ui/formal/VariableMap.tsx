@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { addBelief, addSignal, refines, updatedBy } from '../../model/formal/formal'
-import { beliefsAbout, clusterStructs, controlledBy, feedbackInto, signalsInto, structPath, variablesIn } from '../../model/core/relations'
+import { beliefsAbout, clusterStructs, controlledBy, feedbackInto, signalsInto, structPath, variablesIn } from '../../model/query/relations'
 import { varsOf } from '../../model/lang/atoms'
 import { StructViewToggle, useStructView } from '../diagram/structView'
-import { createItem } from '../../model/core/ops'
-import { aboutOf, type Project, structOf, type Variable } from '../../model/core/types'
+import { createItem } from '../../model/ops/edit'
+import { aboutOf, structOf, type Variable } from '../../model/domain/types'
+import type { Project } from '../../model/items/item'
 import type { Id } from '../../model/base/ids'
-import { describeStates } from '../../model/core/variables'
-import { itemsOfKind } from '../../model/core/tree'
+import { describeStates } from '../../model/domain/typeSpec'
+import { itemsOfKind } from '../../model/items/tree'
 import { Ref } from '../common/Ref'
 import { Icon, LayerIcon } from '../../render/Icon'
 import { addItemInDialog, commit, isComputed, useProject } from '../common/hooks'
 import { Picker } from '../common/Picker'
 import { Modal } from '../common/Modal'
+
 
 
 /** One row per variable; within an owner the raw ones first, then the computed ones. */
@@ -110,4 +112,5 @@ export function ControllerEditorButton({ id }: { id: string }) {
     </>
   )
 }
+
 

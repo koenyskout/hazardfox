@@ -1,11 +1,14 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { Select } from '../../common/Select'
-import { typeSpec } from '../../../model/core/create'
-import { type AssumptionRole, CARDINALITIES, type Param, type Patch, type Project, type VariableLayer } from '../../../model/core/types'
+import { typeSpec } from '../../../model/domain/typeSpec'
+import { type AssumptionRole, CARDINALITIES, type VariableLayer } from '../../../model/domain/types'
+import type { Param } from '../../../model/stpa/types'
+import type { Patch, Project } from '../../../model/items/item'
 import type { Kind } from '../../../model/base/ids'
 import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
 import { useStore, type View } from '../../../state/store'
+
 
 
 /** Kinds that may be selected in a view although they belong to another one. */
@@ -85,4 +88,5 @@ export const LAYER_HINTS: Record<VariableLayer, string> = {
   belief: 'Part of a controller\'s process model; may differ from the world.',
   internal: 'State of the control algorithm itself: modes, timers, counters.',
 }
+
 

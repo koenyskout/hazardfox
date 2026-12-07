@@ -1,11 +1,12 @@
-import { endName, readRel, shortName } from '../core/labels'
+import { endName, shortName } from '../query/names'
+import { readRel } from '../domain/relationship'
 import { quantChain } from './text'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
 import { mention } from '../base/mention'
-import { OP_LABELS } from '../core/variables'
+import { OP_LABELS } from '../domain/typeSpec'
 import { timeText } from '../expr/time'
-import type { ConditionOp, Project, Variable } from '../core/types'
-
+import type { ConditionOp, Variable } from '../domain/types'
+import type { Project } from '../items/item'
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
 const isPred = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()

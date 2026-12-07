@@ -1,5 +1,5 @@
 import { lower, Unsupported, type Lowered, type SmtPart } from './smt'
-import type { ItemOf, Project } from '../core/types'
+import type { ItemOf, Project } from '../items/item'
 
 /** Runs SMT-LIB from `smt.ts` on z3 (WASM, loaded on first use: ~40 MB, never needed by text-only projects). */
 export type SmtResult =

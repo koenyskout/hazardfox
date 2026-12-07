@@ -1,15 +1,17 @@
-import { worldVariables } from '../../../model/core/relations'
+import { worldVariables } from '../../../model/query/relations'
 import { requiredAtoms } from '../../../model/lang/atoms'
 import type { Expr } from '../../../model/expr/ast'
-import { type ItemOf, type Project, rulesOf } from '../../../model/core/types'
-import { renderText } from '../../../model/core/labels'
+import type { ItemOf, Project } from '../../../model/items/item'
+import { rulesOf } from '../../../model/domain/types'
+import { renderText } from '../../../model/items/labels'
 import { refineUca } from '../../../model/formal/refinement'
-import { itemsOfKind } from '../../../model/core/tree'
+import { itemsOfKind } from '../../../model/items/tree'
 import { commit, useLabels, useProject } from '../../common/hooks'
 import { Field, RichText, SingleRef } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
 import { ConditionPopup } from './ConditionPopup'
 import { SetPatch } from './shared'
+
 
 
 /** The head and variables a UCA context or hazard condition is edited with. */
@@ -72,4 +74,5 @@ export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: SetPatch })
     </>
   )
 }
+
 

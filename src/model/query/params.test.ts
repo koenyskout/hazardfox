@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { deserialize, serialize } from './serialize'
-import { computeLabels } from './labels'
-import { updateItem } from './ops'
+import { deserialize, serialize } from '../io/serialize'
+import { computeLabels } from '../items/labels'
+import { updateItem } from '../ops/edit'
 import { argError } from './params'
 import { generateUcaText } from '../analysis/uca'
 import { validate } from '../analysis/validate'
-import type { ControlAction, Param, Uca } from './types'
-import { typeSpec } from './create'
+import type { ControlAction, Param, Uca } from '../stpa/types'
+import { typeSpec } from '../domain/typeSpec'
+
 
 const dose: Param = { name: 'dose', ...typeSpec({ type: 'range', min: 0, max: 10, unit: 'mg' }) }
 const mode: Param = { name: 'mode', ...typeSpec({ states: ['auto', 'manual'] }) }
@@ -60,3 +61,4 @@ describe('parameter types', () => {
     expect(validate({ ...typed, rangeTypes: { Dose: { min: 0, max: 10, unit: 'mg' } } }).some((i) => i.rule === 'param-type')).toBe(false)
   })
 })
+

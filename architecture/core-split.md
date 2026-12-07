@@ -1,7 +1,7 @@
 # Proposal: dissolving `model/core`
 
 Basis: the generated diagram (`architecture/index.html`, `npm run arch`) plus a per-symbol consumer analysis of every export of `model/core`.
-Status: step 1 (`state/`) done; steps 2–6 open.
+Status: done (steps 1–6). Differences from the sketch below: domain/stpa/items/query/ops/io are separate layers (item-dependent queries and edits cannot sit below the `Item` union), `unfold` lives in `lang/`, `Offset` and the comparison types are in `domain/`, `variableName`-style naming is `query/names.ts`.
 
 ## What is wrong with core today
 

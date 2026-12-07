@@ -1,12 +1,12 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk.bundled.js'
-import { clusterStructs, predicateOf, structPath, variablesIn } from '../core/relations'
-import { variableName } from '../core/labels'
+import { clusterStructs, manyEntity, predicateOf, structPath, variablesIn } from '../query/relations'
+import { variableName } from '../query/names'
 import type { Pt } from './structure'
-import { itemsOfKind } from '../core/tree'
-import { computedOf, type EntityRelation, type Project, structOf, type Variable } from '../core/types'
+import { itemsOfKind } from '../items/tree'
+import { computedOf, type EntityRelation, structOf, type Variable } from '../domain/types'
+import type { Project } from '../items/item'
 import type { Id, Labels } from '../base/ids'
-import { describeStates, manyEntity } from '../core/variables'
-
+import { describeStates } from '../domain/typeSpec'
 
 /** In a before/after comparison: `add` is new, `del` is gone, `chg` is a changed value. */
 export type DiffMark = 'add' | 'del' | 'chg'

@@ -1,7 +1,7 @@
 import { type Builder, projectBuilder } from '../build'
 import { mention } from '../../base/mention'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../core/types'
+import type { Project } from '../../items/item'
 import { and, between, ge, gt, is, isNot, lt, ne, or, val, variable } from '../../expr/build'
 import { Lane, stateOf } from '../../trace/lane'
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { layoutDomain, nudgeDomain, type DomainLayout } from '../../model/diagram/domainLayout'
-import { updateItem } from '../../model/core/ops'
+import { updateItem } from '../../model/ops/edit'
 import { useStore } from '../../state/store'
 import { DomainSvg } from '../../render/DomainSvg'
 import { commit, select, useLabels, useProject } from '../common/hooks'

@@ -1,16 +1,17 @@
-import { Select } from '../common/Select'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { Select } from '../common/Select'
 import { StringList } from '../common/StringList'
-import { nestableStructs, applyStructType, blankField, defineStructType, deleteStructType, renameStructType, defineEnumType, deleteEnumType, renameEnumType, defineRangeType, deleteRangeType, renameRangeType, defineSymbolicType, deleteSymbolicType, renameSymbolicType, updateItem } from '../../model/core/ops'
-import { describeStates, normSym, symProps, SYMBOLIC_DEFAULT } from '../../model/core/variables'
-import { structOf } from '../../model/core/types'
-import type { RangeType, StructField, SymbolicType, Variable, TypeSpec, Param } from '../../model/core/types'
+import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteStructType, deleteSymbolicType, nestableStructs, renameEnumType, renameRangeType, renameStructType, renameSymbolicType, updateItem } from '../../model/ops/edit'
+import { describeStates, normSym, SYMBOLIC_DEFAULT, symProps } from '../../model/domain/typeSpec'
+import { type RangeType, type StructField, structOf, type SymbolicType, type TypeSpec, type Variable } from '../../model/domain/types'
+import type { Param } from '../../model/stpa/types'
 import { commit, useProject } from '../common/hooks'
 import { Field, NumberInput, TextInput } from '../common/Fields'
 import { Modal } from '../common/Modal'
 import { Icon } from '../../render/Icon'
 import { askText } from '../common/dialogs'
+
 
 const usersOf = (items: ReturnType<typeof useProject>['items'], by: 'rangeType' | 'enumType' | 'symbolicType', name: string) => Object.values(items).filter((i): i is Variable => i.kind === 'variable' && i[by] === name)
 const show = (t: RangeType) => describeStates({ type: 'range', states: [], rules: [], ...t } as unknown as Variable)
@@ -420,3 +421,4 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
     </>
   )
 }
+

@@ -1,12 +1,15 @@
-import { defineRangeType } from '../../core/ops'
+import { defineRangeType } from '../../ops/edit'
 import { type Builder, projectBuilder } from '../build'
-import { itemsOfKind } from '../../core/tree'
+import { itemsOfKind } from '../../items/tree'
 import { varsOf } from '../../lang/atoms'
-import { typeSpec } from '../../core/create'
+import { typeSpec } from '../../domain/typeSpec'
 import { and, div, eq, gt, is, lt, mul, num, or, param, primed, some, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
-import type { Entity, Hazard, Project, Uca, Variable } from '../../core/types'
+import type { Entity, Variable } from '../../domain/types'
+import type { Hazard, Uca } from '../../stpa/types'
+import type { Project } from '../../items/item'
 import type { Id } from '../../base/ids'
+
 
 
 /**
@@ -154,4 +157,5 @@ export function formalizeAebMsiv(id: 'pub-aeb' | 'pub-thomas-msiv', p: Project):
   else msiv(b)
   return b.project
 }
+
 

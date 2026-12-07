@@ -1,15 +1,14 @@
 import { produce } from 'immer'
 import { varsOf } from '../lang/atoms'
-import { createItem } from '../core/ops'
-import { variableName } from '../core/labels'
+import { createItem } from '../ops/edit'
+import { variableName } from '../query/names'
 import { mentions } from '../base/mention'
-import { beliefsAbout, beliefsOf, signalsInto, signalsOf } from '../core/relations'
-import { itemsOfKind } from '../core/tree'
-import { aboutOf, computedOf, type Project, type Rule, rulesOf, type Variable, type VariableLayer, type WorldVariable } from '../core/types'
+import { beliefsAbout, beliefsOf, signalsInto, signalsOf } from '../query/relations'
+import { itemsOfKind } from '../items/tree'
+import { aboutOf, computedOf, type Rule, rulesOf, type Variable, type VariableLayer, type WorldVariable } from '../domain/types'
+import type { Project } from '../items/item'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-
-
 
 /** Refinement and the update relations between variable layers, and the operations that add or convert them. */
 

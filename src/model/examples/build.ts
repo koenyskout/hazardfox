@@ -1,12 +1,13 @@
-import { emptyProject, relEnds } from '../core/create'
-import { createItem, updateItem } from '../core/ops'
-import { itemsOfKind } from '../core/tree'
+import { emptyProject } from '../items/create'
+import { relEnds } from '../domain/relationship'
+import { createItem, updateItem } from '../ops/edit'
+import { itemsOfKind } from '../items/tree'
 import { addBelief, addSignal } from '../formal/formal'
-import { predicateOf } from '../core/relations'
-import { syncParts } from '../core/parts'
+import { predicateOf } from '../query/relations'
+import { syncParts } from '../ops/parts'
 import type { Id, Kind } from '../base/ids'
-import type { ItemOf, NodeRole, Patch, Project } from '../core/types'
-
+import type { ItemOf, Patch, Project } from '../items/item'
+import type { NodeRole } from '../stpa/types'
 
 export type Init<K extends Kind> = Patch<K> & { operations?: string[] }
 

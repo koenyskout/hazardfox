@@ -1,13 +1,14 @@
-import { typeSpec } from '../../core/create'
-import { defineRangeType } from '../../core/ops'
+import { typeSpec } from '../../domain/typeSpec'
+import { defineRangeType } from '../../ops/edit'
 import { projectBuilder } from '../build'
-import { itemsOfKind } from '../../core/tree'
+import { itemsOfKind } from '../../items/tree'
 import { mention } from '../../base/mention'
 import { varsOf } from '../../lang/atoms'
 import { and, cmp, eq, every, inWords, is, isNot, num, oneOf, or, param, primed, some, val, variable } from '../../expr/build'
 import type { CmpOp, Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
-import type { Project } from '../../core/types'
+import type { Project } from '../../items/item'
+
 
 
 /**
@@ -155,4 +156,5 @@ const all = (cs: Expr[]): Expr => (cs.length > 1 ? and(...cs) : cs[0])
 /** `variable op state` (a number for `<`/`>`), read at the instances `at`. */
 function c(v: Id<'variable'>, state: string, op: '=' | '≠' | CmpOp = '=', ...at: string[]): Expr { return op === '=' ? is(v, state, ...at) : op === '≠' ? isNot(v, state, ...at) : cmp(op, variable(v, ...at), num(state)) }
 const inn = (v: Id<'variable'>, ...set: string[]): Expr => oneOf(variable(v), ...set)
+
 

@@ -1,6 +1,5 @@
 import type { Id } from './ids'
 
-
 /** `@[id]` mentions in free text. */
 const MENTION_RE = /@\[([^\]]+)\]/g
 export const mention = (id: Id) => `@[${id}]`

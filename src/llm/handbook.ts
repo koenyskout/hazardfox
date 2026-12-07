@@ -1,7 +1,9 @@
-import { computeLabels } from '../model/core/labels'
+import { computeLabels } from '../model/items/labels'
 import { projectBuilder } from '../model/examples/build'
-import type { GuideWord, Item, Project } from '../model/core/types'
+import type { GuideWord } from '../model/stpa/types'
+import type { Item, Project } from '../model/items/item'
 import type { Id, Kind } from '../model/base/ids'
+
 
 
 /** An example from the STPA Handbook (or a mistake the Handbook warns about), used as built-in demo input and as the LLM test set. */

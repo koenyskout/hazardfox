@@ -4,9 +4,10 @@ import { ConditionEditor } from '../../condition/ExprEditor'
 import { FeasibilityCheck } from '../../condition/Feasibility'
 import type { Ctx } from '../../../model/lang/typing'
 import type { Expr } from '../../../model/expr/ast'
-import type { Variable } from '../../../model/core/types'
+import type { Variable } from '../../../model/domain/types'
 import { useProject } from '../../common/hooks'
 import { EditPopup } from './shared'
+
 
 
 /** The one way a condition is edited in the details panel (hazard, UCA, law, initial condition, definition, precondition): a pill summary and a button that opens `ConditionEditor` in a dialog with the feasibility check in the footer next to Cancel / Done. Change it here and every condition dialog follows. */
@@ -37,4 +38,5 @@ export function ConditionPopup({ title, e, onChange, vars, ctx, head, navigate, 
     </EditPopup>
   )
 }
+
 

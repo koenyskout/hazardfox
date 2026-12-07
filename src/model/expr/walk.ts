@@ -2,8 +2,7 @@ import { mention, mentions } from '../base/mention'
 import type { Expr, Fn } from './ast'
 import type { Id } from '../base/ids'
 
-
-/** The data layer of the expression language: node constructors and traversal (no typing, evaluation or text; see lang/). */
+/** The data layer of the expression language: traversal (constructors are in build.ts) (no typing, evaluation or text; see lang/). */
 
 export const ARITY: Record<Fn, number> = { '+': 2, '−': 2, '×': 2, '÷': 2, min: 2, max: 2, abs: 1, prev: 1, succ: 1, pred: 1, since: 1, heldFor: 1 }
 
@@ -81,8 +80,6 @@ export function dropRef(e: Expr, id: Id): Expr | null {
     default: return refsOf(e).includes(id) ? null : e
   }
 }
-
-// ---- constructors (examples, tests, editors)
 
 /** Whether an expression names an instance or parameter among `names` (as `at` of a variable, a name or a parameter). */
 export function usesNames(e: Expr, names: string[]): boolean {

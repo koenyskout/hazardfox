@@ -1,20 +1,18 @@
-import { itemsOfKind } from '../core/tree'
-import { readRel } from '../core/labels'
+import { itemsOfKind } from '../items/tree'
+import { readRel } from '../domain/relationship'
 import { requiredAtoms } from '../lang/atoms'
 import { consistent } from './refinement'
-import { paramSummary } from '../core/params'
+import { paramSummary } from '../query/params'
 import { check, type Ctx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr, laneFor, secs } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { Lane, type State } from '../trace/lane'
-import { manyEntity } from '../core/variables'
-import { generalisations, isA, predicateOf } from '../core/relations'
-import type { Derived, ItemOf, OpParam, Project, Variable } from '../core/types'
+import { generalisations, isA, manyEntity, predicateOf } from '../query/relations'
+import type { Derived, OpParam, Variable } from '../domain/types'
+import type { ItemOf, Project } from '../items/item'
 import type { TraceEvent } from '../trace/types'
 import type { Id } from '../base/ids'
-
-
 
 /** Operations with a parameter of this entity or relationship, in order. */
 export const operationsOf = (p: Project, entity: Id): ItemOf<'operation'>[] => itemsOfKind(p, 'operation').filter((o) => o.params.some((x) => x.entity === entity)).sort((a, b) => a.rank - b.rank)
@@ -234,5 +232,4 @@ export function newDerivedName(p: Project, o: ItemOf<'operation'>, entity: Id<'e
   while (taken.has(name)) name = base + k++
   return name
 }
-
 

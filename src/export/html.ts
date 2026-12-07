@@ -1,4 +1,4 @@
-import type { Project } from '../model/core/types'
+import type { Project } from '../model/items/item'
 import { ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
 import { KW_OPEN, plainKw } from '../model/lang/text'

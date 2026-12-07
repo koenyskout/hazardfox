@@ -7,8 +7,8 @@ import { postDiags } from './operations'
 import { reach } from './reach'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
 import { postIssues, traceState } from './traces'
-import { itemsOfKind } from '../core/tree'
-import type { Project } from '../core/types'
+import { itemsOfKind } from '../items/tree'
+import type { Project } from '../items/item'
 import type { Trace } from '../trace/types'
 
 

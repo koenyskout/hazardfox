@@ -5,9 +5,9 @@ import { satisfiable } from './smtSolve'
 import { lower } from './smt'
 import { smtIssues } from './smtIssues'
 import { loadExample } from '../examples/examples'
-import { itemsOfKind } from '../core/tree'
+import { itemsOfKind } from '../items/tree'
 import { varsOf } from '../lang/atoms'
-import { updateItem } from '../core/ops'
+import { updateItem } from '../ops/edit'
 
 
 function setup() {

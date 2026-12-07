@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
-import { deleteItems, shift, updateItem } from '../../model/core/ops'
+import { deleteItems, updateItem } from '../../model/ops/edit'
+import { shift } from '../../model/ops/tree'
 import { useStore } from '../../state/store'
 import { type Id, type Kind, KIND_NAMES } from '../../model/base/ids'
-import type { Item, ItemOf, Patch } from '../../model/core/types'
+import type { Item, ItemOf, Patch } from '../../model/items/item'
 import { generateUcaText } from '../../model/analysis/uca'
 import { Ref } from '../common/Ref'
 import { addItem, commit, select, useIds, useLabels, useProject } from '../common/hooks'
@@ -10,6 +11,7 @@ import { ReviewDot } from '../review/Review'
 import { Icon, StatusIcon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { Picker } from '../common/Picker'
+
 
 
 export interface Column<K extends Kind> {
@@ -155,4 +157,5 @@ function GroupTitle({ id }: { id: Id }) {
   const text = it.kind === 'uca' ? generateUcaText(p, labels, it) : it.title.trim()
   return text ? <span className="gtitle" title={text}> {text}</span> : null
 }
+
 

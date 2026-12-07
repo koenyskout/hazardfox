@@ -3,12 +3,12 @@ import { createPortal } from 'react-dom'
 import { Cascade } from '../common/Cascade'
 import { Icon } from '../../render/Icon'
 import { useLabels, useProject } from '../common/hooks'
-import { variableName } from '../../model/core/labels'
-import { isA, worldVariables } from '../../model/core/relations'
-import { manyEndsOf } from '../../model/core/variables'
+import { variableName } from '../../model/query/names'
+import { isA, manyEndsOf, worldVariables } from '../../model/query/relations'
 import { assignment, choice, opCtx, postDiags, quantAssign } from '../../model/formal/operations'
 import type { Id } from '../../model/base/ids'
-import type { ItemOf, Variable } from '../../model/core/types'
+import type { ItemOf } from '../../model/items/item'
+import type { Variable } from '../../model/domain/types'
 import { caseOf, eq, HOLE, ite, primed, variable } from '../../model/expr/build'
 import { children, replaceAt } from '../../model/expr/walk'
 import { isUnchanged } from '../../model/lang/text'
@@ -16,6 +16,7 @@ import { ANY, check, type Ctx, slotType } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
 import { ConditionEditor, Env, Operand, TextEdit, useNavigate, varOpts } from './ExprEditor'
 import { OperationCheck } from './Feasibility'
+
 
 
 // ---- operation postcondition
@@ -214,4 +215,5 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
     </div>
   )
 }
+
 

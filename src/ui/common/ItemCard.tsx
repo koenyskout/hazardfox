@@ -2,23 +2,27 @@ import { Fragment, useDeferredValue, type ReactNode } from 'react'
 import { Icon, LayerTag } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
 import { useStore } from '../../state/store'
-import { effectiveLosses, hazardTrace, upstream } from '../../model/core/derived'
-import { byLabel, DELETED, relName } from '../../model/core/labels'
-import { incoming, refsOf } from '../../model/core/refs'
+import { effectiveLosses, hazardTrace, upstream } from '../../model/query/derived'
+import { byLabel, DELETED } from '../../model/items/labels'
+import { relName } from '../../model/query/names'
+import { incoming, refsOf } from '../../model/items/refs'
 import { isRef, parseRich } from '../../model/base/richtext'
-import { children } from '../../model/core/tree'
+import { children } from '../../model/items/tree'
 import { generateUcaText } from '../../model/analysis/uca'
 import { validate } from '../../model/analysis/validate'
 import { freshReview } from '../../llm/auto'
 import { refines } from '../../model/formal/formal'
 import { isComputed } from './hooks'
 import { HoverCard } from './HoverCard'
-import { aboutOf, CAUSE_LABELS, GUIDE_WORD_LABELS, type Item, type Project, VARIABLE_TYPE_LABELS, type VariableLayer } from '../../model/core/types'
+import { aboutOf, VARIABLE_TYPE_LABELS, type VariableLayer } from '../../model/domain/types'
+import { CAUSE_LABELS, GUIDE_WORD_LABELS } from '../../model/stpa/types'
+import type { Item, Project } from '../../model/items/item'
 import { type Id, type Kind, KIND_NAMES, KIND_PLURALS, type Labels } from '../../model/base/ids'
-import { paramSummary } from '../../model/core/params'
+import { paramSummary } from '../../model/query/params'
 import { operationsOf } from '../../model/formal/operations'
 import { WhenView } from './WhenView'
-import { describeStates } from '../../model/core/variables'
+import { describeStates } from '../../model/domain/typeSpec'
+
 
 
 const MAX_PER_KIND = 5
@@ -261,4 +265,5 @@ export function summary(p: Project, labels: Labels, it: Item): string {
     default: return ''
   }
 }
+
 

@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/build'
-import { deserialize, serialize } from '../core/serialize'
+import { deserialize, serialize } from '../io/serialize'
 import { contextHolds, draftTrace } from '../formal/traces'
 import { generateUcaText } from '../analysis/uca'
-import { computeLabels } from '../core/labels'
-import { refsOf } from '../core/refs'
-import { deleteItems } from '../core/ops'
+import { computeLabels } from '../items/labels'
+import { refsOf } from '../items/refs'
+import { deleteItems } from '../ops/edit'
 import { say } from './say'
 import { varsOf } from './atoms'
-import type { Scenario, Uca } from '../core/types'
+import type { Scenario, Uca } from '../stpa/types'
 import { Lane, stateOf } from '../trace/lane'
 import { and, gt, is, lt, or, val, variable } from '../expr/build'
+
 
 
 function setup() {
@@ -62,4 +63,5 @@ describe('any-of conditions', () => {
     expect(t.steps[1].values.get(Lane.variable(a))).toBe('on')
   })
 })
+
 

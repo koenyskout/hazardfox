@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { formalizeAutoholdHtv } from './autohold-htv'
-import { itemsOfKind } from '../../core/tree'
-import { computeLabels } from '../../core/labels'
+import { itemsOfKind } from '../../items/tree'
+import { computeLabels } from '../../items/labels'
 import { generateUcaText } from '../../analysis/uca'
 import { validate } from '../../analysis/validate'
-import { deserialize, serialize } from '../../core/serialize'
+import { deserialize, serialize } from '../../io/serialize'
 import { say } from '../../lang/say'
 import { problem } from './train-vtt'
-import type { Project } from '../../core/types'
+import type { Project } from '../../items/item'
 
 const IDS = ['hb-autohold', 'hb-htv'] as const
 /** UCAs the model cannot express as a context (the action's own magnitude), kept as free text. */

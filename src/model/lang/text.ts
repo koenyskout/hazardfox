@@ -1,14 +1,13 @@
-import { isA, isPredicate, predicateOf } from '../core/relations'
+import { isA, isPredicate, predicateOf } from '../query/relations'
 import { ARITY, mapChildren } from '../expr/walk'
 import { mention } from '../base/mention'
-import { readRel, variableName } from '../core/labels'
-import { itemsOfKind } from '../core/tree'
+import { readRel } from '../domain/relationship'
+import { variableName } from '../query/names'
+import { itemsOfKind } from '../items/tree'
 import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Project } from '../core/types'
+import type { Project } from '../items/item'
 import { type Ctx, ownerEnds } from './typing'
-
-
 
 // ---- text
 

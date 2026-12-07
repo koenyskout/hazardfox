@@ -1,15 +1,10 @@
 import type { Base, Id, Kind } from '../base/ids'
-import type { ItemOf, Patch, Project, RelEnd, TypeSpec } from './types'
-
-
-/** A value type with its defaults: an enum without states; `over` overrides. */
-export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, symbolicType: '', ...over })
+import type { ItemOf, Patch, Project } from './item'
+import { relEnds } from '../domain/relationship'
+import { typeSpec } from '../domain/typeSpec'
 
 const newId = (): Id =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`)
-
-/** The ends of a binary relationship (roles default to the entity titles). */
-export const relEnds = (from: Id<'entity'>, to: Id<'entity'>, fromCard = '1', toCard = '*'): RelEnd[] => [{ entity: from, role: '', card: fromCard }, { entity: to, role: '', card: toCard }]
 
 export const emptyProject = (): Project => ({
   schema: 2,

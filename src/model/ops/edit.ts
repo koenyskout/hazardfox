@@ -1,22 +1,19 @@
 import { enableMapSet, produce } from 'immer'
-import { normSym } from './variables'
-import { makeItem, typeSpec } from './create'
-import { effectiveLosses } from './derived'
-import { cascadeSet, getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
-import { children, descendants, groupKey, isTreeKind, ownerKinds, parentKinds, siblings } from './tree'
-import { is } from '../expr/build'
-import { mapChildren, refsOf } from '../expr/walk'
-import { type EnumType, isWorld, type Item, type ItemOf, type Patch, type Project, type RangeType, type ScenarioType, type StructField, structOf, type StructType, type SymbolicType, type Variable, type WorldVariable } from './types'
-import type { Expr } from '../expr/ast'
+import { normSym, typeSpec } from '../domain/typeSpec'
+import { makeItem } from '../items/create'
+import { cascadeSet, rewriteRefs } from '../items/refs'
+import { children, descendants, groupKey, isTreeKind, parentKinds, siblings } from '../items/tree'
+import { type EnumType, isWorld, type RangeType, type StructField, structOf, type StructType, type SymbolicType, type Variable, type WorldVariable } from '../domain/types'
+import type { Item, Patch, Project } from '../items/item'
+import type { ScenarioType } from '../stpa/types'
 import type { Id, Kind } from '../base/ids'
-
 
 enableMapSet()
 
 type Draft = Project
 
 /** Rewrite ranks to 0..n-1 in every sibling group. */
-function renormalize(d: Draft) {
+export function renormalize(d: Draft) {
   const groups = new Map<string, Item[]>()
   for (const it of Object.values(d.items)) {
     const k = groupKey(it)
@@ -30,7 +27,7 @@ function renormalize(d: Draft) {
 }
 
 /** Put item at `index` among its (new) siblings, optionally changing its tree parent first. */
-function placeAt(d: Draft, id: Id, parent: Id | null | undefined, index: number) {
+export function placeAt(d: Draft, id: Id, parent: Id | null | undefined, index: number) {
   const it = d.items[id]
   if (parent !== undefined && parentKinds(it.kind).length) it.parent = parent
   renormalize(d)
@@ -253,190 +250,6 @@ export function deleteItems(p: Project, ids: Id[], opts: { promote?: boolean } =
     const dead = cascadeSet(d, seed)
     for (const id of dead) delete d.items[id]
     for (const it of Object.values(d.items)) for (const id of dead) rewriteRefs(it, id, null)
-    renormalize(d)
-  })
-}
-
-/** Why the named condition cannot become a variable (it needs a body, no parameters, since a variable has no instance parameters, and no way back to itself), or null when it can. */
-export function promoteBlocker(p: Project, id: Id): string | null {
-  const d = p.items[id]
-  if (d?.kind !== 'definition') return 'Not a named condition.'
-  if (!d.body) return 'It has no condition yet.'
-  if (d.params.length) return 'It has parameters; a variable cannot take any.'
-  const seen = new Set<Id>(), todo: Id[] = refsOf(d.body)
-  while (todo.length) {
-    const x = todo.pop()!
-    if (x === id) return 'It uses itself, directly or through other conditions.'
-    const o = p.items[x]
-    if (o?.kind === 'definition' && o.body && !seen.has(x)) { seen.add(x); todo.push(...refsOf(o.body)) }
-  }
-  return null
-}
-export const canPromoteDefinition = (p: Project, id: Id): boolean => promoteBlocker(p, id) === null
-
-/** A parameterless named condition becomes a boolean world variable of `owner` (entity or relationship) computed from the same body; every use `Title()` reads `variable = true` and the definition goes. Null when it cannot (`canPromoteDefinition`). */
-export function promoteDefinition(p: Project, id: Id, owner: Id<'entity' | 'relationship'>): { project: Project; id: Id<'variable'> } | null {
-  const d = p.items[id]
-  if (d?.kind !== 'definition' || !d.body || !canPromoteDefinition(p, id) || !['entity', 'relationship'].includes(p.items[owner]?.kind)) return null
-  const made = createItem(p, 'variable', { title: d.title, parent: owner, type: 'boolean', definition: d.description, computed: d.body })
-  const v = made.id
-  const sw = (e: Expr): Expr => { const m = mapChildren(e, sw); return m.k === 'call' && m.def === id ? is(v, 'true') : m }
-  const swn = (e: Expr | null) => e && sw(e)
-  const project = produce(made.project, (q) => {
-    for (const it of Object.values(q.items)) {
-      if (it.kind === 'uca' || it.kind === 'hazard') it.when = swn(it.when)
-      else if (it.kind === 'assumption') it.when = swn(it.when)
-      else if (it.kind === 'definition') it.body = swn(it.body)
-      else if (it.kind === 'operation') { it.pre = swn(it.pre); it.post = it.post.map(sw); it.interrupt = it.interrupt.map(sw) }
-      else if (it.kind === 'variable' && it.layer === 'domain') { it.rules = it.rules.map((r) => ({ ...r, when: sw(r.when) })); it.computed = swn(it.computed) }
-    }
-  })
-  return { project: deleteItems(project, [id]), id: v }
-}
-
-export function moveItem(p: Project, id: Id, parent: Id | null, index: number): Project {
-  const it = p.items[id]
-  const pk = it && ownerKinds(it)
-  if (!pk) return p
-  if (parent) {
-    const par = p.items[parent]
-    if (!par || par.id === id || !pk.includes(par.kind) || descendants(p, id).some((x) => x.id === parent)) return p
-  } else if (!isTreeKind(it.kind)) return p
-  return produce(p, (d) => placeAt(d, id, parent, index))
-}
-
-/** Reorder within the current sibling group. */
-export function reorder(p: Project, id: Id, index: number): Project {
-  if (!p.items[id]) return p
-  return produce(p, (d) => placeAt(d, id, undefined, index))
-}
-
-export function shift(p: Project, id: Id, delta: number): Project {
-  const it = p.items[id]
-  if (!it) return p
-  const i = siblings(p, it).findIndex((s) => s.id === id)
-  return reorder(p, id, i + delta)
-}
-
-export function indent(p: Project, id: Id): Project {
-  const it = p.items[id]
-  if (!it || !isTreeKind(it.kind)) return p
-  const sibs = siblings(p, it)
-  const i = sibs.findIndex((s) => s.id === id)
-  if (i <= 0) return p
-  const prev = sibs[i - 1]
-  return moveItem(p, id, prev.id, children(p, prev.id, it.kind).length)
-}
-
-export function outdent(p: Project, id: Id): Project {
-  const it = p.items[id]
-  if (!it || !isTreeKind(it.kind) || !it.parent) return p
-  const par = p.items[it.parent]
-  const idx = siblings(p, par).findIndex((s) => s.id === par.id)
-  return moveItem(p, id, par.parent, idx + 1)
-}
-
-/** Group sibling items under a new parent of the same kind. */
-export function group(p: Project, ids: Id[], title: string): { project: Project; id: Id } {
-  const items = ids.map((i) => p.items[i]).filter(Boolean)
-  if (items.length === 0) throw new Error('Nothing to group')
-  const kind = items[0].kind
-  if (!isTreeKind(kind) || items.some((i) => i.kind !== kind || i.parent !== items[0].parent))
-    throw new Error('Items to group must be siblings of the same kind')
-  const ordered = [...items].sort((a, b) => a.rank - b.rank)
-  const index = ordered[0].rank
-  const parent = makeItem(kind, { title, parent: items[0].parent as never })
-  const before = new Map<Id, Id[]>()
-  if (kind === 'hazard') for (const h of ordered) before.set(h.id, effectiveLosses(p, h.id as Id<'hazard'>))
-  const project = produce(p, (d) => {
-    d.items[parent.id] = parent
-    placeAt(d, parent.id, undefined, index)
-    ordered.forEach((it, i) => placeAt(d, it.id, parent.id, i))
-    if (kind === 'hazard') {
-      const old = parent.parent ? effectiveLosses(p, parent.parent as Id<'hazard'>) : []
-      const union = [...new Set([...before.values()].flat())].filter((l) => !old.includes(l))
-      ;(d.items[parent.id] as ItemOf<'hazard'>).lossLinks = union
-      const parentEff = effectiveLosses(d, parent.id as Id<'hazard'>)
-      for (const h of ordered) {
-        const hz = d.items[h.id] as ItemOf<'hazard'>
-        const keep = before.get(h.id)!
-        hz.lossExclude = [...new Set([...hz.lossExclude, ...parentEff.filter((l) => !keep.includes(l))])]
-      }
-    }
-  })
-  return { project, id: parent.id }
-}
-
-/**
- * Split an item into sub-items. The original stays as the parent; `assign` maps referrer id →
- * indices of the new children that should take over the link (unassigned links stay on the parent).
- */
-export function split(
-  p: Project,
-  id: Id,
-  titles: string[],
-  assign: Record<Id, number[]> = {},
-): { project: Project; ids: Id[] } {
-  const it = p.items[id]
-  if (!it || !isTreeKind(it.kind)) throw new Error('Cannot split this item')
-  const kids = titles.map((t) =>
-    makeItem(it.kind, {
-      title: t,
-      parent: id,
-      description: it.description,
-      status: it.status,
-      tags: [...it.tags],
-      ...(it.kind === 'hazard' ? { security: it.security } : {}),
-    }),
-  )
-  const project = produce(p, (d) => {
-    for (const k of kids) {
-      d.items[k.id] = k
-      placeAt(d, k.id, undefined, Number.MAX_SAFE_INTEGER)
-    }
-    for (const [ref, idxs] of Object.entries(assign)) {
-      const target = d.items[ref]
-      const ids = idxs.map((i) => kids[i]?.id).filter(Boolean)
-      if (target && ids.length) replaceInLists(target, id, ids)
-    }
-  })
-  return { project, ids: kids.map((k) => k.id) }
-}
-
-/** Merge items into the first one (its id and links are kept; everything else is folded in). */
-export function merge(p: Project, ids: Id[], title?: string): Project {
-  const items = ids.map((i) => p.items[i]).filter(Boolean)
-  if (items.length < 2) return p
-  const kind = items[0].kind
-  if (!isTreeKind(kind) || items.some((i) => i.kind !== kind)) throw new Error('Can only merge tree items of one kind')
-  for (const a of items)
-    for (const b of items)
-      if (a !== b && descendants(p, a.id).some((x) => x.id === b.id))
-        throw new Error('Cannot merge an item with its own descendant')
-  const [keep, ...rest] = items
-  return produce(p, (d) => {
-    const k = d.items[keep.id]
-    const losses = kind === 'hazard' ? [...new Set(items.flatMap((h) => effectiveLosses(p, h.id as Id<'hazard'>)))] : []
-    for (const o of rest) {
-      const other = d.items[o.id]
-      for (const c of children(d, o.id, kind)) placeAt(d, c.id, keep.id, Number.MAX_SAFE_INTEGER)
-      for (const f of listRefs(kind)) {
-        if (f === 'lossExclude') continue
-        setField(k, f, [...new Set([...getList(k, f), ...getList(other, f)])])
-      }
-      if (other.description && other.description !== k.description)
-        k.description = [k.description, other.description].filter(Boolean).join('\n\n')
-      if (other.notes) k.notes = [k.notes, other.notes].filter(Boolean).join('\n\n')
-      k.tags = [...new Set([...k.tags, ...other.tags])]
-      for (const x of Object.values(d.items)) if (x.id !== o.id) rewriteRefs(x, o.id, keep.id)
-      delete d.items[o.id]
-    }
-    if (k.kind === 'hazard') {
-      const inherited = k.parent ? effectiveLosses(d, k.parent) : []
-      k.lossLinks = losses.filter((l) => !inherited.includes(l))
-      k.lossExclude = []
-    }
-    if (title !== undefined) k.title = title
     renormalize(d)
   })
 }

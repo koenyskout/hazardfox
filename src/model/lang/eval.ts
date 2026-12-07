@@ -1,11 +1,10 @@
-import { isA } from '../core/relations'
+import { isA } from '../query/relations'
 import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, symbolAfter, symbolBefore } from '../core/variables'
+import { compareSymbols, symbolAfter, symbolBefore } from '../domain/typeSpec'
 import { type Ctx, infer, isConst, isTime } from './typing'
-
 
 // ---- evaluation
 
