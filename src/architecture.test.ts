@@ -78,11 +78,12 @@ describe('architecture', () => {
   /** Top-level layering of src/: what each folder may import (besides itself). */
   const TOP: Record<string, string[]> = {
     model: [],
+    state: ['model'],
     render: ['model'],
     export: ['model', 'render'],
-    llm: ['model'],
+    llm: ['model', 'state'],
     mcp: ['model', 'export', 'llm'],
-    ui: ['model', 'render', 'export', 'llm'],
+    ui: ['model', 'state', 'render', 'export', 'llm'],
   }
   it('top-level folders import only what they may', () => {
     const bad: string[] = []

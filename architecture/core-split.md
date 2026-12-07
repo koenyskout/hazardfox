@@ -1,7 +1,7 @@
 # Proposal: dissolving `model/core`
 
 Basis: the generated diagram (`architecture/index.html`, `npm run arch`) plus a per-symbol consumer analysis of every export of `model/core`.
-Status: proposal, nothing moved yet.
+Status: step 1 (`state/`) done; steps 2–6 open.
 
 ## What is wrong with core today
 

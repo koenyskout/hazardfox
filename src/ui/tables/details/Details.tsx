@@ -1,7 +1,7 @@
 import { KIND_NAMES, STATUSES, type Item } from '../../../model/core/types'
 import { updateItem } from '../../../model/core/ops'
 import { incoming } from '../../../model/core/refs'
-import { useStore } from '../../../model/core/store'
+import { useStore } from '../../../state/store'
 import { commit, useIds, useLabels, useProject } from '../../common/hooks'
 import { Icon, StatusIcon } from '../../../render/Icon'
 import { ChipLabel } from '../../common/ChipLabel'

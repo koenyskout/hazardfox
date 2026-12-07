@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { DELETED } from '../../model/core/labels'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import type { Id } from '../../model/core/types'
 import { useLabels, useProject } from './hooks'
 import { HoverCard } from './HoverCard'

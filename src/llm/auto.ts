@@ -1,5 +1,5 @@
 import { computeLabels } from '../model/core/labels'
-import { useStore } from '../model/core/store'
+import { useStore } from '../state/store'
 import type { Issue } from '../model/analysis/validate'
 import type { Id, Item, Project } from '../model/core/types'
 import { decide, loadLlm } from './ollama'

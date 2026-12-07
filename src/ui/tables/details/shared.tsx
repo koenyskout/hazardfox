@@ -4,7 +4,7 @@ import { type Param, CARDINALITIES, type VariableLayer, type Kind, type Patch, t
 import { Icon } from '../../../render/Icon'
 import { Modal } from '../../common/Modal'
 import { Fragment, useRef, useState, type ReactNode } from 'react'
-import { useStore, type View } from '../../../model/core/store'
+import { useStore, type View } from '../../../state/store'
 
 /** Kinds that may be selected in a view although they belong to another one. */
 export const SHOWN_ALSO: Partial<Record<View, Kind[]>> = { ucas: ['ca'], scenarios: ['uca', 'ca'], structure: ['variable'], domain: ['node'] }

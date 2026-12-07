@@ -1,7 +1,7 @@
 import { newProject } from '../../model/core/create'
 import { exampleProject } from '../../model/examples/projects/example'
-import { openProject } from '../../model/core/persist'
-import { useStore } from '../../model/core/store'
+import { openProject } from '../../state/persist'
+import { useStore } from '../../state/store'
 import { useProject } from '../common/hooks'
 import { Icon } from '../../render/Icon'
 

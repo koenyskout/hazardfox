@@ -10,7 +10,7 @@ import {
   split,
   updateItem,
 } from '../../model/core/ops'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import { cascadeSet, incoming, linkedTo } from '../../model/core/refs'
 import { children, descendants, flatten, isLeaf } from '../../model/core/tree'
 import { KIND_NAMES, count, type Id, type Item, type ItemOf, type Kind, type Patch } from '../../model/core/types'

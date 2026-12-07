@@ -1,4 +1,4 @@
-import type { View } from '../../model/core/store'
+import type { View } from '../../state/store'
 import type { Kind } from '../../model/core/types'
 
 /** The view that shows items of a kind. */

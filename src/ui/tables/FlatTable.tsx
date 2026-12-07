@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react'
 import { deleteItems, shift, updateItem } from '../../model/core/ops'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import { KIND_NAMES, type Id, type Item, type ItemOf, type Kind, type Patch } from '../../model/core/types'
 import { generateUcaText } from '../../model/analysis/uca'
 import { Ref } from '../common/Ref'

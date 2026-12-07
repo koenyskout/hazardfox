@@ -1,7 +1,7 @@
 import { Select } from '../common/Select'
 import { useMemo, useState } from 'react'
 import { defaultOptions, SECTIONS, type ExportOptions, type SectionKey } from '../../export/tables'
-import { download, saveProject } from '../../model/core/persist'
+import { download, saveProject } from '../../state/persist'
 import { STATUSES } from '../../model/core/types'
 import { toggled, useProject } from '../common/hooks'
 

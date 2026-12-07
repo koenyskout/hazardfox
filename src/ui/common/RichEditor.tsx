@@ -21,7 +21,7 @@ import { KIND_NAMES, type Id, type Item } from '../../model/core/types'
 import { generateUcaText } from '../../model/analysis/uca'
 import { Ref } from './Ref'
 import { VIEW_OF } from './viewOf'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import { useLabels, useProject } from './hooks'
 import { ItemCard, summary } from './ItemCard'
 

@@ -1,6 +1,6 @@
 import { Icon, LayerTag } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import { Fragment, useDeferredValue, type ReactNode } from 'react'
 import { effectiveLosses, hazardTrace, upstream } from '../../model/core/derived'
 import { byLabel, DELETED, relName } from '../../model/core/labels'

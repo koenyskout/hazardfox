@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChipLabel } from './ChipLabel'
 import { byLabel, renderText } from '../../model/core/labels'
-import { useStore } from '../../model/core/store'
+import { useStore } from '../../state/store'
 import { KIND_NAMES } from '../../model/core/types'
 import { ItemHover } from './Ref'
 import { VIEW_OF } from './viewOf'
