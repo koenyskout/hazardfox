@@ -1,4 +1,4 @@
-import { createItem } from '../ops/edit'
+import { createItem } from '../project/edit'
 import { itemsOfKind } from '../project/tree'
 import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from '../lang/literals'
 import { and, quant } from '../expr/build'

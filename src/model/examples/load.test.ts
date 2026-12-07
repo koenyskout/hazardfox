@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { loadExample } from './load'
 import { HANDBOOK_EXAMPLES } from './projects/handbookExamples'
 import { PUBLISHED_EXAMPLES } from './projects/publishedExamples'
-import { deserialize, serialize } from '../io/serialize'
+import { deserialize, serialize } from '../project/serialize'
 import { validate } from '../validation/validate'
 
 const ids = ['pump', 'medication', 'crossing', 'eshop', 'alarm', ...HANDBOOK_EXAMPLES.map((e) => e.id), ...PUBLISHED_EXAMPLES.map((e) => e.id)]

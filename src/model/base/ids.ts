@@ -67,6 +67,9 @@ export type Patch<K extends Kind = Kind> = K extends Kind ? ItemOf<K> extends in
 /** Named data the project file stores next to its items (e.g. reusable types); each concept declares its own fields here, as it does for `ItemKinds`. */
 export interface ProjectData {}
 
+/** What the kernel's edit hooks may touch: the items and the named data (the part of `Project` that kind modules know). */
+export interface ProjectBase extends ProjectData { items: Record<Id, Item> }
+
 /** Names of the fields of kind K whose value type is V. */
 export type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends unknown ? { [F in keyof I]-?: I[F] extends V ? F : never }[keyof I] & string : never : never
 
@@ -99,6 +102,18 @@ export interface KindSpec<K extends Kind> {
   dependsOn?: (it: ItemOf<K>) => Id[]
   /** Normalise a freshly built item (drop fields that do not belong to it). */
   finish?: (it: Record<string, unknown>) => void
+  /** A freshly created item has been added to the draft (e.g. a relationship owns a predicate variable). */
+  onCreate?: (d: ProjectBase, it: ItemOf<K>) => void
+  /** An item has been changed in the draft (`it` is the new state): keep dependent data in line (named types, referrers). */
+  onUpdate?: (d: ProjectBase, it: ItemOf<K>, before: ItemOf<K>, patch: Patch<K>) => void
+  /** Items of this kind were grouped under the new parent `parent` (`p` = project before, `d` = draft after). */
+  onGroup?: (p: ProjectBase, d: ProjectBase, parent: Id, members: Id[]) => void
+  /** Items of this kind were merged into `keep` (`p` = project before, `d` = draft after; `ids` includes `keep`). */
+  onMerge?: (p: ProjectBase, d: ProjectBase, keep: Id, ids: Id[]) => void
+  /** Fields copied to the parts an item is split into. */
+  splitFields?: (it: ItemOf<K>) => Patch<K>
+  /** Restore runtime values after loading from JSON (e.g. lane objects). */
+  revive?: (it: ItemOf<K>) => void
   /** Replace (`to`) or remove (`null`) references to `from` in those other fields. */
   rewrite?: (it: ItemOf<K>, from: Id, to: Id | null) => void
 }
@@ -109,3 +124,8 @@ export const defineKind = <K extends Kind>(spec: KindSpec<K>): KindSpec<K> => {
   return ((SPECS[spec.kind] as KindSpec<K>) = spec)
 }
 export const specOf = <K extends Kind>(kind: K): KindSpec<K> | undefined => SPECS[kind] as KindSpec<K> | undefined
+
+const LOAD_HOOKS: ((p: ProjectBase) => ProjectBase)[] = []
+/** Register a step that runs on every loaded project (e.g. derive implicit items). */
+export const onLoad = (f: (p: ProjectBase) => ProjectBase) => void LOAD_HOOKS.push(f)
+export const loadHooks = (): readonly ((p: ProjectBase) => ProjectBase)[] => LOAD_HOOKS

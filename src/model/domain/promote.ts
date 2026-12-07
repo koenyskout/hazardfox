@@ -2,7 +2,7 @@ import { produce } from 'immer'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { mapChildren, refsOf } from '../expr/walk'
-import { createItem, deleteItems } from './edit'
+import { createItem, deleteItems } from '../project/edit'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 

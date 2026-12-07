@@ -1,6 +1,7 @@
 import { projectBuilder } from '../builder/build'
 import { predicateOf } from '../../domain/relations'
-import { defineEnumType, defineRangeType, defineSymbolicType, updateItem } from '../../ops/edit'
+import { defineEnumType, defineRangeType, defineSymbolicType } from '../../domain/namedTypes'
+import { updateItem } from '../../project/edit'
 import { mention } from '../../base/mention'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'

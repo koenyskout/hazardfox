@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { computeLabels } from '../../model/project/labels'
 import { displayLabels } from '../../model/domain/names'
-import { createItem } from '../../model/ops/edit'
+import { createItem } from '../../model/project/edit'
 import { useStore } from '../../state/store'
 import { refines } from '../../model/formal/layers'
 import type { Id, Kind, Labels, Patch } from '../../model/base/ids'

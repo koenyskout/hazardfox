@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type WheelEvent } from 'react'
 import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
-import { updateItem } from '../../model/ops/edit'
+import { updateItem } from '../../model/project/edit'
 import { applyOverrides } from '../../model/diagram/overrides'
 import type { Layout } from '../../model/diagram/geometry'
 import { layoutStructure } from '../../model/diagram/structureLayout'

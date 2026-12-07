@@ -1,5 +1,5 @@
 import { typeSpec } from '../../domain/typeSpec'
-import { defineRangeType } from '../../ops/edit'
+import { defineRangeType } from '../../domain/namedTypes'
 import { projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { mention } from '../../base/mention'

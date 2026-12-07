@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
-import { createItem, defineSymbolicType, updateItem } from '../ops/edit'
+import { createItem, updateItem } from '../project/edit'
+import { defineSymbolicType } from '../domain/namedTypes'
 import { add, and, between, caseOf, cmp, count, div, eq, every, ge, heldFor, iff, implies, inWords, is, isNot, lt, mul, nameRef, not, num, oneOf, or, prev, primed, since, some, succ, val, variable } from '../expr/build'
 import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'

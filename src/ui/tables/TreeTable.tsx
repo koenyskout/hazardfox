@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { deleteItems, updateItem } from '../../model/ops/edit'
-import { group, indent, merge, moveItem, outdent, shift, split } from '../../model/ops/restructure'
+import { deleteItems, updateItem } from '../../model/project/edit'
+import { group, indent, merge, moveItem, outdent, shift, split } from '../../model/project/restructure'
 import { useStore } from '../../state/store'
 import { cascadeSet, incoming, linkedTo } from '../../model/project/refs'
 import { children, descendants, flatten, isLeaf } from '../../model/project/tree'

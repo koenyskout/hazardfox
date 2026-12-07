@@ -1,5 +1,8 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Offset } from '../base/geometry'
+import { makeItem } from '../project/create'
+import { placeAt } from '../project/edit'
+import type { Project } from '../project/item'
 
 
 /** "Train on Track": first end, relationship title, remaining ends. */
@@ -41,4 +44,6 @@ defineKind<'relationship'>({
   refs: (r) => r.ends.map((e) => e.entity).filter(Boolean),
   rewrite: (r, from, to) => { if (to) r.ends = r.ends.map((e) => (e.entity === from ? { ...e, entity: to as Id<'entity'> } : e)) },
   dependsOn: (r) => r.ends.map((e) => e.entity),
+  // a relationship is a time-varying predicate R(from, to): it owns a boolean world variable (untitled; named after the relationship)
+  onCreate: (d, r) => { const v = makeItem('variable', { parent: r.id as Id<'relationship'>, type: 'boolean' }); d.items[v.id] = v; placeAt(d as Project, v.id, undefined, 0) },
 })

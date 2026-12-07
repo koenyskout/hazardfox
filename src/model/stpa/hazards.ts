@@ -1,5 +1,5 @@
 import { ancestors, descendants, itemsOfKind } from '../project/tree'
-import type { Id, Item, ItemOf } from '../base/ids'
+import { specOf, type Id, type Item, type ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Scenario } from './scenario'
 
@@ -76,4 +76,25 @@ export const ucaItem = (p: Project, s: Scenario): ItemOf<'uca'> | null => {
   return u?.kind === 'uca' ? u : null
 }
 
-
+const hazardSpec = specOf('hazard')!
+// grouping keeps every member's effective losses: the new parent takes the union (minus what it inherits), members exclude what the parent adds
+hazardSpec.onGroup = (p, d, parent, members) => {
+  const before = new Map(members.map((id) => [id, effectiveLosses(p as Project, id as Id<'hazard'>)]))
+  const par = d.items[parent] as ItemOf<'hazard'>
+  const old = par.parent ? effectiveLosses(p as Project, par.parent) : []
+  par.lossLinks = [...new Set([...before.values()].flat())].filter((l) => !old.includes(l))
+  const parentEff = effectiveLosses(d as Project, par.id)
+  for (const id of members) {
+    const hz = d.items[id] as ItemOf<'hazard'>
+    hz.lossExclude = [...new Set([...hz.lossExclude, ...parentEff.filter((l) => !before.get(id)!.includes(l))])]
+  }
+}
+// merging keeps the union of the effective losses
+hazardSpec.onMerge = (p, d, keep, ids) => {
+  const losses = [...new Set(ids.flatMap((id) => effectiveLosses(p as Project, id as Id<'hazard'>)))]
+  const k = d.items[keep] as ItemOf<'hazard'>
+  const inherited = k.parent ? effectiveLosses(d as Project, k.parent) : []
+  k.lossLinks = losses.filter((l) => !inherited.includes(l))
+  k.lossExclude = []
+}
+hazardSpec.splitFields = (h) => ({ security: h.security })

@@ -98,6 +98,14 @@ defineKind<'ca'>({
   kind: 'ca', prefix: 'CA',
   defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
+  // renaming a parameter renames it in the UCAs' arguments, removing one drops them
+  onUpdate: (d, ca, before, patch) => {
+    if (!('params' in patch)) return
+    const names = before.params.map((x) => x.name), now = ca.params.map((x) => x.name)
+    const rename = new Map(names.flatMap((n, i) => (now.length === names.length && now[i] !== n ? [[n, now[i]] as const] : [])))
+    for (const u of Object.values(d.items)) if (u.kind === 'uca' && u.ca === ca.id)
+      u.args = u.args.flatMap((a) => { const n = rename.get(a.param) ?? a.param; return now.includes(n) ? [{ ...a, param: n }] : [] })
+  },
 })
 defineKind<'feedback'>({ kind: 'feedback', prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
 defineKind<'information'>({ kind: 'information', prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })

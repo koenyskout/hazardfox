@@ -1,6 +1,6 @@
 import { effectiveLosses, scenarioHazards } from '../model/stpa/hazards'
 import { SCENARIO_TYPE_LABELS, scenarioTarget } from '../model/stpa/scenario'
-import { updateItem } from '../model/ops/edit'
+import { updateItem } from '../model/project/edit'
 import { renderText } from '../model/project/labels'
 import { itemsOfKind } from '../model/project/tree'
 import { generateUcaText } from '../model/lang/ucaText'

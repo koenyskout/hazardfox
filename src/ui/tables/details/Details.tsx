@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { type Item, KIND_NAMES, STATUSES } from '../../../model/base/ids'
-import { updateItem } from '../../../model/ops/edit'
+import { updateItem } from '../../../model/project/edit'
 import { incoming } from '../../../model/project/refs'
 import { useStore } from '../../../state/store'
 import { commit, useIds, useLabels, useProject } from '../../common/projectHooks'

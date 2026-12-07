@@ -1,7 +1,10 @@
+import { produce } from 'immer'
 import { Base, defineKind, Id } from '../base/ids'
 import { mention, mentions } from '../base/mention'
-import { Lane } from '../trace/lane'
+import { Lane, type LaneJSON } from '../trace/lane'
 import { Trace } from '../trace/types'
+import type { Project } from '../project/item'
+
 
 /** Type 1: why an UCA may occur. Type 2: why a control action is not executed / improperly executed. */
 export const SCENARIO_TYPES = ['uca', 'ca'] as const
@@ -104,5 +107,18 @@ defineKind<'scenario'>({
     }
   },
   dependsOn: (s) => [scenarioTarget(s) ?? ''],
+  revive: (s) => {
+    s.trace.lanes = (s.trace.lanes as unknown as LaneJSON[]).map(Lane.fromJSON)
+    for (const st of s.trace.steps) st.values = new Map((st.values as unknown as { lane: LaneJSON; value: string }[]).map((x) => [Lane.fromJSON(x.lane), x.value]))
+  },
   finish: (it) => { if (it.scenarioType === 'uca') { delete it.ca; delete it.hazards } else delete it.uca },
 })
+
+/** Turn a scenario into one of the other type, pointing at `target` (a UCA or control action); the fields of the old type are dropped, hazards start empty. */
+export const setScenarioType = (p: Project, id: Id, type: ScenarioType, target: Id | null): Project =>
+  produce(p, (d) => {
+    const s = d.items[id]
+    if (s?.kind !== 'scenario') return
+    const { uca: _u, ca: _c, hazards: _h, ...rest } = s as typeof s & { uca?: Id | null; ca?: Id | null; hazards?: Id[] }
+    d.items[id] = type === 'uca' ? { ...rest, scenarioType: 'uca', uca: target } : { ...rest, scenarioType: 'ca', ca: target, hazards: [] }
+  })

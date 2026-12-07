@@ -3,7 +3,7 @@ import { projectBuilder } from '../examples/builder/build'
 import { attributesOf, generalisations, isA, isMany, sameInstance } from '../domain/relations'
 import { inheritedOperations } from './operations'
 import { endName, relName } from '../domain/names'
-import { deleteItems } from '../ops/edit'
+import { deleteItems } from '../project/edit'
 
 
 function setup() {

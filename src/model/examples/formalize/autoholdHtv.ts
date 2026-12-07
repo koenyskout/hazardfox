@@ -1,7 +1,7 @@
 import { typeSpec } from '../../domain/typeSpec'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
-import { defineRangeType } from '../../ops/edit'
+import { defineRangeType } from '../../domain/namedTypes'
 import { varsOf } from '../../lang/literals'
 import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../expr/build'
 import type { CmpOp, Expr } from '../../expr/ast'

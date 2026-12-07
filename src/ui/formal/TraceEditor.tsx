@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Select } from '../common/Select'
 import { ucaItem } from '../../model/stpa/hazards'
-import { updateItem } from '../../model/ops/edit'
+import { updateItem } from '../../model/project/edit'
 import { isRef, parseRich } from '../../model/base/richtext'
 import { applyOverrides } from '../../model/diagram/overrides'
 import { type Drawn, pointAt, type Pt } from '../../model/diagram/geometry'

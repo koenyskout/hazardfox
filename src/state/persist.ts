@@ -1,4 +1,4 @@
-import { deserialize, serialize } from '../model/io/serialize'
+import { deserialize, serialize } from '../model/project/serialize'
 import { useStore } from './store'
 import type { Project } from '../model/project/item'
 

@@ -8,7 +8,7 @@ import { isLeaf, itemsOfKind } from '../../project/tree'
 import { say } from '../../lang/sentence'
 import { varsOf } from '../../lang/literals'
 import { problem } from './trainVtt'
-import { deserialize, serialize } from '../../io/serialize'
+import { deserialize, serialize } from '../../project/serialize'
 import { beliefsAbout } from '../../stpa/processModel'
 import type { Project } from '../../project/item'
 

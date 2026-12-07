@@ -7,7 +7,7 @@ import { smtIssues } from './issues'
 import { loadExample } from '../examples/load'
 import { itemsOfKind } from '../project/tree'
 import { varsOf } from '../lang/literals'
-import { updateItem } from '../ops/edit'
+import { updateItem } from '../project/edit'
 
 
 function setup() {

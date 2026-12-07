@@ -1,11 +1,10 @@
 import { produce } from 'immer'
-import type { Id, ItemOf } from '../base/ids'
-import type { Project } from '../project/item'
-import { children, descendants, isTreeKind, ownerKinds, siblings } from '../project/tree'
+import { specOf, type Id } from '../base/ids'
+import type { Project } from './item'
+import { children, descendants, isTreeKind, ownerKinds, siblings } from './tree'
 import { placeAt, renormalize } from './edit'
-import { makeItem } from '../project/create'
-import { effectiveLosses } from '../stpa/hazards'
-import { getList, listRefs, replaceInLists, rewriteRefs, setField } from '../project/refs'
+import { makeItem } from './create'
+import { getList, listRefs, replaceInLists, rewriteRefs, setField } from './refs'
 
 
 export function moveItem(p: Project, id: Id, parent: Id | null, index: number): Project {
@@ -60,23 +59,11 @@ export function group(p: Project, ids: Id[], title: string): { project: Project;
   const ordered = [...items].sort((a, b) => a.rank - b.rank)
   const index = ordered[0].rank
   const parent = makeItem(kind, { title, parent: items[0].parent as never })
-  const before = new Map<Id, Id[]>()
-  if (kind === 'hazard') for (const h of ordered) before.set(h.id, effectiveLosses(p, h.id as Id<'hazard'>))
   const project = produce(p, (d) => {
     d.items[parent.id] = parent
     placeAt(d, parent.id, undefined, index)
     ordered.forEach((it, i) => placeAt(d, it.id, parent.id, i))
-    if (kind === 'hazard') {
-      const old = parent.parent ? effectiveLosses(p, parent.parent as Id<'hazard'>) : []
-      const union = [...new Set([...before.values()].flat())].filter((l) => !old.includes(l))
-      ;(d.items[parent.id] as ItemOf<'hazard'>).lossLinks = union
-      const parentEff = effectiveLosses(d, parent.id as Id<'hazard'>)
-      for (const h of ordered) {
-        const hz = d.items[h.id] as ItemOf<'hazard'>
-        const keep = before.get(h.id)!
-        hz.lossExclude = [...new Set([...hz.lossExclude, ...parentEff.filter((l) => !keep.includes(l))])]
-      }
-    }
+    specOf(kind)?.onGroup?.(p, d, parent.id, ordered.map((i) => i.id))
   })
   return { project, id: parent.id }
 }
@@ -100,7 +87,7 @@ export function split(
       description: it.description,
       status: it.status,
       tags: [...it.tags],
-      ...(it.kind === 'hazard' ? { security: it.security } : {}),
+      ...(specOf(it.kind)?.splitFields as ((i: typeof it) => object) | undefined)?.(it),
     }),
   )
   const project = produce(p, (d) => {
@@ -130,12 +117,10 @@ export function merge(p: Project, ids: Id[], title?: string): Project {
   const [keep, ...rest] = items
   return produce(p, (d) => {
     const k = d.items[keep.id]
-    const losses = kind === 'hazard' ? [...new Set(items.flatMap((h) => effectiveLosses(p, h.id as Id<'hazard'>)))] : []
     for (const o of rest) {
       const other = d.items[o.id]
       for (const c of children(d, o.id, kind)) placeAt(d, c.id, keep.id, Number.MAX_SAFE_INTEGER)
       for (const f of listRefs(kind)) {
-        if (f === 'lossExclude') continue
         setField(k, f, [...new Set([...getList(k, f), ...getList(other, f)])])
       }
       if (other.description && other.description !== k.description)
@@ -145,11 +130,7 @@ export function merge(p: Project, ids: Id[], title?: string): Project {
       for (const x of Object.values(d.items)) if (x.id !== o.id) rewriteRefs(x, o.id, keep.id)
       delete d.items[o.id]
     }
-    if (k.kind === 'hazard') {
-      const inherited = k.parent ? effectiveLosses(d, k.parent) : []
-      k.lossLinks = losses.filter((l) => !inherited.includes(l))
-      k.lossExclude = []
-    }
+    specOf(kind)?.onMerge?.(p, d, keep.id, items.map((i) => i.id))
     if (title !== undefined) k.title = title
     renormalize(d)
   })

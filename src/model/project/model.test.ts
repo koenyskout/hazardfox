@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from './labels'
 import { effectiveLosses } from '../stpa/hazards'
-import { applyStructType, blankField, createItem, defineEnumType, defineRangeType, defineStructType, deleteItems, deleteRangeType, deleteStructType, renameRangeType, updateItem } from '../ops/edit'
-import { group, indent, merge, outdent, shift, split } from '../ops/restructure'
+import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, deleteRangeType, deleteStructType, renameRangeType } from '../domain/namedTypes'
+import { createItem, deleteItems, updateItem } from './edit'
+import { group, indent, merge, outdent, shift, split } from './restructure'
 import { emptyProject, makeItem } from './create'
-import { deserialize, serialize } from '../io/serialize'
+import { deserialize, serialize } from './serialize'
 import { validate } from '../validation/validate'
 import { guideApplies } from '../lang/ucaText'
 import type { Hazard } from '../stpa/hazard'
@@ -125,7 +126,7 @@ describe('labels and tree ops', () => {
 describe('file round trip', () => {
   it('serialises stably and loads older scenario files', async () => {
     const { exampleProject } = await import('../examples/projects/pumpExample')
-    const { serialize, deserialize } = await import('../io/serialize')
+    const { serialize, deserialize } = await import('./serialize')
     const p = exampleProject()
     const text = serialize(p)
     expect(serialize(deserialize(text))).toBe(text)
@@ -145,7 +146,7 @@ describe('file round trip', () => {
 describe('handbook appendix examples', () => {
   it('build into valid projects that survive a file round trip', async () => {
     const { HANDBOOK_EXAMPLES, handbookExampleProject } = await import('../examples/projects/handbookExamples')
-    const { serialize, deserialize } = await import('../io/serialize')
+    const { serialize, deserialize } = await import('./serialize')
     for (const e of HANDBOOK_EXAMPLES) {
       const p = handbookExampleProject(e.id)
       expect(validate(p).filter((i) => /dangling|leaf/i.test(i.message)), e.id).toEqual([])
@@ -162,7 +163,7 @@ describe('handbook appendix examples', () => {
 describe('published STPA analyses', () => {
   it('build into valid, complete projects that survive a file round trip', async () => {
     const { PUBLISHED_EXAMPLES, publishedExampleProject } = await import('../examples/projects/publishedExamples')
-    const { serialize, deserialize } = await import('../io/serialize')
+    const { serialize, deserialize } = await import('./serialize')
     for (const e of PUBLISHED_EXAMPLES) {
       const p = publishedExampleProject(e.id)
       expect(validate(p).filter((i) => /dangling|leaf/i.test(i.message)), e.id).toEqual([])

@@ -1,6 +1,6 @@
 import { produce } from 'immer'
 import { varsOf } from '../lang/literals'
-import { createItem } from '../ops/edit'
+import { createItem } from '../project/edit'
 import { variableName } from '../domain/names'
 import { mentions } from '../base/mention'
 import { beliefsAbout, beliefsOf, signalsInto, signalsOf } from '../stpa/processModel'

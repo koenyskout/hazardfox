@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { computeLabels } from '../../project/labels'
-import { deserialize, serialize } from '../../io/serialize'
+import { deserialize, serialize } from '../../project/serialize'
 import { itemsOfKind } from '../../project/tree'
 import { generateUcaText } from '../../lang/ucaText'
 import { validate } from '../../validation/validate'

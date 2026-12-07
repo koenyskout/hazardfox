@@ -1,5 +1,5 @@
 import { commit, useProject } from '../common/projectHooks'
-import { updateMeta } from '../../model/ops/edit'
+import { updateMeta } from '../../model/project/edit'
 import { Field, TextInput } from '../common/Fields'
 
 export function Overview() {

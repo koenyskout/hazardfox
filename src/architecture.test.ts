@@ -3,7 +3,7 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 
 /** Layering of src/model: each folder may import only from the folders below it (and itself); no file cycles. Tests are exempt.
- *  base (ids, kind registry, text) < project (generic item graph: Project, tree, labels, links) < expr (AST) < trace < domain < stpa (concept modules: types, specs, queries) < ops < io < lang … */
+ *  base (ids, kind registry, text) < project (generic item graph: Project, tree, labels, links) < expr (AST) < trace < domain < stpa (concept modules: types, specs, queries) < lang … */
 const ALLOWED: Record<string, string[]> = {
   base: [],
   project: ['base'],
@@ -11,14 +11,12 @@ const ALLOWED: Record<string, string[]> = {
   trace: ['base', 'project', 'expr'],
   domain: ['base', 'project', 'expr', 'trace'],
   stpa: ['base', 'project', 'expr', 'trace', 'domain'],
-  ops: ['base', 'project', 'expr', 'trace', 'domain', 'stpa'],
-  io: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops'],
-  lang: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io'],
-  formal: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io', 'lang'],
-  diagram: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io', 'lang'],
-  validation: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io', 'lang', 'formal', 'diagram'],
-  solver: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation'],
-  examples: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'ops', 'io', 'lang', 'formal', 'diagram', 'validation', 'solver'],
+  lang: ['base', 'project', 'expr', 'trace', 'domain', 'stpa'],
+  formal: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang'],
+  diagram: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang'],
+  validation: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'formal', 'diagram'],
+  solver: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'formal', 'diagram', 'validation'],
+  examples: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'formal', 'diagram', 'validation', 'solver'],
   schema: ['base', 'expr', 'trace', 'domain', 'stpa'],
 }
 

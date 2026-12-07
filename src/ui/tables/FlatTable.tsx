@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { deleteItems, updateItem } from '../../model/ops/edit'
-import { shift } from '../../model/ops/restructure'
+import { deleteItems, updateItem } from '../../model/project/edit'
+import { shift } from '../../model/project/restructure'
 import { useStore } from '../../state/store'
 import { type Id, type Item, type ItemOf, type Kind, KIND_NAMES, type Patch } from '../../model/base/ids'
 import { generateUcaText } from '../../model/lang/ucaText'

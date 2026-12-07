@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeItem } from '../project/create'
-import { deserialize, serialize } from '../io/serialize'
+import { deserialize, serialize } from '../project/serialize'
 import { setLayer } from './layers'
 import { crossingExampleProject } from '../examples/projects/crossingExample'
 import { aboutOf, isWorld, rulesOf } from '../domain/variable'
@@ -40,7 +40,7 @@ describe('variables by layer', () => {
 
 describe('scenarios by type', () => {
   it('carry only the fields of their type and convert', async () => {
-    const { setScenarioType } = await import('../ops/edit')
+    const { setScenarioType } = await import('../stpa/scenario')
     const { describeKind } = await import('../../mcp/schema')
     const u = makeItem('scenario', { scenarioType: 'uca' }) as unknown as Record<string, unknown>
     const c = makeItem('scenario', { scenarioType: 'ca' }) as unknown as Record<string, unknown>

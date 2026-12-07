@@ -1,4 +1,4 @@
-import { defineRangeType } from '../../ops/edit'
+import { defineRangeType } from '../../domain/namedTypes'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'

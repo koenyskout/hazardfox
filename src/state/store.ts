@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { syncParts } from '../model/ops/parts'
+import { syncParts } from '../model/domain/parts'
 import { emptyProject } from '../model/project/create'
 import type { Id } from '../model/base/ids'
 import type { Project, SavedReview } from '../model/project/item'
