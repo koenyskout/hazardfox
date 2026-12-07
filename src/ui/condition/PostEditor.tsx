@@ -14,7 +14,9 @@ import { children, replaceAt } from '../../model/expr/walk'
 import { isUnchanged } from '../../model/lang/text'
 import { ANY, check, type Ctx, slotType } from '../../model/lang/typing'
 import type { Expr } from '../../model/expr/ast'
-import { ConditionEditor, Env, Operand, TextEdit, useNavigate, varOpts } from './ExprEditor'
+import { ConditionEditor, TextEdit, useNavigate } from './ExprEditor'
+import { Env, varOpts } from './ExprEnv'
+import { Operand } from './ExprRows'
 import { OperationCheck } from './Feasibility'
 
 
