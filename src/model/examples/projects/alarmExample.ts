@@ -12,7 +12,7 @@ import type { Id, Item } from '../../base/ids'
 import type { Project } from '../../project/item'
 import type { Variable } from '../../domain/variable'
 import type { TraceEvent } from '../../trace/types'
-import { typeSpec } from '../../expr/typeSpec'
+import { typeSpec } from '../../types/typeSpec'
 import { and, eq, every, ge, heldFor, is, isNot, ite, none, not, num, oneOf, or, primed, some, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
 

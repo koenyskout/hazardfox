@@ -3,7 +3,7 @@ import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, symbolAfter, symbolBefore } from '../expr/symbolic'
+import { compareSymbols, symbolAfter, symbolBefore } from '../types/symbolic'
 import { type TypeCtx, infer, isConst } from './typing'
 import { world } from './scope'
 

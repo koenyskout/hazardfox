@@ -18,7 +18,7 @@ import { isMany, variablesIn, worldVariables } from '../../model/domain/relation
 import { itemsOfKind } from '../../model/project/tree'
 import { generateUcaText } from '../../model/uca/ucaText'
 import { addStep, delLane, delStep, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
-import { stepOf, valuesOf } from '../../model/expr/typeSpec'
+import { stepOf, valuesOf } from '../../model/types/typeSpec'
 import { Lane, type LaneKey, type State } from '../../model/trace/lane'
 import { laneOfVar, requiredAtoms } from '../../model/lang/literals'
 import { renderText } from '../../model/project/labels'

@@ -233,7 +233,7 @@ describe('variable types and conditions', () => {
     expect((q.items[h.id] as Hazard).when).toBeNull()
   })
   it('describes states, validates conditions per type', async () => {
-    const { describeStates } = await import('../expr/typeSpec')
+    const { describeStates } = await import('../types/typeSpec')
     const { opsOfSpec } = await import('../lang/comparison')
     const { checkError } = await import('../lang/typing')
     const { gt, ge, lt, between, variable, val, num, not, oneOf } = await import('../expr/build')

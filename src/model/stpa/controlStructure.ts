@@ -1,6 +1,6 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Offset } from '../base/geometry'
-import { TypeSpec } from '../expr/typeSpec'
+import { TypeSpec } from '../types/typeSpec'
 import { Comparison } from '../expr/comparison'
 
 

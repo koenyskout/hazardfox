@@ -1,5 +1,5 @@
 import { comparisonError, isRangeOp, isSetOp, OP_LABELS } from '../lang/comparison'
-import { describeStates } from '../expr/typeSpec'
+import { describeStates } from '../types/typeSpec'
 import type { ArgCondition, ControlAction, Param } from './controlStructure'
 import type { Uca } from './uca'
 import type { Project } from '../project/item'

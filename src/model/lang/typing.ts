@@ -2,7 +2,7 @@ import { isTimeUnit } from '../expr/time'
 import { ARITY } from '../expr/walk'
 import { type Expr } from '../expr/ast'
 import type { Id, ItemOf } from '../base/ids'
-import type { TypeSpec } from '../expr/typeSpec'
+import type { TypeSpec } from '../types/typeSpec'
 import type { Project } from '../project/item'
 import { world } from './scope'
 

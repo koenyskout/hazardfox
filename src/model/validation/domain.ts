@@ -5,7 +5,7 @@ import { updatedBy, updates } from '../stpa/processModel'
 import { partsOf } from '../domain/refinement'
 import { itemsOfKind } from '../project/tree'
 import { varsOf } from '../lang/literals'
-import { valuesOf } from '../expr/typeSpec'
+import { valuesOf } from '../types/typeSpec'
 import { defineCheck, defineRules } from './rules'
 
 const rules = defineRules({

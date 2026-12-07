@@ -6,7 +6,7 @@ import { clockAt, envOf, getter, schedule, settle, stateAt, traceState, universe
 import { applyPost, inFootprint } from '../operation/postcondition'
 import { isOccurrence, operationOf, operationOfCa } from '../operation/operations'
 import { preHolds, resolveArgs } from '../operation/precondition'
-import { compareSymbols, symbolAfter } from '../expr/symbolic'
+import { compareSymbols, symbolAfter } from '../types/symbolic'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'

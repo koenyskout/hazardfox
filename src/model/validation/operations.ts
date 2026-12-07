@@ -3,7 +3,7 @@ import { postDiags } from '../operation/postcondition'
 import { preDiags } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import { parseTime } from '../expr/time'
-import { unnamedType } from '../expr/typeSpec'
+import { unnamedType } from '../types/typeSpec'
 import { defineCheck, defineRules } from './rules'
 
 const rules = defineRules({

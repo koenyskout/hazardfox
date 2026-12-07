@@ -1,6 +1,6 @@
 import type { Comparison, ConditionOp } from '../expr/comparison'
-import { compareSymbols } from '../expr/symbolic'
-import { describeStates, type TypeSpec, valuesOf } from '../expr/typeSpec'
+import { compareSymbols } from '../types/symbolic'
+import { describeStates, type TypeSpec, valuesOf } from '../types/typeSpec'
 
 /** What comparisons mean: which operators fit a type, whether a comparison is valid for it, and whether a value satisfies it. */
 

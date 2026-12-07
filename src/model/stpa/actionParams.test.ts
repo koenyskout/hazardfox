@@ -8,7 +8,7 @@ import { generateUcaText } from '../uca/ucaText'
 import { validate } from '../validation/validate'
 import type { ControlAction, Param } from './controlStructure'
 import type { Uca } from './uca'
-import { typeSpec } from '../expr/typeSpec'
+import { typeSpec } from '../types/typeSpec'
 
 
 

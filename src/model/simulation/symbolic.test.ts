@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
-import { describeStates, typeSpec } from '../expr/typeSpec'
+import { describeStates, typeSpec } from '../types/typeSpec'
 import { type Comparison, type ConditionOp } from '../expr/comparison'
 import { satisfies, opsOfSpec } from '../lang/comparison'
 import { blankField, defineType, removeType, renameType } from '../domain/namedTypes'
