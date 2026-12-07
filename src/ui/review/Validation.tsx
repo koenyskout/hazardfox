@@ -15,7 +15,7 @@ import { askConfirm } from '../common/dialogs'
 import { addBelief } from '../../model/formal/formal'
 import { updateItem } from '../../model/ops/edit'
 import { and } from '../../model/expr/build'
-import { draftTrace } from '../../model/formal/traces'
+import { draftTrace } from '../../model/formal/draft'
 import { Icon, type IconName } from '../../render/Icon'
 import { AiStatus, ReviewView, useAiFindings } from './Review'
 

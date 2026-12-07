@@ -9,7 +9,9 @@ import { refsOf } from '../items/refs'
 import { affectable, beliefsAbout, beliefsOf, isPredicate } from '../query/relations'
 import { partsOf, updatedBy, updates } from '../formal/formal'
 import { allParams, operationOf, postDiags, preDiags, ucaImpossible, viaError } from '../formal/operations'
-import { actuationIssues, diagnose, emptyUniverses, laneInstanceIssues, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained, witness } from '../formal/traces'
+import { actuationIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from '../formal/traceChecks'
+import { diagnose, witness } from '../formal/diagnosis'
+import { laneInstanceIssues } from '../formal/traces'
 import { children, isLeaf, itemsOfKind, VARIABLE_OWNER } from '../items/tree'
 import { computedOf, LAYER_SHORT, otherwiseOf, rulesOf } from '../domain/types'
 import type { Item, Project } from '../items/item'
@@ -23,6 +25,7 @@ import { refsOf as refsOf2 } from '../expr/walk'
 import { idOf } from '../trace/lane'
 import { parseTime } from '../expr/time'
 import { valuesOf } from '../domain/typeSpec'
+
 
 export const SEVERITIES = ['error', 'warning', 'info'] as const
 export type Severity = (typeof SEVERITIES)[number]
@@ -306,4 +309,5 @@ function validateNow(p: Project): Issue[] {
   }
   return out
 }
+
 

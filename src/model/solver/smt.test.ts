@@ -158,7 +158,8 @@ it('hazard-incomplete: sub-hazards that leave a state of the parent uncovered ar
 
 it('contextStep: a trace step in which the UCA context holds', async () => {
   const { contextStep } = await import('./smtTrace')
-  const { contextHolds, traceState } = await import('../formal/traces')
+  const { contextHolds } = await import('../formal/diagnosis')
+  const { traceState } = await import('../formal/traces')
     const p0 = loadExample('crossing')
   const s = itemsOfKind(p0, 'scenario').find((x) => x.scenarioType === 'uca' && itemsOfKind(p0, 'uca').find((u) => u.id === x.uca)?.when)
   const u = itemsOfKind(p0, 'uca').find((x) => x.when)!

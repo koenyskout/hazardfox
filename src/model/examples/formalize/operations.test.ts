@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { stateRecord, stateOf } from '../../trace/lane'
+import { stateOf, stateRecord } from '../../trace/lane'
 import { handbookExampleProject } from '../projects/handbookExamples'
 import { publishedExampleProject } from '../projects/publishedExamples'
 import { postDiags, preDiags } from '../../formal/operations'
 import { itemsOfKind } from '../../items/tree'
 import { validate } from '../../analysis/validate'
-import { postIssues, traceState } from '../../formal/traces'
+import { postIssues } from '../../formal/traceChecks'
+import { traceState } from '../../formal/traces'
 import { serialize } from '../../io/serialize'
 import { formalizeAutoholdHtv } from './autohold-htv'
 import { formalizeAebMsiv } from './aeb-msiv'
 import { formalizeCrewBscu } from './crew-bscu'
 import { formalizeTrainVtt } from './train-vtt'
 import type { Project } from '../../items/item'
+
 
 /** The operations (pre/postconditions) of every formalized example are well-typed, linked to their control actions and valid. */
 const cases: [string, () => Project, (p: Project) => Project][] = [
@@ -74,3 +76,4 @@ describe('operations run on traces', () => {
     expect(b.end[wheel]).toBe('0')
   })
 })
+

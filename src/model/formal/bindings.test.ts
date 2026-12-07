@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { loadExample } from '../examples/examples'
-import { diagnose } from './traces'
+import { diagnose } from './diagnosis'
 import { itemsOfKind } from '../items/tree'
 import type { Scenario } from '../stpa/types'
 import { Lane, stateOf, stateRecord } from '../trace/lane'
+
 
 
 const rename = (s: Scenario, map: Record<string, string>): Scenario => {
@@ -28,4 +29,5 @@ describe('diagnose resolves instances by binding', () => {
     expect(checked).toBeGreaterThan(0)
   })
 })
+
 

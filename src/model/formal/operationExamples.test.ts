@@ -6,10 +6,12 @@ import { formalizeTrainVtt } from '../examples/formalize/train-vtt'
 import { postDiags } from './operations'
 import { reach } from './reach'
 import { publishedExampleProject } from '../examples/projects/publishedExamples'
-import { postIssues, traceState } from './traces'
+import { postIssues } from './traceChecks'
+import { traceState } from './traces'
 import { itemsOfKind } from '../items/tree'
 import type { Project } from '../items/item'
 import type { Trace } from '../trace/types'
+
 
 
 /** Worked-out operations (pre/postconditions) of three examples, run on traces. Findings: docs/operations-examples.md. */
@@ -94,4 +96,5 @@ describe('reachability in the crossing example', () => {
     expect(rs.some((x) => x.r.found)).toBe(true)
   })
 })
+
 
