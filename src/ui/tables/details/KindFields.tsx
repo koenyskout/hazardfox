@@ -12,10 +12,8 @@ import { attributesOf, generalisations, predicateOf, variablesIn, worldVariables
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
 import { inheritedOperations, opCtx, operationsOf, opSignature } from '../../../model/operation/operations'
-import { ASSUMPTION_ROLES, type AssumptionRole } from '../../../model/domain/assumption'
-import { type Actuation, ACTUATION_LABELS, ACTUATIONS, type Duration, DURATION_LABELS, DURATIONS, GUIDE_WORD_LABELS, GUIDE_WORDS, type GuideWord, NODE_ROLES, type NodeRole } from '../../../model/stpa/controlStructure'
+import { type Actuation, ACTUATION_LABELS, ACTUATIONS, DURATION_LABELS, GUIDE_WORD_LABELS, GUIDE_WORDS } from '../../../model/stpa/controlStructure'
 import { type Cause, CAUSES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, setScenarioType, STRIDE } from '../../../model/stpa/scenario'
-import { REQUIREMENT_TYPES, type RequirementType } from '../../../model/stpa/requirement'
 import type { Id, Item, ItemOf, Patch } from '../../../model/base/ids'
 import type { Project } from '../../../model/project/item'
 import { effectiveLosses, inheritedLosses } from '../../../model/stpa/hazards'
@@ -29,6 +27,7 @@ import { StringList } from '../../common/StringList'
 import { ChoicePicker } from '../../common/Picker'
 import { Field, RefList, RichText, SingleRef, TextInput } from '../../common/Fields'
 import { Ref } from '../../common/Ref'
+import { EnumField, LinkField } from './KindField'
 import { ConditionPopup } from './ConditionPopup'
 import { CardSelect, EditPopup, LAYER_HINTS, Rating, ROLE_LABELS, SetPatch } from './detailsShared'
 import { ContextSummary, HazardCondition, UcaRefinement } from './Conditions'
@@ -83,9 +82,7 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
         )}
         <RefList value={it.lossLinks} options={itemsOfKind(p, 'loss').filter((l) => !eff.includes(l.id) || it.lossLinks.includes(l.id))} onChange={(v) => set({ lossLinks: v })} />
       </Field>
-      <Field label="System / environment state" hint="World variables whose values make this a hazard in the worst-case environment.">
-        <RefList value={it.variables} options={worldVariables(p)} onChange={(v) => set({ variables: v })} />
-      </Field>
+      <LinkField it={it} f="variables" set={set} label="System / environment state" hint="World variables whose values make this a hazard in the worst-case environment." options={worldVariables(p)} />
       <Field label="Hazardous condition" hint="Conditions on world variables; the hazard is the state where they hold.">
         <HazardCondition it={it} set={set} />
       </Field>
@@ -98,22 +95,15 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
 function ConstraintFields({ it, set }: { it: ItemOf<'constraint'>; set: SetPatch }) {
   const p = useProject()
   return (
-    <Field label="Prevents hazards (leaf hazards)">
-      <RefList value={it.hazards} options={leafHazards(p, it.hazards)} onChange={(v) => set({ hazards: v })} />
-    </Field>
+    <LinkField it={it} f="hazards" set={set} label="Prevents hazards (leaf hazards)" options={leafHazards(p, it.hazards)} />
   )
 }
 
 function RequirementFields({ it, set }: { it: ItemOf<'requirement'>; set: SetPatch }) {
-  const p = useProject()
   return (
     <>
-      <Field label="Type">
-        <Select value={it.type} onChange={(e) => set({ type: e.target.value as RequirementType })}>{REQUIREMENT_TYPES.map((t) => <option key={t}>{t}</option>)}</Select>
-      </Field>
-      <Field label="Derived from">
-        <RefList value={it.sources} options={[...itemsOfKind(p, 'constraint'), ...itemsOfKind(p, 'scenario'), ...itemsOfKind(p, 'uca')]} onChange={(v) => set({ sources: v })} />
-      </Field>
+      <EnumField it={it} f="type" set={set} label="Type" />
+      <LinkField it={it} f="sources" set={set} label="Derived from" />
     </>
   )
 }
@@ -122,12 +112,8 @@ function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: SetPatch
   const p = useProject()
   return (
     <>
-      <Field label="About"><RefList value={it.about} options={Object.values(p.items).filter((o) => o.id !== it.id)} onChange={(v) => set({ about: v })} /></Field>
-      <Field single label="Kind" hint="A note is plain text. A law or an initial condition can be stated as a condition, so checks can use it.">
-        <Select value={it.role} onChange={(e) => set({ role: e.target.value as AssumptionRole })}>
-          {ASSUMPTION_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
-        </Select>
-      </Field>
+      <LinkField it={it} f="about" set={set} label="About" />
+      <EnumField it={it} f="role" set={set} label="Kind" hint="A note is plain text. A law or an initial condition can be stated as a condition, so checks can use it." labels={ROLE_LABELS} />
       {it.role !== 'note' && (
         <Field single label={it.role === 'invariant' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
           {it.role === 'invariant' && <p className="muted"><b>Only laws of the domain, never goals.</b> A law is something the world guarantees, such as physics or a rule that cannot be broken. What the system should achieve belongs in a hazard or constraint. A law that is too strong hides real findings, because violations are then treated as impossible.</p>}
@@ -236,9 +222,7 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
         <SingleRef value={it.parent} options={owners} onChange={(v) => v && set({ parent: v })} />
       </Field>
       {(it.layer === 'signal' || it.layer === 'belief') && (
-        <Field label="About (world variable)" hint="The actual state this observation or belief refers to.">
-          <SingleRef value={it.about} options={world} onChange={(v) => set({ about: v })} />
-        </Field>
+        <LinkField it={it} f="about" set={set} label="About (world variable)" hint="The actual state this observation or belief refers to." options={world} />
       )}
       {it.layer === 'domain' && (
         <Field label="Definition" hint="What this variable means (type @ to refer to an item).">
@@ -308,10 +292,8 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
   const p = useProject()
   return (
     <>
-      <Field label="Role">
-        <Select value={it.role} onChange={(e) => set({ role: e.target.value as NodeRole })}>{NODE_ROLES.map((r) => <option key={r}>{r}</option>)}</Select>
-      </Field>
-      <Field label="Domain entities" hint="The domain entities this element stands for."><RefList value={it.entities} options={itemsOfKind(p, 'entity')} onChange={(v) => set({ entities: v })} /></Field>
+      <EnumField it={it} f="role" set={set} label="Role" />
+      <LinkField it={it} f="entities" set={set} label="Domain entities" hint="The domain entities this element stands for." />
       {it.role === 'controller' && (
         <>
           <Field label="Process model (beliefs)" hint="What this controller believes about the world, updated by signals on its incoming feedback.">
@@ -331,12 +313,11 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
 function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>; set: SetPatch }) {
   const p = useProject()
   const labels = useLabels()
-  const nodes = itemsOfKind(p, 'node')
   return (
     <>
       <div className="fromto">
-        <Field label="From"><SingleRef value={it.from || null} options={nodes} onChange={(v) => set({ from: v ?? '' })} /></Field>
-        <Field label="To"><SingleRef value={it.to || null} options={nodes} onChange={(v) => set({ to: v ?? '' })} /></Field>
+        <LinkField it={it} f="from" set={set} label="From" />
+        <LinkField it={it} f="to" set={set} label="To" />
       </div>
       {it.kind === 'information' && <div className="muted">Information passed between elements, usually controllers, outside control and feedback. Drawn as a sideways arrow.</div>}
       {it.kind === 'feedback' && (
@@ -355,9 +336,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
         </Field>
       )}
       {it.kind === 'ca' && (
-        <Field label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the beliefs and internal state of the receiving controller.">
-          <RefList value={it.affects} options={[...worldVariables(p), ...affectable(p, it.to)]} onChange={(v) => set({ affects: v })} />
-        </Field>
+        <LinkField it={it} f="affects" set={set} label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the beliefs and internal state of the receiving controller." options={[...worldVariables(p), ...affectable(p, it.to)]} />
       )}
       {it.kind === 'ca' && (
         <Field label="Domain operation">
@@ -370,9 +349,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
         </Field>
       )}
       {it.kind === 'ca' && (
-        <Field label="Duration">
-          <Select value={it.duration} onChange={(e) => set({ duration: e.target.value as Duration })}>{DURATIONS.map((d) => <option key={d} value={d}>{DURATION_LABELS[d]}</option>)}</Select>
-        </Field>
+        <EnumField it={it} f="duration" set={set} label="Duration" labels={DURATION_LABELS} />
       )}
       {it.kind === 'ca' && it.operation && (
         <Field label="Actuation" hint="Ideal: sending the action is the operation occurring. Explicit: the action is only a command, and the actuator should respond with the operation; a trace can show it failing to.">
@@ -405,10 +382,8 @@ function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
   const labels = useLabels()
   return (
     <>
-      <Field label="Control action"><SingleRef value={it.ca} options={itemsOfKind(p, 'ca')} onChange={(v) => v && set({ ca: v })} /></Field>
-      <Field label="Guide word">
-        <Select value={it.guide} onChange={(e) => set({ guide: e.target.value as GuideWord })}>{GUIDE_WORDS.map((g) => <option key={g} value={g}>{GUIDE_WORD_LABELS[g]}</option>)}</Select>
-      </Field>
+      <LinkField it={it} f="ca" set={set} label="Control action" />
+      <EnumField it={it} f="guide" set={set} label="Guide word" labels={GUIDE_WORD_LABELS} />
       <Field label="Context">
         <ContextSummary it={it} set={set} />
       </Field>
@@ -416,9 +391,7 @@ function UcaFields({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
       <Field single label="Statement" hint="Generated from the fields above. Type to replace it; clear it to generate it again.">
         <textarea rows={3} value={it.override || generateUcaText(p, labels, it)} onChange={(e) => set({ override: e.target.value }, 'override')} />
       </Field>
-      <Field label="Hazards (leaf)">
-        <RefList value={it.hazards} options={leafHazards(p, it.hazards)} onChange={(v) => set({ hazards: v })} />
-      </Field>
+      <LinkField it={it} f="hazards" set={set} label="Hazards (leaf)" options={leafHazards(p, it.hazards)} />
       <UcaRefinement it={it} set={set} />
       <Field label="Controller constraint"><RichText value={it.constraint} onChange={(v) => set({ constraint: v }, 'constraint')} rows={2} /></Field>
     </>
@@ -438,13 +411,11 @@ function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) 
         </Select>
       </Field>
       {it.scenarioType === 'uca' ? (
-        <Field label="Unsafe control action"><SingleRef value={it.uca} options={itemsOfKind(p, 'uca')} onChange={(v) => set({ uca: v })} /></Field>
+        <LinkField it={it} f="uca" set={set} label="Unsafe control action" />
       ) : (
         <>
-          <Field label="Control action"><SingleRef value={it.ca} options={itemsOfKind(p, 'ca')} onChange={(v) => set({ ca: v })} /></Field>
-          <Field label="Hazards (leaf)" hint="The control action is issued but not carried out properly. Which hazards can that lead to?">
-            <RefList value={it.hazards} options={leafHazards(p, it.hazards)} onChange={(v) => set({ hazards: v })} />
-          </Field>
+          <LinkField it={it} f="ca" set={set} label="Control action" />
+          <LinkField it={it} f="hazards" set={set} label="Hazards (leaf)" hint="The control action is issued but not carried out properly. Which hazards can that lead to?" options={leafHazards(p, it.hazards)} />
         </>
       )}
       <Field label="Causal factor">
@@ -453,7 +424,7 @@ function ScenarioFields({ it, set }: { it: ItemOf<'scenario'>; set: SetPatch }) 
           {CAUSES[it.scenarioType].map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
         </Select>
       </Field>
-      <Field label="Where in the control structure"><SingleRef value={it.element} options={itemsOfKind(p, 'node')} onChange={(v) => set({ element: v })} none="— not specified —" /></Field>
+      <LinkField it={it} f="element" set={set} label="Where in the control structure" none="— not specified —" />
       <Field single label="Title"><TextInput multiline value={it.title} onChange={(v) => set({ title: v }, 'title')} /></Field>
       <label className="check"><input type="checkbox" checked={it.adversarial} onChange={(e) => set({ adversarial: e.target.checked })} /> Adversarial (STPA-Sec)</label>
       {p.meta.strideEnabled && (

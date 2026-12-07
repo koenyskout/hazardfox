@@ -9,7 +9,8 @@ import { renderText } from '../../../model/project/labels'
 import { refineUca } from '../../../model/uca/ucaRefinement'
 import { itemsOfKind } from '../../../model/project/tree'
 import { commit, useLabels, useProject } from '../../common/projectHooks'
-import { Field, RichText, SingleRef } from '../../common/Fields'
+import { Field, RichText } from '../../common/Fields'
+import { LinkField } from './KindField'
 import { Ref } from '../../common/Ref'
 import { ConditionPopup } from './ConditionPopup'
 import { SetPatch } from './detailsShared'
@@ -61,9 +62,7 @@ export function UcaRefinement({ it, set }: { it: ItemOf<'uca'>; set: SetPatch })
   return (
     <>
       {it.refines && (
-        <Field label="Refines" hint="The more general UCA that this one makes more detailed.">
-          <SingleRef value={it.refines} options={itemsOfKind(p, 'uca').filter((u) => u.id !== it.id)} onChange={(v) => set({ refines: v })} />
-        </Field>
+        <LinkField it={it} f="refines" set={set} label="Refines" hint="The more general UCA that this one makes more detailed." />
       )}
       {(refinable.length > 0 || kids.length > 0) && (
         <Field label="Refined into" hint="Replaces a computed variable in the context by its rules: one more detailed UCA per case.">
