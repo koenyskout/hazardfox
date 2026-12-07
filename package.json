@@ -9,7 +9,9 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "preview": "vite preview",
-    "mcp": "tsx src/mcp/server.ts"
+    "mcp": "tsx src/mcp/server.ts",
+    "arch": "node scripts/arch.ts",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@lexical/react": "^0.53.0",

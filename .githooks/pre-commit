@@ -1,0 +1,3 @@
+#!/bin/sh
+# keep architecture/index.html in sync with the source
+npm run arch --silent >/dev/null && git add architecture/index.html
