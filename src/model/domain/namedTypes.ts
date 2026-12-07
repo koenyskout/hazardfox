@@ -24,7 +24,7 @@ type NameHolder = { [F in TypeField]?: string }
 
 const RANGE: NamedKind<RangeType> = { registry: 'rangeTypes', field: 'rangeType', apply: (v, t) => Object.assign(v, t), normalize: (t) => ({ ...t }) }
 
-const ENUM: NamedKind<EnumType> = { registry: 'enumTypes', field: 'enumType', apply: (v, t) => { v.states = [...t.states]; v.ordered = t.ordered }, normalize: (t) => ({ states: [...t.states], ordered: !!t.ordered }) }
+const ENUM: NamedKind<EnumType> = { registry: 'enumTypes', field: 'enumType', apply: (v, t) => { v.states = [...t.states]; v.ordered = !!t.ordered }, normalize: (t) => ({ states: [...t.states], ordered: !!t.ordered }) }
 
 const SYMBOLIC: NamedKind<SymbolicType> = { registry: 'symbolicTypes', field: 'symbolicType', apply: (v, t) => Object.assign(v, t), normalize: normSym }
 
@@ -47,8 +47,6 @@ function setNamed<T>(d: Draft, k: NamedKind<T>, name: string, t: T) {
   for (const it of Object.values(d.items)) if (it.kind === 'variable' && it[k.field] === name) k.apply(it, def)
 }
 
-const defineNamed = <T>(k: NamedKind<T>) => (p: Project, name: string, t: T): Project => produce(p, (d) => setNamed(d, k, name, t))
-
 /** Rename a type everywhere it is used (no-op when the new name is taken). */
 const renameNamed = (k: Where) => (p: Project, from: string, to: string): Project => {
   const reg = p[k.registry] as Record<string, unknown> | undefined
@@ -68,41 +66,36 @@ const deleteNamed = (k: Where) => (p: Project, name: string): Project =>
     for (const h of nameHolders(d)) if (h[k.field] === name) h[k.field] = ''
   })
 
-export const setRangeType = (d: Draft, name: string, t: RangeType) => setNamed(d, RANGE, name, t)
+/** The families of named, reusable types a project holds. */
+export type TypeFamily = 'range' | 'enum' | 'symbolic' | 'struct'
+export interface TypeDefs { range: RangeType; enum: EnumType; symbolic: SymbolicType; struct: StructType }
 
-export const setEnumType = (d: Draft, name: string, t: EnumType) => setNamed(d, ENUM, name, t)
+const PLAIN = { range: RANGE, enum: ENUM, symbolic: SYMBOLIC } as const
+const plain = <F extends keyof typeof PLAIN>(family: F) => PLAIN[family] as unknown as NamedKind<TypeDefs[F]>
+const REGISTRY = { range: 'rangeTypes', enum: 'enumTypes', symbolic: 'symbolicTypes', struct: 'structTypes' } as const
 
-export const setSymbolicType = (d: Draft, name: string, t: SymbolicType) => setNamed(d, SYMBOLIC, name, t)
+/** The names of the types of a family, in definition order. */
+export const typeNames = (p: Project, family: TypeFamily): string[] => Object.keys(p[REGISTRY[family]] ?? {})
 
-export const defineRangeType = defineNamed(RANGE)
+/** Create or change a type of `family`; whatever follows it (variables, struct instances) is brought in line. */
+export function defineType<F extends TypeFamily>(p: Project, family: F, name: string, def: TypeDefs[F]): Project {
+  if (family === 'struct') return syncStructs(produce(p, (d) => { (d.structTypes ??= {})[name] = def as StructType }))
+  return produce(p, (d) => setNamed(d, plain(family as keyof typeof PLAIN), name, def as never))
+}
 
-export const renameRangeType = renameNamed(RANGE)
+/** The same on a draft, for hooks that run inside an edit (not for structs, whose instances need `syncStructs` afterwards). */
+const setPlainType = <F extends Exclude<TypeFamily, 'struct'>>(d: Draft, family: F, name: string, def: TypeDefs[F]) => setNamed(d, plain(family), name, def)
 
-export const deleteRangeType = deleteNamed(RANGE)
-
-export const defineEnumType = (p: Project, name: string, states: string[], ordered = false): Project => defineNamed(ENUM)(p, name, { states, ordered })
-
-export const renameEnumType = renameNamed(ENUM)
-
-export const deleteEnumType = deleteNamed(ENUM)
-
-export const defineSymbolicType = defineNamed(SYMBOLIC)
-
-export const renameSymbolicType = renameNamed(SYMBOLIC)
-
-export const deleteSymbolicType = deleteNamed(SYMBOLIC)
-
-export const blankField = (): StructField => ({ name: '', ...typeSpec() })
-
-export const defineStructType = (p: Project, name: string, t: StructType): Project => syncStructs(produce(p, (d) => { (d.structTypes ??= {})[name] = t }))
-
-export const renameStructType = (p: Project, from: string, to: string): Project => {
+/** Rename a type everywhere it is used (no-op when the new name is taken). */
+export function renameType(p: Project, family: TypeFamily, from: string, to: string): Project {
+  if (family !== 'struct') return renameNamed(PLAIN[family])(p, from, to)
   if (!to || to === from || !p.structTypes?.[from] || p.structTypes[to]) return p
   return produce(p, (d) => { d.structTypes![to] = d.structTypes![from]; delete d.structTypes![from]; for (const t of Object.values(d.structTypes!)) for (const f of t.fields) if (f.structType === from) f.structType = to; for (const it of Object.values(d.items)) if (it.kind === 'variable' && isWorld(it) && it.struct?.type === from) it.struct.type = to })
 }
 
-/** Remove a struct type; instances of it, or of types containing it, are unlinked and keep their variables. */
-export const deleteStructType = (p: Project, name: string): Project => {
+/** Remove a type; whatever used it keeps its current definition as its own (struct instances, and instances of types containing it, are unlinked and keep their variables). */
+export function removeType(p: Project, family: TypeFamily, name: string): Project {
+  if (family !== 'struct') return deleteNamed(PLAIN[family])(p, name)
   const uses = (t: string, seen: string[] = []): boolean => t === name || (!seen.includes(t) && (p.structTypes?.[t]?.fields ?? []).some((f) => !!f.structType && uses(f.structType, [...seen, t])))
   return produce(p, (d) => {
     for (const it of Object.values(d.items)) if (it.kind === 'variable' && isWorld(it) && it.struct && uses(it.struct.type)) delete it.struct
@@ -110,6 +103,8 @@ export const deleteStructType = (p: Project, name: string): Project => {
     for (const t of Object.values(d.structTypes ?? {})) for (const f of t.fields) if (f.structType === name) f.structType = ''
   })
 }
+
+export const blankField = (): StructField => ({ name: '', ...typeSpec() })
 
 /** Struct types that can be used as a field of `name` without making it contain itself. */
 export const nestableStructs = (p: Project, name: string): string[] => {
@@ -159,16 +154,16 @@ specOf('variable')!.onUpdate = (d, v, _before, patch) => {
   const t = d.rangeTypes?.[v.rangeType]
   if (v.type !== 'range' || !t) v.rangeType = ''
   else if ('rangeType' in patch) Object.assign(v, t)
-  else if ('min' in patch || 'max' in patch || 'unit' in patch) setRangeType(d as Project, v.rangeType, { min: v.min, max: v.max, unit: v.unit })
+  else if ('min' in patch || 'max' in patch || 'unit' in patch) setPlainType(d as Project, 'range', v.rangeType, { min: v.min, max: v.max, unit: v.unit })
   const e = d.enumTypes?.[v.enumType]
   if (v.type !== 'enum' || !e) v.enumType = ''
-  else if ('enumType' in patch) { v.states = [...e.states]; v.ordered = e.ordered }
-  else if ('states' in patch || 'ordered' in patch) setEnumType(d as Project, v.enumType, { states: v.states, ordered: v.ordered })
+  else if ('enumType' in patch) { v.states = [...e.states]; v.ordered = !!e.ordered }
+  else if ('states' in patch || 'ordered' in patch) setPlainType(d as Project, 'enum', v.enumType, { states: v.states, ordered: v.ordered })
   Object.assign(v, normSym(v))
   const s = d.symbolicTypes?.[v.symbolicType]
   if (v.type !== 'symbolic' || !s) v.symbolicType = ''
   else if ('symbolicType' in patch) Object.assign(v, s)
-  else if (SYM_KEYS.some((k) => k in patch)) setSymbolicType(d as Project, v.symbolicType, v)
+  else if (SYM_KEYS.some((k) => k in patch)) setPlainType(d as Project, 'symbolic', v.symbolicType, v)
 }
 
 declare module '../base/ids' {

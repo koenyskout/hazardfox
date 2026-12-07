@@ -1,7 +1,7 @@
 import { typeSpec } from '../../expr/typeSpec'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
-import { defineRangeType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import { varsOf } from '../../lang/literals'
 import { add as addE, and, cmp as cmpE, eq as eqE, gt, is, isNot, ite, num, param, primed, since, some, val, variable } from '../../expr/build'
 import type { CmpOp, Expr } from '../../expr/ast'
@@ -117,7 +117,7 @@ function autohold(p: Project): Project {
   uca('AH provides ADDITIONAL PRESSURE too late after vehicle is slipping', [eq(slipping, 'true'), eq(ahState, 'active'), cmp(slipTime, '>', maxSlipDelay)])
 
   // --- operations (what the commands do; preconditions say when possible, not when safe) ----------------------
-  b.update((p) => defineRangeType(p, 'Pressure', { min: 0, max: null, unit: 'bar' }))
+  b.update((p) => defineType(p, 'range', 'Pressure', { min: 0, max: null, unit: 'bar' }))
   const opHold = b.operation('Hold', { pre: is(brakeHold, 'released'), post: [eqE(primed(brakeHold), val('holding'))] })
   const opRelease = b.operation('Release', { pre: is(brakeHold, 'holding'), post: [eqE(primed(brakeHold), val('released')), eqE(primed(pressure), num(0))] })
   const opPressure = b.operation('Add pressure', { pre: is(brakeHold, 'holding'), post: [eqE(primed(pressure), addE(variable(pressure), param('step')))], params: [{ name: 'step', entity: '' as Id, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'bar', rangeType: 'Pressure' }) }] })

@@ -1,6 +1,6 @@
 import { projectBuilder } from '../builder/build'
 import { typeSpec } from '../../expr/typeSpec'
-import { defineEnumType, defineRangeType, defineSymbolicType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
@@ -67,9 +67,9 @@ export function exampleProject(): Project {
   b.relationship('hangs', pump, container, '1', '1')
   b.relationship('uses', pump, library, '*', '1')
 
-  b.update((p) => defineRangeType(p, 'Rate', { min: 0, max: 500, unit: 'ml/h' }))
-  b.update((p) => defineEnumType(p, 'Alarm state', ['none', 'active', 'silenced']))
-  b.update((p) => defineSymbolicType(p, 'Message counter', { ordered: true, monotonic: true }))
+  b.update((p) => defineType(p, 'range', 'Rate', { min: 0, max: 500, unit: 'ml/h' }))
+  b.update((p) => defineType(p, 'enum', 'Alarm state', { states: ['none', 'active', 'silenced'] }))
+  b.update((p) => defineType(p, 'symbolic', 'Message counter', { ordered: true, monotonic: true }))
   const rate = { type: 'range' as const, min: 0, max: 500, unit: 'ml/h', rangeType: 'Rate' }
   const alarmT = { states: ['none', 'active', 'silenced'], enumType: 'Alarm state' }
 

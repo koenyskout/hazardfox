@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeLabels, renderText } from './labels'
 import { effectiveLosses } from '../stpa/hazards'
-import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, deleteRangeType, deleteStructType, renameRangeType } from '../domain/namedTypes'
+import { applyStructType, blankField, defineType, removeType, renameType } from '../domain/namedTypes'
 import { createItem, deleteItems, updateItem } from './edit'
 import { group, indent, merge, outdent, shift, split } from './restructure'
 import { emptyProject, makeItem } from './create'
@@ -262,25 +262,25 @@ describe('variable types and conditions', () => {
 describe('struct and enum types', () => {
   it('apply a struct as one variable per field, sharing named types', () => {
     const e = createItem(emptyProject(), 'entity', { title: 'Train' })
-    let p = defineRangeType(defineEnumType(e.project, 'OnOff', ['on', 'off']), 'Pct', { min: 0, max: 100, unit: '%' })
-    p = defineStructType(p, 'Door', { fields: [{ ...blankField(), name: 'open', type: 'enum', enumType: 'OnOff' }, { ...blankField(), name: 'gap', type: 'range', rangeType: 'Pct' }, blankField()] })
+    let p = defineType(defineType(e.project, 'enum', 'OnOff', { states: ['on', 'off'] }), 'range', 'Pct', { min: 0, max: 100, unit: '%' })
+    p = defineType(p, 'struct', 'Door', { fields: [{ ...blankField(), name: 'open', type: 'enum', enumType: 'OnOff' }, { ...blankField(), name: 'gap', type: 'range', rangeType: 'Pct' }, blankField()] })
     p = applyStructType(p, 'Door', 'front', e.id)
     const vs = Object.values(p.items).filter((i): i is Variable => i.kind === 'variable')
     expect(vs.map((v) => v.title).sort()).toEqual(['front.gap', 'front.open'])
     expect(vs.find((v) => v.title === 'front.open')!.states).toEqual(['on', 'off'])
     expect(vs.find((v) => v.title === 'front.gap')!.max).toBe(100)
     expect(deserialize(serialize(p)).structTypes!.Door.fields).toHaveLength(3)
-    p = defineStructType(p, 'Train', { fields: [{ ...blankField(), name: 'door', structType: 'Door' }, { ...blankField(), name: 'self', structType: 'Train' }] })
+    p = defineType(p, 'struct', 'Train', { fields: [{ ...blankField(), name: 'door', structType: 'Door' }, { ...blankField(), name: 'self', structType: 'Train' }] })
     p = applyStructType(p, 'Train', 't', e.id)
     expect(Object.values(p.items).filter((i) => i.kind === 'variable' && i.title.startsWith('t.door.')).length).toBe(2)
     // variables follow the type: add / rename / remove fields
     const doorT = p.structTypes!.Door
-    p = defineStructType(p, 'Door', { fields: [{ ...doorT.fields[0], name: 'state' }, doorT.fields[1], { ...blankField(), name: 'locked', type: 'boolean' }] })
+    p = defineType(p, 'struct', 'Door', { fields: [{ ...doorT.fields[0], name: 'state' }, doorT.fields[1], { ...blankField(), name: 'locked', type: 'boolean' }] })
     const titles = () => Object.values(p.items).filter((i): i is Variable => i.kind === 'variable').map((v) => v.title).sort()
     expect(titles()).toEqual(['front.gap', 'front.locked', 'front.state', 't.door.gap', 't.door.locked', 't.door.state'])
-    p = defineStructType(p, 'Door', { fields: [doorT.fields[1]] })
+    p = defineType(p, 'struct', 'Door', { fields: [doorT.fields[1]] })
     expect(titles()).toEqual(['front.gap', 't.door.gap'])
-    p = deleteStructType(p, 'Door')
+    p = removeType(p, 'struct', 'Door')
     expect(titles()).toEqual(['front.gap', 't.door.gap'])
     expect(Object.values(p.items).some((i) => i.kind === 'variable' && structOf(i))).toBe(false)
   })
@@ -292,15 +292,15 @@ describe('range types', () => {
     const first = mk(emptyProject(), 'A')
     const second = mk(first.project, 'B')
     const [a, b] = [first.id, second.id]
-    let p = defineRangeType(second.project, 'Percentage', { min: 0, max: 100, unit: '%' })
+    let p = defineType(second.project, 'range', 'Percentage', { min: 0, max: 100, unit: '%' })
     p = updateItem(updateItem(p, a, { rangeType: 'Percentage' }), b, { rangeType: 'Percentage' })
     p = updateItem(p, a, { max: 200 })
     expect((p.items[b] as Variable).max).toBe(200)
     expect(p.rangeTypes!.Percentage.max).toBe(200)
-    p = renameRangeType(p, 'Percentage', 'Pct')
+    p = renameType(p, 'range', 'Percentage', 'Pct')
     expect((p.items[a] as Variable).rangeType).toBe('Pct')
     expect(deserialize(serialize(p)).rangeTypes!.Pct.max).toBe(200)
-    p = deleteRangeType(p, 'Pct')
+    p = removeType(p, 'range', 'Pct')
     expect((p.items[a] as Variable).rangeType).toBe('')
     expect((p.items[a] as Variable).max).toBe(200)
   })

@@ -1,5 +1,5 @@
 import { typeSpec } from '../../expr/typeSpec'
-import { defineRangeType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import { projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { mention } from '../../base/mention'
@@ -61,7 +61,7 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   b.set(collideV, { definition: 'The aircraft would reach the object if braking stayed as it is.' })
 
   // ---- operations (what the actions do to the world; preconditions say when possible, not when safe) ----------------------
-  b.update((p) => defineRangeType(p, 'Brake force', { min: 0, max: 100, unit: '%' }))
+  b.update((p) => defineType(p, 'range', 'Brake force', { min: 0, max: 100, unit: '%' }))
   const opArm = b.operation('Arm autobrake', { pre: is(setting, 'disarmed'), post: [oneOf(primed(setting), 'low', 'medium', 'high', 'maximum')] })
   const opDisarm = b.operation('Disarm autobrake', { pre: isNot(setting, 'disarmed'), post: [eq(primed(setting), val('disarmed'))] })
   const opOff = b.operation('Power off BSCU', { pre: is(bscu, 'on'), post: [eq(primed(bscu), val('off'))] })

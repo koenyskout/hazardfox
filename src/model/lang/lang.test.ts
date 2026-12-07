@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
 import { createItem, updateItem } from '../project/edit'
-import { defineSymbolicType } from '../domain/namedTypes'
+import { defineType } from '../domain/namedTypes'
 import { add, and, between, caseOf, cmp, count, div, eq, every, ge, heldFor, iff, implies, inWords, is, isNot, lt, mul, nameRef, not, num, oneOf, or, prev, primed, since, some, succ, val, variable } from '../expr/build'
 import { mapRefs, refsOf } from '../expr/walk'
 import { unfold } from './unfold'
@@ -21,7 +21,7 @@ const setup = () => {
   const mkE = (title: string, extra: object = {}) => { const r = createItem(p, 'entity', { title, ...extra } as never); p = r.project; return r.id }
   const train = mkE('Train', { many: true })
   const mk = (title: string, parent: Id, extra: object) => { const r = createItem(p, 'variable', { title, parent, ...extra } as never); p = r.project; return r.id as Id<'variable'> }
-  p = defineSymbolicType(p, 'Seq', { ordered: true, sequential: true })
+  p = defineType(p, 'symbolic', 'Seq', { ordered: true, sequential: true })
   const speed = mk('Speed', train, { type: 'range', min: 0, max: 100, unit: 'm' })
   const el = mk('Elapsed', train, { type: 'range', min: 0, max: 100, unit: 's' })
   const gap = mk('Gap', train, { type: 'range', min: 0, max: 500, unit: 'm' })

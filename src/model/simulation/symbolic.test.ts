@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
 import { type Comparison, type ConditionOp, describeStates, holds, opsFor, typeSpec } from '../expr/typeSpec'
-import { blankField, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType } from '../domain/namedTypes'
+import { blankField, defineType, removeType, renameType } from '../domain/namedTypes'
 import { createItem, updateItem } from '../project/edit'
 import { deserialize, serialize } from '../project/serialize'
 import { pickValue } from './traceDraft'
@@ -20,8 +20,8 @@ import type { Project } from '../project/item'
 const setup = () => {
   let p: Project = emptyProject()
   const ent = createItem(p, 'entity', { title: 'Clock' }); p = ent.project
-  p = defineSymbolicType(p, 'Timestamp', { ordered: true })
-  p = defineSymbolicType(p, 'ID', { ordered: false })
+  p = defineType(p, 'symbolic', 'Timestamp', { ordered: true })
+  p = defineType(p, 'symbolic', 'ID', { ordered: false })
   const mk = (title: string, symbolicType: string) => { const r = createItem(p, 'variable', { title, parent: ent.id, type: 'symbolic' }); p = updateItem(r.project, r.id, { symbolicType }); return r.id }
   const t1 = mk('Sent at', 'Timestamp'), t2 = mk('Received at', 'Timestamp'), id = mk('Request id', 'ID')
   const v = (i: string) => p.items[i] as Variable
@@ -36,18 +36,18 @@ describe('symbolic types', () => {
     expect(s.v(s.id)).toMatchObject({ ordered: false })
     expect(opsFor(s.v(s.t1))).toContain('<')
     expect(opsFor(s.v(s.id))).toEqual(['=', '≠'])
-    s.set((q) => defineSymbolicType(q, 'ID', { ordered: true }))
+    s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: true }))
     expect(s.v(s.id)).toMatchObject({ ordered: true })
-    s.set((q) => defineSymbolicType(q, 'ID', { ordered: false }))
+    s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: false }))
     expect(opsFor(s.v(s.id))).toEqual(['=', '≠'])
     expect(checkError({ p: s.p() }, lt( variable(s.id), val('a')))).toMatch(/has no order/)
   })
 
   it('rename and delete keep variables consistent', () => {
     const s = setup()
-    s.set((q) => renameSymbolicType(q, 'Timestamp', 'Time'))
+    s.set((q) => renameType(q, 'symbolic', 'Timestamp', 'Time'))
     expect(s.v(s.t1).symbolicType).toBe('Time')
-    s.set((q) => deleteSymbolicType(q, 'Time'))
+    s.set((q) => removeType(q, 'symbolic', 'Time'))
     expect(s.v(s.t1)).toMatchObject({ symbolicType: '', ordered: true })
   })
 
@@ -89,16 +89,16 @@ describe('symbolic types', () => {
   })
 
   it('monotonic / sequential imply ordered', () => {
-    let p = defineSymbolicType(emptyProject(), 'Seq', { ordered: false, sequential: true })
+    let p = defineType(emptyProject(), 'symbolic', 'Seq', { ordered: false, sequential: true })
     expect(p.symbolicTypes!.Seq).toMatchObject({ ordered: true, sequential: true })
-    p = defineSymbolicType(p, 'Id', { ordered: false, unique: true })
+    p = defineType(p, 'symbolic', 'Id', { ordered: false, unique: true })
     expect(p.symbolicTypes!.Id).toMatchObject({ ordered: false, unique: true })
   })
 
   it('traces flag repeated, decreasing and skipped values', () => {
     const s = setup()
-    s.set((q) => defineSymbolicType(q, 'Timestamp', { ordered: true, monotonic: true }))
-    s.set((q) => defineSymbolicType(q, 'ID', { ordered: false, unique: true }))
+    s.set((q) => defineType(q, 'symbolic', 'Timestamp', { ordered: true, monotonic: true }))
+    s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: false, unique: true }))
     const seq = createItem(s.p(), 'variable', { title: 'Seq', parent: (s.v(s.t1)).parent!, type: 'symbolic' })
     s.set(() => updateItem(seq.project, seq.id, { sequential: true }))
     const step = (values: Record<string, string>) => ({ t: '', values: stateOf(values), events: {}, note: '' })
@@ -112,22 +112,22 @@ describe('symbolic types', () => {
 
 describe('named types follow renames and deletes everywhere', () => {
   it('updates control-action params, operation value params and struct fields', () => {
-    let p = defineRangeType(emptyProject(), 'Pct', { min: 0, max: 100, unit: '%' })
-    p = defineEnumType(p, 'Mode', ['a', 'b'])
+    let p = defineType(emptyProject(), 'range', 'Pct', { min: 0, max: 100, unit: '%' })
+    p = defineType(p, 'enum', 'Mode', { states: ['a', 'b'] })
     const ca = createItem(p, 'ca', { params: [{ name: 'x', ...typeSpec({ type: 'range', min: 0, max: 100, unit: '%', rangeType: 'Pct' }) }] })
     p = ca.project
     const op = createItem(p, 'operation', { params: [{ name: 'm', entity: '', data: typeSpec({ states: ['a', 'b'], enumType: 'Mode' }) }] })
-    p = defineStructType(op.project, 'S', { fields: [{ ...blankField(), name: 'f', type: 'range', rangeType: 'Pct' }] })
+    p = defineType(op.project, 'struct', 'S', { fields: [{ ...blankField(), name: 'f', type: 'range', rangeType: 'Pct' }] })
     const read = (q: typeof p) => ({
       ca: (q.items[ca.id] as ItemOf<'ca'>).params[0].rangeType,
       op: (q.items[op.id] as ItemOf<'operation'>).params[0].data!.enumType,
       field: q.structTypes!.S.fields[0].rangeType,
     })
-    const renamed = renameEnumType(renameRangeType(p, 'Pct', 'Percent'), 'Mode', 'Gear')
+    const renamed = renameType(renameType(p, 'range', 'Pct', 'Percent'), 'enum', 'Mode', 'Gear')
     expect(read(renamed)).toEqual({ ca: 'Percent', op: 'Gear', field: 'Percent' })
     expect(renamed.rangeTypes).toHaveProperty('Percent')
     expect(renamed.rangeTypes).not.toHaveProperty('Pct')
-    const gone = deleteEnumType(deleteRangeType(p, 'Pct'), 'Mode')
+    const gone = removeType(removeType(p, 'range', 'Pct'), 'enum', 'Mode')
     expect(read(gone)).toEqual({ ca: '', op: '', field: '' })
   })
 })

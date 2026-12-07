@@ -7,7 +7,7 @@ import { projectBuilder } from '../builder/build'
 import { Lane } from '../../trace/lane'
 import { variableName } from '../../domain/names'
 import { predicateOf } from '../../domain/relations'
-import { defineEnumType, defineRangeType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import type { Id, Item } from '../../base/ids'
 import type { Project } from '../../project/item'
 import type { Variable } from '../../domain/variable'
@@ -64,11 +64,11 @@ export function alarmExampleProject(): Project {
   const vLives = rP(b.relationship('lives in', person, house, '*', '1', { description: 'The person is a resident of the house.', reading: '{1} lives in {2}' }))
   const vMay = rP(b.relationship('may enter', person, house, '*', '1', { description: 'The owner agrees that the person may be in the house unaccompanied (residents, invited guests, a technician during a visit). Ground truth, whatever anybody believes.', reading: '{1} may enter {2}' }))
   const vInside = rP(b.relationship('inside', person, house, '*', '1', { description: 'The person is in the house.', reading: '{1} is inside {2}' }))
-  b.update((p) => defineEnumType(p, 'Position', ['closed', 'open']))
-  b.update((p) => defineEnumType(p, 'Arming mode', ['away', 'stay']))
-  b.update((p) => defineEnumType(p, 'User role', ['resident', 'guest']))
-  b.update((p) => defineEnumType(p, 'Response action', ['check', 'police']))
-  b.update((p) => defineRangeType(p, 'Delay', { min: 0, max: 120, unit: 's' }))
+  b.update((p) => defineType(p, 'enum', 'Position', { states: ['closed', 'open'] }))
+  b.update((p) => defineType(p, 'enum', 'Arming mode', { states: ['away', 'stay'] }))
+  b.update((p) => defineType(p, 'enum', 'User role', { states: ['resident', 'guest'] }))
+  b.update((p) => defineType(p, 'enum', 'Response action', { states: ['check', 'police'] }))
+  b.update((p) => defineType(p, 'range', 'Delay', { min: 0, max: 120, unit: 's' }))
   const vPos = b.variable(opening, 'Position', { states: ['closed', 'open'], enumType: 'Position', definition: 'Whether the door or window is shut.' })
   const vCond = b.variable(opening, 'Condition', { states: ['intact', 'forced'], definition: 'Forced: the opening was broken open, smashed or its lock defeated.' })
   const vIntent = b.variable(person, 'Intent', { states: ['harmless', 'to steal'], definition: 'What the person is after while in the house.' })
@@ -424,7 +424,7 @@ export function alarmExampleProject(): Project {
   b.assumption('There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', { about: [person] })
   b.assumption('The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries')
   b.assumption('Cameras and smart locks are outside this analysis')
-  void [caShow, w1, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, v1, v2, v3, t1, t3, t4, t5, p1, p2, p3, l1, l2, s9, t6, isNot, defineRangeType, vIntent]
+  void [caShow, w1, caArm, caRespond, caBypass, caInvite, caRemove, caRevoke, caService, caEndService, caUpdate, caDelays, caSilence, caAuth, caDisarm, s1, s2, s3, s4, s5, s6, s7, s8, q1, q2, n1, n2, n3, r1, r2, r3, d1, d2, d4, b1, b2, i1, i2, i3, e1, e2, e3, z1, z2, v1, v2, v3, t1, t3, t4, t5, p1, p2, p3, l1, l2, s9, t6, isNot, vIntent]
   /* ---- relationship predicates are defined by their relationship */
   b.update((p) => {
     const items = { ...p.items } as Record<string, any>

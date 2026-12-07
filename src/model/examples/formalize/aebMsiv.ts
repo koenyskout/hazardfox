@@ -1,4 +1,4 @@
-import { defineRangeType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
@@ -75,8 +75,8 @@ function aeb(b: B) {
 
   // operations: the braking force command sets the deceleration (0 = disengaged); objects closing in are the environment's doing
   const decel = { name: 'decel', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm/s²', rangeType: 'Deceleration' }) }
-  b.update((p) => defineRangeType(p, 'Deceleration', { min: 0, max: null, unit: 'm/s²' }))
-  b.update((p) => defineRangeType(p, 'Distance', { min: 0, max: null, unit: 'm' }))
+  b.update((p) => defineType(p, 'range', 'Deceleration', { min: 0, max: null, unit: 'm/s²' }))
+  b.update((p) => defineType(p, 'range', 'Distance', { min: 0, max: null, unit: 'm' }))
   const opBrake = b.operation('Brake', { post: [eq(primed(brake), param('decel'))], params: [decel] })
   b.operation('Release brake', { pre: gt(variable(brake), num(0)), post: [eq(primed(brake), num(0))] })
   b.operation('Object closes in', { pre: lt(param('to'), variable(dF, 'fmo')), post: [eq(primed(dF, 'fmo'), param('to'))], spontaneous: true, params: [{ name: 'fmo', entity: fmo }, { name: 'to', entity: '' as Id<'entity'>, data: typeSpec({ type: 'range', states: [], min: 0, max: null, unit: 'm', rangeType: 'Distance' }) }] })

@@ -128,7 +128,7 @@ export interface RangeType { min: number | null; max: number | null; unit: strin
 
 /** A reusable opaque type (Timestamp: ordered; ID: no properties): properties shared by every symbolic variable that uses it. */
 /** A reusable list of states; `ordered`: the list order is the order of the values (first = lowest), so conditions may compare them with < ≤ > ≥. */
-export interface EnumType { states: string[]; ordered: boolean }
+export interface EnumType { states: string[]; ordered?: boolean }
 
 export interface SymbolicType { ordered: boolean; unique?: boolean; monotonic?: boolean; sequential?: boolean }
 

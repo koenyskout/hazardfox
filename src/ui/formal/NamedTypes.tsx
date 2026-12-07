@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Select } from '../common/Select'
 import { StringList } from '../common/StringList'
-import { applyStructType, blankField, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteStructType, deleteSymbolicType, nestableStructs, renameEnumType, renameRangeType, renameStructType, renameSymbolicType } from '../../model/domain/namedTypes'
+import { applyStructType, blankField, defineType, nestableStructs, removeType, renameType, type TypeFamily, typeNames } from '../../model/domain/namedTypes'
 import { updateItem } from '../../model/project/edit'
 import { describeStates, normSym, type RangeType, type StructField, SYMBOLIC_DEFAULT, type SymbolicType, symProps, type TypeSpec } from '../../model/expr/typeSpec'
+import type { Project } from '../../model/project/item'
 import { structOf, type Variable } from '../../model/domain/variable'
 import type { Param } from '../../model/stpa/controlStructure'
 import { commit, useProject } from '../common/projectHooks'
@@ -28,7 +29,7 @@ function RangeTypeDialog({ name, init, onClose, then }: { name: string | null; i
   const users = name ? usersOf(p.items, 'rangeType', name).length : 0
   const save = () => {
     const nm = n.trim()
-    commit((q) => defineRangeType(name && nm !== name ? renameRangeType(q, name, nm) : q, nm, t))
+    commit((q) => defineType(name && nm !== name ? renameType(q, 'range', name, nm) : q, 'range', nm, t))
     then?.(nm)
     onClose()
   }
@@ -43,7 +44,7 @@ function RangeTypeDialog({ name, init, onClose, then }: { name: string | null; i
       {users > 1 && <p className="muted">Used by {users} variables; they all follow this change.</p>}
       {bad && <p className="muted">{bad}</p>}
       <div className="modal-actions">
-        {name && <button className="icon-btn danger" aria-label="Delete type" onClick={() => { commit((q) => deleteRangeType(q, name)); onClose() }} title="Delete type (variables keep their current bounds)"><Icon name="trash" size={15} /></button>}
+        {name && <button className="icon-btn danger" aria-label="Delete type" onClick={() => { commit((q) => removeType(q, 'range', name)); onClose() }} title="Delete type (variables keep their current bounds)"><Icon name="trash" size={15} /></button>}
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="primary" disabled={!!bad} onClick={save}><Icon name="save" size={13} /> Save</button>
       </div>
@@ -125,27 +126,47 @@ const CreateActions = ({ name, bad, onClose, onCreate, label = 'Create' }: { nam
   </>
 )
 
+interface FamilyView {
+  family: TypeFamily
+  title: string
+  hint: string
+  empty: string
+  /** One line describing a type. */
+  summary: (p: Project, name: string) => ReactNode
+  /** Variables that follow the type. */
+  users: (p: Project, name: string) => Variable[]
+  deleteTip: string
+  Dialog: (a: { edit: string | null; onClose: () => void }) => ReactNode
+}
+
+const FAMILIES: FamilyView[] = [
+  { family: 'range', title: 'Numeric range types', hint: 'A numeric range with a unit that several variables share.', empty: 'No numeric range types yet.', summary: (p, n) => show(p.rangeTypes![n]), users: (p, n) => usersOf(p.items, 'rangeType', n), deleteTip: 'Delete type (variables keep their bounds)', Dialog: ({ edit, onClose }) => <RangeTypeDialog name={edit} onClose={onClose} /> },
+  { family: 'enum', title: 'Enum types', hint: 'Shared lists of states. A variable can also keep its own.', empty: 'No enum types yet. Create one here, or from a variable’s States with “Save as type…”.', summary: (p, n) => p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ', ') || 'no states', users: (p, n) => usersOf(p.items, 'enumType', n), deleteTip: 'Delete type (variables keep their states)', Dialog: ({ edit, onClose }) => <EnumTypeDialog edit={edit ?? undefined} onClose={onClose} /> },
+  { family: 'symbolic', title: 'Symbolic types', hint: 'Types whose values are plain symbols. The properties decide which comparisons and checks apply.', empty: 'No symbolic types yet.', summary: (p, n) => symbolicText(p.symbolicTypes![n]), users: (p, n) => usersOf(p.items, 'symbolicType', n), deleteTip: 'Delete type (variables keep their properties)', Dialog: ({ edit, onClose }) => <SymbolicTypeDialog edit={edit ?? undefined} onClose={onClose} /> },
+  { family: 'struct', title: 'Struct types', hint: 'Groups of fields. Applying one to an entity adds a world variable per field.', empty: 'No struct types yet.', summary: (p, n) => p.structTypes![n].fields.map((f) => f.name).filter(Boolean).join(', ') || 'no fields', users: (p, n) => Object.values(p.items).filter((i): i is Variable => i.kind === 'variable' && structOf(i)?.type === n), deleteTip: 'Delete type (existing variables stay)', Dialog: ({ edit, onClose }) => <StructTypeDialog edit={edit ?? undefined} onClose={onClose} /> },
+]
+
+/** The types of one family: a card per type, create / edit through the family's dialog, delete. */
+function FamilySection(f: FamilyView) {
+  const p = useProject()
+  const [edit, setEdit] = useState<string | null | undefined>(undefined)
+  const names = typeNames(p, f.family).sort()
+  return (
+    <Section title={f.title} hint={f.hint} onNew={() => setEdit(null)}>
+      {!names.length && <p className="empty">{f.empty}</p>}
+      {names.map((n) => <TypeRow key={n} name={n} def={f.summary(p, n)} vars={f.users(p, n)} onEdit={() => setEdit(n)} onDelete={() => commit((q) => removeType(q, f.family, n))} deleteTip={f.deleteTip} />)}
+      {edit !== undefined && <f.Dialog edit={edit} onClose={() => setEdit(undefined)} />}
+    </Section>
+  )
+}
+
 /** Domain model Types tab: range, enum, symbolic and struct types as sections of cards. */
 export function TypesPage() {
   return (
     <div className="page types-page">
       <p className="hint">Named types are shared by variables and control-action parameters: change one and all users follow. <b>Numeric range</b>: numbers with bounds and a unit. <b>Enum</b>: a fixed list of states. <b>Symbolic</b>: plain symbols, optionally ordered. <b>Struct</b>: a group of fields.</p>
-      <RangeTypes /><EnumTypes /><SymbolicTypes /><StructTypes />
+      {FAMILIES.map((f) => <FamilySection key={f.family} {...f} />)}
     </div>
-  )
-}
-
-/** Named numeric bounds and units for range variables. */
-function RangeTypes() {
-  const p = useProject()
-  const [edit, setEdit] = useState<string | null | undefined>(undefined)
-  const names = Object.keys(p.rangeTypes ?? {}).sort()
-  return (
-    <Section title="Numeric range types" hint="A numeric range with a unit that several variables share." onNew={() => setEdit(null)}>
-      {!names.length && <p className="empty">No numeric range types yet.</p>}
-      {names.map((n) => <TypeRow key={n} name={n} def={show(p.rangeTypes![n])} vars={usersOf(p.items, 'rangeType', n)} onEdit={() => setEdit(n)} onDelete={() => commit((q) => deleteRangeType(q, n))} deleteTip="Delete type (variables keep their bounds)" />)}
-      {edit !== undefined && <RangeTypeDialog name={edit} onClose={() => setEdit(undefined)} />}
-    </Section>
   )
 }
 
@@ -169,7 +190,7 @@ export function EnumTypeDialog({ init, ordInit, edit, onClose, then }: { init?: 
   const [ordered, setOrdered] = useState(init ? !!ordInit : !!(edit && p.enumTypes?.[edit]?.ordered))
   const nm = n.trim()
   const bad = !nm ? 'Name required' : nm !== edit && p.enumTypes?.[nm] ? 'Name already used' : ''
-  const save = () => { commit((q) => defineEnumType(edit && nm !== edit ? renameEnumType(q, edit, nm) : q, nm, states.map((x) => x.trim()).filter(Boolean), ordered)); then?.(nm); onClose() }
+  const save = () => { commit((q) => defineType(edit && nm !== edit ? renameType(q, 'enum', edit, nm) : q, 'enum', nm, { states: states.map((x) => x.trim()).filter(Boolean), ordered: ordered })); then?.(nm); onClose() }
   return (
     <Modal title={edit ? `Edit enumeration type “${edit}”` : 'New enumeration type'} onClose={onClose}>
       {edit && <p className="hint">A shared type: changes apply to all {usersOf(p.items, 'enumType', edit).length} variable(s) that use it.</p>}
@@ -182,21 +203,6 @@ export function EnumTypeDialog({ init, ordInit, edit, onClose, then }: { init?: 
 }
 
 /** Reusable state lists of enum variables, editable here; users follow the change. */
-function EnumTypes() {
-  const p = useProject()
-  const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
-  const names = Object.keys(p.enumTypes ?? {}).sort()
-  return (
-    <Section title="Enum types" hint="Shared lists of states. A variable can also keep its own." onNew={() => setCreating(true)}>
-      {creating && <EnumTypeDialog onClose={() => setCreating(false)} />}
-      {!names.length && <p className="empty">No enum types yet. Create one here, or from a variable’s States with “Save as type…”.</p>}
-      {editing && <EnumTypeDialog edit={editing} onClose={() => setEditing(null)} />}
-      {names.map((n) => <TypeRow key={n} name={n} def={p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ', ') || 'no states'} vars={usersOf(p.items, 'enumType', n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteEnumType(q, n))} deleteTip="Delete type (variables keep their states)" />)}
-    </Section>
-  )
-}
-
 /** Field rows of a struct type (name, type, own states) with add / remove; `self` is the type's name, to keep nesting acyclic. */
 function StructFields({ self, fields, onChange }: { self: string; fields: StructField[]; onChange: (f: StructField[]) => void }) {
   const p = useProject()
@@ -229,29 +235,13 @@ function StructTypeDialog({ edit, onClose }: { edit?: string; onClose: () => voi
   const [fields, setFields] = useState<StructField[]>(edit ? p.structTypes![edit].fields : [blankField()])
   const nm = n.trim()
   const bad = !nm ? 'Name required' : nm !== edit && p.structTypes?.[nm] ? 'Name already used' : ''
-  const save = () => { commit((q) => defineStructType(edit && nm !== edit ? renameStructType(q, edit, nm) : q, nm, { fields: fields.filter((f) => f.name.trim()) })); onClose() }
+  const save = () => { commit((q) => defineType(edit && nm !== edit ? renameType(q, 'struct', edit, nm) : q, 'struct', nm, { fields: fields.filter((f) => f.name.trim()) })); onClose() }
   return (
     <Modal title={edit ? `Edit struct type “${edit}”` : 'New struct type'} onClose={onClose} wide>
       <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <table className="grid"><thead><tr><th>Field</th><th>Type</th><th /></tr></thead><tbody><StructFields self={edit ?? nm} fields={fields} onChange={setFields} /></tbody></table>
       <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={save} />
     </Modal>
-  )
-}
-
-/** Composite struct types (fields with a type each) to apply to entities and relationships. */
-function StructTypes() {
-  const p = useProject()
-  const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
-  const names = Object.keys(p.structTypes ?? {}).sort()
-  return (
-    <Section title="Struct types" hint="Groups of fields. Applying one to an entity adds a world variable per field." onNew={() => setCreating(true)}>
-      {creating && <StructTypeDialog onClose={() => setCreating(false)} />}
-      {editing && <StructTypeDialog edit={editing} onClose={() => setEditing(null)} />}
-      {!names.length && <p className="empty">No struct types yet.</p>}
-      {names.map((n) => <TypeRow key={n} name={n} def={p.structTypes![n].fields.map((f) => f.name).filter(Boolean).join(', ') || 'no fields'} vars={Object.values(p.items).filter((i): i is Variable => i.kind === 'variable' && structOf(i)?.type === n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteStructType(q, n))} deleteTip="Delete type (existing variables stay)" />)}
-    </Section>
   )
 }
 
@@ -323,7 +313,7 @@ function SymbolicTypeDialog({ init, edit, onClose, then }: { init?: SymbolicType
     <Modal title={edit ? `Edit symbolic type “${edit}”` : 'New symbolic type'} onClose={onClose}>
       <Field single label="Name"><TextInput autoFocus value={n} onChange={setN} placeholder="Name" /></Field>
       <Field label="Properties"><SymbolicProps detailed t={t} onChange={setT} /></Field>
-      <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={() => { commit((q) => defineSymbolicType(edit && nm !== edit ? renameSymbolicType(q, edit, nm) : q, nm, t)); then?.(nm); onClose() }} />
+      <CreateActions name={n} bad={bad} label={edit ? 'Save' : 'Create'} onClose={onClose} onCreate={() => { commit((q) => defineType(edit && nm !== edit ? renameType(q, 'symbolic', edit, nm) : q, 'symbolic', nm, t)); then?.(nm); onClose() }} />
     </Modal>
   )
 }
@@ -340,21 +330,6 @@ export function SymbolicPicker({ x, onChange }: { x: Partial<SymbolicType> & { s
 }
 
 /** Opaque named types (Timestamp, ID) whose values are symbolic constants; only the properties matter. */
-function SymbolicTypes() {
-  const p = useProject()
-  const [creating, setCreating] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
-  const names = Object.keys(p.symbolicTypes ?? {}).sort()
-  return (
-    <Section title="Symbolic types" hint="Types whose values are plain symbols. The properties decide which comparisons and checks apply." onNew={() => setCreating(true)}>
-      {creating && <SymbolicTypeDialog onClose={() => setCreating(false)} />}
-      {!names.length && <p className="empty">No symbolic types yet.</p>}
-      {editing && <SymbolicTypeDialog edit={editing} onClose={() => setEditing(null)} />}
-      {names.map((n) => <TypeRow key={n} name={n} def={symbolicText(p.symbolicTypes![n])} vars={usersOf(p.items, 'symbolicType', n)} onEdit={() => setEditing(n)} onDelete={() => commit((q) => deleteSymbolicType(q, n))} deleteTip="Delete type (variables keep their properties)" />)}
-    </Section>
-  )
-}
-
 type ParamData = TypeSpec
 const rangeSum = (t: { min: number | null; max: number | null; unit: string }) => describeStates({ type: 'range', states: [], rules: [], ...t } as unknown as Variable)
 

@@ -1,6 +1,6 @@
 import { projectBuilder } from '../builder/build'
 import { predicateOf } from '../../domain/relations'
-import { defineEnumType, defineRangeType, defineSymbolicType } from '../../domain/namedTypes'
+import { defineType } from '../../domain/namedTypes'
 import { updateItem } from '../../project/edit'
 import { mention } from '../../base/mention'
 import type { Id } from '../../base/ids'
@@ -85,10 +85,10 @@ export function eshopExampleProject(): Project {
   const session = b.entity('Session', { many: true, description: 'A visit to the web site: who is actually using it (a customer, or someone without an account) and who the shop has authenticated it as.' })
   const ret = b.entity('Return', { many: true, description: 'An item the customer sends back.' })
   const shop = b.entity('Shop')
-  b.update((p) => defineSymbolicType(p, 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
-  b.update((p) => defineRangeType(p, 'Euro', { min: 0, max: 1000, unit: '€' }))
-  b.update((p) => defineEnumType(p, 'Order status', ['being composed', 'placed', 'closed', 'cancelled']))
-  b.update((p) => defineEnumType(p, 'Shared data', ['only what is needed', 'all personal details']))
+  b.update((p) => defineType(p, 'symbolic', 'Address', { ordered: false, unique: false, monotonic: false, sequential: false }))
+  b.update((p) => defineType(p, 'range', 'Euro', { min: 0, max: 1000, unit: '€' }))
+  b.update((p) => defineType(p, 'enum', 'Order status', { states: ['being composed', 'placed', 'closed', 'cancelled'] }))
+  b.update((p) => defineType(p, 'enum', 'Shared data', { states: ['only what is needed', 'all personal details'] }))
   const eur = { type: 'range' as const, unit: '€', min: 0, max: 1000, rangeType: 'Euro' }
   const bool = { type: 'boolean' as const }
   const address = { type: 'symbolic' as const, symbolicType: 'Address' }

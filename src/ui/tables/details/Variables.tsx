@@ -12,7 +12,7 @@ import { refinedBy } from '../../../model/domain/refinement'
 import { describeStates, valuesOf } from '../../../model/expr/typeSpec'
 import { computedOf, otherwiseOf, type Rule, rulesOf, type Variable } from '../../../model/domain/variable'
 import type { Id, Item } from '../../../model/base/ids'
-import { defineEnumType, defineRangeType } from '../../../model/domain/namedTypes'
+import { defineType } from '../../../model/domain/namedTypes'
 import { updateItem } from '../../../model/project/edit'
 import { EnumTypeDialog, VariableRangeDialog } from '../../formal/NamedTypes'
 import { itemsOfKind } from '../../../model/project/tree'
@@ -107,7 +107,7 @@ export function RangeFields({ v }: { v: Variable }) {
   const [open, setOpen] = useState(false)
   const save = async () => {
     const n = await askText({ title: 'Save range as a type', label: 'Name for this numeric range', initial: v.title, confirm: 'Save' })
-    if (n && !p.rangeTypes?.[n]) { commit((q) => defineRangeType(q, n, { min: v.min, max: v.max, unit: v.unit })); commit((q) => updateItem(q, v.id, { rangeType: n })) }
+    if (n && !p.rangeTypes?.[n]) { commit((q) => defineType(q, 'range', n, { min: v.min, max: v.max, unit: v.unit })); commit((q) => updateItem(q, v.id, { rangeType: n })) }
   }
   return (
     <Field label="Numeric range">
@@ -145,7 +145,7 @@ export function EnumTypePicker({ x, name, onChange, children }: { x: { enumType:
   const names = Object.keys(p.enumTypes ?? {}).sort()
   const save = async () => {
     const n = await askText({ title: 'Save states as a type', label: 'Name for this state list', initial: name, confirm: 'Save' })
-    if (n && !p.enumTypes?.[n]) { commit((q) => defineEnumType(q, n, x.states, !!x.ordered)); onChange({ enumType: n }) }
+    if (n && !p.enumTypes?.[n]) { commit((q) => defineType(q, 'enum', n, { states: x.states, ordered: !!x.ordered })); onChange({ enumType: n }) }
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
