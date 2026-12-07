@@ -11,7 +11,9 @@ const outFile = path.join(root, 'architecture', 'index.html')
 
 // ---------- scan ----------
 interface FileInfo { id: string; pkg: string; lines: number; exports: string[]; used: Set<string>; allUsed: boolean }
-interface Dep { from: string; to: string; names: string[]; typeOnly: boolean }
+/** Besides plain imports a file may inherit from or be registered with another: `extends` (class/interface extends an imported type), `augments` (`declare module` extends a registry interface of another file), `registers` (side-effect import that makes a module register itself). These are the points where a dependency is inverted. */
+type Rel = 'extends' | 'augments' | 'registers'
+interface Dep { from: string; to: string; names: string[]; typeOnly: boolean; rels: Set<Rel> }
 
 const files = new Map<string, FileInfo>()
 const walk = (d: string) => {
@@ -37,9 +39,9 @@ const resolveSpec = (from: string, spec: string) => {
 const deps = new Map<string, Dep>()
 for (const f of files.values()) {
   const text = fs.readFileSync(path.join(src, f.id), 'utf8')
-  const add = (spec: string, clause: string, typeOnly: boolean) => {
+  const add = (spec: string, clause: string, typeOnly: boolean): Dep | undefined => {
     const to = resolveSpec(f.id, spec)
-    if (!to || to === f.id) return
+    if (!to || to === f.id) return undefined
     const names: string[] = []
     const star = /\*/.test(clause) || clause === ''
     const br = clause.match(/\{([^}]*)\}/)
@@ -51,10 +53,17 @@ for (const f of files.values()) {
     names.forEach((n) => target.used.add(n))
     const k = f.id + '>' + to
     const old = deps.get(k)
-    if (old) { old.names.push(...names); old.typeOnly = old.typeOnly && typeOnly } else deps.set(k, { from: f.id, to, names, typeOnly })
+    if (old) { old.names.push(...names); old.typeOnly = old.typeOnly && typeOnly } else deps.set(k, { from: f.id, to, names, typeOnly, rels: new Set() })
+    return deps.get(k)!
   }
   for (const m of text.matchAll(/^\s*(?:import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"](\.{1,2}\/[^'"]*)['"]/gm)) add(m[3], m[2], !!m[1])
-  for (const m of text.matchAll(/^\s*import\s+['"](\.{1,2}\/[^'"]*)['"]/gm)) add(m[1], '', false)
+  for (const m of text.matchAll(/^\s*import\s+['"](\.{1,2}\/[^'"]*)['"]/gm)) add(m[1], '', false)?.rels.add('registers')
+  for (const m of text.matchAll(/declare\s+module\s+['"](\.{1,2}\/[^'"]*)['"]/g)) add(m[1], '', true)?.rels.add('augments')
+  for (const m of text.matchAll(/^\s*(?:export\s+)?(?:abstract\s+)?(?:interface|class)\s+\w+(?:<[^{]*?>)?\s+(?:extends|implements)\s+([^{]+)\{/gm)) {
+    let c = m[1]
+    for (let i = 0; i < 6; i++) c = c.replace(/<[^<>]*>/g, '')
+    for (const id of c.match(/[A-Za-z_]\w*/g) ?? []) for (const d of deps.values()) if (d.from === f.id && d.names.includes(id)) d.rels.add('extends')
+  }
   for (const m of text.matchAll(/import\(\s*['"](\.{1,2}\/[^'"]*)['"]\s*\)/g)) add(m[1], '*', false)
 }
 const depList = [...deps.values()]
@@ -63,14 +72,27 @@ const depList = [...deps.values()]
 const pkgs = [...new Set([...files.values()].map((f) => f.pkg))].sort()
 const groupOf = (p: string) => (p === '(root)' ? 'app' : p.split('/')[0])
 const pkgFiles = (p: string) => [...files.values()].filter((f) => f.pkg === p)
-interface PEdge { from: string; to: string; n: number; items: string[]; cyclic: boolean }
+interface PEdge { from: string; to: string; n: number; items: string[]; cyclic: boolean; rel: EdgeRel }
 const pEdges = new Map<string, PEdge>()
 for (const d of depList) {
   const a = files.get(d.from)!.pkg, b = files.get(d.to)!.pkg
   if (a === b) continue
-  const e = pEdges.get(a + '>' + b) ?? { from: a, to: b, n: 0, items: [], cyclic: false }
+  const e = pEdges.get(a + '>' + b) ?? { from: a, to: b, n: 0, items: [], cyclic: false, rel: 'use' as EdgeRel }
   e.n++; e.items.push(`${path.posix.basename(d.from)} → ${path.posix.basename(d.to)}`)
   pEdges.set(a + '>' + b, e)
+}
+/** Inheritance and registration edges between packages (drawn on top of the import edges; no cycles analysis). */
+const relEdges = (nodeOf: (p: string) => string): PEdge[] => {
+  const out = new Map<string, PEdge>()
+  for (const d of depList) for (const rel of relsOfDep(d)) {
+    const a = nodeOf(files.get(d.from)!.pkg), b = nodeOf(files.get(d.to)!.pkg)
+    if (a === b) continue
+    const k = rel + a + '>' + b
+    const e = out.get(k) ?? { from: a, to: b, n: 0, items: [], cyclic: false, rel }
+    e.n++; if (e.items.length < 40) e.items.push(`${path.posix.basename(d.from)} → ${path.posix.basename(d.to)}`)
+    out.set(k, e)
+  }
+  return [...out.values()]
 }
 // strongly connected components (Tarjan)
 const scc = (nodes: string[], out: (n: string) => string[]) => {
@@ -123,7 +145,17 @@ const mid = (pts: P[]) => {
 }
 
 const defs = `<defs>
+<marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse"><path d="M1,1 L11,6 L1,11 Z" fill="#fff" stroke="context-stroke" stroke-width="1.4"/></marker>
+<marker id="dot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><circle cx="5" cy="5" r="3.2" fill="context-stroke"/></marker>
 <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="context-stroke" stroke-width="1.4"/></marker></defs>`
+
+// Edge kinds: plain import (`use`), inheritance (`inh`: extends/augments, hollow triangle) and registration (`reg`: side-effect import, dotted, round end).
+type EdgeRel = 'use' | 'inh' | 'reg'
+const REL_COL: Record<EdgeRel, string> = { use: '#546e7a', inh: '#1565c0', reg: '#2e7d32' }
+const REL_NAME: Record<EdgeRel, string> = { use: 'imports', inh: 'extends / augments', reg: 'registrations' }
+const dashOf = (d: { rel: EdgeRel }) => (d.rel === 'inh' ? '' : d.rel === 'reg' ? ' stroke-dasharray="2 3"' : ' stroke-dasharray="6 3"')
+const markOf = (d: { rel: EdgeRel }) => (d.rel === 'inh' ? 'tri' : d.rel === 'reg' ? 'dot' : 'ar')
+const relsOfDep = (d: Dep): EdgeRel[] => [...(d.rels.has('extends') || d.rels.has('augments') ? ['inh' as const] : []), ...(d.rels.has('registers') ? ['reg' as const] : [])]
 
 // ---------- package diagram ----------
 async function packageDiagram() {
@@ -141,7 +173,7 @@ async function packageDiagram() {
     return false
   }
   const implied = new Set(all.filter((e) => !e.cyclic && reach(e.from, e.to, e)))
-  const shown = all.filter((e) => !implied.has(e))
+  const shown = [...all.filter((e) => !implied.has(e)), ...relEdges((p) => p)]
   const graph: ElkNode = {
     id: 'root',
     layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.spacing.nodeNode': '30', 'elk.layered.spacing.nodeNodeBetweenLayers': '60', 'elk.edgeRouting': 'POLYLINE', 'elk.aspectRatio': '1.8', 'elk.padding': '[top=10,left=10,bottom=10,right=10]' },
@@ -155,9 +187,9 @@ async function packageDiagram() {
   let s = `<svg class="hv" id="pkgsvg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="11">${defs}`
   const style = (d: PEdge) => {
     const w = Math.min(1 + Math.log2(d.n) * 0.9, 5)
-    return { w, col: d.cyclic ? '#d32f2f' : '#546e7a' }
+    return { w: d.rel === 'use' ? w : Math.min(w + 0.6, 5), col: d.rel !== 'use' ? REL_COL[d.rel] : d.cyclic ? '#d32f2f' : REL_COL.use }
   }
-  const tip = (d: PEdge) => `<title>${esc(d.from)} → ${esc(d.to)} (${d.n} imports)\n${esc(d.items.slice(0, 30).join('\n'))}${d.items.length > 30 ? '\n…' : ''}</title>`
+  const tip = (d: PEdge) => `<title>${esc(d.from)} → ${esc(d.to)} (${d.n} ${REL_NAME[d.rel]})\n${esc(d.items.slice(0, 30).join('\n'))}${d.items.length > 30 ? '\n…' : ''}</title>`
   // implied edges: curved, hidden until a package is hovered
   for (const d of implied) {
     const a = m.get(d.from)!, b = m.get(d.to)!
@@ -170,7 +202,7 @@ async function packageDiagram() {
     const pts = pathOf(e, { x: 0, y: 0 })
     const { w, col } = style(d)
     const mp = mid(pts)
-    s += `<g class="edge" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-dasharray="6 3" marker-end="url(#ar)" opacity="0.8"/><path d="${edgePath(pts)}" fill="none" stroke="transparent" stroke-width="10"/>${d.n > 1 ? `<text x="${mp.x}" y="${mp.y - 3}" font-size="10" fill="${col}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${d.n}</text>` : ''}</g>`
+    s += `<g class="edge" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}"${dashOf(d)} marker-end="url(#${markOf(d)})" opacity="0.8"/><path d="${edgePath(pts)}" fill="none" stroke="transparent" stroke-width="10"/>${d.n > 1 ? `<text x="${mp.x}" y="${mp.y - 3}" font-size="10" fill="${col}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${d.n}</text>` : ''}</g>`
   })
   for (const p of pkgs) {
     const n = m.get(p)!
@@ -194,7 +226,7 @@ async function overview(id: string, nodeOf: (p: string) => string, parentOf: (n:
   for (const d of depList) {
     const a = nodeOf(files.get(d.from)!.pkg), b = nodeOf(files.get(d.to)!.pkg)
     if (a === b) continue
-    const e = edges.get(a + '>' + b) ?? { from: a, to: b, n: 0, items: [], cyclic: false }
+    const e = edges.get(a + '>' + b) ?? { from: a, to: b, n: 0, items: [], cyclic: false, rel: 'use' as EdgeRel }
     e.n++; if (e.items.length < 40) e.items.push(`${path.posix.basename(d.from)} → ${path.posix.basename(d.to)}`)
     edges.set(a + '>' + b, e)
   }
@@ -209,7 +241,7 @@ async function overview(id: string, nodeOf: (p: string) => string, parentOf: (n:
     return false
   }
   const implied = new Set(all.filter((e) => !e.cyclic && reach(e.from, e.to, e)))
-  const shown = all.filter((e) => !implied.has(e))
+  const shown = [...all.filter((e) => !implied.has(e)), ...relEdges(nodeOf)]
   const leaf = (n: string): ElkNode => ({ id: n, width: Math.max(labelOf(n).length, stat(n).length) * CW + 28, height: 46 })
   const parents = [...new Set(nodes.map(parentOf).filter(Boolean) as string[])]
   const graph: ElkNode = {
@@ -227,8 +259,8 @@ async function overview(id: string, nodeOf: (p: string) => string, parentOf: (n:
   const edgesOut: ElkEdge[] = []
   const collect = (n: ElkNode) => { n.edges?.forEach((e) => edgesOut.push(e)); n.children?.forEach(collect) }
   collect(laid)
-  const style = (d: PEdge) => ({ w: Math.min(1 + Math.log2(d.n) * 0.9, 6), col: d.cyclic ? '#d32f2f' : '#546e7a' })
-  const tip = (d: PEdge) => `<title>${esc(d.from)} → ${esc(d.to)} (${d.n} file imports)\n${esc(d.items.slice(0, 30).join('\n'))}${d.n > 30 ? '\n…' : ''}</title>`
+  const style = (d: PEdge) => ({ w: Math.min(1 + Math.log2(d.n) * 0.9, 6), col: d.rel !== 'use' ? REL_COL[d.rel] : d.cyclic ? '#d32f2f' : REL_COL.use })
+  const tip = (d: PEdge) => `<title>${esc(d.from)} → ${esc(d.to)} (${d.n} ${REL_NAME[d.rel]})\n${esc(d.items.slice(0, 30).join('\n'))}${d.n > 30 ? '\n…' : ''}</title>`
   let s = `<svg class="hv" id="${id}" viewBox="0 0 ${laid.width} ${laid.height}" width="${laid.width}" height="${laid.height}" xmlns="http://www.w3.org/2000/svg" font-family="ui-monospace,Menlo,monospace" font-size="11">${defs}`
   for (const g of parents) {
     const n = m.get('c:' + g)!
@@ -246,7 +278,7 @@ async function overview(id: string, nodeOf: (p: string) => string, parentOf: (n:
     const pts = pathOf(e, { x: cont.ax, y: cont.ay })
     const { w, col } = style(d)
     const mp = mid(pts)
-    s += `<g class="edge" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-dasharray="6 3" marker-end="url(#ar)" opacity="0.8"/><path d="${edgePath(pts)}" fill="none" stroke="transparent" stroke-width="10"/><text x="${mp.x}" y="${mp.y - 3}" font-size="10" fill="${col}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${d.n}</text></g>`
+    s += `<g class="edge" data-from="${esc(d.from)}" data-to="${esc(d.to)}">${tip(d)}<path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}"${dashOf(d)} marker-end="url(#${markOf(d)})" opacity="0.8"/><path d="${edgePath(pts)}" fill="none" stroke="transparent" stroke-width="10"/><text x="${mp.x}" y="${mp.y - 3}" font-size="10" fill="${col}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${d.n}</text></g>`
   })
   for (const n of nodes) {
     const b = m.get(n)!
@@ -262,7 +294,7 @@ async function fileDiagram(p: string) {
   const ids = new Set(fl.map((f) => f.id))
   const children: ElkNode[] = []
   const edges: ElkEdge[] = []
-  const meta: { from: string; to: string; label: string; typeOnly: boolean; ext: boolean; incoming: boolean; items: string }[] = []
+  const meta: { from: string; to: string; label: string; typeOnly: boolean; ext: boolean; incoming: boolean; items: string; rel: EdgeRel }[] = []
   for (const f of fl) {
     const shown = f.exports.slice(0, 7)
     const lines = [...shown, ...(f.exports.length > shown.length ? [`… +${f.exports.length - shown.length} more`] : [])]
@@ -272,18 +304,21 @@ async function fileDiagram(p: string) {
   // one stub for everything outside that is used by this package ("out"), one for everything that uses it ("in")
   const stubPk = { in: new Map<string, number>(), out: new Map<string, number>() }
   const stubKey = (_q: string, incoming: boolean) => (incoming ? 'in' : 'out')
-  const aggregated = new Map<string, { from: string; to: string; names: string[]; typeOnly: boolean; n: number; ext: boolean; incoming: boolean; pk: Set<string> }>()
+  const aggregated = new Map<string, { from: string; to: string; names: string[]; typeOnly: boolean; n: number; ext: boolean; incoming: boolean; pk: Set<string>; rel: EdgeRel }>()
   for (const d of depList) {
     const fa = ids.has(d.from), fb = ids.has(d.to)
     if (!fa && !fb) continue
     let from = d.from, to = d.to, ext = false, incoming = false, other = ''
     if (fa && !fb) { other = files.get(d.to)!.pkg; to = stubKey(other, false); ext = true }
     else if (!fa && fb) { other = files.get(d.from)!.pkg; from = stubKey(other, true); ext = true; incoming = true }
-    const k = from + '>' + to
-    const a = aggregated.get(k) ?? { from, to, names: [], typeOnly: true, n: 0, ext, incoming, pk: new Set<string>() }
-    a.names.push(...d.names); a.typeOnly = a.typeOnly && d.typeOnly; a.n++
-    if (other) { a.pk.add(other); const mp = incoming ? stubPk.in : stubPk.out; mp.set(other, (mp.get(other) ?? 0) + 1) }
-    aggregated.set(k, a)
+    for (const rel of ['use' as EdgeRel, ...relsOfDep(d)]) {
+      const k = (rel === 'use' ? '' : rel) + from + '>' + to
+      const a = aggregated.get(k) ?? { from, to, names: [], typeOnly: true, n: 0, ext, incoming, pk: new Set<string>(), rel }
+      a.names.push(...d.names); a.typeOnly = a.typeOnly && d.typeOnly; a.n++
+      if (other && rel === 'use') { a.pk.add(other); const mp = incoming ? stubPk.in : stubPk.out; mp.set(other, (mp.get(other) ?? 0) + 1) }
+      else if (other) a.pk.add(other)
+      aggregated.set(k, a)
+    }
   }
   const stubs = new Map<string, number>()
   if (stubPk.in.size) stubs.set('in', stubPk.in.size)
@@ -291,7 +326,7 @@ async function fileDiagram(p: string) {
   const stubLines = (k: string) => [k === 'in' ? 'used by:' : 'depends on:', ...[...(k === 'in' ? stubPk.in : stubPk.out)].sort().map(([q, n]) => `${q} (${n})`)]
   for (const [k] of stubs) { const l = stubLines(k); children.push({ id: k, width: (Math.max(...l.map((x) => x.length)) + 2) * CW + 16, height: 12 + l.length * LH }) }
   let i = 0
-  for (const a of aggregated.values()) { edges.push({ id: 'e' + i++, sources: [a.from], targets: [a.to] }); meta.push({ from: a.from, to: a.to, label: a.ext ? `${a.n}` : [...new Set(a.names)].slice(0, 6).join(', ') + (new Set(a.names).size > 6 ? ', …' : ''), typeOnly: a.typeOnly, ext: a.ext, incoming: a.incoming, items: [...a.pk].join(', ') }) }
+  for (const a of aggregated.values()) { edges.push({ id: 'e' + i++, sources: [a.from], targets: [a.to] }); meta.push({ from: a.from, to: a.to, label: a.ext ? `${a.n}` : [...new Set(a.names)].slice(0, 6).join(', ') + (new Set(a.names).size > 6 ? ', …' : ''), typeOnly: a.typeOnly, ext: a.ext, incoming: a.incoming, items: [...a.pk].join(', '), rel: a.rel }) }
   const graph: ElkNode = { id: 'root', layoutOptions: { 'elk.algorithm': 'layered', 'elk.direction': 'DOWN', 'elk.spacing.nodeNode': '28', 'elk.layered.spacing.nodeNodeBetweenLayers': '50', 'elk.edgeRouting': 'POLYLINE', 'elk.padding': '[top=10,left=10,bottom=10,right=10]' }, children, edges }
   const laid = (await elk.layout(graph as never)) as unknown as ElkNode & { width: number; height: number }
   const m = new Map<string, ElkNode & { ax: number; ay: number }>()
@@ -301,8 +336,9 @@ async function fileDiagram(p: string) {
     const d = meta[+e.id.slice(1)]
     const pts = pathOf(e, { x: 0, y: 0 })
     const mp = mid(pts)
-    const col = d.ext ? '#90a4ae' : '#546e7a'
-    s += `<g class="edge"><title>${esc(d.from)} → ${esc(d.to)}\n${esc(d.ext ? d.items : d.label)}</title><path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="1.3" stroke-dasharray="${d.typeOnly ? '2 3' : '6 3'}" marker-end="url(#ar)"/>${d.label ? `<text x="${mp.x}" y="${mp.y - 3}" font-size="9" fill="#78909c" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(d.label.length > 30 ? d.label.slice(0, 28) + '…' : d.label)}</text>` : ''}</g>`
+    const col = d.rel !== 'use' ? REL_COL[d.rel] : d.ext ? '#90a4ae' : REL_COL.use
+    const dash = d.rel === 'use' ? ` stroke-dasharray="${d.typeOnly ? '2 3' : '6 3'}"` : dashOf(d)
+    s += `<g class="edge"><title>${esc(d.from)} → ${esc(d.to)} (${REL_NAME[d.rel]})\n${esc(d.ext ? d.items : d.label)}</title><path d="${edgePath(pts)}" fill="none" stroke="${col}" stroke-width="${d.rel === 'use' ? 1.3 : 1.8}"${dash} marker-end="url(#${markOf(d)})"/>${d.label ? `<text x="${mp.x}" y="${mp.y - 3}" font-size="9" fill="#78909c" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3">${esc(d.label.length > 30 ? d.label.slice(0, 28) + '…' : d.label)}</text>` : ''}</g>`
   })
   for (const f of fl) {
     const n = m.get(f.id)!
@@ -320,6 +356,30 @@ async function fileDiagram(p: string) {
     s += '</g>'
   }
   return s + '</svg>'
+}
+
+// ---------- inversion points ----------
+// Abstractions that other modules extend/augment (the abstraction knows nobody) and the files that register such modules.
+const inversion = () => {
+  const by = (rel: Rel) => {
+    const m = new Map<string, string[]>()
+    for (const d of depList) if (d.rels.has(rel)) (m.get(d.to) ?? m.set(d.to, []).get(d.to)!).push(d.from)
+    return [...m].sort((a, b) => b[1].length - a[1].length)
+  }
+  const ext = new Map<string, Set<string>>()
+  for (const r of ['extends', 'augments'] as Rel[]) for (const [to, fr] of by(r)) fr.forEach((f) => (ext.get(to) ?? ext.set(to, new Set()).get(to)!).add(f))
+  const row = (to: string, fr: string[], knows: string) => `<tr><td class="l"><code>${esc(to)}</code></td><td>${fr.length}</td><td class="l">${esc(fr.map((f) => f.replace(/^model\//, '')).sort().join(', '))}</td><td>${knows}</td></tr>`
+  const imports = (to: string) => depList.filter((d) => d.from === to).map((d) => d.to)
+  const rows = [...ext].sort((a, b) => b[1].size - a[1].size).map(([to, fr]) => {
+    const implementers = [...fr]
+    const back = implementers.filter((f) => imports(to).includes(f))
+    return row(to, implementers, back.length ? `<span style="color:#d32f2f">${back.length} importer(s) back</span>` : 'nobody')
+  }).join('')
+  const regBy = new Map<string, string[]>()
+  for (const d of depList) if (d.rels.has('registers')) (regBy.get(d.from) ?? regBy.set(d.from, []).get(d.from)!).push(d.to)
+  const reg = [...regBy].sort((x, y) => y[1].length - x[1].length).map(([from, to]) => `<tr><td class="l"><code>${esc(from)}</code></td><td>${to.length}</td><td class="l">${esc(to.map((f) => f.replace(/^model\//, '')).sort().join(', '))}</td></tr>`).join('')
+  return `<table><tr><th class="l">abstraction (extended / augmented)</th><th>#</th><th class="l">implemented by</th><th>abstraction imports</th></tr>${rows}</table>
+<h3>Registration</h3><table><tr><th class="l">registered by</th><th>#</th><th class="l">modules it registers</th></tr>${reg}</table>`
 }
 
 // ---------- metrics ----------
@@ -373,9 +433,11 @@ td.l,th.l{text-align:left;font-family:ui-monospace,Menlo,monospace}.warn{color:#
 </style></head><body>
 <h1>HazardFox architecture</h1>
 <p class="dim">Generated from the imports in <code>src/</code> by <code>npm run arch</code> (tests excluded). ${files.size} files in ${pkgs.length} packages, ${depList.length} file-level and ${pEdges.size} package-level dependencies. Arrows point from the importing to the imported package (importer above). Do not edit by hand.</p>
+<p class="legend"><span style="color:#1565c0">━▷ extends / augments (type-level inheritance: the target is the abstraction, the source plugs into it)</span><span style="color:#2e7d32">┈● registers (side-effect import that makes a module register itself)</span></p>
 <p class="legend"><span>━ ┅ dependency (label = number of file imports; hover for the list)</span><span style="color:#d32f2f">━ package cycle</span><span>hover a package to highlight its dependencies, including transitively implied ones (hidden otherwise)</span><span>colour = layer</span></p>
 <h2>Overview: top-level folders</h2><p class="note">Each top-level folder of <code>src/</code> as one box; arrows are file imports summed up.</p><div class="scroll">${top}</div>
 <h2>Overview: model/ and ui/ as packages</h2><p class="note"><code>model/</code> and <code>ui/</code> are packages containing their sub-folders; everything else collapsed.</p><div class="scroll">${nested}</div>
+<h2>Inversion points</h2><p class="note">Where a dependency is inverted: the abstraction (kernel) declares an interface and does not import the modules that extend it. Column <i>abstraction imports</i> must read “nobody”; a red entry would be a cycle at the type level.</p>${inversion()}
 <h2>Package diagram</h2><div class="scroll">${pkgSvg}</div>
 ${pkgCycles.length ? `<p class="warn"><b>Package cycles:</b> ${pkgCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No cycles between packages.</p>'}
 ${fileCycles.length ? `<p class="warn"><b>File-level import cycles (value imports):</b> ${fileCycles.map((c) => c.join(' ⇄ ')).join('; ')}</p>` : '<p>No file-level import cycles.</p>'}
