@@ -4,7 +4,7 @@ import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traceState'
 import { setAll, type State } from '../trace/lane'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
 
@@ -36,6 +36,27 @@ function valueChoices(x: { data?: { type: string; states: string[]; min: number 
 
 const keyOf = (s: State) => JSON.stringify([...s].map(([l, v]) => [l.key, v]).sort(([a], [b]) => (a < b ? -1 : 1)))
 
+/** Every way an operation can occur in the (settled) state `st`: one event per combination of instances / values for its parameters. */
+function occurrences(p: Project, st: State, op: ItemOf<'operation'>): TraceEvent[] {
+  const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x as never) : instancesOf(p, st, x.entity)).map((v) => [x.name, v] as const))
+  if (lists.some((l) => !l.length)) return []
+  let combos: (readonly [string, string])[][] = [[]]
+  for (const l of lists) combos = combos.flatMap((c) => l.map((x) => [...c, x]))
+  return combos.map((c) => ({ on: op.id, what: 'occurs', ...(c.length ? { args: Object.fromEntries(c.filter(([, v]) => v !== '')) } : {}) }))
+}
+
+/** The states reached when `e` occurs in `s` (settled: `st`): none when its precondition fails or its rows cannot be applied; one per allowed value of a choice row (at most `maxChoices`). */
+function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e: TraceEvent, maxChoices: number): { ns: State; pick: State }[] {
+  const env = envOf(p, getter(st))
+  const pre = preHolds(p, e, env)
+  if (pre === false || (op.pre && pre === null)) return []
+  const r = applyPost(p, e, env, (l) => st.get(l))
+  if (r.failed.length) return []
+  let outs: { a: State; pick: State }[] = [{ a: r.assigned, pick: new Map() }]
+  for (const [lane, vals] of r.choices) outs = outs.flatMap((x) => vals.filter((v) => v !== '').map((v) => ({ a: new Map(x.a).set(lane, v), pick: new Map(x.pick).set(lane, v) }))).slice(0, maxChoices)
+  return outs.map(({ a, pick }) => ({ ns: setAll(new Map(s), [...a].filter(([, v]) => v !== '')), pick }))
+}
+
 /** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (those named in the state's lanes); a choice row branches over its values. Sound for what it finds (the path is a real run of the model); not complete beyond the depth and state limits. */
 export function reach(p: Project, start: State, target: Expr, o: ReachOptions = {}): ReachResult {
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
@@ -49,31 +70,14 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
     const next: typeof layer = []
     for (const { s, path, chosen } of layer) {
       const st = settle(p, s)
-      for (const op of ops) {
-        const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x as never) : instancesOf(p, st, x.entity)).map((v) => [x.name, v] as const))
-        if (lists.some((l) => !l.length)) continue
-        let combos: (readonly [string, string])[][] = [[]]
-        for (const l of lists) combos = combos.flatMap((c) => l.map((x) => [...c, x]))
-        for (const c of combos) {
-          const e: TraceEvent = { on: op.id, what: 'occurs', ...(c.length ? { args: Object.fromEntries(c.filter(([, v]) => v !== '')) } : {}) }
-          const env = envOf(p, getter(st))
-          if (preHolds(p, e, env) === false || (op.pre && preHolds(p, e, env) === null)) continue
-          const r = applyPost(p, e, env, (l) => st.get(l))
-          if (r.failed.length) continue
-          let outs: { a: State; pick: State }[] = [{ a: r.assigned, pick: new Map() }]
-          for (const [lane, vals] of r.choices) outs = outs.flatMap((x) => vals.filter((v) => v !== '').map((v) => ({ a: new Map(x.a).set(lane, v), pick: new Map(x.pick).set(lane, v) }))).slice(0, maxChoices)
-          for (const { a, pick } of outs) {
-            const ns = setAll(new Map(s), [...a].filter(([, v]) => v !== ''))
-            const k = keyOf(ns)
-            if (seen.has(k)) continue
-            seen.add(k); explored++
-            const np = [...path, e]
-            const nc = [...chosen, pick]
-            if (holds(ns)) return { found: true, path: np, chosen: nc, explored, truncated }
-            if (explored >= maxStates) return { found: false, path: [], chosen: [], explored, truncated: true }
-            next.push({ s: ns, path: np, chosen: nc })
-          }
-        }
+      for (const op of ops) for (const e of occurrences(p, st, op)) for (const { ns, pick } of successors(p, s, st, op, e, maxChoices)) {
+        const k = keyOf(ns)
+        if (seen.has(k)) continue
+        seen.add(k); explored++
+        const np = [...path, e], nc = [...chosen, pick]
+        if (holds(ns)) return { found: true, path: np, chosen: nc, explored, truncated }
+        if (explored >= maxStates) return { found: false, path: [], chosen: [], explored, truncated: true }
+        next.push({ s: ns, path: np, chosen: nc })
       }
     }
     layer = next
