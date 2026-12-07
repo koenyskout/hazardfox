@@ -173,6 +173,20 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
   expect(contextHolds(p0, ucaItem, traceState(p0, t, 0))).toBe(true)
 }, 60000)
 
+it('contextStep: finds parameter values for the condition on the action\'s parameters', async () => {
+  const { contextStep } = await import('./contextStep')
+  const { argsHold } = await import('../stpa/actionParams')
+  const p0 = loadExample('pump')
+  const u = itemsOfKind(p0, 'uca').find((x) => x.argsWhen)!
+  const sc = { scenarioType: 'uca', uca: u.id, cause: 'control-algorithm', trace: { lanes: [], steps: [] } } as never
+  const r = await contextStep(p0, sc, { lanes: [], steps: [] })
+  expect(r.status).toBe('found')
+  if (r.status !== 'found') return
+  const ev = r.step.events.find((e) => e.on === u.ca)
+  expect(ev?.args).toBeDefined()
+  expect(argsHold(p0, u, ev!.args)).toBe(true)
+}, 60000)
+
 it('op-hazard suggests a guard that the solver confirms', async () => {
   const { primed } = await import('../expr/build')
   const b = projectBuilder()

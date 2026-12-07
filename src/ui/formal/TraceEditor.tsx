@@ -26,6 +26,7 @@ import { shortName } from '../../model/domain/names'
 import { makeItem } from '../../model/project/create'
 import { aboutOf, type Variable, VARIABLE_LAYERS } from '../../model/domain/variable'
 import { CAUSE_LABELS, type Scenario } from '../../model/stpa/scenario'
+import { paramSummary } from '../../model/stpa/actionParams'
 import type { Project } from '../../model/project/item'
 import { type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
 import type { Id } from '../../model/base/ids'
@@ -70,6 +71,14 @@ function TraceChecks({ s }: { s: Scenario }) {
 }
 
 /** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
+/** The parameters an event can carry values for: those of its operation (instances or values) and, for a control action, its own. */
+const eventParams = (p: Project, on: Id): { name: string; title: string }[] => {
+  const op = (operationOf(p, on)?.params ?? []).map((q) => ({ name: q.name, title: q.data ? `${q.name}: value` : `${q.name}: instance of ${p.items[q.entity]?.title ?? '?'}` }))
+  const ca = p.items[on]
+  const own = ca?.kind === 'ca' ? ca.params.filter((x) => x.name && !op.some((q) => q.name === x.name)).map((x) => ({ name: x.name, title: paramSummary(p, x) })) : []
+  return [...op, ...own]
+}
+
 export function TraceEditor({ s }: { s: Scenario }) {
   const p = useProject()
   const labels = useLabels()
@@ -153,7 +162,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
   return (
     <div className="trace">
       <div className="toolbar">
-        {uca?.when && <button onClick={solveContext} title="Find world values for which the UCA context holds and add them as a step">Find a context state</button>}
+        {(uca?.when || uca?.argsWhen) && <button onClick={solveContext} title="Find world values (and parameter values) for which the UCA context holds and add them as a step">Find a context state</button>}
         <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
         <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
         <span className="tb-group"><span className="muted">Rows:</span>
@@ -208,7 +217,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                     {st.events.map((e, k) => (
                       <div key={k} className="ev">
                         <Ref id={e.on} />
-                        {(operationOf(p, e.on)?.params ?? []).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.data ? `${q.name}: value` : `${q.name}: instance of ${p.items[q.entity]?.title ?? '?'}`} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setStep(t, i, (o) => ({ events: o.events.map((y, j) => (j === k ? { ...y, args: { ...y.args, [q.name]: x.target.value } } : y)) })), `${i}:${k}:${q.name}`)} />)}
+                        {eventParams(p, e.on).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setStep(t, i, (o) => ({ events: o.events.map((y, j) => (j === k ? { ...y, args: { ...y.args, [q.name]: x.target.value } } : y)) })), `${i}:${k}:${q.name}`)} />)}
                         <Select value={e.what} onChange={(x) => save(s, setStep(t, i, (o) => ({ events: o.events.map((y, j) => (j === k ? { ...y, what: x.target.value as TraceEventKind } : y)) })))}>
                           {TRACE_EVENTS.map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
                         </Select>

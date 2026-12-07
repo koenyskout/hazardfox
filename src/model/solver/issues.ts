@@ -8,6 +8,7 @@ import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './satisfiable'
 import { lawsOf, type SmtPart } from './lowering'
 import { and, eq, is, quant, val, variable } from '../expr/build'
+import { paramCtx } from '../stpa/actionParams'
 import { children, mapChildren } from '../expr/walk'
 import { laneFor } from '../lang/eval'
 import { ownerEnds } from '../lang/typing'
@@ -235,13 +236,17 @@ async function subHazardsCover(r: Run): Promise<void> {
 async function ucaPairs(r: Run): Promise<void> {
   const { p, L, ctx, opts, out } = r
   for (const c of itemsOfKind(p, 'ca')) {
-    const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when && !u.argsWhen)
-    const o = effectOf(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: u.when!, ctx })
+    const us = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.when)
+    // the condition on the action's parameters is part of the context; the parameters are the same for every UCA of the action
+    const cctx = { ...ctx, params: paramCtx(p, c).params }
+    const full = (u: (typeof us)[number]): Expr => (u.argsWhen ? and(u.when!, u.argsWhen) : u.when!)
+    const o = effectOf(p, c.id), part = (u: (typeof us)[number]): SmtPart => ({ expr: full(u), ctx: cctx })
     for (const a of us) for (const b of us) {
       if (a.id >= b.id) continue
       const hasText = (e: Expr): boolean => e.k === 'text' || children(e).some(hasText)
       if (a.guide !== b.guide && (hasText(a.when!) || hasText(b.when!))) continue // a condition in words says nothing the solver can compare
       if ((a.guide === 'provided' && b.guide === 'not-provided') || (a.guide === 'not-provided' && b.guide === 'provided')) {
+        if (a.argsWhen || b.argsWhen) continue // providing with other parameter values may be safe: no dilemma
         // one instance per entity: the contexts must overlap on the same order / product / …, not on two different ones
         const r = await satisfiable(p, [part(a), part(b), ...(o?.pre ? [{ expr: o.pre, ctx: opCtx(p, o) }] : [])], { ...opts, instances: 1 })
         if (r.status === 'sat') {
@@ -250,7 +255,7 @@ async function ucaPairs(r: Run): Promise<void> {
         }
       } else if (a.guide === b.guide) {
         // the narrower one (its context implies the other's, hazards included) is redundant
-        const within = async (x: typeof a, y: typeof a) => x.hazards.every((h) => y.hazards.includes(h)) && (await satisfiable(p, [part(x), { expr: { k: 'not', e: y.when! }, ctx }], opts)).status === 'unsat'
+        const within = async (x: typeof a, y: typeof a) => x.hazards.every((h) => y.hazards.includes(h)) && (await satisfiable(p, [part(x), { expr: { k: 'not', e: full(y) }, ctx: cctx }], opts)).status === 'unsat'
         const ab = await within(a, b), ba = await within(b, a)
         if (ab || ba) {
           const [x, y] = ab && ba ? [b, a] : ab ? [a, b] : [b, a]

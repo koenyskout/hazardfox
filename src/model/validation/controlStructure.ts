@@ -3,6 +3,7 @@ import { children, itemsOfKind } from '../project/tree'
 import { guideApplies } from '../uca/ucaText'
 import { parseTime } from '../expr/time'
 import { unnamedType } from '../types/typeSpec'
+import { allParams, operationOfCa } from '../operation/operations'
 import { defineCheck, defineRules } from './rules'
 
 const rules = defineRules({
@@ -13,6 +14,7 @@ const rules = defineRules({
   'ca-latency': { title: 'Control action latency is not a time', why: 'A latency is a positive number with a time unit: the longest time from command to effect.', fix: 'Write the latency as a number and a unit, or clear it.' },
   'controller-no-pm': { title: 'Controller without process model', why: 'A controller decides on what it believes about the process (its process model). UCA contexts and scenarios about flawed beliefs need these beliefs.', fix: 'Add beliefs to the controller: in the Variable map, use "+ belief" next to the world variables it must know about.' },
   'param-name': { title: 'Parameter without a unique name', why: 'UCAs refer to a control action parameter by its name.', fix: 'Give each parameter of the control action its own name.' },
+  'param-clash': { title: 'Parameter and operation parameter share a name but not a type', why: 'In a trace, one argument value is given per name: it feeds the operation\'s postcondition and the UCA conditions on the control action\'s parameter alike, so the two must mean the same kind of value.', fix: 'Give the operation parameter the same type as the control action parameter, or rename one of them.' },
   'param-type': { title: 'Parameter without a named type', why: 'Range, enumeration and symbolic parameters take their bounds, states or properties from a named type of the project, so they are defined once and reused.', fix: 'Pick a named type for the parameter, or create one from the type picker (Boolean parameters need none).' },
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
@@ -40,6 +42,9 @@ defineCheck(({ p, L, add, nm }) => {
   for (const ca of itemsOfKind(p, 'ca')) {
     const names = ca.params.map((x) => x.name.trim())
     if (names.some((n, i) => !n || names.indexOf(n) !== i)) add('warning', ca, 'param-name', `${nm(ca)}: a parameter has no name or the same name as another`)
+    const op = ca.operation ? operationOfCa(p, ca.id) : null
+    const clash = op && ca.params.find((x) => allParams(op).some((q) => q.name === x.name && (!q.data || q.data.type !== x.type)))
+    if (clash) add('warning', ca, 'param-clash', `${nm(ca)}: parameter ${clash.name} has another type in the operation ${op!.title || ''}`)
     const bad = ca.params.find(unnamedType)
     if (bad) add('warning', ca, 'param-type', `${nm(ca)}: parameter ${bad.name || '(unnamed)'} has no named type`)
   }

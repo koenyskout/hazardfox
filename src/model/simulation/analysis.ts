@@ -1,5 +1,5 @@
 import { diagnose, witness } from './diagnosis'
-import { actuationIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
+import { actuationIssues, argIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
 import { laneInstanceIssues } from './traceState'
 import { operationOf } from '../operation/operations'
 import { ucaItem } from '../stpa/hazards'
@@ -25,6 +25,8 @@ export type TraceFinding =
   | ({ type: 'unexplained' } & Of<typeof unexplained>)
   /** The actuator assumption (command, then effect) fails. */
   | ({ type: 'actuation' } & Of<typeof actuationIssues>)
+  /** An event argument that is no parameter of its action or operation, or a value that does not fit it. */
+  | ({ type: 'event-arg' } & Of<typeof argIssues>)
   | ({ type: 'law' } & Of<typeof lawIssues>)
   /** A property of a symbolic type breaks (unique, monotonic, sequential). */
   | ({ type: 'symbol' } & Of<typeof symbolViolations>)
@@ -46,6 +48,7 @@ export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): Tr
     ...laneInstanceIssues(p, t).map((x): TraceFinding => ({ type: 'instance', ...x })),
     ...unexplained(p, t).map((x): TraceFinding => ({ type: 'unexplained', ...x })),
     ...actuationIssues(p, t).map((x): TraceFinding => ({ type: 'actuation', ...x })),
+    ...argIssues(p, t).map((x): TraceFinding => ({ type: 'event-arg', ...x })),
     ...lawIssues(p, t).map((x): TraceFinding => ({ type: 'law', ...x })),
     ...symbolViolations(p, t).map((x): TraceFinding => ({ type: 'symbol', ...x })),
   ]

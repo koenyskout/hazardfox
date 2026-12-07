@@ -8,7 +8,7 @@ export type TraceEventKind = (typeof TRACE_EVENTS)[number]
 
 export const TRACE_EVENT_LABELS: Record<TraceEventKind, string> = { occurs: 'sent', absent: 'not sent', lost: 'sent but lost / not executed', interrupted: 'interrupted (an operation under way)' }
 
-/** `args`: the instance (or, for a value parameter, the value) of each parameter of the operation (by parameter name), e.g. `{ train: 't1' }`; a relationship's two ends are "t1|c1". */
+/** `args`: the instance (or, for a value parameter, the value) of each parameter of the operation (by parameter name), e.g. `{ train: 't1' }`; a relationship's two ends are "t1|c1". On a control action the same record also holds the values of the action's own parameters (`{ dose: '8' }`); a name both declare is one value. */
 export interface TraceEvent { on: Id<'ca' | 'feedback' | 'information' | 'operation'>; what: TraceEventKind; args?: Record<string, string> }
 
 /** `values` sets lanes at this step (unset ones keep their previous value). */

@@ -1,6 +1,6 @@
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
-import type { Id } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
 import { idOf, Lane, setAll, type State } from '../trace/lane'
 import { clockAt, envOf, getter, schedule, settle, stateAt, traceState, universe, whenHolds } from './traceState'
 import { applyPost, inFootprint } from '../operation/postcondition'
@@ -11,8 +11,29 @@ import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { parseTime } from '../expr/time'
+import { eq, param, val } from '../expr/build'
+import { check } from '../lang/typing'
+import { allParams } from '../operation/operations'
+import { paramCtx } from '../stpa/actionParams'
 import { computedOf, rulesOf } from '../domain/variable'
 
+
+/** Event arguments that name no parameter of the control action or its operation (a typo is otherwise silently ignored), or whose value does not fit the control action's parameter. */
+export function argIssues(p: Project, t: Trace): { step: number; on: Id; name: string; msg: string }[] {
+  const out: ReturnType<typeof argIssues> = []
+  t.steps.forEach((s, step) => s.events.forEach((e) => {
+    const ca = p.items[e.on]?.kind === 'ca' ? p.items[e.on] as ItemOf<'ca'> : null
+    const o = operationOf(p, e.on)
+    const own = new Map((ca?.params ?? []).map((x) => [x.name, x])), opNames = new Set(o ? allParams(o).map((x) => x.name) : [])
+    for (const [name, value] of Object.entries(e.args ?? {})) {
+      if (!own.has(name) && !opNames.has(name)) { out.push({ step, on: e.on, name, msg: `${name} is not a parameter of ${p.items[e.on]?.title || 'the event'}` }); continue }
+      if (!ca || !own.has(name) || value === '') continue
+      const bad = check(paramCtx(p, ca), eq(param(name), val(value))).find((d) => d.msg !== 'incomplete')
+      if (bad) out.push({ step, on: e.on, name, msg: `${name} = ${value}: ${bad.msg}` })
+    }
+  }))
+  return out
+}
 
 /** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
 export function postIssues(p: Project, t: Trace): { step: number; op: Id; msg: string; pre?: boolean }[] {

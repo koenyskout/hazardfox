@@ -12,6 +12,7 @@ import { unfold } from '../lang/unfold'
 import { walk } from '../expr/walk'
 import { holds as holdsExpr } from '../lang/eval'
 import { ucaItem } from '../stpa/hazards'
+import { argsHold } from '../stpa/actionParams'
 import { laneOfVar, requiredAtoms } from '../lang/literals'
 import { partsOf } from '../domain/refinement'
 import { aboutOf, type Variable } from '../domain/variable'
@@ -33,8 +34,12 @@ export function witness(p: Project, s: Scenario): { step: number; ok: boolean | 
   if (step < 0) return { step, ok: false, why: 'no step shows the control action (sent or not sent)' }
   const ev = s.trace.steps[step].events.find((e) => e.on === u.ca)!
   if ((u.guide === 'not-provided') !== (ev.what === 'absent')) return { step, ok: false, why: u.guide === 'not-provided' ? 'the UCA is about not providing the action, but the trace sends it' : 'the UCA is about providing the action, but the trace does not send it' }
-  const ctx = contextHolds(p, u, traceState(p, s.trace, step), clockAt(p, s.trace, step))
-  return { step, ok: ctx, why: ctx === false ? 'the UCA context does not hold at that step' : ctx === null ? 'some context conditions have no value at that step' : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
+  const world = contextHolds(p, u, traceState(p, s.trace, step), clockAt(p, s.trace, step))
+  const args = ev.what === 'absent' ? true : argsHold(p, u, ev.args)
+  const ctx = world === false || args === false ? false : world === null || args === null ? null : true
+  const failed = world === false ? 'the UCA context does not hold at that step' : 'the values given for the control action\'s parameters do not satisfy the UCA\'s condition on them'
+  const missing = world === null ? 'some context conditions have no value at that step' : 'a parameter the UCA\'s condition mentions has no value in the event'
+  return { step, ok: ctx, why: ctx === false ? failed : ctx === null ? missing : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
 }
 
 /** Signals and beliefs whose value differs from the world variable they are about, at step i. */

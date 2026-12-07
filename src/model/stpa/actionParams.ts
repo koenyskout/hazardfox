@@ -1,4 +1,5 @@
 import { check, tyOfSpec, type TypeCtx } from '../lang/typing'
+import { holds } from '../lang/eval'
 import { say } from '../lang/text/sentence'
 import { usesNames, walk } from '../expr/walk'
 import { linking } from '../project/index'
@@ -21,6 +22,13 @@ export const paramOf = (ca: ControlAction | undefined, name: string): Param | un
 
 /** What a parameter condition may mention: the control action's parameters, typed like variables. */
 export const paramCtx = (p: Project, ca: ControlAction): TypeCtx => ({ p, params: Object.fromEntries(ca.params.filter((x) => x.name).map((x) => [x.name, tyOfSpec(paramVar(p, x))])) })
+
+/** Whether the UCA's parameter condition holds for the argument values of an event (null when a parameter it mentions has no value; true for a UCA without one). */
+export function argsHold(p: Project, u: Uca, args: Record<string, string> | undefined): boolean | null {
+  const ca = p.items[u.ca]
+  if (!u.argsWhen || ca?.kind !== 'ca') return true
+  return holds(paramCtx(p, ca), u.argsWhen, { get: () => undefined, param: (n) => args?.[n] || undefined })
+}
 
 /** The UCAs of a control action whose parameter condition mentions one of the parameters `names`. */
 export const usesParams = (p: Project, ca: Id<'ca'>, names: string[]): Uca[] => linking(p, 'uca', 'ca', ca).filter((u) => u.argsWhen && usesNames(u.argsWhen, names))

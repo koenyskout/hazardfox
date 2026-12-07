@@ -18,6 +18,7 @@ const rules = defineRules({
   'trace-instance': { title: 'Trace row names an instance that is not declared for its entity', why: 'A row about one instance needs a name declared in the trace for the right entity.', fix: 'Declare the instance for the right entity in the trace, or rename the row.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should change only through an operation that occurs. Otherwise the change has no cause in the model.', fix: 'Add the operation (spontaneous for events outside the controller\'s control) at that step, or cover the variable in an existing postcondition.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
+  'trace-event-arg': { title: 'Trace event argument does not fit', why: 'An argument of a trace event must be a parameter of that control action (or its operation) and have a value that fits the parameter\'s type; otherwise it is ignored or contradicts the model.', fix: 'Correct the argument name or value in the event, or declare the parameter.' },
   'trace-no-witness': { title: 'Trace does not exhibit the UCA', why: 'A scenario trace should show the unsafe control action: the UCA context holds at the step where the action is sent (or not sent).', fix: 'Adjust the values at the action step, or add / fix the control action event.' },
   'trace-cause-mismatch': { title: 'Trace points at a different causal factor', why: 'Comparing world, signal and belief at the action step suggests another cause than the one chosen: signal ≠ world → feedback; signal = world but belief ≠ signal → process model; belief = world → control algorithm.', fix: 'Change the causal factor, or adjust the trace.' },
 })
@@ -45,6 +46,8 @@ defineCheck(({ p, L, add, nonLeaf }) => {
     if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${title(idOf(un.lane) as Id)} changes, but no operation that occurs explains it`, [idOf(un.lane) as Id])
     const ai = first('actuation')
     if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
+    const ea = first('event-arg')
+    if (ea) add('warning', s, 'trace-event-arg', `${L[s.id]}: step ${ea.step + 1}: ${ea.msg}`, [ea.on])
     const li = first('law')
     if (li) add('warning', s, 'trace-law', `${L[s.id]}: step ${li.step + 1}: breaks the law "${p.items[li.law]?.title ?? ''}"`, [li.law])
     const sv = first('symbol')

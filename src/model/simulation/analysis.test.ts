@@ -21,7 +21,7 @@ it('a replay of frozen values is kept, and gives the state of every step', () =>
 
 it('findings are one list tagged by type; no steps, no findings', () => {
   const p = frozen('pub-train-door')
-  const types = new Set(['rule-conflict', 'operation', 'no-instances', 'instance', 'unexplained', 'actuation', 'law', 'symbol', 'no-witness', 'cause-mismatch'])
+  const types = new Set(['rule-conflict', 'operation', 'no-instances', 'instance', 'unexplained', 'actuation', 'law', 'symbol', 'event-arg', 'no-witness', 'cause-mismatch'])
   for (const s of itemsOfKind(p, 'scenario')) for (const f of analyzeScenario(p, s)) expect(types.has(f.type)).toBe(true)
   expect(analyzeTrace(p, { lanes: [], steps: [] })).toEqual([])
 })
