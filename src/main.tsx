@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import './model/schema/register' // first: registers the item kinds before any module attaches hooks to them
 import App from './App'
-import './model/schema/register'
 import './export/canvasRasterizer'
 import './state/browserFiles'
 import { restoreAutosave, startAutosave } from './state/persist'
