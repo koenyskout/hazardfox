@@ -1,10 +1,10 @@
-import { isA, isPredicate } from '../domain/relations'
 import { mapChildren } from '../expr/walk'
 import { mention } from '../base/mention'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import { type Ctx, ownerEnds } from './typing'
+import { world } from './scope'
 
 
 // ---- text
@@ -14,10 +14,10 @@ function remapAt(p: Project, e: Expr, scope: Ctx['scope'], fix: (at: string, onl
   const go = (x: Expr, sc: NonNullable<Ctx['scope']>): Expr => {
     if (x.k === 'var') {
       const v = p.items[x.id]
-      if (v?.kind !== 'variable' || isPredicate(p, v)) return x
+      if (v?.kind !== 'variable' || world.isPredicate(p, v)) return x
       const ends = ownerEnds(p, v)
       const at = ends.map((end, i) => {
-        const names = end.many ? Object.keys(sc).filter((n) => isA(p, sc[n], end.entity as Id<'entity'>)) : []
+        const names = end.many ? Object.keys(sc).filter((n) => world.isA(p, sc[n], end.entity as Id<'entity'>)) : []
         return end.many ? fix(x.at?.[i] ?? '', names.length === 1 ? names[0] : null) : x.at?.[i] ?? ''
       })
       for (let i = ends.length; i < (x.at?.length ?? 0); i++) at.push(x.at![i])

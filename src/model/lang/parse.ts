@@ -1,20 +1,18 @@
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import { itemsOfKind } from '../project/tree'
-import { variableName } from '../domain/names'
 import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS, TIME_UNITS, type TimeUnit } from '../expr/ast'
-import { predicateOf } from '../domain/relations'
-import { readRel } from '../domain/relationship'
 import { ARITY } from '../expr/walk'
 import type { Ctx } from './typing'
 import { inferAt } from './print'
+import { world } from './scope'
 
 type NameEntry = [string, Id]
 
 /** Names (as written) of the items a text may mention, longest first. */
 export function namesOf(p: Project): NameEntry[] {
   const out: NameEntry[] = []
-  for (const v of itemsOfKind(p, 'variable')) out.push([variableName(p, v).trim(), v.id])
+  for (const v of itemsOfKind(p, 'variable')) out.push([world.variableName(p, v).trim(), v.id])
   for (const k of ['entity', 'ca', 'feedback', 'operation', 'definition'] as const) for (const x of itemsOfKind(p, k)) out.push([x.title.trim(), x.id])
   return out.filter(([n]) => n).sort((a, b) => b[0].length - a[0].length)
 }
@@ -154,9 +152,9 @@ class Parser {
   sentence(at: number): Expr | null {
     const text = (t?: Tok) => (t?.t === 'ref' ? this.p.items[t.v]?.title.trim() : t?.v)
     for (const rel of itemsOfKind(this.p, 'relationship')) {
-      const pv = predicateOf(this.p, rel.id)
+      const pv = world.predicateOf(this.p, rel.id)
       if (!pv) continue
-      const parts = readRel(rel, rel.ends.map((_, i) => `\0${i}\0`)).split('\0')
+      const parts = world.readRel(rel, rel.ends.map((_, i) => `\0${i}\0`)).split('\0')
       const names: string[] = []
       let i = at
       for (let k = 0; k < parts.length; k++) {

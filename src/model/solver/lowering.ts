@@ -1,7 +1,7 @@
 import { isA, manyEntity, predicateOf } from '../domain/relations'
 import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
-import { compareSymbols } from '../domain/typeSpec'
+import { compareSymbols } from '../expr/typeSpec'
 import { allParams, assignment, choice, quantAssign } from '../operation/operations'
 import { laneFor, secs } from '../lang/eval'
 import { type Ctx, type Ty, tyOfSpec, typeOf } from '../lang/typing'

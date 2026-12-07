@@ -1,6 +1,6 @@
 import { produce } from 'immer'
 import { isWorld, structOf, type Variable, type WorldVariable } from './variable'
-import { type EnumType, normSym, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from './typeSpec'
+import { type EnumType, normSym, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from '../expr/typeSpec'
 import { createItem, deleteItems, Draft, updateItem } from '../project/edit'
 import type { Project } from '../project/item'
 import { specOf, type Id, type Patch } from '../base/ids'
@@ -169,4 +169,17 @@ specOf('variable')!.onUpdate = (d, v, _before, patch) => {
   if (v.type !== 'symbolic' || !s) v.symbolicType = ''
   else if ('symbolicType' in patch) Object.assign(v, s)
   else if (SYM_KEYS.some((k) => k in patch)) setSymbolicType(d as Project, v.symbolicType, v)
+}
+
+declare module '../base/ids' {
+  interface ProjectData {
+    /** Named numeric types (min / max / unit) that range variables can share. */
+    rangeTypes?: Record<string, RangeType>
+    /** Named reusable state lists for enum variables */
+    enumTypes?: Record<string, EnumType>
+    /** Named opaque types (ordered / unique / …) for symbolic variables */
+    symbolicTypes?: Record<string, SymbolicType>
+    /** Named composite types that can be applied to entities and relationships */
+    structTypes?: Record<string, StructType>
+  }
 }

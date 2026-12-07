@@ -143,16 +143,3 @@ export const VARIABLE_TYPES = ['enum', 'boolean', 'range', 'symbolic'] as const
 export type VariableType = (typeof VARIABLE_TYPES)[number]
 
 export const VARIABLE_TYPE_LABELS: Record<VariableType, string> = { enum: 'Enumeration (named states)', boolean: 'Boolean (true / false)', range: 'Numeric range', symbolic: 'Symbolic (opaque values)' }
-
-declare module '../base/ids' {
-  interface ProjectData {
-    /** Named numeric types (min / max / unit) that range variables can share. */
-    rangeTypes?: Record<string, RangeType>
-    /** Named reusable state lists for enum variables */
-    enumTypes?: Record<string, EnumType>
-    /** Named opaque types (ordered / unique / …) for symbolic variables */
-    symbolicTypes?: Record<string, SymbolicType>
-    /** Named composite types that can be applied to entities and relationships */
-    structTypes?: Record<string, StructType>
-  }
-}

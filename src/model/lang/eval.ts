@@ -1,10 +1,10 @@
-import { isA } from '../domain/relations'
 import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr, type TimeUnit, UNIT_S } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, symbolAfter, symbolBefore } from '../domain/typeSpec'
+import { compareSymbols, symbolAfter, symbolBefore } from '../expr/typeSpec'
 import { type Ctx, infer, isConst, isTime } from './typing'
+import { world } from './scope'
 
 // ---- evaluation
 
@@ -122,7 +122,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
     case 'or': return kleeneOr(e.of.map(evb))
     case 'quant': {
       // different names of one entity stand for different instances
-      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && isA(p, en, e.entity) || n in bind && isA(p, e.entity, en)).map(([n]) => bind[n])
+      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
       const all = env.instances?.(e.entity) ?? []
       const pin = ctx.pins?.[e.name]
       const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
@@ -133,7 +133,7 @@ export function evalExpr(ctx: Ctx, e: Expr, env: Env, bind: Bind = {}, wantUnit:
       return e.q === 'some' ? any : any === null ? null : !any
     }
     case 'count': {
-      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && isA(p, en, e.entity) || n in bind && isA(p, e.entity, en)).map(([n]) => bind[n])
+      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
       const inst = (env.instances?.(e.entity) ?? []).filter((x) => !taken.includes(x))
       if (!inst.length) return null
       const rs = inst.map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))

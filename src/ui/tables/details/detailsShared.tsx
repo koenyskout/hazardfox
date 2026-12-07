@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react'
 import { Select } from '../../common/Select'
-import { typeSpec } from '../../../model/domain/typeSpec'
+import { typeSpec } from '../../../model/expr/typeSpec'
 import type { AssumptionRole } from '../../../model/domain/assumption'
 import { CARDINALITIES } from '../../../model/domain/entity'
 import type { VariableLayer } from '../../../model/domain/variable'

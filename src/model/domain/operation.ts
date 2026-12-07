@@ -1,6 +1,6 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Expr } from '../expr/ast'
-import { TypeSpec } from './typeSpec'
+import { TypeSpec } from '../expr/typeSpec'
 import { refsOf, reref, usesNames } from '../expr/walk'
 
 /** Something that can happen in the domain (e.g. lower the gate, a train enters the crossing). Free-standing, with typed parameters and a postcondition on world variables. A control action may realize it, and traces apply its postcondition when it occurs. */

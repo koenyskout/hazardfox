@@ -6,7 +6,7 @@ import { mention } from '../../base/mention'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
 import { itemsOfKind } from '../../project/tree'
-import { typeSpec } from '../../domain/typeSpec'
+import { typeSpec } from '../../expr/typeSpec'
 import { and, count, eq, every, ge, gt, iff, implies, inWords, is, isNot, ite, ne, none, not, num, oneOf, or, param, primed, some, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
 

@@ -1,5 +1,5 @@
 import { projectBuilder } from '../builder/build'
-import { typeSpec } from '../../domain/typeSpec'
+import { typeSpec } from '../../expr/typeSpec'
 import { defineEnumType, defineRangeType, defineSymbolicType } from '../../domain/namedTypes'
 import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'

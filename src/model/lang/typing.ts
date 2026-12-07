@@ -1,12 +1,10 @@
-import { endsOf, isA, manyEntity } from '../domain/relations'
 import { ARITY, at, children } from '../expr/walk'
-import { variableName } from '../domain/names'
 import { itemsOfKind } from '../project/tree'
 import { type CmpOp, type Expr, type Fn, TIME_UNITS } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { aboutOf, type Variable } from '../domain/variable'
-import type { TypeSpec } from '../domain/typeSpec'
+import type { TypeSpec } from '../expr/typeSpec'
 import type { Project } from '../project/item'
+import { world, aboutOf, type Var } from './scope'
 
 
 // ---- types
@@ -39,7 +37,7 @@ function assignable(p: Project, from: Ty, to: Ty): boolean {
     case 'num': return unitOk(from.unit, (to as typeof from).unit)
     case 'enum': return sameSet(from.states, (to as typeof from).states)
     case 'sym': return from.name === (to as typeof from).name
-    case 'inst': return isA(p, from.entity, (to as typeof from).entity)
+    case 'inst': return world.isA(p, from.entity, (to as typeof from).entity)
     default: return true
   }
 }
@@ -72,9 +70,9 @@ export interface Ctx {
 export interface Diag { path: number[]; msg: string; level: 'error' | 'warning' }
 
 /** The ends of what a variable is about: its owner's, or for a signal / belief those of the world variable it designates. */
-export function ownerEnds(p: Project, v: Variable) {
+export function ownerEnds(p: Project, v: Var) {
   const w = v.layer === 'domain' ? v : aboutOf(v) ? p.items[aboutOf(v)!] : undefined
-  return w?.kind === 'variable' ? endsOf(p, w) : []
+  return w?.kind === 'variable' ? world.endsOf(p, w) : []
 }
 
 export const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'
@@ -125,11 +123,11 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
       ;(e.at ?? []).forEach((n, i) => {
         if (!n) return
         const end = ends[i]
-        if (!end) return err(`${variableName(p, v)} has no end ${i + 1} to name`)
-        if (!end.many) return err(`end ${i + 1} of ${variableName(p, v)} has a single instance and cannot be named`)
+        if (!end) return err(`${world.variableName(p, v)} has no end ${i + 1} to name`)
+        if (!end.many) return err(`end ${i + 1} of ${world.variableName(p, v)} has a single instance and cannot be named`)
         const ent = ctx.scope?.[n]
         if (!ent) return err(`${n} is not introduced by a quantifier`)
-        if (!isA(p, ent, end.entity as Id<'entity'>)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
+        if (!world.isA(p, ent, end.entity as Id<'entity'>)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
       })
       if ((e.at?.length ?? 0) > ends.length) err('more instance names than ends')
       return tyOfSpec(v)
@@ -218,7 +216,7 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
     case 'quant': case 'count': {
       const ent = p.items[e.entity]
       if (ent?.kind !== 'entity') err('a quantifier needs an entity')
-      else if (!manyEntity(p, ent.id)) err(`${ent.title || 'the entity'} has a single instance`)
+      else if (!world.manyEntity(p, ent.id)) err(`${ent.title || 'the entity'} has a single instance`)
       if (!e.name.trim()) err('a quantifier needs a name')
       else if (ctx.scope?.[e.name]) err(`${e.name} is already introduced`)
       infer({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, [...path, 0], d, BOOL)
@@ -232,7 +230,7 @@ export function infer(ctx: Ctx, e: Expr, path: number[], d: Diag[], expect: Ty =
       else d0.params.forEach((q, i) => {
         const ent = ctx.scope?.[e.args[i]]
         if (!ent) err(`${e.args[i] || '?'} is not introduced by a quantifier`)
-        else if (!isA(p, ent, q.entity)) err(`${e.args[i]} is not a ${p.items[q.entity]?.title || 'matching entity'}`)
+        else if (!world.isA(p, ent, q.entity)) err(`${e.args[i]} is not a ${p.items[q.entity]?.title || 'matching entity'}`)
       })
       return BOOL
     }
@@ -309,7 +307,7 @@ export function fills(ctx: Ctx, ty: Ty): Candidate[] {
   const out: Candidate[] = []
   for (const v of itemsOfKind(p, 'variable')) {
     if (!assignable(p, tyOfSpec(v), ty)) continue
-    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity as Id<'entity'>, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => isA(p, ent, e.entity as Id<'entity'>)).map(([n]) => n) : [] }))
+    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity as Id<'entity'>, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity as Id<'entity'>)).map(([n]) => n) : [] }))
     out.push({ k: 'var', id: v.id, ends })
   }
   if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })

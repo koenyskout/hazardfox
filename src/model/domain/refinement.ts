@@ -1,8 +1,7 @@
-import { varsOf } from './literals'
+import { varsOf } from '../lang/literals'
 import { mentions } from '../base/mention'
-import { beliefsOf, signalsInto } from '../stpa/processModel'
 import { itemsOfKind } from '../project/tree'
-import { aboutOf, computedOf, rulesOf, type Variable } from '../domain/variable'
+import { computedOf, rulesOf, type Variable } from './variable'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
@@ -22,22 +21,7 @@ export function partsOf(p: Project, v: Id<'variable'>): Id<'variable'>[] {
   return [...out]
 }
 /** Higher-level variables refined (transitively) into v. */
-const wholesOf = (p: Project, v: Id<'variable'>): Id<'variable'>[] => itemsOfKind(p, 'variable').filter((w) => w.id !== v && partsOf(p, w.id).includes(v)).map((w) => w.id)
+export const wholesOf = (p: Project, v: Id<'variable'>): Id<'variable'>[] => itemsOfKind(p, 'variable').filter((w) => w.id !== v && partsOf(p, w.id).includes(v)).map((w) => w.id)
 /** Variables refined directly into v. */
 export const refinedBy = (p: Project, v: Id<'variable'>) => itemsOfKind(p, 'variable').filter((w) => refines(p, w).includes(v))
-
-/** Signals that update a belief: those about the same world variable, or one of its parts, on feedback into its controller. */
-export function updatedBy(p: Project, belief: Variable) {
-  if (!belief.parent || !aboutOf(belief)) return []
-  const about = [aboutOf(belief), ...partsOf(p, aboutOf(belief)!)]
-  return signalsInto(p, belief.parent as Id<'node'>).filter((s) => aboutOf(s) && about.includes(aboutOf(s)))
-}
-
-/** Beliefs a signal updates (in the receiving controller). */
-export const updates = (p: Project, signal: Variable) => {
-  const fb = signal.parent ? p.items[signal.parent] : null
-  if ((fb?.kind !== 'feedback' && fb?.kind !== 'information') || !aboutOf(signal)) return []
-  const about = [aboutOf(signal), ...wholesOf(p, aboutOf(signal)!)]
-  return beliefsOf(p, fb.to).filter((b) => aboutOf(b) && about.includes(aboutOf(b)))
-}
 

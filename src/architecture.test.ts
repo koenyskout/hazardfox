@@ -3,23 +3,23 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 
 /** Layering of src/model: each folder may import only from the folders below it (and itself); no file cycles. Tests are exempt.
- *  base (ids, kind registry, text) < project (generic item graph: Project, tree, labels, links) < expr (AST) < trace < domain < stpa (concept modules: types, specs, queries) < lang < operation < uca < simulation, diagram < validation < solver < examples */
+ *  base (ids, kind registry, text) < project (generic item graph: Project, tree, labels, links) < expr (AST, value types) < trace < lang (expression language semantics, knows the model only through `Scope`) < domain < stpa (concept modules: types, specs, queries) < operation < uca < simulation, diagram < validation < solver < examples */
 const ALLOWED: Record<string, string[]> = {
   base: [],
   project: ['base'],
   expr: ['base', 'project'],
   trace: ['base', 'project', 'expr'],
-  domain: ['base', 'project', 'expr', 'trace'],
-  stpa: ['base', 'project', 'expr', 'trace', 'domain'],
-  lang: ['base', 'project', 'expr', 'trace', 'domain', 'stpa'],
-  operation: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang'],
-  uca: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'operation'],
-  simulation: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'operation', 'uca'],
-  diagram: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang'],
-  validation: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'operation', 'uca', 'simulation', 'diagram'],
-  solver: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'operation', 'uca', 'simulation', 'diagram', 'validation'],
-  examples: ['base', 'project', 'expr', 'trace', 'domain', 'stpa', 'lang', 'operation', 'uca', 'simulation', 'diagram', 'validation', 'solver'],
-  schema: ['base', 'expr', 'trace', 'domain', 'stpa'],
+  lang: ['base', 'project', 'expr', 'trace'],
+  domain: ['base', 'project', 'expr', 'trace', 'lang'],
+  stpa: ['base', 'project', 'expr', 'trace', 'lang', 'domain'],
+  operation: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa'],
+  uca: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa', 'operation'],
+  simulation: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa', 'operation', 'uca'],
+  diagram: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa'],
+  validation: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa', 'operation', 'uca', 'simulation', 'diagram'],
+  solver: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa', 'operation', 'uca', 'simulation', 'diagram', 'validation'],
+  examples: ['base', 'project', 'expr', 'trace', 'lang', 'domain', 'stpa', 'operation', 'uca', 'simulation', 'diagram', 'validation', 'solver'],
+  schema: ['base', 'expr', 'trace', 'lang', 'domain', 'stpa'],
 }
 
 const src = __dirname

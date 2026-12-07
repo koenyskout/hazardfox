@@ -1,5 +1,5 @@
 import { Base, defineKind, Id, Kind } from '../base/ids'
-import { typeSpec, TypeSpec } from './typeSpec'
+import { typeSpec, TypeSpec } from '../expr/typeSpec'
 import { Expr } from '../expr/ast'
 import { refsOf, reref } from '../expr/walk'
 

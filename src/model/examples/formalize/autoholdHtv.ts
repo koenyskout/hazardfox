@@ -1,4 +1,4 @@
-import { typeSpec } from '../../domain/typeSpec'
+import { typeSpec } from '../../expr/typeSpec'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { defineRangeType } from '../../domain/namedTypes'

@@ -1,6 +1,6 @@
 import { Base, defineKind, Id } from '../base/ids'
 import { Offset } from '../base/geometry'
-import { Comparison, TypeSpec } from '../domain/typeSpec'
+import { Comparison, TypeSpec } from '../expr/typeSpec'
 
 
 /** Control structure node; `parent` nests nodes (hierarchy / subsystems). */

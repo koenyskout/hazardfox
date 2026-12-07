@@ -8,6 +8,8 @@ import { aboutOf, type Rule, type Variable, type VariableLayer, type WorldVariab
 import { variableName } from '../domain/names'
 import { createItem } from '../project/edit'
 import type { Expr } from '../expr/ast'
+import { partsOf, wholesOf } from '../domain/refinement'
+
 
 
 /** Process model of a controller. */
@@ -63,3 +65,18 @@ export const setLayer = (p: Project, id: Id, layer: VariableLayer, parent: Id | 
     const base = { ...rest, parent }
     d.items[id] = layer === 'domain' ? { ...base, layer, rules: [], otherwise: '', computed: null } : layer === 'internal' ? { ...base, layer } : { ...base, layer, about: aboutOf(v as Variable) }
   })
+
+/** Signals that update a belief: those about the same world variable, or one of its parts, on feedback into its controller. */
+export function updatedBy(p: Project, belief: Variable) {
+  if (!belief.parent || !aboutOf(belief)) return []
+  const about = [aboutOf(belief), ...partsOf(p, aboutOf(belief)!)]
+  return signalsInto(p, belief.parent as Id<'node'>).filter((s) => aboutOf(s) && about.includes(aboutOf(s)))
+}
+
+/** Beliefs a signal updates (in the receiving controller). */
+export const updates = (p: Project, signal: Variable) => {
+  const fb = signal.parent ? p.items[signal.parent] : null
+  if ((fb?.kind !== 'feedback' && fb?.kind !== 'information') || !aboutOf(signal)) return []
+  const about = [aboutOf(signal), ...wholesOf(p, aboutOf(signal)!)]
+  return beliefsOf(p, fb.to).filter((b) => aboutOf(b) && about.includes(aboutOf(b)))
+}

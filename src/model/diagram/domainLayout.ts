@@ -7,7 +7,7 @@ import { computedOf, structOf, type Variable } from '../domain/variable'
 import type { EntityRelation } from '../domain/entity'
 import type { Project } from '../project/item'
 import type { Id, Labels } from '../base/ids'
-import { describeStates } from '../domain/typeSpec'
+import { describeStates } from '../expr/typeSpec'
 
 
 

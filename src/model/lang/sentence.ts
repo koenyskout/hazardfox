@@ -1,16 +1,14 @@
-import { endName, shortName } from '../domain/names'
-import { readRel } from '../domain/relationship'
 import { quantChain } from './print'
 import { type Expr, QUANT_LABELS, type TimeBound } from '../expr/ast'
 import { mention } from '../base/mention'
-import { type ConditionOp, OP_LABELS } from '../domain/typeSpec'
+import { type ConditionOp, OP_LABELS } from '../expr/typeSpec'
 import { timeText } from '../expr/time'
-import type { Variable } from '../domain/variable'
 import type { Project } from '../project/item'
+import { world, type Var } from './scope'
 
 
 const OPS: Record<string, ConditionOp> = { '=': '=', '≠': '≠', '<': '<', '≤': '≤', '>': '>', '≥': '≥' }
-const isPred = (p: Project, v: Variable) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
+const isPred = (p: Project, v: Var) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
 
 /** A variable with the instances it is read at: "speed of t1", "Train t1 approaches Crossing c1" (a relationship's predicate). */
 function varText(p: Project, e: Extract<Expr, { k: 'var' }>, bare = true): string {
@@ -18,9 +16,9 @@ function varText(p: Project, e: Extract<Expr, { k: 'var' }>, bare = true): strin
   if (v?.kind !== 'variable') return ''
   const at = e.at ?? []
   const par = p.items[v.parent ?? '']
-  if (par?.kind === 'relationship' && !v.title.trim() && bare) return readRel(par, par.ends.map((x, i) => at[i] || endName(p, x)))
+  if (par?.kind === 'relationship' && !v.title.trim() && bare) return world.readRel(par, par.ends.map((x, i) => at[i] || world.endName(p, x)))
   const names = at.filter(Boolean)
-  return (e.next ? 'new ' : '') + shortName(p, v) + (names.length ? ' of ' + names.join(' and ') : '')
+  return (e.next ? 'new ' : '') + world.shortName(p, v) + (names.length ? ' of ' + names.join(' and ') : '')
 }
 function operand(p: Project, e: Expr): string {
   switch (e.k) {
@@ -65,7 +63,7 @@ export function say(p: Project, e: Expr | null, top = true): string {
     case 'cmp': {
       if (e.l.k === 'app' && e.l.fn === 'heldFor') return `${say(p, e.l.args[0], false)} for ${time(e)}`
       if (e.l.k === 'app' && e.l.fn === 'since') return `${time(e)} after ${operand(p, e.l.args[0])}`
-      if (e.l.k === 'var' && e.r.k === 'const' && (e.r.v === 'true' || e.r.v === 'false') && isPred(p, p.items[e.l.id] as Variable) && (e.op === '=' || e.op === '≠')) {
+      if (e.l.k === 'var' && e.r.k === 'const' && (e.r.v === 'true' || e.r.v === 'false') && isPred(p, p.items[e.l.id] as Var) && (e.op === '=' || e.op === '≠')) {
         const t = varText(p, e.l)
         return (e.r.v === 'true') === (e.op === '=') ? t : `not (${t})`
       }

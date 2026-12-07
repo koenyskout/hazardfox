@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
-import { type Comparison, type ConditionOp, describeStates, holds, opsFor, typeSpec } from '../domain/typeSpec'
+import { type Comparison, type ConditionOp, describeStates, holds, opsFor, typeSpec } from '../expr/typeSpec'
 import { blankField, defineEnumType, defineRangeType, defineStructType, defineSymbolicType, deleteEnumType, deleteRangeType, deleteSymbolicType, renameEnumType, renameRangeType, renameSymbolicType } from '../domain/namedTypes'
 import { createItem, updateItem } from '../project/edit'
 import { deserialize, serialize } from '../project/serialize'
