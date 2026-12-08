@@ -230,6 +230,7 @@ table.plain td { padding: 4px 10px 4px 0; }
 .picker-list input { width: auto; margin: 6px 34px 6px 6px; }
 .pk-close { position: absolute; top: 6px; right: 6px; width: 24px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; border-radius: var(--radius); }
 .pk-close:hover { background: var(--hover); color: inherit; }
+.pk-prompt { padding: 8px 32px 6px 10px; font-weight: 600; font-size: 13px; }
 .picker-list ul { list-style: none; margin: 0; padding: 0 0 4px; overflow-y: auto; }
 .picker-list li { display: flex; gap: 8px; align-items: flex-start; padding: 5px 10px; cursor: pointer; }
 .picker-list li.on, .picker-list li.pk-create:hover { background: var(--hover); }

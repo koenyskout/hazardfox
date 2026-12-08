@@ -14,7 +14,7 @@ import { ItemCard, summary } from './ItemCard'
 export const NAMED = new Set<string>(['variable', 'entity'])
 
 /** Searchable item picker: each option shows label, title and a summary; the highlighted one is previewed as a full card. */
-export function Picker({ options, onPick, children, className, create, autoOpen, onClose }: { options: Item[]; onPick: (id: Id | null) => void; children: ReactNode; className?: string; create?: { label: string; run: () => void }; /** open on mount (for a picker shown as a second step) */ autoOpen?: boolean; onClose?: () => void }) {
+export function Picker({ options, onPick, children, className, create, autoOpen, onClose, prompt }: { options: Item[]; onPick: (id: Id | null) => void; children: ReactNode; className?: string; create?: { label: string; run: () => void }; /** open on mount (for a picker shown as a second step) */ autoOpen?: boolean; onClose?: () => void; /** what is being chosen, shown above the search box ("Add to which entity?") */ prompt?: string }) {
   const p = useProject()
   const labels = useLabels()
   const ids = useIds()
@@ -65,7 +65,8 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
         <div className="picker-pop" style={{ left: at.x, top: at.y, maxHeight: Math.max(240, window.innerHeight - at.y - 12) }}>
           <div className="picker-list">
             <button type="button" className="pk-close" title="Close" aria-label="Close" onClick={close}>×</button>
-            <input autoFocus placeholder="Search label, title, kind…" value={q}
+            {prompt && <div className="pk-prompt">{prompt}</div>}
+            <input autoFocus placeholder={prompt ? 'Search to narrow the list…' : 'Search label, title, kind…'} value={q}
               onChange={(e) => { setQ(e.target.value); setSel(0) }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(sel + 1, shown.length - 1)) }
