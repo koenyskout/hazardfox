@@ -1,8 +1,10 @@
 import type { Project } from '../project/item'
 import type { Cause, Scenario } from '../stpa/scenario'
 import type { Uca } from '../stpa/uca'
-import { Lane, type State } from '../trace/lane'
-import { Clock, clockAt, envOf, getter, traceState, universe, whenHolds } from './traceState'
+import { Lane } from '../trace/lane'
+import { whenHolds } from './env'
+import type { Env } from '../lang/eval'
+import { replay } from './replay'
 import type { Trace } from '../trace/types'
 import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
 import { worldOf } from '../domain/relations'
@@ -10,7 +12,7 @@ import type { Id } from '../base/ids'
 import type { Expr } from '../expr/ast'
 import { unfold } from '../lang/unfold'
 import { walk } from '../expr/walk'
-import { holds as holdsExpr } from '../lang/eval'
+import { holds as holdsExpr, kleeneAnd } from '../lang/eval'
 import { ucaItem } from '../stpa/hazards'
 import { argsHold } from '../stpa/actionParams'
 import { laneOfVar, requiredAtoms } from '../lang/literals'
@@ -20,9 +22,9 @@ import { variableName } from '../domain/names'
 
 
 
-/** Whether the UCA's context holds in a state: false if a condition fails, null if one is unknown. */
-export function contextHolds(p: Project, u: Uca, state: State, clock?: Clock): boolean | null {
-  const h = whenHolds(p, u.when, getter(state, clock))
+/** Whether the UCA's context holds in an environment (one step of a replay, or `stateEnv` of a bare state): false if a condition fails, null if one is unknown. */
+export function contextHolds(p: Project, u: Uca, env: Env): boolean | null {
+  const h = whenHolds(p, u.when, env)
   return h === undefined ? true : h
 }
 
@@ -34,9 +36,9 @@ export function witness(p: Project, s: Scenario): { step: number; ok: boolean | 
   if (step < 0) return { step, ok: false, why: 'no step shows the control action (sent or not sent)' }
   const ev = s.trace.steps[step].events.find((e) => e.on === u.ca)!
   if ((u.guide === 'not-provided') !== (ev.what === 'absent')) return { step, ok: false, why: u.guide === 'not-provided' ? 'the UCA is about not providing the action, but the trace sends it' : 'the UCA is about providing the action, but the trace does not send it' }
-  const world = contextHolds(p, u, traceState(p, s.trace, step), clockAt(p, s.trace, step))
+  const world = contextHolds(p, u, replay(p, s.trace).env(step))
   const args = ev.what === 'absent' ? true : argsHold(p, u, ev.args)
-  const ctx = world === false || args === false ? false : world === null || args === null ? null : true
+  const ctx = kleeneAnd([world, args])
   const failed = world === false ? 'the UCA context does not hold at that step' : 'the values given for the control action\'s parameters do not satisfy the UCA\'s condition on them'
   const missing = world === null ? 'some context conditions have no value at that step' : 'a parameter the UCA\'s condition mentions has no value in the event'
   return { step, ok: ctx, why: ctx === false ? failed : ctx === null ? missing : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
@@ -44,7 +46,7 @@ export function witness(p: Project, s: Scenario): { step: number; ok: boolean | 
 
 /** Signals and beliefs whose value differs from the world variable they are about, at step i. */
 export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
-  const st = traceState(p, t, i)
+  const st = replay(p, t).state(i)
   const out: Mismatch[] = []
   for (const [lane, value] of st) {
     if (lane.kind !== 'var') continue
@@ -62,16 +64,14 @@ export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
 interface Mismatch { lane: Lane; world: Id; value: string; actual: string }
 
 /** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
-export function bindings(p: Project, e: Expr | null, state: State, clock?: Clock): Record<string, string> | null {
+export function bindings(p: Project, e: Expr | null, env: Env): Record<string, string> | null {
   if (!e) return {}
   e = unfold(p, e)
   const names: { name: string; entity: Id<'entity'> }[] = []
   walk(e, (x) => { if (x.k === 'quant' && !names.some((n) => n.name === x.name)) names.push({ name: x.name, entity: x.entity }) })
-  const get = getter(state, clock)
-  const env = envOf(p, get)
   const go = (i: number, pins: Record<string, string>, ok: (h: boolean | null) => boolean, left: { n: number }): Record<string, string> | null => {
     if (i === names.length) return --left.n >= 0 && ok(holdsExpr({ p, pins }, e, env)) ? pins : null
-    for (const x of universe(p, get, names[i].entity).concat('').slice(0, 20)) { const r = go(i + 1, { ...pins, [names[i].name]: x }, ok, left); if (r) return r }
+    for (const x of (env.instances?.(names[i].entity) ?? []).concat('').slice(0, 20)) { const r = go(i + 1, { ...pins, [names[i].name]: x }, ok, left); if (r) return r }
     return null
   }
   // a combination that makes the context hold, else one that does not contradict it (unknown values)
@@ -85,9 +85,9 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
   if (!u || ca?.kind !== 'ca') return null
   const step = actionStep(s.trace, ca.id)
   if (step < 0) return null
-  const st = traceState(p, s.trace, step)
+  const r = replay(p, s.trace), st = r.state(step)
   const fbs = feedbackInto(p, ca.from)
-  const bind = bindings(p, u.when, st, clockAt(p, s.trace, step)) ?? {}
+  const bind = bindings(p, u.when, r.env(step)) ?? {}
   let anyBelief = false
   for (const a of requiredAtoms(u.when, {}, p)) {
     const c = a.lit

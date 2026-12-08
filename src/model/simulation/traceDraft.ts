@@ -12,7 +12,7 @@ import { type LitCmp, type LitOp } from '../lang/litCmp'
 import { symbolAfter, symbolBefore } from '../types/symbolic'
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
-import { syncInstances } from './traceState'
+import { syncInstances } from './lanes'
 import { operationOfCa } from '../operation/operations'
 
 

@@ -100,7 +100,7 @@ describe('symbolic types', () => {
     s.set((q) => defineType(q, 'symbolic', 'ID', { ordered: false, unique: true }))
     const seq = createItem(s.p(), 'variable', { title: 'Seq', parent: (s.v(s.t1)).parent!, type: 'symbolic' })
     s.set(() => updateItem(seq.project, seq.id, { sequential: true }))
-    const step = (values: Record<string, string>) => ({ t: '', values: stateOf(values), events: {}, note: '' })
+    const step = (values: Record<string, string>) => ({ t: '', values: stateOf(values), events: [], note: '' })
     const trace = { lanes: [s.t1, s.id, seq.id].map((x) => Lane.variable(x)), steps: [
       step({ [s.t1]: 't5', [s.id]: 'a1', [seq.id]: 'n1' }), step({ [s.t1]: 't7', [s.id]: 'a2', [seq.id]: 'n2' }),
       step({ [s.t1]: 't6', [s.id]: 'a1', [seq.id]: 'n4' }),

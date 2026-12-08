@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { expect, it } from 'vitest'
 import { analyzeScenario, analyzeTrace } from './analysis'
-import { replay } from './traceState'
+import { replay } from './replay'
 import { loadExample } from '../examples/load'
 import { itemsOfKind } from '../project/tree'
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
 import { contextHolds } from '../simulation/diagnosis'
+import { stateEnv } from '../simulation/env'
 import { draftTrace } from '../simulation/traceDraft'
 import { generateUcaText } from '../uca/ucaText'
 import { computeLabels } from '../project/labels'
@@ -38,10 +39,10 @@ describe('any-of conditions', () => {
   it('holds when one branch holds', () => {
     const { b, a, c, u } = setup()
     const p = b.project, uca = p.items[u] as Uca
-    expect(contextHolds(p, uca, stateOf({ [c]: '7', [a]: 'off' }))).toBe(true)
-    expect(contextHolds(p, { ...uca, when: or(is(a, 'on'), lt(variable(c), val('3'))) }, stateOf({ [c]: '7', [a]: 'off' }))).toBe(false)
-    expect(contextHolds(p, uca, stateOf({ [c]: '2', [a]: 'on' }))).toBe(false)
-    expect(contextHolds(p, uca, stateOf({ [c]: '7' }))).toBeNull()
+    expect(contextHolds(p, uca, stateEnv(p, stateOf({ [c]: '7', [a]: 'off' })))).toBe(true)
+    expect(contextHolds(p, { ...uca, when: or(is(a, 'on'), lt(variable(c), val('3'))) }, stateEnv(p, stateOf({ [c]: '7', [a]: 'off' })))).toBe(false)
+    expect(contextHolds(p, uca, stateEnv(p, stateOf({ [c]: '2', [a]: 'on' })))).toBe(false)
+    expect(contextHolds(p, uca, stateEnv(p, stateOf({ [c]: '7' })))).toBeNull()
   })
   it('keeps groups through save / load and finds the variables inside', () => {
     const { b, a, u } = setup()

@@ -12,7 +12,8 @@ import { deserialize, serialize } from '../project/serialize'
 import { actuationIssues, ruleConflicts } from './traceChecks'
 import { diagnose, witness } from './diagnosis'
 import { draftTrace, pickValue } from './traceDraft'
-import { ruleValue, traceState, valueAt } from './traceState'
+import { ruleValue } from './derived'
+import { replay, traceState } from './replay'
 import { type LitCmp } from '../lang/litCmp'
 import { satisfies } from '../lang/litCmp'
 import { expand, refineUca } from '../uca/ucaRefinement'
@@ -91,7 +92,7 @@ describe('traces', () => {
 
   it('carries values forward', () => {
     const t: Trace = { lanes: [Lane.variable('a')], steps: [{ t: '0', note: '', values: stateOf({ a: '1' }), events: [] }, { t: '1', note: '', values: stateOf({}), events: [] }] }
-    expect(valueAt(t, 1, Lane.variable('a'))).toEqual({ value: '1', set: false })
+    expect(replay({ items: {} } as never, t).valueAt(1, Lane.variable('a'))).toEqual({ value: '1', set: false })
   })
 
   it.each([['pump', exampleProject], ['train door', () => publishedExampleProject('pub-train-door')]])('drafted %s traces witness their UCA and match their cause', (_, make) => {

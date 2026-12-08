@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
 import { actuationIssues, postIssues, unexplained } from '../simulation/traceChecks'
-import { clockAt, traceState } from '../simulation/traceState'
+import { replay, traceState } from '../simulation/replay'
 import { deleteItems } from '../project/edit'
 import { allParams, operationOfCa, operationsOf, viaError } from './operations'
 import { postDiags, postOrder } from './postcondition'
@@ -63,7 +63,7 @@ describe('operations', () => {
   it('count as events for the control actions that realize them', () => {
     const { b, e, op, ca } = setup()
     const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' }] }, { t: '4', note: '', values: stateOf({}), events: [] }] }
-    expect(clockAt(b.project, t, 1).since(op)).toBe(4)
+    expect(replay(b.project, t).env(1).since(op)).toBe(4)
     expect(operationOfCa(b.project, ca)?.id).toBe(op)
     expect(operationsOf(b.project, e).length).toBe(1)
   })

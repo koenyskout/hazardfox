@@ -1,0 +1,55 @@
+import { manyEndsOf, sameInstance, worldOf } from '../domain/relations'
+import { textLanes } from '../lang/literals'
+import { Lane, type VarLane } from '../trace/lane'
+import { computedOf, rulesOf } from '../domain/variable'
+import type { Project } from '../project/item'
+import type { Trace } from '../trace/types'
+import type { Id } from '../base/ids'
+
+/** The lane keys a trace uses: its lanes and the lanes its steps set. */
+const usedLanes = (t: Trace): Lane[] => [...new Set([...t.lanes, ...t.steps.flatMap((st) => [...st.values.keys()])])]
+/** The instance names a lane key carries with the entity of the end each one names (the world variable's ends; a signal or belief has those of its world variable); `bad` when it names more instances than there are ends or one of a single-instance end. */
+function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>; end: number }[] | 'bad' {
+  if (lane.kind !== 'var') return []
+  const v = p.items[lane.id]
+  const w = v?.kind === 'variable' ? (v.layer === 'domain' ? v : worldOf(p, v)) : null
+  if (!w) return []
+  const ends = manyEndsOf(p, w)
+  const out: { name: string; entity: Id<'entity'>; end: number }[] = []
+  for (const [i, name] of lane.at.entries()) {
+    if (!name) continue
+    const e = ends.find((x) => x.end === i)
+    if (!e) return 'bad'
+    out.push({ name, entity: e.entity as Id<'entity'>, end: i })
+  }
+  return out
+}
+/** Where a lane names an instance the trace does not declare for the entity at that end of the variable (`bad`: more names than the variable has instance ends, or an instance of a single-instance end; `other`: the name is declared for an unrelated entity). */
+export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'undeclared' | 'other' | 'bad' }[] {
+  const out: ReturnType<typeof laneInstanceIssues> = []
+  for (const lane of usedLanes(t)) {
+    const ns = laneNames(p, lane)
+    if (ns === 'bad') { out.push({ lane, name: (lane as VarLane).at.join('|'), entity: '' as Id<'entity'>, why: 'bad' }); continue }
+    for (const { name, entity } of ns) {
+      const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en as Id<'entity'>)
+      if (decl.some((en) => sameInstance(p, en, entity))) continue
+      out.push({ lane, name, entity, why: decl.length ? 'other' : 'undeclared' })
+    }
+  }
+  return out
+}
+/** `t` declaring every instance its lanes name (under the entity at that end of the variable), so the trace's universe is stated rather than inferred from lane keys. A name already declared for another entity is left to `laneInstanceIssues`. */
+export function syncInstances(p: Project, t: Trace): Trace {
+  const instances: Record<string, string[]> = { ...(t.instances ?? {}) }
+  let changed = false
+  for (const issue of laneInstanceIssues(p, t)) {
+    if (issue.why !== 'undeclared') continue
+    instances[issue.entity] = [...(instances[issue.entity] ?? []), issue.name]
+    changed = true
+  }
+  return changed ? { ...t, instances } : t
+}
+
+/** Texts of all conditions in words in the project (candidate trace lanes). */
+export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>
+  (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'definition' ? textLanes(it.body) : it.kind === 'variable' ? [...rulesOf(it).flatMap((r) => textLanes(r.when)), ...textLanes(computedOf(it))] : []).map(Lane.text)))]

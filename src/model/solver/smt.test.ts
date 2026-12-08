@@ -159,8 +159,8 @@ it('hazard-incomplete: sub-hazards that leave a state of the parent uncovered ar
 it('contextStep: a trace step in which the UCA context holds', async () => {
   const { contextStep } = await import('./contextStep')
   const { contextHolds } = await import('../simulation/diagnosis')
-  const { traceState } = await import('../simulation/traceState')
-    const p0 = loadExample('crossing')
+  const { replay } = await import('../simulation/replay')
+  const p0 = loadExample('crossing')
   const s = itemsOfKind(p0, 'scenario').find((x) => x.scenarioType === 'uca' && itemsOfKind(p0, 'uca').find((u) => u.id === x.uca)?.when)
   const u = itemsOfKind(p0, 'uca').find((x) => x.when)!
   const sc = s ?? ({ scenarioType: 'uca', uca: u.id, cause: 'control-algorithm', trace: { lanes: [], steps: [] } } as never)
@@ -170,7 +170,7 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
   const ucaItem = p0.items[(sc as { uca: string }).uca] as typeof u
   const lanes = [...r.step.values.keys()]
   const t = { lanes, steps: [r.step] }
-  expect(contextHolds(p0, ucaItem, traceState(p0, t, 0))).toBe(true)
+  expect(contextHolds(p0, ucaItem, replay(p0, t).env(0))).toBe(true)
 }, 60000)
 
 it('contextStep: finds parameter values for the condition on the action\'s parameters', async () => {

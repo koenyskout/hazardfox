@@ -4,7 +4,10 @@ import { operationOf } from '../operation/operations'
 import { preHolds } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
-import { envOf, getter, settle, syncInstances, traceState, whenHolds } from './traceState'
+import { stateEnv, whenHolds } from './env'
+import { settle } from './derived'
+import { syncInstances } from './lanes'
+import { traceState } from './replay'
 import { setAll, type State } from '../trace/lane'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
@@ -49,7 +52,7 @@ function occurrences(p: Project, st: State, op: ItemOf<'operation'>): TraceEvent
 
 /** The states reached when `e` occurs in `s` (settled: `st`): none when its precondition fails or its rows cannot be applied; one per allowed value of a choice row (at most `maxChoices`). */
 function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e: TraceEvent, maxChoices: number): { ns: State; pick: State }[] {
-  const env = envOf(p, getter(st))
+  const env = stateEnv(p, st)
   const pre = preHolds(p, e, env)
   if (pre === false || (op.pre && pre === null)) return []
   const r = applyPost(p, e, env, (l) => st.get(l))
@@ -63,7 +66,7 @@ function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e:
 export function reach(p: Project, start: State, target: Expr, o: ReachOptions = {}): ReachResult {
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
   const ops = itemsOfKind(p, 'operation').filter((x) => x.post.length)
-  const holds = (s: State) => whenHolds(p, target, getter(settle(p, s))) === true
+  const holds = (s: State) => whenHolds(p, target, stateEnv(p, settle(p, s))) === true
   const seen = new Set([keyOf(start)])
   let layer: { s: State; path: TraceEvent[]; chosen: State[] }[] = [{ s: start, path: [], chosen: [] }]
   let explored = 1, truncated = false

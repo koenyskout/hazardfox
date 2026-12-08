@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { say } from '../lang/text/sentence'
 import { projectBuilder } from '../examples/builder/build'
 import { deserialize, serialize } from '../project/serialize'
-import { clockAt } from './traceState'
+import { replay } from './replay'
 import { draftTrace } from './traceDraft'
 import { witness } from './diagnosis'
 import { deleteItems } from '../project/edit'
@@ -67,7 +67,7 @@ describe('timing conditions', () => {
       { t: '1', note: '', values: stateOf({}), events: [] },
       { t: '4', note: '', values: stateOf({}), events: [{ on: ca, what: 'absent' }] },
     ] }
-    expect(clockAt(b.project, t, 2).since(ev)).toBe(4)
+    expect(replay(b.project, t).env(2).since(ev)).toBe(4)
     expect(witness(b.project, { ...sc, trace: t })?.ok).toBe(true)
   })
   it('survives save / load, references and deletion', () => {

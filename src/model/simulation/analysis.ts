@@ -1,6 +1,7 @@
 import { diagnose, witness } from './diagnosis'
 import { actuationIssues, argIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
-import { laneInstanceIssues } from './traceState'
+import { laneInstanceIssues } from './lanes'
+import { replay } from './replay'
 import { operationOf } from '../operation/operations'
 import { ucaItem } from '../stpa/hazards'
 import type { Cause, Scenario } from '../stpa/scenario'
@@ -40,17 +41,18 @@ export type FindingOf<T extends TraceFinding['type']> = Extract<TraceFinding, { 
 /** All findings of a trace on its own; `when` is the condition (a UCA context) it should also name instances for. Per type, in step order. */
 export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): TraceFinding[] {
   if (!t.steps.length) return []
+  const r = replay(p, t)
   const conds = [when, ...t.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
   return [
-    ...t.steps.flatMap((_, i) => ruleConflicts(p, t, i).map(([lane, value, expected]): TraceFinding => ({ type: 'rule-conflict', step: i, lane, value, expected }))),
-    ...postIssues(p, t).map((x): TraceFinding => ({ type: 'operation', ...x })),
-    ...emptyUniverses(p, t, conds).map((entity): TraceFinding => ({ type: 'no-instances', entity })),
+    ...t.steps.flatMap((_, i) => ruleConflicts(p, t, i, r).map(([lane, value, expected]): TraceFinding => ({ type: 'rule-conflict', step: i, lane, value, expected }))),
+    ...postIssues(p, t, r).map((x): TraceFinding => ({ type: 'operation', ...x })),
+    ...emptyUniverses(p, t, conds, r).map((entity): TraceFinding => ({ type: 'no-instances', entity })),
     ...laneInstanceIssues(p, t).map((x): TraceFinding => ({ type: 'instance', ...x })),
-    ...unexplained(p, t).map((x): TraceFinding => ({ type: 'unexplained', ...x })),
+    ...unexplained(p, t, r).map((x): TraceFinding => ({ type: 'unexplained', ...x })),
     ...actuationIssues(p, t).map((x): TraceFinding => ({ type: 'actuation', ...x })),
     ...argIssues(p, t).map((x): TraceFinding => ({ type: 'event-arg', ...x })),
-    ...lawIssues(p, t).map((x): TraceFinding => ({ type: 'law', ...x })),
-    ...symbolViolations(p, t).map((x): TraceFinding => ({ type: 'symbol', ...x })),
+    ...lawIssues(p, t, r).map((x): TraceFinding => ({ type: 'law', ...x })),
+    ...symbolViolations(p, t, r).map((x): TraceFinding => ({ type: 'symbol', ...x })),
   ]
 }
 

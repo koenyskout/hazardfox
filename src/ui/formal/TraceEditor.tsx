@@ -10,7 +10,9 @@ import { operationOf } from '../../model/operation/operations'
 import { pathTrace, reach } from '../../model/simulation/reach'
 import { contextStep } from '../../model/solver/contextStep'
 import { analyzeTrace } from '../../model/simulation/analysis'
-import { replay, syncInstances, textConditions, traceState, valueAt, whenHolds } from '../../model/simulation/traceState'
+import { replay, traceState } from '../../model/simulation/replay'
+import { syncInstances, textConditions } from '../../model/simulation/lanes'
+import { whenHolds } from '../../model/simulation/env'
 import { contextHolds, diagnose, mismatches, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf } from '../../model/stpa/processModel'
@@ -64,7 +66,7 @@ function TraceChecks({ s }: { s: Scenario }) {
   return (
     <div className="trace-checks">
       {w && <span title="Witness: the step where the UCA's context holds as the action is sent or withheld, so the trace shows the unsafe control action actually happening" className={w.ok ? 'ok' : w.ok === false ? 'bad' : 'unk'}>{w.ok ? '✓' : w.ok === false ? '✗' : '?'} Witness: {w.why}</span>}
-      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => whenHolds(p, x, replay(p, s.trace).view(w.step))} />}
+      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => whenHolds(p, x, replay(p, s.trace).env(w.step))} />}
       {d && <span className={!s.cause || d.cause === s.cause ? 'ok' : 'bad'}>{!s.cause || d.cause === s.cause ? '✓' : '✗'} Trace points at <b>{CAUSE_LABELS[d.cause]}</b> ({d.why}){s.cause && d.cause !== s.cause && <> but the causal factor is {CAUSE_LABELS[s.cause]}</>}</span>}
     </div>
   )
@@ -146,7 +148,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     <tr key={key}>
       <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>
       {t.steps.map((_, i) => {
-        const { value, set } = valueAt(t, i, ln)
+        const { value, set } = rp.valueAt(i, ln)
         const m = mm[i].get(ln)
         const c = conflicts[i].get(key)
         const sv = sym.get(`${i}:${key}`)
@@ -235,7 +237,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                 <tr>
                   <th className="muted">Context of {labels[uca.id]}</th>
                   {t.steps.map((_, i) => {
-                    const h = contextHolds(p, uca, computed[i])
+                    const h = contextHolds(p, uca, rp.env(i))
                     return <td key={i} className={'ctx ' + (h ? 'ok' : h === false ? 'no' : 'unk') + (i === actionAt ? ' act' : '')}>{h ? 'holds' : h === false ? 'does not hold' : 'unknown'}</td>
                   })}
                 </tr>
@@ -336,7 +338,7 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
   const vars = lanesOf(p, t)
   const uca = ucaItem(p, s)
   const w = witness(p, s)
-  const ctx = uca ? contextHolds(p, uca, after) : null
+  const ctx = uca ? contextHolds(p, uca, replay(p, t).env(step)) : null
   const box = Object.fromEntries(d.nodes.map((n) => [n.id, n]))
   const edge = Object.fromEntries(d.edges.map((e) => [e.id, e]))
   // Where each lane is drawn, right of its element: beliefs/internal on their controller, signals on their feedback, world values on the
