@@ -16,6 +16,7 @@ export type Ty =
   | { t: 'num'; unit: string | null; min?: number | null; max?: number | null }
   | { t: 'enum'; states: string[]; ordered?: boolean }
   | { t: 'sym'; name: string; ordered: boolean; sequential: boolean }
+  | { t: 'period'; name: string; ordered: boolean }
   | { t: 'inst'; entity: Id<'entity'> }
   | { t: 'event' }
 
@@ -23,7 +24,7 @@ export const BOOL: Ty = { t: 'bool' }
 export const ANY: Ty = { t: 'any' }
 /** The type of a variable, control-action parameter or struct field. */
 export const tyOfSpec = (s: TypeSpec): Ty =>
-  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : { t: 'enum', states: s.states, ordered: !!s.ordered }
+  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : { t: 'enum', states: s.states, ordered: !!s.ordered }
 /** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */
 const hasOrder = (t: Ty): boolean => t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered) || (t.t === 'enum' && !!t.ordered)
 const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTimeUnit(a) && isTimeUnit(b))
@@ -36,6 +37,7 @@ export function assignable(p: Project, from: Ty, to: Ty): boolean {
     case 'num': return unitOk(from.unit, (to as typeof from).unit)
     case 'enum': return sameSet(from.states, (to as typeof from).states)
     case 'sym': return from.name === (to as typeof from).name
+    case 'period': return !from.name || !(to as typeof from).name || from.name === (to as typeof from).name
     case 'inst': return world.isA(p, from.entity, (to as typeof from).entity)
     default: return true
   }
@@ -47,6 +49,7 @@ function tyName(t: Ty): string {
     case 'num': return t.unit ? `number (${t.unit})` : 'number'
     case 'enum': return `one of ${t.states.join(' | ')}`
     case 'sym': return t.name ? `symbol (${t.name})` : 'symbol'
+    case 'period': return t.name ? `period (${t.name})` : 'period'
     case 'inst': return 'an instance'
     case 'event': return 'an event'
   }
@@ -156,6 +159,34 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
           const t = sub(a, 0)
           if (t.t !== 'any' && !(t.t === 'sym' && t.sequential)) err(`${e.fn} needs a sequential symbolic type`)
           return t
+        }
+        case 'period': {
+          const [ta, tb] = pair(a, b, 0, 1)
+          const ts = [ta, tb].filter((t) => t.t === 'sym')[0] ?? ANY
+          for (const t of [ta, tb]) if (t.t !== 'any' && t.t !== 'sym') err(`a period runs from one ${t.t === 'period' ? 'timestamp' : 'symbolic value'} to another, found ${tyName(t)}`)
+          if (ts.t === 'sym' && !ts.ordered) err(`${tyName(ts)} is not ordered, so it cannot bound a period`)
+          if (ta.t === 'sym' && tb.t === 'sym' && ta.name !== tb.name) err('the two ends are of different types')
+          return ts.t === 'sym' ? { t: 'period', name: ts.name, ordered: ts.ordered } : { t: 'period', name: '', ordered: true }
+        }
+        case 'start': case 'end': {
+          const t = sub(a, 0)
+          if (t.t !== 'any' && t.t !== 'period') { err(`${e.fn} needs a period, found ${tyName(t)}`); return ANY }
+          return t.t === 'period' ? { t: 'sym', name: t.name, ordered: t.ordered, sequential: false } : ANY
+        }
+        case 'contains': case 'overlaps': case 'before': case 'after': {
+          const stamp = (t: Ty): Ty => (t.t === 'period' ? { t: 'sym', name: t.name, ordered: t.ordered, sequential: false } : t.t === 'sym' ? t : ANY)
+          const exp = (x: Expr, t: Ty): Ty => (isConst(x) ? (e.fn === 'overlaps' ? t : stamp(t)) : ANY)
+          const [ta, tb] = isConst(a) && !isConst(b) ? (() => { const y = sub(b, 1); return [sub(a, 0, exp(a, y)), y] as [Ty, Ty] })() : (() => { const x = sub(a, 0); return [x, sub(b, 1, exp(b, x))] as [Ty, Ty] })()
+          const what = e.fn === 'overlaps' ? 'a period' : e.fn === 'contains' ? 'a period first and a timestamp or period second' : 'a period or timestamp'
+          const okA = ta.t === 'any' || ta.t === 'period' || (ta.t === 'sym' && (e.fn === 'before' || e.fn === 'after'))
+          const okB = tb.t === 'any' || tb.t === 'period' || (tb.t === 'sym' && e.fn !== 'overlaps')
+          if (!okA || !okB) err(`${e.fn} needs ${what}, found ${tyName(okA ? tb : ta)}`)
+          else {
+            for (const t of [ta, tb]) if (t.t === 'sym' && !t.ordered) err(`${tyName(t)} is not ordered`)
+            const nm = (t: Ty) => (t.t === 'period' || t.t === 'sym' ? t.name : null)
+            if (nm(ta) !== null && nm(tb) !== null && nm(ta) !== nm(tb)) err('the two sides are of different timestamp types')
+          }
+          return BOOL
         }
         case 'since': want(a, 0, { t: 'event' }); return { t: 'num', unit: 's' }
         case 'heldFor': want(a, 0, BOOL); return { t: 'num', unit: 's' }

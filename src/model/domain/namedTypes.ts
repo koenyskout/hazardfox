@@ -162,8 +162,9 @@ specOf('variable')!.onUpdate = (d, v, _before, patch) => {
   else if ('states' in patch || 'ordered' in patch) setPlainType(d as Project, 'enum', v.enumType, { states: v.states, ordered: v.ordered })
   Object.assign(v, normSym(v))
   const s = d.symbolicTypes?.[v.symbolicType]
-  if (v.type !== 'symbolic' || !s) v.symbolicType = ''
+  if ((v.type !== 'symbolic' && v.type !== 'period') || !s) v.symbolicType = ''
   else if ('symbolicType' in patch) Object.assign(v, s)
+  else if (v.type === 'period') { /* follows the timestamp type, never edits it */ Object.assign(v, s) }
   else if (SYM_KEYS.some((k) => k in patch)) setPlainType(d as Project, 'symbolic', v.symbolicType, v)
 }
 

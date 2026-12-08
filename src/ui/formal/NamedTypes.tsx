@@ -334,12 +334,12 @@ export function SymbolicPicker({ x, onChange }: { x: Partial<SymbolicType> & { s
 type ParamData = TypeSpec
 const rangeSum = (t: { min: number | null; max: number | null; unit: string }) => describeStates({ type: 'range', states: [], rules: [], ...t } as unknown as Variable)
 
-const TypeLabel = ({ t, plus, children }: { t: 'range' | 'enum' | 'boolean' | 'symbolic' | 'struct'; plus?: boolean; children: ReactNode }) =>
+const TypeLabel = ({ t, plus, children }: { t: 'range' | 'enum' | 'boolean' | 'symbolic' | 'period' | 'struct'; plus?: boolean; children: ReactNode }) =>
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, position: 'relative', ...(plus ? { color: 'var(--accent)' } : {}) }}>{plus && <span style={{ position: 'absolute', left: -17, display: 'flex' }}><Icon name="plus" size={12} /></span>}<Icon name={`type-${t}`} size={13} />{children}</span>
 
-const KINDS = ['boolean', 'enum', 'range', 'struct', 'symbolic'] as const
+const KINDS = ['boolean', 'enum', 'range', 'struct', 'symbolic', 'period'] as const
 type Kind5 = (typeof KINDS)[number]
-const KIND_NAME = { range: 'Numeric range', enum: 'Enumeration', boolean: 'Boolean', symbolic: 'Symbolic', struct: 'Struct' }
+const KIND_NAME = { range: 'Numeric range', enum: 'Enumeration', boolean: 'Boolean', symbolic: 'Symbolic', period: 'Period', struct: 'Struct' }
 
 /** One popup for a parameter's datatype: kinds on the left; for the chosen kind, a one-off definition, a named type or a new named type on the right. */
 /** `own`: offer a one-off definition (its description); `structs`: struct types to choose from (adds the Struct kind, field `structType`); `noSymbolic`: leave out the Symbolic kind. */
@@ -352,7 +352,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState<Kind5 | null>(null)
   const k = kind0
-  const kinds = KINDS.filter((t) => (t !== 'struct' || structs) && (t !== 'symbolic' || !noSymbolic))
+  const kinds = KINDS.filter((t) => (t !== 'struct' || structs) && ((t !== 'symbolic' && t !== 'period') || !noSymbolic))
   const none = { rangeType: '', enumType: '', symbolicType: '' }
   const close = () => { setAt(null); setQ('') }
   useEffect(() => {
@@ -362,7 +362,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
     window.addEventListener('mousedown', down, true); window.addEventListener('keydown', key, true); window.addEventListener('resize', close)
     return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('keydown', key, true); window.removeEventListener('resize', close) }
   }, [at])
-  const namedOf = (t: Kind5): Record<string, unknown> | undefined => t === 'range' ? p.rangeTypes : t === 'enum' ? p.enumTypes : t === 'symbolic' ? p.symbolicTypes : t === 'struct' ? Object.fromEntries((structs ?? []).map((s) => [s, 1])) : undefined
+  const namedOf = (t: Kind5): Record<string, unknown> | undefined => t === 'range' ? p.rangeTypes : t === 'enum' ? p.enumTypes : t === 'symbolic' || t === 'period' ? p.symbolicTypes : t === 'struct' ? Object.fromEntries((structs ?? []).map((s) => [s, 1])) : undefined
   const fieldOf = (t: Kind5) => t === 'range' ? 'rangeType' : t === 'enum' ? 'enumType' : t === 'struct' ? 'structType' : 'symbolicType'
   const curName = (t: Kind5) => (k === t ? (x as unknown as Record<string, string>)[fieldOf(t)] : '') ?? ''
   const detail = (t: Kind5, n: string) => t === 'struct' ? '' : t === 'range' ? ` (${rangeSum(p.rangeTypes![n])})` : t === 'enum' ? ` (${p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ' | ')})` : ''
@@ -387,7 +387,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
               {!names.length && <li className="off">No {KIND_NAME[vk].toLowerCase()} types yet</li>}
               {shown.map((n) => <li key={n} className={curName(vk) === n ? 'cur' : ''} onClick={() => apply(vk, n)} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ fontWeight: 600 }}>{n}</b><span style={{ color: 'var(--muted)', fontSize: '0.9em', marginLeft: 6 }}>{detail(vk, n).trim()}</span></li>)}
               {q && !shown.length && <li className="off">No matches</li>}
-              {vk !== 'struct' && <li style={{ color: 'var(--accent)' }} onClick={() => { close(); setCreating(vk) }}><TypeLabel t={vk} plus>New named {vk === 'enum' ? 'enumeration' : vk === 'range' ? 'numeric range' : vk} type…</TypeLabel></li>}
+              {vk !== 'struct' && <li style={{ color: 'var(--accent)' }} onClick={() => { close(); setCreating(vk) }}><TypeLabel t={vk} plus>New named {vk === 'enum' ? 'enumeration' : vk === 'range' ? 'numeric range' : vk === 'period' ? 'timestamp' : vk} type…</TypeLabel></li>}
             </>}
           </ul>
         </div>,
@@ -395,6 +395,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
       )}
       {creating === 'range' && <RangeTypeDialog name={null} init={{ min: x.min, max: x.max, unit: x.unit }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'range', rangeType: n })} />}
       {creating === 'symbolic' && <SymbolicTypeDialog init={symProps(x)} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'symbolic', symbolicType: n })} />}
+      {creating === 'period' && <SymbolicTypeDialog init={{ ...symProps(x), ordered: true }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'period', symbolicType: n })} />}
       {creating === 'enum' && <EnumTypeDialog init={x.states} ordInit={x.ordered} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'enum', enumType: n })} />}
     </>
   )

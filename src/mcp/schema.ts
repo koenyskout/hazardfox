@@ -136,7 +136,7 @@ const isStr = (v: unknown): v is string => typeof v === 'string'
 function paramData(x: Rec) {
   if (!(VARIABLE_TYPES as readonly string[]).includes(x.type as string)) throw new Error(`type must be one of ${VARIABLE_TYPES.join(', ')}`)
   const num = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? n : null)
-  return { type: x.type as VariableType, states: Array.isArray(x.states) ? x.states.filter(isStr) : [], min: num(x.min), max: num(x.max), unit: isStr(x.unit) ? x.unit : '', rangeType: isStr(x.rangeType) ? x.rangeType : '', enumType: isStr(x.enumType) ? x.enumType : '', ...(x.type === 'enum' ? { ordered: x.ordered === true } : {}), ...(x.type === 'symbolic' ? { symbolicType: isStr(x.symbolicType) ? x.symbolicType : '', ...normSym({ ordered: x.ordered === true, unique: x.unique === true, monotonic: x.monotonic === true, sequential: x.sequential === true }) } : {}) }
+  return { type: x.type as VariableType, states: Array.isArray(x.states) ? x.states.filter(isStr) : [], min: num(x.min), max: num(x.max), unit: isStr(x.unit) ? x.unit : '', rangeType: isStr(x.rangeType) ? x.rangeType : '', enumType: isStr(x.enumType) ? x.enumType : '', ...(x.type === 'enum' ? { ordered: x.ordered === true } : {}), ...(x.type === 'symbolic' || x.type === 'period' ? { symbolicType: isStr(x.symbolicType) ? x.symbolicType : '', ...normSym({ ordered: x.ordered === true, unique: x.unique === true, monotonic: x.monotonic === true, sequential: x.sequential === true }) } : {}) }
 }
 
 /** What converting one field needs: the resolver, the kind, all supplied fields (a field may read its siblings) and the current item (update). */

@@ -40,6 +40,10 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
         case 'heldFor': return BOOL
         case 'abs': return { t: 'num', unit: null }
         case 'succ': case 'pred': case 'prev': return ANY
+        case 'period': return i === 1 ? typeOf(c, parent.args[0]) : ANY
+        case 'start': case 'end': return { t: 'period', name: '', ordered: true }
+        case 'contains': case 'overlaps': return i === 0 || parent.fn === 'overlaps' ? { t: 'period', name: '', ordered: true } : ANY
+        case 'before': case 'after': return ANY
         default: return i === 1 ? typeOf(c, parent.args[0]) : { t: 'num', unit: null }
       }
     default: return ANY
@@ -47,7 +51,7 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
 }
 /** Operators that may follow a left side of this type. */
 export const opsForType = (t: Ty): readonly (CmpOp | 'between' | 'in')[] =>
-  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
+  t.t === 'num' ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : t.t === 'sym' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'enum' ? (t.ordered ? ['=', '≠', '<', '≤', '>', '≥', 'between', 'in'] : ['=', '≠', 'in']) : t.t === 'bool' || t.t === 'period' ? ['=', '≠'] : t.t === 'inst' ? ['=', '≠'] : []
 export type Candidate =
   | { k: 'var'; id: Id<'variable'>; ends: { end: number; entity: Id<'entity'>; many: boolean; names: string[] }[] }
   | { k: 'const'; v: string }
@@ -72,7 +76,7 @@ export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
   if (ty.t === 'sym') out.push({ k: 'symbol' })
   if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
   for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
-  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)]]
+  const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['period', ty.t === 'period'], ['start', ty.t === 'sym' && ty.ordered], ['end', ty.t === 'sym' && ty.ordered], ['contains', ty.t === 'bool'], ['overlaps', ty.t === 'bool'], ['before', ty.t === 'bool'], ['after', ty.t === 'bool']]
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })
   return out
 }

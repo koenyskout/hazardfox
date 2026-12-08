@@ -4,7 +4,7 @@ import type { Id } from '../base/ids'
 
 /** The data layer of the expression language: traversal (constructors are in build.ts) (no typing, evaluation or text; see lang/). */
 
-export const ARITY: Record<Fn, number> = { '+': 2, '−': 2, '×': 2, '÷': 2, min: 2, max: 2, abs: 1, prev: 1, succ: 1, pred: 1, since: 1, heldFor: 1 }
+export const ARITY: Record<Fn, number> = { '+': 2, '−': 2, '×': 2, '÷': 2, min: 2, max: 2, abs: 1, prev: 1, succ: 1, pred: 1, since: 1, heldFor: 1, period: 2, start: 1, end: 1, contains: 2, overlaps: 2, before: 2, after: 2 }
 
 export const children = (e: Expr): Expr[] => {
   switch (e.k) {

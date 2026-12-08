@@ -81,3 +81,18 @@ export const every = (name: string, entity: Id<'entity'>, body: Expr) => quant('
 export const none = (name: string, entity: Id<'entity'>, body: Expr) => quant('none', name, entity, body)
 
 export const HOLE: Expr = { k: 'hole' }
+
+/** Periods: the period from one timestamp to another, its ends, and the relations between periods and timestamps. */
+export const period = (start: Expr, end: Expr) => app('period', start, end)
+
+export const startOf = (p: Expr) => app('start', p)
+
+export const endOf = (p: Expr) => app('end', p)
+
+export const contains = (p: Expr, x: Expr) => app('contains', p, x)
+
+export const overlaps = (a: Expr, b: Expr) => app('overlaps', a, b)
+
+export const before = (a: Expr, b: Expr) => app('before', a, b)
+
+export const after = (a: Expr, b: Expr) => app('after', a, b)

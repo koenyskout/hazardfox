@@ -248,6 +248,11 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
           </Field>
         )}
         {it.type === 'range' && <RangeFields v={it} />}
+        {it.type === 'period' && (
+          <Field label="Timestamp type" hint="A period runs from one timestamp to another; both ends are values of this ordered symbolic type (written start..end in traces, e.g. t3..t8). Conditions can ask whether a period contains a timestamp or another period, overlaps one, or lies before or after one.">
+            <SymbolicPicker x={it} onChange={(patch) => commit((q) => updateItem(q, it.id, patch))} />
+          </Field>
+        )}
         {it.type === 'symbolic' && (
           <Field label="Symbolic type" hint="Values that are plain symbols, typed freely in traces and conditions. They can be compared with ‘is’ / ‘is not’, and with ‘less than’ / ‘greater than’ if ordered.">
             <SymbolicPicker x={it} onChange={(patch) => commit((q) => updateItem(q, it.id, patch))} />

@@ -23,7 +23,7 @@ import type { Project } from '../project/item'
  * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
  * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
- * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
+ * Not lowered (→ `Unsupported`): periods and their functions, prev, since, heldFor, events, successor / predecessor, holes.
  */
 
 export class Unsupported extends Error {}
@@ -82,6 +82,7 @@ class Lowering {
     const names = namesOf(key)
     const label = `${variableName(this.p, v) || 'variable'}${step === 0 ? '' : step === 1 ? '′' : '′' + step}${names.length ? '@' + names.join('|') : ''}`
     const base = { id: v.id as Id, names, label, smt }
+    if (v.type === 'period') throw new Unsupported('periods are not supported by the solver')
     if (v.type === 'boolean') this.declare(smt, 'Bool', { ...base, decode: (r) => r })
     else if (v.type === 'range') {
       this.declare(smt, 'Real', { ...base, decode: (r) => r })

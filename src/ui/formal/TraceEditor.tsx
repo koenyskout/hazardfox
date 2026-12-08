@@ -287,7 +287,7 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
       {vals.map((x) => <option key={x}>{x}</option>)}
     </Select>
   )
-  if (v.type === 'symbolic') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : 'symbol'} onChange={(e) => onChange(e.target.value)} />
+  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} onChange={(e) => onChange(e.target.value)} />
   return <input type="number" value={value} step={stepOf(v)} min={v.min ?? undefined} max={v.max ?? undefined} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} onChange={(e) => onChange(e.target.value)} />
 }
 

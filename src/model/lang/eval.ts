@@ -3,7 +3,7 @@ import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, symbolAfter, symbolBefore } from '../types/symbolic'
+import { compareSymbols, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
 import { type TypeCtx, infer, isConst } from './typing'
 import { world } from './scope'
 
@@ -37,6 +37,8 @@ const tyUnit = (ctx: TypeCtx, e: Expr): string | null => { const t = infer(ctx, 
 const numeric = (x: Val): number | null => (typeof x === 'number' ? x : typeof x === 'string' && x.trim() !== '' && Number.isFinite(Number(x)) ? Number(x) : null)
 export const kleeneAnd = (xs: (boolean | null)[]): boolean | null => (xs.includes(false) ? false : xs.includes(null) ? null : true)
 const kleeneOr = (xs: (boolean | null)[]): boolean | null => (xs.includes(true) ? true : xs.includes(null) ? null : false)
+/** A symbolic or period value as text (a constant like 12 evaluates to a number). */
+const word = (v: Val): string | null => (v === null || typeof v === 'boolean' ? null : String(v))
 const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null)
 
 /** The values a side of a comparison may take: a variable with no instance named stands for its aggregate lane and each instance lane (some). */
@@ -82,6 +84,9 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
       switch (e.fn) {
         case 'prev': { const pe = env.before(); return pe ? evalExpr(ctx, a, pe, bind, wantUnit) : null }
         case 'succ': case 'pred': { const x = ev(a); return typeof x === 'string' ? (e.fn === 'succ' ? symbolAfter(x) : symbolBefore(x) || null) : null }
+        case 'period': { const x = word(ev(a)), y = word(ev(e.args[1])); return x && y ? periodText(x, y) : null }
+        case 'start': case 'end': { const x = word(ev(a)); const r = x ? parsePeriod(x) : null; return r ? r[e.fn] : null }
+        case 'contains': case 'overlaps': case 'before': case 'after': { const x = word(ev(a)), y = word(ev(e.args[1])); return x && y ? periodRelation(e.fn, x, y) : null }
         case 'since': return a.k === 'event' ? env.since(a.id) : null
         case 'heldFor': {
           if (evb(a) !== true) return evb(a) === null ? null : 0
