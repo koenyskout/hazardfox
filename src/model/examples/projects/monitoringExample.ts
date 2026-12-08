@@ -34,32 +34,33 @@ export function monitoringExampleProject(): Project {
     description: 'Remote follow-up of patients: a hospital-issued watch measures the patient, an app on the patient\'s phone (own account, OAuth login) fetches the measurements and uploads them to a third-party platform (e-Care), the care team sees them on a dashboard, and a measurement outside the bounds a doctor set in the portal flags the patient for follow-up. Not an alarm or emergency system. STPA and STPA-Sec analysis of the collecting solution and the hospital\'s use of the platform.',
   })
 
-  /* ---- losses (from the project) */
-  const L1 = b.loss('Patient harm', { description: 'The patient suffers physical or psychological harm as a consequence of clinical management influenced by monitoring information.' })
-  const L2 = b.loss('Loss of clinical/research benefit', { description: 'The intended longitudinal understanding of the patient condition is not obtained, reducing the clinical/research value of monitoring even if no patient harm occurs.' })
-  const L3 = b.loss('Loss of confidentiality', { description: 'Patient information is disclosed to, or becomes accessible by, persons or organisations that should not have access to it, resulting in loss of privacy and/or breach of applicable data-protection requirements.' })
-  const L4 = b.loss('Loss of trust / acceptance', { description: 'Clinicians, patients, or healthcare organisations lose trust in or cease accepting remote monitoring for reasons not already captured by L1–L3.' })
+  /* ---- losses: what the stakeholders (patients, the hospital) must not lose */
+  const L1 = b.loss('A patient is harmed', { description: 'Physical harm (a deterioration that is not acted on in time, a treatment changed on wrong data) or psychological harm (needless worry, a needless call-in).' })
+  const L2 = b.loss('A patient\'s health data is disclosed to people or organisations not entitled to it', { description: 'Loss of privacy and of control over one\'s own health data.' })
+  const L3 = b.loss('The hospital cannot follow up its patients remotely as intended', { description: 'Patients are not followed up as their care plan says, the picture of their condition over time is not obtained, or patients and clinicians stop using the solution (mission loss).' })
+  const L4 = b.loss('Care resources are wasted', { description: 'Clinician time, consultations and admissions spent on patients who did not need them.' })
+  const L5 = b.loss('The hospital faces legal, regulatory or reputational damage', { description: 'Fines and claims (GDPR, medical-device and patient-rights rules) and the loss of reputation that follows a breach or an incident.' })
 
   /* ---- hazards: system states; the sub-hazards are the ways the parent's domain notion fails */
-  const H1 = b.hazard('The solution conveys information about a patient that does not correspond to the patient', [L1, L2])
+  const H1 = b.hazard('The solution shows data about a patient that misrepresents the patient', [L1, L3, L4, L5], { description: 'Worst case: the care team acts on, or fails to act on, a picture of the patient that is false (another person\'s data, wrong values or times, a flag that means something else).' })
   const H11 = b.hazard('A measurement is shown for another patient than the one it was taken from, or for nobody (subject mismatch)', [], { parent: H1 })
   const H12 = b.hazard('A measurement is shown with another time than the time it was taken (temporal mismatch)', [], { parent: H1 })
   const H13 = b.hazard('A measurement is shown with another value than the one measured (value mismatch)', [], { parent: H1 })
   const H14 = b.hazard('The bounds applied to a patient differ from the bounds the doctor set (meaning mismatch)', [], { parent: H1, description: 'Units, rounding, defaults or a save that did not take: the flag then means something else than the doctor intends.' })
   const H15 = b.hazard('The follow-up flag of a patient does not fit the patient\'s measurements: flagged without a measurement outside the bounds, or not flagged with one', [], { parent: H1 })
   const H16 = b.hazard('An enrolled patient has no bounds, so nothing about them can be flagged while the dashboard shows no flag', [], { parent: H1 })
-  const H2 = b.hazard('The solution presents a patient\'s data as complete and reliable when it is not', [L1, L2])
+  const H2 = b.hazard('The solution presents a patient\'s data as more complete, reliable or current than it is', [L1, L3], { description: 'Worst case: silence or a calm trend is read as "the patient is fine" while it means "we do not know".' })
   const H21 = b.hazard('Measurements of a patient are lost for good and no notice says the data is incomplete (coverage)', [], { parent: H2 })
   const H22 = b.hazard('The watch measures a patient less often than the care plan requires and no notice says so (sampling)', [], { parent: H2 })
   const H23 = b.hazard('A measurement of poor quality is recorded as good and no notice says so (quality)', [], { parent: H2 })
   const H24 = b.hazard('A measurement is judged against bounds meant for another activity (e.g. exercise against rest bounds) and no notice says so (scope)', [], { parent: H2 })
   const H25 = b.hazard('Measurements wait on a phone without connection while the data looks current and no notice says so (freshness)', [], { parent: H2 })
-  const H3 = b.hazard('Monitoring information about a patient is not available to the care team when needed', [L1, L2])
+  const H3 = b.hazard('A patient\'s data does not reach the care team when it is needed', [L1, L3], { description: 'Worst case: a deterioration that was measured is never seen.' })
   const H31 = b.hazard('A measurement is lost before it reaches the platform', [], { parent: H3 })
   const H33 = b.hazard('A measurement reached the platform later than the clinical use allows', [], { parent: H3 })
   const H34 = b.hazard('A measurement that was on the platform has been deleted', [], { parent: H3, description: 'For example when the patient\'s app account is closed, although the data belongs to the medical record.' })
   const H35 = b.hazard('An authorised patient has no active care-team member with access (orphaned patient)', [], { parent: H3 })
-  const H4 = b.hazard('Patient monitoring information is accessible to someone outside the authorised scope', [L3], { security: true })
+  const H4 = b.hazard('A patient\'s health data is accessible outside the authorised scope', [L2, L5], { security: true, description: 'Outside the authorised scope: to someone who does not treat the patient, after consent ended, beyond a role, to a third party without agreement, or through an untrustworthy device.' })
   const H41 = b.hazard('Data is accessible through an account that should no longer exist: a clinician who left the care team, or a closed patient account', [], { parent: H4, security: true })
   const H42 = b.hazard('A clinician has seen data of a patient they do not treat', [], { parent: H4, security: true })
   const H43 = b.hazard('A clinician has seen more detail than their role permits', [], { parent: H4, security: true })
@@ -67,10 +68,10 @@ export function monitoringExampleProject(): Project {
   const H45 = b.hazard('A patient\'s readings are displayed on a phone that is locked or in someone else\'s hands', [], { parent: H4, security: true })
   const H46 = b.hazard('A third party holds a patient\'s data without the patient\'s agreement (vendor cloud, backup, analytics)', [], { parent: H4, security: true })
   const H47 = b.hazard('A patient\'s session is active on a compromised phone (rooted, malware, repackaged app)', [], { parent: H4, security: true })
-  const H5 = b.hazard('The monitoring is not sustainable for the patient or the care team', [L2, L4])
+  const H5 = b.hazard('A patient who is to be followed up is not being measured', [L1, L3], { description: 'Worst case: the care team believes the patient is monitored while nothing is collected.' })
   const H51 = b.hazard('An authorised patient has no working set-up (no watch bonded to a phone logged in to their account)', [], { parent: H5 })
   const H52 = b.hazard('The watch a patient wears runs out of battery before the patient\'s charging routine comes round', [], { parent: H5 })
-  const H53 = b.hazard('A clinician has more patients needing attention (flagged or with a data notice) than they can review', [], { parent: H5 })
+  const H6 = b.hazard('A clinician has more patients needing attention (flagged or with a data notice) than they can review', [L1, L3, L4], { description: 'Worst case: a flagged patient waits unreviewed, or the care team stops trusting flags and notices.' })
 
   b.constraint('Every measurement must be shown for the patient it was taken from', H11)
   b.constraint('Every measurement must be shown with the time it was taken', H12)
@@ -96,7 +97,7 @@ export function monitoringExampleProject(): Project {
   b.constraint('Sessions must not continue on a compromised phone', H47)
   b.constraint('Every authorised patient must be able to get a working set-up without help, or get help', H51)
   b.constraint('The watch\'s battery must outlast the patient\'s charging routine', H52)
-  b.constraint('The patients needing attention must stay within what the care team can review', H53)
+  b.constraint('The patients needing attention must stay within what the care team can review', H6)
 
   /* ---- domain model */
   const patient = b.entity('Patient', { many: true, description: 'A person followed up remotely by the hospital.' })
@@ -217,10 +218,9 @@ export function monitoringExampleProject(): Project {
       is(fIntegrity, 'intact', 'f')))),
     every('x', party, implies(R(vHolds, 'x', 'p'), R(vAgreed, 'p', 'x')))))
   const attention = (c: string) => count('q', patient, and(R(vAccess, c, 'q'), or(R(pFlag, 'q'), R(pNotice, 'q'))))
-  const sustainable = def('can be followed up sustainably', 'An authorised patient p has a working set-up, the watch p wears outlasts p\'s charging routine, and every clinician with access to p has no more patients needing attention than they can review.', [['p', patient]], and(
+  const beingMeasured = def('is being measured', 'An authorised patient p has a working set-up, and the watch p wears outlasts p\'s charging routine.', [['p', patient]], and(
     implies(R(pAuth, 'p'), some('w', watch, some('f', phone, and(R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'))))),
-    every('w', watch, implies(R(vWorn, 'w', 'p'), ge(V(wBattery, 'w'), V(pCharge, 'p')))),
-    every('c', clinician, implies(R(vAccess, 'c', 'p'), le(attention('c'), V(cCap, 'c'))))))
+    every('w', watch, implies(R(vWorn, 'w', 'p'), ge(V(wBattery, 'w'), V(pCharge, 'p'))))))
 
   const hc: [Id<'hazard'>, Expr][] = [
     [H1, some('p', patient, not(faithful('p')))],
@@ -249,10 +249,10 @@ export function monitoringExampleProject(): Project {
     [H45, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(fShows, 'f'), or(R(fLocked, 'f'), R(fOther, 'f')))))],
     [H46, some('x', party, some('p', patient, and(R(vHolds, 'x', 'p'), N(vAgreed, 'p', 'x'))))],
     [H47, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), is(fIntegrity, 'compromised', 'f'))))],
-    [H5, some('p', patient, not(sustainable('p')))],
+    [H5, some('p', patient, not(beingMeasured('p')))],
     [H51, some('p', patient, and(R(pAuth, 'p'), none('w', watch, some('f', phone, and(R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'))))))],
     [H52, some('w', watch, some('p', patient, and(R(vWorn, 'w', 'p'), lt(V(wBattery, 'w'), V(pCharge, 'p')))))],
-    [H53, some('c', clinician, some('p', patient, and(R(vAccess, 'c', 'p'), gt(attention('c'), V(cCap, 'c')))))],
+    [H6, some('c', clinician, gt(attention('c'), V(cCap, 'c')))],
   ]
   for (const [h, when] of hc) b.set(h, { when })
 
@@ -377,7 +377,7 @@ export function monitoringExampleProject(): Project {
   const uE3 = u(caEnrol, 'provided', 'The coordinator enrols a patient before the doctor has set bounds', [H16], some('p', patient, and(N(pEnrolled, 'p'), none('t', bounds, R(vApplies, 't', 'p')))), 'Enrolment must require bounds, or show the patient as "no bounds set" until they are')
   const uA1 = u(caGrant, 'provided', 'The coordinator gives a clinician access to a patient the clinician does not treat', [H42], some('c', clinician, some('p', patient, N(vTreats, 'c', 'p'))), 'Access must follow the care relationship recorded in the hospital')
   const uA2 = u(caGrant, 'not-provided', 'The coordinator does not give a treating team member access to an authorised patient nobody can see', [H35], some('c', clinician, some('p', patient, and(R(pAuth, 'p'), R(vTreats, 'c', 'p'), R(cMember, 'c'), R(cActive, 'c'), le(add(attention('c'), num(1)), V(cCap, 'c')), none('d', clinician, and(R(vAccess, 'd', 'p'), R(cActive, 'd'), R(cMember, 'd')))))), 'Every authorised patient must have an active team member with access')
-  const uA3 = u(caGrant, 'provided', 'The coordinator gives a clinician another patient needing attention while the clinician already has as many as they can review', [H53], some('c', clinician, some('p', patient, and(N(vAccess, 'c', 'p'), or(R(pFlag, 'p'), R(pNotice, 'p')), gt(add(attention('c'), num(1)), V(cCap, 'c'))))), 'Assignments must take the clinician\'s review load into account')
+  const uA3 = u(caGrant, 'provided', 'The coordinator gives a clinician another patient needing attention while the clinician already has as many as they can review', [H6], some('c', clinician, some('p', patient, and(N(vAccess, 'c', 'p'), or(R(pFlag, 'p'), R(pNotice, 'p')), gt(add(attention('c'), num(1)), V(cCap, 'c'))))), 'Assignments must take the clinician\'s review load into account')
   const uR1 = u(caRevoke, 'not-provided', 'The coordinator does not withdraw the access of a clinician who no longer treats the patient', [H42], some('c', clinician, some('p', patient, and(R(vAccess, 'c', 'p'), N(vTreats, 'c', 'p')))), 'Access must be withdrawn when the care relationship ends')
   const uR2 = u(caRevoke, 'provided', 'The coordinator withdraws the access of the only treating clinician of an authorised patient', [H35], some('c', clinician, some('p', patient, and(R(vAccess, 'c', 'p'), R(vTreats, 'c', 'p'), R(cMember, 'c'), R(cActive, 'c'), R(pAuth, 'p'), onlyOne('p')))), 'Access may be withdrawn only when another team member has access')
   const uD1 = u(caDeact, 'not-provided', 'The coordinator does not deactivate the account of a clinician who left the care team', [H41], some('c', clinician, and(N(cMember, 'c'), R(cActive, 'c'))), 'Accounts must be deactivated when the person leaves the care team')
@@ -398,14 +398,14 @@ export function monitoringExampleProject(): Project {
   const uS4 = u(caShow, 'provided', 'The dashboard shows more detail than the clinician\'s role permits', [H43], some('c', clinician, gt(V(cDetail, 'c'), V(cPermitted, 'c'))), 'The level of detail must be enforced on the server')
   const uS5 = u(caShow, 'provided', 'The dashboard shows a measurement under a patient it was not taken from', [H11], some('m', measurement, some('p', patient, and(R(vRecFor, 'm', 'p'), N(vFrom, 'm', 'p')))), 'The dashboard must show the provenance (watch, phone, wearer confirmation) of each measurement')
   const uF1 = u(caFlag, 'not-provided', 'The dashboard does not flag a patient with a measurement outside their bounds', [H15], some('p', patient, and(hasCause('p'), N(pFlag, 'p'))), 'Every measurement outside the bounds must flag the patient')
-  const uF2 = u(caFlag, 'provided', 'The dashboard flags a patient who has no measurement outside their bounds', [H15, H53], some('p', patient, not(hasCause('p'))), 'Only a measurement outside the bounds may flag a patient')
+  const uF2 = u(caFlag, 'provided', 'The dashboard flags a patient who has no measurement outside their bounds', [H15, H6], some('p', patient, not(hasCause('p'))), 'Only a measurement outside the bounds may flag a patient')
   const uF3 = u(caFlag, 'too-early-late', 'The dashboard flags a patient long after the measurement outside the bounds arrived', [H15, H33], some('p', patient, some('m', measurement, and(R(vFrom, 'm', 'p'), outside('m', 'p'), where('m', 'on platform'), N(pFlag, 'p')))), 'A flag must follow the measurement within the review cycle')
   const uW1 = u(caNotice, 'not-provided', 'The dashboard does not show that measurements of a patient are lost for good', [H21], some('p', patient, some('m', measurement, and(R(vFrom, 'm', 'p'), where('m', 'lost'), N(pNotice, 'p')))), 'Lost measurements must be shown as a gap')
   const uW2 = u(caNotice, 'not-provided', 'The dashboard does not show that the watch measures less often than the care plan requires', [H22], some('w', watch, some('p', patient, and(R(vWorn, 'w', 'p'), gt(V(wInterval, 'w'), V(pReq, 'p')), N(pNotice, 'p')))), 'A sampling rate below the care plan must be shown')
   const uW3 = u(caNotice, 'not-provided', 'The dashboard does not show that a measurement is of poor quality', [H23], some('m', measurement, some('p', patient, and(R(vFrom, 'm', 'p'), where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'), N(pNotice, 'p')))), 'Measurements of poor or unknown quality must be shown as such')
   const uW4 = u(caNotice, 'not-provided', 'The dashboard does not show that a measurement was taken during another activity than its bounds are for', [H24], some('m', measurement, some('p', patient, some('t', bounds, and(R(vFrom, 'm', 'p'), R(vApplies, 't', 'p'), ne(V(mActivity, 'm'), V(tFor, 't')), N(pNotice, 'p'))))), 'A measurement judged against bounds for another activity must be shown as such')
   const uW5 = u(caNotice, 'not-provided', 'The dashboard does not show that measurements are waiting on a phone without connection', [H25], some('m', measurement, some('p', patient, some('f', phone, and(R(vFrom, 'm', 'p'), where('m', 'on phone'), R(vHeld, 'm', 'f'), N(fOnline, 'f'), N(pNotice, 'p'))))), 'The time of the latest data and a "no data since" notice must be shown')
-  const uW6 = u(caNotice, 'provided', 'The dashboard shows a data notice for a patient whose data is fine', [H53], some('p', patient, and(
+  const uW6 = u(caNotice, 'provided', 'The dashboard shows a data notice for a patient whose data is fine', [H6], some('p', patient, and(
     none('m', measurement, and(R(vFrom, 'm', 'p'), where('m', 'lost'))),
     none('w', watch, and(R(vWorn, 'w', 'p'), gt(V(wInterval, 'w'), V(pReq, 'p')))),
     none('m', measurement, and(R(vFrom, 'm', 'p'), where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'))),
@@ -632,7 +632,7 @@ export function monitoringExampleProject(): Project {
   ) })
 
   // a first rating (1..5) and a drafted trace per scenario; severity by top-level hazard, likelihood 3 for design flaws, 2 for attacks and failures in transit or the environment
-  const severityOf: [Id<'hazard'>, number][] = [[H1, 4], [H2, 4], [H3, 3], [H4, 4], [H5, 2]]
+  const severityOf: [Id<'hazard'>, number][] = [[H1, 4], [H2, 4], [H3, 4], [H4, 3], [H5, 3], [H6, 3]]
   b.update((p) => {
     const items = { ...p.items }
     const q = { ...p, items } as Project
@@ -646,6 +646,6 @@ export function monitoringExampleProject(): Project {
     }
     return { ...p, items } as Project
   })
-  void [L3, L4, fbPatient, uG1, uG2, uG3, uE3, uA3, uK4]
+  void [fbPatient, uG1, uG2, uG3, uE3, uA3, uK4]
   return b.project
 }
