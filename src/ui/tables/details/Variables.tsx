@@ -90,12 +90,12 @@ function RulesEditor({ it, set }: { it: Variable; set: SetPatch }) {
 }
 
 /** Variables owned by an item, with a picker to add one about a world variable (or a new one). */
-export function OwnedVars(props: { vars: Variable[]; add: string; options?: Item[]; onAdd?: (world: Id) => void; onNew?: () => void }) {
+export function OwnedVars(props: { vars: Variable[]; add: string; options?: Item[]; prompt?: string; onAdd?: (world: Id) => void; onNew?: () => void }) {
   return (
     <div className="reflist">
       {props.vars.map((v) => <Ref key={v.id} id={v.id} />)}
       {props.onNew ? <button className="link" onClick={props.onNew}>{props.add}</button>
-        : <Picker options={props.options ?? []} onPick={(id) => id && props.onAdd?.(id)}><span className="muted">{props.add}</span></Picker>}
+        : <Picker prompt={props.prompt} options={props.options ?? []} onPick={(id) => id && props.onAdd?.(id)}><span className="muted">{props.add}</span></Picker>}
     </div>
   )
 }

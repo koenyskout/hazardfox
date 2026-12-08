@@ -30,8 +30,8 @@ function AddSignal({ c, w }: { c: string; w: string }) {
   const label = <span title="Add a signal about this variable to a feedback"><Icon name="plus" size={11} /> <LayerIcon layer="signal" />signal</span>
   const create = (from: Id | null) => from && commit((q) => { const r = createItem(q, 'feedback', { from, to: c }); return addSignal(r.project, r.id, w).project })
   return choosing
-    ? <Picker key="src" className="add" autoOpen options={sources} onPick={create} onClose={() => setChoosing(false)}>{label}</Picker>
-    : <Picker key="fb" className="add" options={fbs} onPick={(f) => f && commit((q) => addSignal(q, f, w).project)} create={{ label: 'New feedback from…', run: () => setChoosing(true) }}>{label}</Picker>
+    ? <Picker key="src" prompt="New feedback: from which element?" className="add" autoOpen options={sources} onPick={create} onClose={() => setChoosing(false)}>{label}</Picker>
+    : <Picker key="fb" prompt="Which feedback reports this variable?" className="add" options={fbs} onPick={(f) => f && commit((q) => addSignal(q, f, w).project)} create={{ label: 'New feedback from…', run: () => setChoosing(true) }}>{label}</Picker>
 }
 
 /** World variables × controllers: what each controller believes, from which signals; gaps where a UCA context needs a belief. */

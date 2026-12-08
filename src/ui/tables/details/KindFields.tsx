@@ -82,7 +82,7 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
             ))}
           </div>
         )}
-        <RefList value={it.lossLinks} options={itemsOfKind(p, 'loss').filter((l) => !eff.includes(l.id) || it.lossLinks.includes(l.id))} onChange={(v) => set({ lossLinks: v })} />
+        <RefList prompt="Add a loss to this hazard" value={it.lossLinks} options={itemsOfKind(p, 'loss').filter((l) => !eff.includes(l.id) || it.lossLinks.includes(l.id))} onChange={(v) => set({ lossLinks: v })} />
       </Field>
       <LinkField it={it} f="variables" set={set} label="System / environment state" hint="World variables whose values make this a hazard in the worst-case environment." options={worldVariables(p)} />
       <Field label="Hazardous condition" hint="Conditions on world variables; the hazard is the state where they hold.">
@@ -221,7 +221,7 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
         <ChoicePicker options={VARIABLE_LAYERS} value={it.layer} onPick={pickLayer} label={(l) => VARIABLE_LAYER_LABELS[l]} icon={(l) => <LayerIcon layer={l} size={16} />} />
       </Field>
       <Field label={ownerKind === 'entity' ? 'Owner (entity or relationship)' : ownerKind === 'feedback' ? 'Carried by feedback or information' : 'Controller'}>
-        <SingleRef value={it.parent} options={owners} onChange={(v) => v && set({ parent: v })} />
+        <SingleRef prompt={ownerKind === 'entity' ? 'Which entity or relationship owns this variable?' : ownerKind === 'feedback' ? 'Which feedback carries this variable?' : 'Which controller holds this variable?'} value={it.parent} options={owners} onChange={(v) => v && set({ parent: v })} />
       </Field>
       {(it.layer === 'signal' || it.layer === 'belief') && (
         <LinkField it={it} f="about" set={set} label="About (world variable)" hint="The actual state this observation or belief refers to." options={world} />
@@ -268,7 +268,7 @@ function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: SetP
           <Fragment key={i}>
             {i > 0 && <><span /><span style={{ color: 'var(--muted)', lineHeight: 1, paddingLeft: 12 }}>↓</span><span /></>}
             <span>{i ? 'To' : 'From'}</span>
-            <div style={{ minWidth: 0 }}><SingleRef value={e.entity || null} options={itemsOfKind(p, 'entity')} onChange={(v) => setEnd(i, { entity: v ?? '' })} /></div>
+            <div style={{ minWidth: 0 }}><SingleRef prompt={`Which entity is at the ${i ? 'second' : 'first'} end?`} value={e.entity || null} options={itemsOfKind(p, 'entity')} onChange={(v) => setEnd(i, { entity: v ?? '' })} /></div>
             <div><CardSelect value={e.card} onChange={(v) => setEnd(i, { card: v })} /></div>
             <span />
             <input value={e.role} placeholder={`Role (default ${p.items[e.entity]?.title.trim() || 'entity'})`} onChange={(ev) => setEnd(i, { role: ev.target.value })} style={{ gridColumn: '2 / 4' }} />
@@ -299,7 +299,7 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
       {it.role === 'controller' && (
         <>
           <Field label="Process model (beliefs)" hint="What this controller believes about the world, updated by signals on its incoming feedback.">
-            <OwnedVars vars={beliefsOf(p, it.id)} add="+ belief about…" options={worldVariables(p).filter((v) => !beliefsAbout(p, it.id, v.id).length)} onAdd={(w) => commit((q) => addBelief(q, it.id, w).project)} />
+            <OwnedVars vars={beliefsOf(p, it.id)} add="+ belief about…" prompt="Which world variable does this controller hold a belief about?" options={worldVariables(p).filter((v) => !beliefsAbout(p, it.id, v.id).length)} onAdd={(w) => commit((q) => addBelief(q, it.id, w).project)} />
           </Field>
           <Field single label="Variable editor" hint="Edit this controller’s beliefs, signals and internal state together."><ControllerEditorButton id={it.id} /></Field>
           <Field label="Internal state" hint="The controller’s own state, such as modes, timers and counters.">
@@ -334,7 +334,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
       )}
       {(it.kind === 'feedback' || it.kind === 'information') && (
         <Field label="Signals" hint={it.kind === 'feedback' ? 'What this feedback reports, each about a world variable. The receiving controller automatically gets a matching belief.' : 'What this information tells the receiver about a world variable. The receiving controller automatically gets a matching belief.'}>
-          <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" options={worldVariables(p).filter((v) => !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
+          <OwnedVars vars={signalsOf(p, it.id)} add="+ reports on…" prompt="Which world variable does this feedback report on?" options={worldVariables(p).filter((v) => !signalsOf(p, it.id).some((x) => aboutOf(x) === v.id))} onAdd={(w) => commit((q) => addSignal(q, it.id, w).project)} />
         </Field>
       )}
       {it.kind === 'ca' && (

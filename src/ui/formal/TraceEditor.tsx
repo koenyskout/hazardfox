@@ -110,13 +110,13 @@ function TraceToolbar({ s }: { s: Scenario }) {
       <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
       <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
       <span className="tb-group"><span className="muted">Rows:</span>
-        <Picker options={lanePick} onPick={(id) => id && addLane(Lane.variable(id))}><span className="muted">+ variable lane…</span></Picker>
+        <Picker prompt="Add a row for which variable?" options={lanePick} onPick={(id) => id && addLane(Lane.variable(id))}><span className="muted">+ variable lane…</span></Picker>
         {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => pickLane(e, addLane)}>
           <option value="">+ instance lane…</option>
           {instPick.map(({ lane, v, tag }) => <option key={lane.key} value={lane.key}>{shortName(p, v)} · {tag}</option>)}
         </Select>}
-        {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
-        {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
+        {manyVars.length > 0 && <Picker prompt="Add a row for an instance of which variable?" options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
+        {manyEnts.length > 0 && <Picker prompt="Declare instances of which entity?" options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => pickLane(e, addLane)}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
       </span>
       {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
@@ -193,7 +193,7 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
         <button className="link" title="Record that the actuator does not respond to the command" onClick={() => save(s, addEvent(t, next, { on: op, what: 'absent' }))}>actuator does not respond</button>
       </Fragment>)}
       {notes.actuation(i).map(({ f, text }, k) => <div key={k} className="muted" title={text}>⚠ {f.kind === 'uncommanded' ? 'effect without command' : f.kind === 'late' ? 'effect too late' : 'command not answered'}</div>)}
-      <Picker options={events} onPick={(id) => id && save(s, addEvent(t, i, { on: id, what: 'occurs' }))}><span className="muted">+ event</span></Picker>
+      <Picker prompt="Which event happens in this step?" options={events} onPick={(id) => id && save(s, addEvent(t, i, { on: id, what: 'occurs' }))}><span className="muted">+ event</span></Picker>
     </td>
   )
 }

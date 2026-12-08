@@ -80,7 +80,7 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
               cells={[
                 <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post, interrupt: x.name && name ? it.interrupt.map((r) => renameName(r, x.name, name)) : it.interrupt }) }} />,
                 <Select value={x.data ? 'value' : 'of'} onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM } } : { data: undefined })}><option value="of">instance of</option><option value="value">value</option></Select>,
-                x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
+                x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
               ]} />
           )
         })}
@@ -116,7 +116,7 @@ export function PromoteDefinition({ it }: { it: ItemOf<'definition'> }) {
   const chosen = owner ?? first ?? owners[0]?.id ?? null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
-      <SingleRef value={chosen} options={owners} onChange={setOwner} />
+      <SingleRef prompt="Which entity or relationship should the new variable belong to?" value={chosen} options={owners} onChange={setOwner} />
       <button disabled={!chosen} onClick={() => { const r = chosen && promoteDefinition(p, it.id, chosen as Id<'entity'>); if (r) { commit(() => r.project); select(r.id) } }}>Make variable</button>
     </div>
   )
@@ -134,7 +134,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
             onRemove={() => set({ params: it.params.filter((_, j) => j !== i), body: x.name && it.body && usesNames(it.body, [x.name]) ? null : it.body })}
             cells={[
               <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value.replace(/\s/g, ''); set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), body: x.name && name && it.body ? renameName(it.body, x.name, name) : it.body }) }} />,
-              <SingleRef value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: (v ?? '') as Id<'entity'> })} />,
+              <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: (v ?? '') as Id<'entity'> })} />,
             ]} />
         ))}
         <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' as Id<'entity'> }] })}><Icon name="plus" size={12} /> parameter</button></div>

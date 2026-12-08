@@ -13,6 +13,14 @@ import { ItemCard, summary } from './ItemCard'
 /** Kinds whose chip already shows the name, so the title line is left out. */
 export const NAMED = new Set<string>(['variable', 'entity'])
 
+/** Default heading of a picker: what kind of item is being chosen. */
+const chooseWhat = (options: Item[]) => {
+  const kinds = [...new Set(options.map((o) => o.kind))]
+  if (kinds.length !== 1) return 'Choose an item'
+  const k = kindName(kinds[0]).toLowerCase()
+  return `Choose ${/^[aeiou]/.test(k) ? 'an' : 'a'} ${k}`
+}
+
 /** Searchable item picker: each option shows label, title and a summary; the highlighted one is previewed as a full card. */
 export function Picker({ options, onPick, children, className, create, autoOpen, onClose, prompt }: { options: Item[]; onPick: (id: Id | null) => void; children: ReactNode; className?: string; create?: { label: string; run: () => void }; /** open on mount (for a picker shown as a second step) */ autoOpen?: boolean; onClose?: () => void; /** what is being chosen, shown above the search box ("Add to which entity?") */ prompt?: string }) {
   const p = useProject()
@@ -58,6 +66,7 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
   const mixed = new Set(options.map((o) => o.kind)).size > 1
   const cur = shown[Math.min(sel, shown.length - 1)]
   const wide = window.innerWidth >= 780
+  const heading = prompt ?? chooseWhat(options)
   return (
     <>
       <button ref={btn} type="button" className={'picker-btn ' + (className ?? '')} onClick={() => (at ? close() : open())}>{children}</button>
@@ -65,8 +74,8 @@ export function Picker({ options, onPick, children, className, create, autoOpen,
         <div className="picker-pop" style={{ left: at.x, top: at.y, maxHeight: Math.max(240, window.innerHeight - at.y - 12) }}>
           <div className="picker-list">
             <button type="button" className="pk-close" title="Close" aria-label="Close" onClick={close}>×</button>
-            {prompt && <div className="pk-prompt">{prompt}</div>}
-            <input autoFocus placeholder={prompt ? 'Search to narrow the list…' : 'Search label, title, kind…'} value={q}
+            <div className="pk-prompt">{heading}</div>
+            <input autoFocus placeholder="Search to narrow the list…" value={q}
               onChange={(e) => { setQ(e.target.value); setSel(0) }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(sel + 1, shown.length - 1)) }
@@ -125,7 +134,7 @@ export function ChoicePicker<T extends string>({ options, value, onPick, icon, l
         <div className="picker-pop choice-pop" style={{ left: at.x, top: at.y, width: at.w }}>
           <div className="picker-list">
             <button type="button" className="pk-close" title="Close" aria-label="Close" onClick={close}>×</button>
-            <input autoFocus placeholder="Search…" value={q}
+            <input autoFocus placeholder="Search options…" value={q}
               onChange={(e) => { setQ(e.target.value); setSel(0) }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') { e.preventDefault(); setSel(Math.min(sel + 1, hits.length - 1)) }
