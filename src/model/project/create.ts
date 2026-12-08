@@ -9,6 +9,8 @@ export const emptyProject = (): Project => ({
   schema: 2,
   meta: { name: 'Untitled analysis', description: '', author: '', strideEnabled: true },
   items: {},
+  /** Every project knows Timestamp (periods run between two of them); editable and deletable like any other type. */
+  symbolicTypes: { Timestamp: { ordered: true, unique: false, monotonic: false, sequential: false } },
 })
 
 /** Generic range types every new analysis starts with; editable and deletable like any other. */
