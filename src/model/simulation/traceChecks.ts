@@ -1,11 +1,11 @@
 import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
-import { idOf, type Lane, type State } from '../trace/lane'
+import { idOf, type Lane } from '../trace/lane'
 import { replay, type Replay } from './replay'
 import { allTimed, stepTimes } from './schedule'
 import { inFootprint } from '../operation/postcondition'
-import { isOccurrence, operationOf, operationOfCa } from '../operation/operations'
+import { isOccurrence, type Op, operationOf, operationOfCa } from '../operation/operations'
 import { compareSymbols, symbolAfter } from '../types/symbolic'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
@@ -38,21 +38,22 @@ export function argIssues(p: Project, t: Trace): { step: number; on: Id; name: s
 /** Where a trace disagrees with an operation that occurred: its precondition is false in the old state, or the postcondition: a constraint row that is false, or a value set at the same step for a variable of the operation's instances that no row assigns (it should stay unchanged). */
 export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; op: Id; msg: string; pre?: boolean }[] {
   const out: ReturnType<typeof postIssues> = []
-  t.steps.forEach((s, i) => {
-    const { applied, preFailed, mid } = r.step(i).log
-    for (const { op } of preFailed) out.push({ step: i, op: op.id, msg: `${op.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
+  const opName = (op: Op) => op.title || 'operation'
+  const varName = (lane: Lane) => p.items[idOf(lane)]?.title || 'a variable'
+  t.steps.forEach((s, step) => {
+    const { applied, preFailed, mid } = r.step(step).log
+    const add = (op: Op | undefined, msg: string, pre?: boolean) => out.push({ step, op: op?.id ?? ('' as Id), msg, ...(pre ? { pre } : {}) })
+    for (const { op } of preFailed) add(op, `${opName(op)}: precondition does not hold, it cannot happen in this state`, true)
+    // the occurrences whose rows apply, and what those rows assign or allow
     const acting = applied.filter((a) => (a.phase === 'post' ? a.op.post : a.op.interrupt).length)
-    const assigned: State = new Map(), choices = new Map<Lane, string[]>()
-    for (const a of acting) {
-      a.assigned.forEach((v, l) => assigned.set(l, v))
-      for (const k of a.failed) out.push({ step: i, op: a.op.id, msg: `${a.op.title || 'operation'}: ${a.phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold` })
-      a.choices.forEach((c, l) => choices.set(l, c))
-    }
+    const assigned = new Set(acting.flatMap((a) => [...a.assigned.keys()]))
+    const choices = new Map(acting.flatMap((a) => [...a.choices]))
+    for (const a of acting) for (const k of a.failed) add(a.op, `${opName(a.op)}: ${a.phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold`)
     for (const [lane, v] of s.values) {
-      const ch = choices.get(lane)
-      if (ch && ch.every((x) => x !== '') && !ch.includes(v)) out.push({ step: i, op: acting[0]?.op.id ?? ('' as Id), msg: `${p.items[idOf(lane)]?.title || 'a variable'} is ${v}, but ${acting.find((x) => inFootprint(p, x.op, x.args, lane))?.op.title || 'the operation'} allows only ${ch.join(', ')}` })
-      const a = assigned.has(lane) ? undefined : acting.find((x) => inFootprint(p, x.op, x.args, lane))
-      if (a && mid.get(lane) !== undefined && mid.get(lane) !== v) out.push({ step: i, op: a.op.id, msg: `${p.items[idOf(lane)]?.title || 'a variable'} changes although ${a.op.title || 'the operation'} does not assign it` })
+      const owner = acting.find((x) => inFootprint(p, x.op, x.args, lane))?.op
+      const allowed = choices.get(lane)
+      if (allowed && allowed.every((x) => x !== '') && !allowed.includes(v)) add(acting[0]?.op, `${varName(lane)} is ${v}, but ${owner ? opName(owner) : 'the operation'} allows only ${allowed.join(', ')}`)
+      if (owner && !assigned.has(lane) && mid.get(lane) !== undefined && mid.get(lane) !== v) add(owner, `${varName(lane)} changes although ${opName(owner)} does not assign it`)
     }
   })
   return out
