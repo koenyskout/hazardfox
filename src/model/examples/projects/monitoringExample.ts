@@ -139,6 +139,8 @@ export function monitoringExampleProject(): Project {
   const pMaxDelay = b.variable(patient, 'Maximum delay', { ...sec(), definition: 'The longest time from taking a measurement to having it on the platform that the clinical use accepts.' })
   const pOnline = b.boolean(patient, 'Phone online', { definition: 'The phone has a connection to the platform.' })
   const pLocked = b.boolean(patient, 'Phone locked', { definition: 'The phone is locked.' })
+  const pAcct = b.boolean(patient, 'App account valid', { definition: 'The patient has an account for the app (through an OAuth identity provider) that has not been closed or revoked.' })
+  const pLogged = b.boolean(patient, 'Logged in to the app', { definition: 'The app has a session for the patient\'s account (an OAuth login that has not ended).' })
   const pOther = b.boolean(patient, 'Phone used by someone else', { definition: 'Someone other than the patient is using the phone.' })
   const pShown = b.boolean(patient, 'Latest value displayed', { definition: 'The app displays the latest value on the phone (the patient sees nothing else).' })
   const pSetup = b.variable(patient, 'Set-up effort', { type: 'range', unit: 'min', min: 0, max: 600, definition: 'What pairing and enrolment cost this patient.' })
@@ -193,9 +195,9 @@ export function monitoringExampleProject(): Project {
     every('m', measurement, implies(and(from('m', 'p'), where('m', 'on platform')), le(variable(mDelay, 'm'), variable(pMaxDelay, 'p'))))))
   const mayAccess = def('may see the data of', 'Clinician c has a valid account, is responsible for patient p, p has authorised monitoring, and c is shown no more detail than the role permits.', [['c', clinician], ['p', patient]], and(
     is(cValid, 'true', 'c'), is(vResp, 'true', 'c', 'p'), is(pAuth, 'true', 'p'), le(variable(cDetail, 'c'), variable(cPermitted, 'c'))))
-  const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see the data of patient p have seen it, and the latest value is not displayed on a locked phone or one used by someone else.', [['p', patient]], and(
+  const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see the data of patient p have seen it, and the latest value is displayed only in a session of the patient\'s valid account, on a phone that is unlocked and not used by someone else.', [['p', patient]], and(
     every('c', clinician, implies(is(vAccessed, 'true', 'c', 'p'), mayAccess('c', 'p'))),
-    implies(is(pShown, 'true', 'p'), and(is(pLocked, 'false', 'p'), is(pOther, 'false', 'p')))))
+    implies(is(pShown, 'true', 'p'), and(is(pLogged, 'true', 'p'), is(pAcct, 'true', 'p'), is(pLocked, 'false', 'p'), is(pOther, 'false', 'p')))))
   const practical = def('is practical to use for', 'Following up patient p with clinician c stays within what people accept: set-up and care effort of the patient, response time, interpretation effort and unnecessary flags of the clinician.', [['c', clinician], ['p', patient]], and(
     le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')),
     le(variable(cResp, 'c'), variable(cRespOk, 'c')), le(variable(cInterp, 'c'), variable(cInterpOk, 'c')),
@@ -217,7 +219,7 @@ export function monitoringExampleProject(): Project {
     [H32, some('p', patient, some('m', measurement, some('n', measurement, and(from('m', 'p'), from('n', 'p'), where('m', 'on platform'), where('n', 'lost')))))],
     [H33, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), gt(variable(mDelay, 'm'), variable(pMaxDelay, 'p')))))],
     [H34, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'deleted'))))],
-    [H41, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(cValid, 'false', 'c'))))],
+    [H41, or(some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(cValid, 'false', 'c')))), some('p', patient, and(is(pShown, 'true', 'p'), or(is(pLogged, 'false', 'p'), is(pAcct, 'false', 'p'))))) ],
     [H42, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(vResp, 'false', 'c', 'p'))))],
     [H43, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), gt(variable(cDetail, 'c'), variable(cPermitted, 'c')))))],
     [H44, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(pAuth, 'false', 'p'))))],
@@ -238,12 +240,13 @@ export function monitoringExampleProject(): Project {
   /* ---- control structure */
   const doctor = b.node('Clinician', 'controller', { entities: [clinician], description: 'Doctor or care team member. Sets bounds and reviews the dashboard.' })
   const ecare = b.node('e-Care platform and dashboard', 'controller', { entities: [threshold], description: 'Operated by a third party (Comarch). Its internals are outside the analysis (assumption 2.8); what matters is how the solution uses it: what it is sent, what it is configured with and what it shows.' })
-  const app = b.node('Monitoring app', 'controller', { description: 'Runs on the patient\'s phone (possibly their own, shared or outdated; assumption 2.3). Collects measurements from the watch and uploads them.' })
-  const pat = b.node('Patient', 'controller', { entities: [patient], description: 'Wears the watch, pairs it and uses the app.' })
+  const app = b.node('Monitoring app', 'controller', { description: 'Runs on the patient\'s phone (possibly their own, shared or outdated; assumption 2.3). The patient logs in with an account (OAuth). Collects measurements from the watch and uploads them under the logged-in account.' })
+  const pat = b.node('Patient', 'controller', { entities: [patient], description: 'Wears the watch, pairs it and logs in to the app with their own account (OAuth).' })
   const pw = b.node('Patient and watch', 'process', { entities: [patient, device, measurement], description: 'The monitored patient state and the wearable (Garmin; firmware and BLE are not ours, assumption 2.4).' })
   const ehr = b.node('Hospital EHR', 'external', { description: 'Hospital systems, outside the analysis (assumption 2.9).' })
 
   const caThr = b.ca('Set thresholds', doctor, ecare, { actuator: 'Dashboard', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'A patient without bounds has nothing to be outside of: the hazards are stated relative to the bounds that exist. That none are set must be shown to the doctor (see the requirement under H1.5).' }] })
+  const caLogin = b.ca('Log in to the app', pat, app, { actuator: 'OAuth login', duration: 'instantaneous', description: 'The patient signs in to the app with their account at the identity provider (OAuth). Measurements are uploaded under the account that is logged in.' })
   const caPair = b.ca('Pair watch and enrol', pat, app, { actuator: 'App', duration: 'instantaneous' })
   const caWear = b.ca('Wear watch', pat, pw, { actuator: 'Wrist', duration: 'continuous', description: 'Keep the watch on, charged and in range of the phone.' })
   const caSync = b.ca('Request measurements from watch', app, pw, { actuator: 'BLE', duration: 'instantaneous' })
@@ -278,10 +281,13 @@ export function monitoringExampleProject(): Project {
   const F_ = (v: Id<'variable'>, ...at: string[]) => eq(primed(v, ...at), val('false'))
   const opSet = op('Set bounds', [tP, pP, hrP('upper'), hrP('lower')], none('x', patient, is(vApplies, 'true', T, 'x')), [T_(vApplies, T, P), eq(primed(tSet, T), param('upper')), eq(primed(tSetLo, T), param('lower')), eq(primed(tApplied, T), param('upper')), eq(primed(tAppliedLo, T), param('lower'))])
   op('Portal stores other bounds than entered', [tP, hrP('upper'), hrP('lower')], some('x', patient, is(vApplies, 'true', T, 'x')), [eq(primed(tApplied, T), param('upper')), eq(primed(tAppliedLo, T), param('lower'))], true)
-  const opPair = op('Pair watch and enrol', [dP, pP], null, [T_(vPaired, D_, P), T_(pAuth, P)])
+  const opPair = op('Pair watch and enrol', [dP, pP], null, [T_(vPaired, D_, P), T_(pAuth, P), T_(pAcct, P)])
+  const opLogin = op('Log in', [pP], is(pAcct, 'true', P), [T_(pLogged, P)])
+  op('Account is closed or revoked', [pP], is(pAcct, 'true', P), [F_(pAcct, P)], true)
+  op('Someone else logs in with the patient\'s credentials', [pP], is(pAcct, 'true', P), [T_(pLogged, P), T_(pOther, P)], true)
   const opWear = op('Put on watch', [dP, pP], is(dState, 'not worn', D_), [T_(vWorn, D_, P), eq(primed(dState, D_), val('worn and working'))])
   const opSync = op('Fetch measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('on phone')), eq(primed(mPhoneValue, M), variable(mValue, M)), eq(primed(mPhoneQuality, M), variable(mQuality, M))])
-  const opUpload = op('Record measurement', [mP, dP, pP, ], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P), none('x', patient, is(vRecFor, 'true', M, 'x'))), [
+  const opUpload = op('Record measurement', [mP, dP, pP, ], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P), is(pLogged, 'true', P), none('x', patient, is(vRecFor, 'true', M, 'x'))), [
     T_(vRecFor, M, P), eq(primed(mRecValue, M), variable(mPhoneValue, M)), eq(primed(mRecQuality, M), variable(mPhoneQuality, M)), eq(primed(mRecTime, M), variable(mTaken, M)), eq(primed(mWhere, M), val('on platform')),
   ])
   const opShow = op('Show patient data to clinician', [cP, pP], null, [T_(vAccessed, C, P)])
@@ -304,16 +310,16 @@ export function monitoringExampleProject(): Project {
   op('Quality indication is lost on the phone', [mP], where(M, 'on phone'), [eq(primed(mPhoneQuality, M), val('good'))], true)
   op('Platform deletes a measurement', [mP], where(M, 'on platform'), [eq(primed(mWhere, M), val('deleted'))], true)
   const opWarn = op('Warn about the data of a patient', [pP], null, [T_(pWarn, P)])
-  const opLatest = op('Display the latest value', [pP], null, [T_(pShown, P)])
+  const opLatest = op('Display the latest value', [pP], is(pLogged, 'true', P), [T_(pShown, P)])
   op('Clinician gets at patient data directly', [cP, pP], null, [T_(vAccessed, C, P)], true)
-  for (const [ca, o] of [[caThr, opSet], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag], [caWarn, opWarn], [caReadings, opLatest]] as const) b.set(ca, { operation: o })
+  for (const [ca, o] of [[caThr, opSet], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag], [caWarn, opWarn], [caReadings, opLatest], [caLogin, opLogin]] as const) b.set(ca, { operation: o })
 
   /* ---- UCAs. `when` is the context the solver reads (a formal condition); `override` is the statement as people read it. */
   const u = (ca: Id<'ca'>, guide: 'not-provided' | 'provided' | 'too-early-late' | 'stopped-too-soon', statement: string, hazards: Id<'hazard'>[], when: Expr, constraint: string) => b.uca(ca, guide, { hazards, when, constraint, override: statement })
   const sentenceOf = (a: string) => a // statements are written out below
   void sentenceOf
   // Upload measurements
-  const u11 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of an authorised patient that is waiting on the phone', [H31, H32], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), from('m', 'p'), is(pAuth, 'true', 'p'), le(variable(mDelay, 'm'), variable(pMaxDelay, 'p')), eq(variable(mPhoneValue, 'm'), variable(mValue, 'm')), eq(variable(mPhoneQuality, 'm'), variable(mQuality, 'm')))))), 'The app must upload every correct measurement of an authorised patient, retrying until the platform has confirmed it')
+  const u11 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of an authorised patient that is waiting on the phone', [H31, H32], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), from('m', 'p'), is(pAuth, 'true', 'p'), is(pLogged, 'true', 'p'), is(pAcct, 'true', 'p'), le(variable(mDelay, 'm'), variable(pMaxDelay, 'p')), eq(variable(mPhoneValue, 'm'), variable(mValue, 'm')), eq(variable(mPhoneQuality, 'm'), variable(mQuality, 'm')))))), 'The app must upload every correct measurement of an authorised patient, retrying until the platform has confirmed it')
   const u12 = u(caUpload, 'provided', 'The app uploads a measurement for the patient the watch is paired to, although it was taken from someone else', [H11], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), is(vTakenFrom, 'false', 'm', 'p'))))), 'The app must upload a measurement only for the patient it was taken from, or ask when it is unsure who wears the watch')
   const u13 = u(caUpload, 'provided', 'The app uploads a measurement whose value or time differs from what the watch measured', [H13, H12], some('m', measurement, and(where('m', 'on phone'), ne(variable(mPhoneValue, 'm'), variable(mValue, 'm')))), 'The app must upload values and times exactly as the watch reported them and must detect a changed copy')
   const u14 = u(caUpload, 'provided', 'The app uploads measurements of a patient who has not consented, or no longer does', [H44], some('m', measurement, some('p', patient, and(where('m', 'on phone'), from('m', 'p'), is(pAuth, 'false', 'p')))), 'The app must not upload measurements of a patient who has not consented to monitoring')
@@ -360,6 +366,9 @@ export function monitoringExampleProject(): Project {
   const u94 = u(caSync, 'provided', 'The app fetches measurements while the phone is offline, so they sit on the phone with no warning that they have not arrived', [H25], some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on watch'), is(pOnline, 'false', 'p'), is(pWarn, 'false', 'p')))), 'The dashboard must warn when measurements are held on the phone for longer than the care plan allows')
   const u92 = u(caSync, 'too-early-late', 'The app fetches a measurement only after the watch has overwritten it', [H31], some('d', device, some('m', measurement, and(is(vTakenBy, 'true', 'm', 'd'), where('m', 'on watch'), ge(count('n', measurement, and(is(vTakenBy, 'true', 'n', 'd'), where('n', 'on watch'))), variable(dCap, 'd'))))), 'The app must fetch before the watch overwrites unfetched data')
   const u93 = u(caReadings, 'provided', 'The app shows readings on a phone that is locked or used by someone else', [H45], some('p', patient, or(is(pLocked, 'true', 'p'), is(pOther, 'true', 'p'))), 'The app must show readings only after the phone is unlocked and must not put readings into notifications')
+  const u95 = u(caReadings, 'provided', 'The app shows the latest value although nobody is logged in, or the account has been closed', [H41], some('p', patient, or(is(pLogged, 'false', 'p'), is(pAcct, 'false', 'p'))), 'The app must show data only in a session of a valid account, and end the session when the account is closed')
+  const u96 = u(caLogin, 'provided', 'The patient logs in on a phone that someone else uses, so that person sees and uploads data under the patient\'s account', [H11, H45], some('p', patient, and(is(pAcct, 'true', 'p'), is(pOther, 'true', 'p'))), 'The app must bind the session to the person (device lock, re-authentication) and end it when the phone changes hands')
+  const u97 = u(caLogin, 'not-provided', 'The patient cannot log in to the app (the identity provider or the account fails), although they are enrolled', [H51, H31], some('p', patient, and(is(pAcct, 'true', 'p'), is(pLogged, 'false', 'p'), is(pOther, 'false', 'p'), is(pAuth, 'true', 'p'))), 'Logging in must work offline-tolerantly and with a recovery path, and the patient must be told when data is not collected')
 
   // a controller's process model covers every world variable its UCA contexts mention
   for (const x of itemsOfKind(b.project, 'uca')) {
@@ -410,6 +419,9 @@ export function monitoringExampleProject(): Project {
   const s83 = sc(u83, 'Pairing needs help at the hospital and takes an hour', 'feedback', app)
   const s91 = sc(u91, 'The BLE connection fails silently when the phone is out of range, and the app does not retry', 'controller-failure', app)
   const s92 = sc(u92, 'The watch holds a limited buffer; the app syncs once a day and the buffer is overwritten when the patient is active', 'process-model', app)
+  const s95 = sc(u95, 'The patient\'s account is closed at the identity provider (or consent ends), but the app keeps its session and its token, so it still shows and uploads data', 'process-model', app)
+  const s96 = sc(u96, 'The patient logs in on a family phone or hands the phone to someone; the session never expires and is not tied to the person', 'process-model', app)
+  const s97 = sc(u97, 'The OAuth identity provider is unavailable or the token expires while the patient is offline, and the app can neither log in nor tell why', 'feedback', app)
   const s93 = sc(u93, 'The app shows readings in notifications for convenience; on a shared or lost phone anyone can read them', 'control-algorithm', app)
   const cs = (ca: Id<'ca'>, hazards: Id<'hazard'>[], title: string, cause: 'actuator' | 'controlled-process' | 'delivery' | 'receiver' | 'environment', adversarial = false) => b.caScenario(ca, hazards, title, { cause, element: ca, adversarial })
   const cUp = cs(caUpload, [H13, H11, H41], 'The upload is intercepted or modified in transit (untrusted Wi-Fi, a weak TLS configuration, a rogue proxy), or sent to a spoofed endpoint', 'delivery', true)
@@ -419,6 +431,7 @@ export function monitoringExampleProject(): Project {
   const cSync = cs(caSync, [H31, H32], 'The request does not reach the watch (out of range, battery saving on the watch, BLE stack in a bad state), or the watch returns only part of its buffer', 'receiver')
   const cShow = cs(caShow, [H11, H44], 'The dashboard page is served from a cache or from an earlier session, so it shows data that is not the current patient\'s or that is no longer authorised', 'delivery')
   const cWarn = cs(caWarn, [H21, H25], 'The warning is rendered but hidden in a collapsed panel, or in a colour that is not visible on hospital screens', 'receiver')
+  const cLogin = cs(caLogin, [H51, H31], 'The redirect to the identity provider fails (browser or app switch, expired code), so the login is not completed although the patient entered the right credentials', 'receiver')
   const cRead = cs(caReadings, [H45], 'The operating system shows notification content on the lock screen or on a paired smartwatch or car display', 'environment')
   const cWear = cs(caWear, [H11], 'A relative wears the watch for a day (to try it, or because the patient is in hospital) and the wearer is not detected', 'environment')
   b.set(s13b, { stride: ['Spoofing', 'Tampering'] }); b.set(s41, { stride: ['Spoofing', 'Elevation of privilege'] }); b.set(s44, { stride: ['Elevation of privilege', 'Information disclosure'] })
@@ -455,6 +468,8 @@ export function monitoringExampleProject(): Project {
   rq('Keep wearing and charging within the effort agreed with the patient; offer a longer battery life or a charging routine', s75)
   rq('Make pairing a guided flow of a few steps, with help at the hospital for patients who need it, and tell the hospital when it is not completed', s82, s83, cPair)
   rq('Fetch from the watch often enough that the watch buffer is never overwritten; make fetching resumable and check that all of it arrived', s92, cSync)
+  rq('Bind the session to a device lock or re-authentication, expire it, and end it when the account is closed or consent ends (token revocation check on every upload)', s95, s96)
+  rq('Make the login redirect robust (retry, clear error) and offer a recovery path for failed logins and tell the patient and the care team when data is not being collected because the patient cannot log in', s97, cLogin)
   rq('Never put readings in notifications; hide them behind the phone unlock and an app PIN; suppress content on the lock screen and on connected devices', s93, cRead)
   rq('Use TLS with certificate pinning for uploads and the configuration channel', cUp)
   rq('Show a flag where the clinician works, with more than colour, and require an acknowledgement; show warnings at the top of the patient view', cFlag, cWarn)
@@ -481,7 +496,7 @@ export function monitoringExampleProject(): Project {
   b.assumption('A measurement is taken from at most one person, and recorded for at most one patient', { role: 'invariant', about: [measurement], when: every('m', measurement, and(le(count('p', patient, from('m', 'p')), num(1)), le(count('p', patient, is(vRecFor, 'true', 'm', 'p')), num(1)))) })
   b.assumption('Start of operation: nobody is paired, monitored, flagged or accessing data, and what is recorded equals what was measured', { role: 'initial', about: [patient, device, threshold, measurement, clinician], when: and(
     ...noRelations(),
-    every('p', patient, and(is(pAuth, 'false', 'p'), is(pAlert, 'false', 'p'), is(pShown, 'false', 'p'), le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')))),
+    every('p', patient, and(is(pAuth, 'false', 'p'), is(pAcct, 'false', 'p'), is(pLogged, 'false', 'p'), is(pAlert, 'false', 'p'), is(pShown, 'false', 'p'), le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')))),
     every('c', clinician, and(is(cDetail, 'summary', 'c'), le(variable(cResp, 'c'), variable(cRespOk, 'c')), le(variable(cInterp, 'c'), variable(cInterpOk, 'c')))),
     every('d', device, is(dState, 'not worn', 'd')),
     every('t', threshold, and(eq(variable(tApplied, 't'), variable(tSet, 't')), eq(variable(tAppliedLo, 't'), variable(tSetLo, 't')))),
