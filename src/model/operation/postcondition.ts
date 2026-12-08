@@ -90,13 +90,15 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
   const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : inFootprint(p, o, args, l) ? old(l) : undefined) }
+  /** What `x` gives for variable `v`, as the raw value a lane holds. */
+  const valueOf = (v: Variable, x: Expr, bind: Record<string, string>, ctx: TypeCtx) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null))
   const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: TypeCtx) => {
     const qa = quantAssign(row)
     if (qa) {
       const [q, ...rest] = qa.qs
       const body = rest.length ? rest.reduceRight((b, x) => ({ ...x, body: b }), qa.inner) : qa.inner
       const c2 = { ...ctx, scope: { ...ctx.scope, [q.name]: q.entity } }
-      for (const i of env2.instances?.(q.entity) ?? []) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
+      for (const i of env2.instances(q.entity)) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
       return
     }
     const c = choice(row)
@@ -105,13 +107,13 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
       const v = p.items[c.l.id]
       if (v?.kind !== 'variable') return
       const lane = laneFor(c.l.id, c.l.at, bind)
-      const vals = c.set.map((x) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
+      const vals = c.set.map((x) => valueOf(v, x, bind, ctx))
       choices.set(lane, vals)
       assigned.set(lane, vals.length === 1 ? vals[0] : '')
     } else if (a) {
       const v = p.items[a.l.id]
       if (v?.kind !== 'variable') return
-      assigned.set(laneFor(a.l.id, a.l.at, bind), rawOf(v, evalExpr(ctx, a.r, env2, bind, v.type === 'range' ? v.unit.trim() : null)))
+      assigned.set(laneFor(a.l.id, a.l.at, bind), valueOf(v, a.r, bind, ctx))
     } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
   }
   for (const i of postOrder(rows).order) run(rows[i], rows[i], bind, ctx)

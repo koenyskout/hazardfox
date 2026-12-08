@@ -3,8 +3,9 @@ import type { Scenario } from '../stpa/scenario'
 import type { Trace, TraceStep } from '../trace/types'
 import { ucaItem } from '../stpa/hazards'
 import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
-import { Lane, type State } from '../trace/lane'
-import type { Id } from '../base/ids'
+import { Lane, type State, type VarLane } from '../trace/lane'
+import type { Id, ItemOf } from '../base/ids'
+import type { Uca } from '../stpa/uca'
 import { laneOfVar, requiredAtoms, underNone } from '../lang/literals'
 import { aboutOf, type Variable } from '../domain/variable'
 import { stepOf, valuesOf } from '../types/typeSpec'
@@ -22,67 +23,90 @@ export const draftTrace = (p: Project, s: Scenario): Trace => (s.scenarioType ==
 
 const EMPTY: Trace = { lanes: [], steps: [] }
 
+/** The three steps of a UCA trace in the making: initially the context does not hold, then it does, then the action is (not) sent. */
+class UcaDraft {
+  readonly lanes: Lane[] = []
+  readonly init = step('t0', 'Initially the context does not hold.')
+  readonly ctx = step('t1', '')
+  readonly act = step('t2', '')
+  /** feedback that fails to report / reports as the context starts */
+  readonly lost = new Set<Id>()
+  readonly sent = new Set<Id>()
+  /** A lane with its value before the context starts and once it holds (none: stays as it was). */
+  put(lane: Lane, before: string, after: string | undefined = before): void {
+    this.lanes.push(lane)
+    this.init.values.set(lane, before)
+    if (after !== undefined) this.ctx.values.set(lane, after)
+  }
+}
+
+type Atom = ReturnType<typeof requiredAtoms>[number]
+
+/** The lanes for one condition of the context: `k` = 0 is the one that is false initially, becoming true makes the context hold. */
+function draftAtom(p: Project, s: Scenario, ca: ItemOf<'ca'>, d: UcaDraft, k: number, a: Atom): void {
+  const c = a.lit
+  if (!c || c.kind === 'event') return
+  if (c.kind === 'text') {
+    const after = String(!c.neg)
+    d.put(Lane.text(c.text), k ? after : String(c.neg), after)
+    return
+  }
+  const w = p.items[c.id]
+  if (w?.kind !== 'variable') return
+  const o = c.kind === 'var' ? p.items[c.other] : null
+  let cc: LitCmp = c.kind === 'value' ? c.c : { op: c.op, state: '' }
+  if (c.kind === 'var' && o?.kind === 'variable') {
+    const ol = laneOfVar({ id: c.other, at: c.otherAt }), ref = d.init.values.get(ol) ?? initialValue(o)
+    d.put(ol, ref)
+    cc = { op: c.op, state: ref }
+  }
+  // "no instance" holds when the value fails the condition; a named instance gets a lane of its own
+  const none = underNone(a)
+  const after = pickValue(w, cc, none), before = k ? after : pickValue(w, cc, !none)
+  const lane = laneOfVar(c)
+  d.put(lane, before, after)
+  if (w.layer === 'domain') draftReporting(p, s, ca, d, w, lane, before, after)
+}
+
+/** The signals and beliefs about a (named instance of a) world variable get that instance's lane too: what the controller learns depends on the causal factor. */
+function draftReporting(p: Project, s: Scenario, ca: ItemOf<'ca'>, d: UcaDraft, w: Variable, lane: VarLane, before: string, after: string): void {
+  const fbs = feedbackInto(p, ca.from)
+  const reports = (id: Id) => signalsOf(p, id).some((x) => aboutOf(x) === w.id)
+  // the feedback named as the element is the one that fails; others still report
+  const named = fbs.some((g) => g.id === s.element && reports(g.id))
+  for (const f of fbs) for (const sig of signalsOf(p, f.id).filter((x) => aboutOf(x) === w.id)) {
+    const fails = s.cause === 'feedback' && (!named || s.element === f.id)
+    d.put(lane.like(sig.id), before, fails ? undefined : after)
+    ;(fails ? d.lost : d.sent).add(f.id)
+  }
+  const learns = s.cause !== 'feedback' && s.cause !== 'process-model'
+  for (const b of beliefsAbout(p, ca.from, w.id)) d.put(lane.like(b.id), before, learns ? after : undefined)
+}
+
+/** Timing conditions: numeric step times, the action sent late enough; an event condition's event occurs as the context starts. */
+function draftTiming(p: Project, u: Uca, d: UcaDraft): void {
+  const timed = requiredAtoms(u.when, {}, p).filter((a) => a.time)
+  if (!timed.length) return
+  const gap = Math.max(1, ...timed.filter((a) => a.time!.op === '≥').map((a) => Math.ceil(boundSeconds(a.time!))))
+  d.init.t = '0'; d.ctx.t = '1'; d.act.t = String(1 + gap)
+  for (const a of timed) if (a.lit?.kind === 'event' && p.items[a.lit.event]) d.sent.add(a.lit.event)
+}
+
 function draftUcaTrace(p: Project, s: Scenario): Trace {
   const u = ucaItem(p, s)
   const ca = u ? p.items[u.ca] : null
   if (!u || ca?.kind !== 'ca') return EMPTY
-  const ctrl = ca.from
-  const fbs = feedbackInto(p, ctrl)
-  const lanes: Lane[] = []
-  const [init, ctx, act] = [step('t0', 'Initially the context does not hold.'), step('t1', ''), step('t2', '')]
-  const lost = new Set<Id>(), sent = new Set<Id>()
-  /** A lane with its value before the context starts and once it holds. */
-  const put = (lane: Lane, before: string, after: string | undefined = before) => { lanes.push(lane); init.values.set(lane, before); if (after !== undefined) ctx.values.set(lane, after) }
-  // Only the first condition is false initially; it becoming true makes the context hold.
-  for (const [k, a] of requiredAtoms(u.when, {}, p).entries()) {
-    const c = a.lit
-    if (!c || c.kind === 'event') continue
-    if (c.kind === 'text') {
-      const after = String(!c.neg)
-      put(Lane.text(c.text), k ? after : String(c.neg), after)
-      continue
-    }
-    const w = p.items[c.id]
-    if (w?.kind !== 'variable') continue
-    const o = c.kind === 'var' ? p.items[c.other] : null
-    let cc: LitCmp = c.kind === 'value' ? c.c : { op: c.op, state: '' }
-    if (c.kind === 'var' && o?.kind === 'variable') {
-      const ol = laneOfVar({ id: c.other, at: c.otherAt }), ref = init.values.get(ol) ?? initialValue(o)
-      put(ol, ref)
-      cc = { op: c.op, state: ref }
-    }
-    // "no instance" holds when the value fails the condition; a named instance gets a lane of its own
-    const none = underNone(a)
-    const after = pickValue(w, cc, none), before = k ? after : pickValue(w, cc, !none)
-    const lane = laneOfVar(c)
-    put(lane, before, after)
-    if (w.layer !== 'domain') continue
-    // signals and beliefs about a named instance get that instance's lane too
-    for (const f of fbs) for (const sig of signalsOf(p, f.id).filter((x) => aboutOf(x) === w.id)) {
-      // the feedback named as the element is the one that fails; others still report
-      const named = fbs.some((g) => g.id === s.element && signalsOf(p, g.id).some((x) => aboutOf(x) === w.id))
-      const fails = s.cause === 'feedback' && (!named || s.element === f.id)
-      put(lane.like(sig.id), before, fails ? undefined : after)
-      if (fails) lost.add(f.id); else sent.add(f.id)
-    }
-    for (const b of beliefsAbout(p, ctrl, w.id)) {
-      put(lane.like(b.id), before, s.cause !== 'feedback' && s.cause !== 'process-model' ? after : undefined)
-    }
-  }
-  // timing conditions: numeric times, the action sent late enough; an event condition's event occurs as the context starts
-  const timed = requiredAtoms(u.when, {}, p).filter((a) => a.time)
-  if (timed.length) {
-    const gap = Math.max(1, ...timed.filter((a) => a.time!.op === '≥').map((a) => Math.ceil(boundSeconds(a.time!))))
-    init.t = '0'; ctx.t = '1'; act.t = String(1 + gap)
-    for (const a of timed) if (a.lit?.kind === 'event' && p.items[a.lit.event]) sent.add(a.lit.event)
-  }
-  ctx.events = [...[...sent].map((on) => ({ on, what: 'occurs' as const })), ...[...lost].map((on) => ({ on, what: 'lost' as const }))]
+  const d = new UcaDraft()
+  for (const [k, a] of requiredAtoms(u.when, {}, p).entries()) draftAtom(p, s, ca, d, k, a)
+  draftTiming(p, u, d)
+  const { ctx, act } = d
+  ctx.events = [...[...d.sent].map((on) => ({ on, what: 'occurs' as const })), ...[...d.lost].map((on) => ({ on, what: 'lost' as const }))]
   ctx.note = s.cause === 'feedback' ? 'The world changes into the UCA context, but the feedback or information does not report it.'
     : s.cause === 'process-model' ? 'The world changes and the feedback reports it, but the process model is not updated.'
     : 'The world changes into the UCA context; the controller observes it.'
   act.events = [{ on: ca.id, what: u.guide === 'not-provided' ? 'absent' : 'occurs' }]
   act.note = `${mention(ca.from)} ${u.guide === 'not-provided' ? 'does not send' : 'sends'} ${mention(ca.id)}: ${mention(u.id)}.`
-  return syncInstances(p, { lanes: [...new Set(lanes)], steps: [init, ctx, act] })
+  return syncInstances(p, { lanes: [...new Set(d.lanes)], steps: [d.init, ctx, act] })
 }
 
 function draftCaTrace(p: Project, s: Scenario): Trace {
