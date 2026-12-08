@@ -27,7 +27,7 @@ import type { Project } from '../../project/item'
 export function monitoringExampleProject(): Project {
   const b = projectBuilder({
     name: 'Patient monitoring platform (starter)',
-    description: 'Remote patient monitoring: a wearable measures the patient, a phone app collects the measurements and uploads them to a third-party platform, a doctor sets bounds (thresholds), and a measurement outside its bounds is flagged on the clinician dashboard. Losses, hazards and assumptions are from the project; everything else is a starter set. The domain model has only true domain attributes; hazards and UCAs are formal where it can say them and in words otherwise.',
+    description: 'Remote patient monitoring: a wearable measures the patient, a phone app collects the measurements and uploads them to a third-party platform, a doctor sets bounds (thresholds) in the online portal (they stay there; neither the app nor the patient sees them), and a measurement outside its bounds is flagged on the clinician dashboard. Losses, hazards and assumptions are from the project; everything else is a starter set. The domain model has only true domain attributes; hazards and UCAs are formal where it can say them and in words otherwise.',
   })
 
   /* ---- losses */
@@ -41,7 +41,7 @@ export function monitoringExampleProject(): Project {
   const H11 = b.hazard('Information is conveyed for another patient than the one it was measured on (subject mismatch)', [], { parent: H1 })
   const H12 = b.hazard('Information is conveyed with a time other than the time it was measured (temporal mismatch)', [], { parent: H1 })
   const H13 = b.hazard('Information is conveyed with a value other than the measured one (value mismatch)', [], { parent: H1 })
-  const H14 = b.hazard('Information is conveyed with another meaning than intended: the bounds used to flag differ from the ones the doctor set (semantic/context mismatch)', [], { parent: H1, description: 'Units, labels, metric definitions and reference ranges are not modelled: the model keeps one unit per variable.' })
+  const H14 = b.hazard('Information is conveyed with another meaning than intended: the bounds the portal uses to flag differ from the ones the doctor set (semantic/context mismatch)', [], { parent: H1, description: 'Units, labels, metric definitions and reference ranges are not modelled: the model keeps one unit per variable.' })
   const H15 = b.hazard('A derived state (alert status) does not correspond to the patient state it summarises', [], { parent: H1, description: 'Trends, summaries and scores are derived states as well; the model has the alert status, the one derived state the doctor sets bounds for.' })
   const H2 = b.hazard('The monitoring solution conveys information as complete or reliable when it is not', [L1, L2])
   const H21 = b.hazard('Data is presented as complete although measurements are permanently missing (coverage inadequacy)', [], { parent: H2 })
@@ -70,7 +70,7 @@ export function monitoringExampleProject(): Project {
   b.constraint('Every measurement must be conveyed for the patient it was measured on', H11)
   b.constraint('Every measurement must keep the time it was measured, and the clocks involved must be synchronised', H12)
   b.constraint('A measurement must not be changed between the watch and the clinician; its value is conveyed as measured', H13)
-  b.constraint('The bounds used to flag a measurement must be the bounds the doctor set, in the unit they were set in, and a change must be confirmed to the doctor', H14)
+  b.constraint('The bounds used to flag a measurement must be the bounds the doctor set, in the unit they were set in, and the bounds in force must be shown back to the doctor', H14)
   b.constraint('The alert status must follow the bounds the doctor set and the data it claims to summarise', H15)
   b.constraint('Gaps in the data must be visible whenever measurements are missing', H21)
   b.constraint('The sampling achieved must be compared with what the clinical use requires, and a shortfall must be shown', H22)
@@ -126,8 +126,8 @@ export function monitoringExampleProject(): Project {
   const mRecTime = b.variable(measurement, 'Recorded time', { ...stamp, definition: 'The time the platform stores and shows.' })
   const tSet = b.variable(threshold, 'Upper bound set', { ...bpm, definition: 'The upper bound the doctor set.' })
   const tSetLo = b.variable(threshold, 'Lower bound set', { ...bpm, definition: 'The lower bound the doctor set.' })
-  const tApplied = b.variable(threshold, 'Upper bound applied', { ...bpm, definition: 'The upper bound the solution actually uses to flag measurements.' })
-  const tAppliedLo = b.variable(threshold, 'Lower bound applied', { ...bpm, definition: 'The lower bound the solution actually uses to flag measurements.' })
+  const tApplied = b.variable(threshold, 'Upper bound applied', { ...bpm, definition: 'The upper bound the solution actually uses (in the portal) to flag measurements.' })
+  const tAppliedLo = b.variable(threshold, 'Lower bound applied', { ...bpm, definition: 'The lower bound the solution actually uses (in the portal) to flag measurements.' })
   for (const v of [mTaken, mRecTime]) b.set(v, { symbolicType: 'Timestamp' })
   const pending = (t: string): Expr => or(ne(variable(tApplied, t), variable(tSet, t)), ne(variable(tAppliedLo, t), variable(tSetLo, t)))
   const from = (m: string, p: string) => is(vTakenFrom, 'true', m, p)
@@ -179,7 +179,6 @@ export function monitoringExampleProject(): Project {
   const ehr = b.node('Hospital EHR', 'external', { description: 'Hospital systems, outside the analysis (assumption 2.9).' })
 
   const caThr = b.ca('Set thresholds', doctor, ecare, { actuator: 'Dashboard', duration: 'instantaneous', notApplicable: [{ guide: 'not-provided', reason: 'A patient without bounds has nothing to be outside of: the hazards are stated relative to the bounds that exist. That none are set must be shown to the doctor (see the requirement under H1.5).' }] })
-  const caCfg = b.ca('Send monitoring configuration', ecare, app, { actuator: 'e-Care ↔ app interface', duration: 'instantaneous', description: 'The bounds and the monitoring plan, sent to the app.' })
   const caPair = b.ca('Pair watch and enrol', pat, app, { actuator: 'App', duration: 'instantaneous' })
   const caWear = b.ca('Wear watch', pat, pw, { actuator: 'Wrist', duration: 'continuous', description: 'Keep the watch on, charged and in range of the phone.' })
   const caSync = b.ca('Request measurements from watch', app, pw, { actuator: 'BLE', duration: 'instantaneous' })
@@ -187,7 +186,7 @@ export function monitoringExampleProject(): Project {
   const caShow = b.ca('Show patient data', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Shows a patient\'s measurements, trend and alert status to a clinician, at a level of detail.' })
   const caFlag = b.ca('Flag threshold breach', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Marks a patient on the dashboard as outside the bounds of a threshold. A flag for review, not an emergency alarm.' })
   const caWarn = b.ca('Show data warning', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Warns that a patient\'s data is incomplete, behind, sparsely sampled, of poor quality or outside the conditions of its bounds.' })
-  const caReadings = b.ca('Show readings to patient', app, pat, { actuator: 'Phone screen and notifications', duration: 'instantaneous' })
+  const caReadings = b.ca('Show latest value to patient', app, pat, { actuator: 'Phone screen and notifications', duration: 'instantaneous', description: 'The patient sees only the latest value, never the bounds.' })
   const fbMeas = b.feedback('Measurements', pw, app, { sensor: 'Garmin watch (BLE)' })
   const fbReceipt = b.feedback('Upload receipt', ecare, app, { sensor: 'Internet' })
   const fbStatus = b.feedback('Device and sync status', app, ecare, { sensor: 'Internet' })
@@ -212,8 +211,8 @@ export function monitoringExampleProject(): Project {
   const qualP = valP('quality', { type: 'enum', states: ['good', 'poor'], enumType: 'Quality' })
   const T_ = (v: Id<'variable'>, ...at: string[]) => eq(primed(v, ...at), val('true'))
   const F_ = (v: Id<'variable'>, ...at: string[]) => eq(primed(v, ...at), val('false'))
-  const opSet = op('Set bounds', [tP, pP, hrP('upper'), hrP('lower')], none('x', patient, is(vApplies, 'true', T, 'x')), [T_(vApplies, T, P), eq(primed(tSet, T), param('upper')), eq(primed(tSetLo, T), param('lower'))])
-  const opCfg = op('Configure monitoring', [tP, pP], is(vApplies, 'true', T, P), [eq(primed(tApplied, T), variable(tSet, T)), eq(primed(tAppliedLo, T), variable(tSetLo, T))])
+  const opSet = op('Set bounds', [tP, pP, hrP('upper'), hrP('lower')], none('x', patient, is(vApplies, 'true', T, 'x')), [T_(vApplies, T, P), eq(primed(tSet, T), param('upper')), eq(primed(tSetLo, T), param('lower')), eq(primed(tApplied, T), param('upper')), eq(primed(tAppliedLo, T), param('lower'))])
+  op('Portal stores other bounds than entered', [tP, hrP('upper'), hrP('lower')], some('x', patient, is(vApplies, 'true', T, 'x')), [eq(primed(tApplied, T), param('upper')), eq(primed(tAppliedLo, T), param('lower'))], true)
   const opPair = op('Pair watch and enrol', [dP, pP], null, [T_(vPaired, D_, P), T_(pAuth, P)])
   const opWear = op('Put on watch', [dP, pP], is(dState, 'not worn', D_), [T_(vWorn, D_, P), eq(primed(dState, D_), val('worn and working'))])
   const opSync = op('Fetch measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('on phone'))])
@@ -236,7 +235,7 @@ export function monitoringExampleProject(): Project {
   op('Stored value is corrupted', [mP, hrP('garbled')], where(M, 'on platform'), [eq(primed(mRecValue, M), param('garbled'))], true)
   op('Clock error on the stored time', [mP, timeP], where(M, 'on platform'), [eq(primed(mRecTime, M), param('time'))], true)
   op('Clinician gets at patient data directly', [cP, pP], null, [T_(vAccessed, C, P)], true)
-  for (const [ca, o] of [[caThr, opSet], [caCfg, opCfg], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag]] as const) b.set(ca, { operation: o })
+  for (const [ca, o] of [[caThr, opSet], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag]] as const) b.set(ca, { operation: o })
 
   /* ---- UCAs. `when` is the context the solver reads (formal where the model says it, in words otherwise); `override` is the statement as people read it. */
   const u = (ca: Id<'ca'>, guide: 'not-provided' | 'provided' | 'too-early-late' | 'stopped-too-soon', statement: string, hazards: Id<'hazard'>[], when: Expr, constraint: string) => b.uca(ca, guide, { hazards, when, constraint, override: statement })
@@ -252,12 +251,9 @@ export function monitoringExampleProject(): Project {
   const u17 = u(caUpload, 'provided', 'The app uploads the same measurement twice, or measurements out of order', [H15, H22], words('a measurement is uploaded again after the platform stored it, or measurements are sent out of order'), 'The app must upload each measurement once and with a sequence number, so duplicates and gaps can be seen')
   const u18 = u(caUpload, 'provided', 'The app uploads a measurement while earlier measurements of the same patient are lost, so the platform holds only part of the data', [H32], some('m', measurement, some('n', measurement, some('p', patient, and(where('m', 'on phone'), from('m', 'p'), from('n', 'p'), where('n', 'lost'))))), 'The dashboard must show the data of a patient as partial while measurements of that patient are lost')
   // Send monitoring configuration
-  const u21 = u(caCfg, 'not-provided', 'e-Care does not send changed bounds to the app of a patient who is being monitored', [H14], some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), is(pAuth, 'true', 'p'), pending('t')))), 'e-Care must send every change of bounds to the app until the app confirms it')
-  const u22 = u(caCfg, 'provided', 'e-Care configures the app of a patient who has not consented', [H44], some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), is(pAuth, 'false', 'p')))), 'e-Care must not configure the app of a patient who has not consented to monitoring')
-  const u23 = u(caCfg, 'too-early-late', 'e-Care sends changed bounds to the app too late', [H14, H33], some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), is(pAuth, 'true', 'p'), pending('t'), words('the app receives them only after the time the clinical use allows')))), 'Changed bounds must reach the app of a monitored patient within the time the clinical use allows')
   // Set thresholds (doctor)
   const u31 = u(caThr, 'provided', 'A clinician sets bounds for a patient they are not responsible for', [H14, H42], some('c', clinician, some('p', patient, is(vResp, 'false', 'c', 'p'))), 'The dashboard must let a clinician set bounds only for patients they are responsible for')
-  const u33 = u(caThr, 'provided', 'A clinician sets new bounds and assumes they are in force, while the app still uses other ones', [H14, H15], some('t', threshold, some('p', patient, is(vApplies, 'false', 't', 'p'))), 'New or changed bounds must be shown as pending until the app confirmed them, with the bounds in force')
+  const u33 = u(caThr, 'provided', 'A clinician saves bounds that the portal then keeps or uses differently from what was entered, and assumes they are in force', [H14, H15], some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), pending('t')))), 'The portal must show the bounds in force next to what was entered, so that a difference is seen')
   // Show patient data
   const u41 = u(caShow, 'provided', 'The dashboard shows a patient\'s data to a clinician who is not responsible for the patient', [H42], some('c', clinician, some('p', patient, is(vResp, 'false', 'c', 'p'))), 'The dashboard must show a patient\'s data only to clinicians responsible for that patient')
   const u42 = u(caShow, 'provided', 'The dashboard shows data of a patient who has not consented', [H44], some('p', patient, is(pAuth, 'false', 'p')), 'The dashboard must not show data of a patient who has not consented to monitoring')
@@ -308,11 +304,8 @@ export function monitoringExampleProject(): Project {
   const s16 = sc(u16, 'The phone is offline for a day (no mobile data, airplane mode); the app has no way to tell the clinician, and uploads a backlog when it is online again', 'feedback', app)
   const s17 = sc(u17, 'A sync that was interrupted is repeated from the start, and the app has no sequence number to recognise measurements the platform already has', 'control-algorithm', app)
   const s18 = sc(u18, 'A measurement arrives while earlier measurements of the same patient are lost; the dashboard shows what it has and does not say that data is missing', 'process-model', ecare)
-  const s21 = sc(u21, 'The doctor changes the bounds; the platform accepts them but the push to the app is lost while the phone is offline, and nothing confirms to the platform or the doctor that the app has not applied them', 'process-model', ecare)
-  const s22 = sc(u22, 'The platform keeps the configuration job of a patient who withdrew consent, because the withdrawal and the care plan live in different systems (EHR and e-Care)', 'process-model', ecare)
-  const s23 = sc(u23, 'Configuration is pushed only when the app next connects, which for a rarely opened app can be days', 'control-algorithm', ecare)
   const s31 = sc(u31, 'The doctor\'s role grants access to all patients of the department, so bounds can be set for a patient someone else is responsible for', 'control-algorithm', ecare)
-  const s33 = sc(u33, 'The doctor changes the bounds, sees "saved", and assumes they are in force; the dashboard does not show that the app has not applied them yet', 'feedback', doctor)
+  const s33 = sc(u33, 'The doctor changes the bounds, sees "saved", and assumes they are in force; a unit, decimal separator or an old value in the portal makes it use other bounds, and the page does not show the bounds in force', 'feedback', doctor)
   const s41 = sc(u41, 'A clinician account is shared or compromised (phished credentials); the responsibility list is not checked on each view', 'process-model', ecare, true)
   const s42 = sc(u42, 'Consent is withdrawn on the phone, but the dashboard keeps showing the stored data and does not know about the withdrawal', 'process-model', ecare)
   const s43 = sc(u43, 'Measurements of two patients sharing one phone are recorded under the patient of the logged-in account, and the dashboard trusts the recorded patient', 'process-model', ecare)
@@ -344,7 +337,6 @@ export function monitoringExampleProject(): Project {
   const cUp = cs(caUpload, [H13, H11, H41], 'The upload is intercepted or modified in transit (untrusted Wi-Fi, a weak TLS configuration, a rogue proxy), or sent to a spoofed endpoint', 'delivery', true)
   const cFlag = cs(caFlag, [H15], 'The flag is shown on a dashboard page that the clinician does not open, or in a colour that is not visible on the hospital screens', 'receiver')
   const cThr = cs(caThr, [H14, H11], 'The doctor\'s entry is lost or corrupted between the browser and the platform (session timeout, a unit or decimal separator misread), and the dashboard still shows the old value', 'delivery')
-  const cCfg = cs(caCfg, [H14], 'The push to the app is lost or delayed (phone offline, notification service down), or the app receives it and does not apply it', 'receiver')
   const cPair = cs(caPair, [H11, H51], 'The pairing code is typed wrong, expires, or the BLE bond fails; the patient ends up with a watch that is paired to nothing, or to an old account', 'receiver')
   const cSync = cs(caSync, [H31, H32], 'The request does not reach the watch (out of range, battery saving on the watch, BLE stack in a bad state), or the watch returns only part of its buffer', 'receiver')
   const cShow = cs(caShow, [H11, H44], 'The dashboard page is served from a cache or from an earlier session, so it shows data that is not the current patient\'s or that is no longer authorised', 'delivery')
@@ -360,11 +352,11 @@ export function monitoringExampleProject(): Project {
   rq('Bind the watch to one patient at pairing; ask the patient on every sync period whether they are still the wearer, and mark measurements for which that is unknown; the dashboard shows the patient the watch was paired to at the time of the measurement', s12, s43, cWear, s81)
   rq('Record the metric, unit and firmware version with each measurement and refuse data from a firmware version the mapping does not know; keep a checksum of every measurement from the watch to the platform', s13)
   rq('Authenticate the app and the patient on the platform; sign uploads in the app and check them on the platform', s13b)
-  rq('Let the app know the consent state of the patient, and stop uploading when consent is withdrawn; the platform locks the data', s14, s22, s42)
+  rq('Let the app know the consent state of the patient, and stop uploading when consent is withdrawn; the platform locks the data', s14, s42)
   rq('Record the quality of each measurement and pass it on; treat a missing indication as "unknown quality" and show it', s15, s63)
   rq('Upload the time a measurement was taken (from the watch, with an offset to the phone clock at sync) and show the time of the latest measurement with a "no data since" banner', s16, s65)
   rq('Give each measurement a sequence number per device; the platform stores it once and shows gaps and partial data', s17, s61, s18)
-  rq('Let the app confirm every configuration it applied; the platform shows bounds as pending until confirmed, and the doctor sees the bounds in force', s21, s23, s33, cCfg)
+  rq('Read the bounds in force back to the doctor after every save, and show a difference with what was entered', s33)
   rq('Check the clinician\'s responsibility for the patient on every view and every change of bounds, with a role-based level of detail enforced on the server', s31, s41, s44)
   b.requirement('Show a "no bounds set" state for a monitored patient without bounds', H15)
   rq('Show a visible error and never an empty page when stored data cannot be loaded', s45)
