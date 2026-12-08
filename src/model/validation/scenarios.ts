@@ -1,9 +1,7 @@
-import { analyzeScenario, type FindingOf, type TraceFinding } from '../simulation/analysis'
-import { CAUSE_LABELS, scenarioTarget } from '../stpa/scenario'
+import { analyzeScenario, describe, type TraceFinding } from '../simulation/analysis'
+import { scenarioTarget } from '../stpa/scenario'
 import { itemsOfKind } from '../project/tree'
-import type { Id } from '../base/ids'
-import { idOf } from '../trace/lane'
-import { defineCheck, defineRules } from './rules'
+import { defineCheck, defineRules, type RuleId, type Severity } from './rules'
 
 const rules = defineRules({
   'scenario-no-target': { title: 'Scenario not linked to its UCA / control action', why: 'A scenario explains one UCA or one control action; without that link its context is lost.', fix: 'Choose the UCA or control action this scenario belongs to.' },
@@ -24,6 +22,23 @@ const rules = defineRules({
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
 
+/** The rule and severity a trace finding is reported under. */
+function ruleOf(f: TraceFinding): [Severity, RuleId] {
+  switch (f.type) {
+    case 'rule-conflict': return ['warning', 'trace-rule-conflict']
+    case 'operation': return ['warning', f.pre ? 'trace-pre' : 'trace-post']
+    case 'no-instances': return ['info', 'trace-no-instances']
+    case 'instance': return ['warning', 'trace-instance']
+    case 'unexplained': return ['info', 'trace-unexplained']
+    case 'actuation': return ['info', 'trace-actuation']
+    case 'event-arg': return ['warning', 'trace-event-arg']
+    case 'law': return ['warning', 'trace-law']
+    case 'symbol': return ['warning', 'trace-symbol-property']
+    case 'no-witness': return ['warning', 'trace-no-witness']
+    case 'cause-mismatch': return ['info', 'trace-cause-mismatch']
+  }
+}
+
 defineCheck(({ p, L, add, nonLeaf }) => {
   for (const s of itemsOfKind(p, 'scenario')) {
     if (!scenarioTarget(s)) add('warning', s, 'scenario-no-target', `${L[s.id]}: not linked to a ${s.scenarioType === 'uca' ? 'UCA' : 'control action'}`)
@@ -31,31 +46,14 @@ defineCheck(({ p, L, add, nonLeaf }) => {
       if (s.hazards.length === 0) add('warning', s, 'scenario-no-hazard', `${L[s.id]}: no hazard linked`)
       nonLeaf(s, s.hazards)
     }
-    const fs = analyzeScenario(p, s)
-    const first = <T extends TraceFinding['type']>(type: T) => fs.find((f): f is FindingOf<T> => f.type === type)
-    const title = (id: Id, fallback = 'a variable') => p.items[id]?.title || fallback
-    const rc = first('rule-conflict')
-    if (rc) add('warning', s, 'trace-rule-conflict', `${L[s.id]}: ${p.items[idOf(rc.lane)]?.title || L[idOf(rc.lane)]} is set to ${rc.value}, but its rules or definition give ${rc.expected}`, [idOf(rc.lane) as Id])
-    const op = first('operation')
-    if (op) add('warning', s, op.pre ? 'trace-pre' : 'trace-post', `${L[s.id]}: step ${op.step + 1}: ${op.msg}`, [op.op])
-    const eu = first('no-instances')
-    if (eu) add('info', s, 'trace-no-instances', `${L[s.id]}: a condition says "no" or "all" over ${p.items[eu.entity]?.title || 'an entity'}, but the trace names no instance of it, so it stays undecided`, [eu.entity])
-    const li0 = first('instance')
-    if (li0) add('warning', s, 'trace-instance', `${L[s.id]}: ${li0.why === 'bad' ? `${title(idOf(li0.lane) as Id)} names ${li0.name}, but it has no such instance end` : `${li0.name} (a row of ${title(idOf(li0.lane) as Id)}) is ${li0.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${p.items[li0.entity]?.title || 'its entity'}`}`, [idOf(li0.lane) as Id])
-    const un = first('unexplained')
-    if (un) add('info', s, 'trace-unexplained', `${L[s.id]}: step ${un.step + 1}: ${title(idOf(un.lane) as Id)} changes, but no operation that occurs explains it`, [idOf(un.lane) as Id])
-    const ai = first('actuation')
-    if (ai) add('info', s, 'trace-actuation', `${L[s.id]}: step ${ai.step + 1}: ${ai.kind === 'uncommanded' ? `${p.items[ai.op]?.title || 'the operation'} occurs without a command` : ai.kind === 'late' ? `${L[ai.ca!]} is answered by ${p.items[ai.op]?.title || 'the operation'} only after its latency` : `${L[ai.ca!]} is not answered by ${p.items[ai.op]?.title || 'the operation'}`}`, [ai.op])
-    const ea = first('event-arg')
-    if (ea) add('warning', s, 'trace-event-arg', `${L[s.id]}: step ${ea.step + 1}: ${ea.msg}`, [ea.on])
-    const li = first('law')
-    if (li) add('warning', s, 'trace-law', `${L[s.id]}: step ${li.step + 1}: breaks the law "${p.items[li.law]?.title ?? ''}"`, [li.law])
-    const sv = first('symbol')
-    if (sv) add('warning', s, 'trace-symbol-property', `${L[s.id]}: ${p.items[sv.id]?.title || L[sv.id]} goes from ${sv.previous} to ${sv.value}, which breaks "${sv.property}" (step ${sv.step + 1})`, [sv.id])
-    const w = first('no-witness')
-    if (w) add('warning', s, 'trace-no-witness', `${L[s.id]}: ${w.why}`)
-    const cm = first('cause-mismatch')
-    if (cm) add('info', s, 'trace-cause-mismatch', `${L[s.id]}: trace suggests "${CAUSE_LABELS[cm.cause]}" (${cm.why})`)
+    const seen = new Set<string>()
+    for (const f of analyzeScenario(p, s)) {
+      const [severity, rule] = ruleOf(f)
+      if (seen.has(rule)) continue
+      seen.add(rule)
+      const d = describe(p, f, L)
+      add(severity, s, rule, `${L[s.id]}: ${d.step === undefined ? '' : `step ${d.step + 1}: `}${d.text}`, d.items)
+    }
     if (p.meta.strideEnabled && s.adversarial && s.stride.length === 0)
       add('warning', s, 'scenario-no-stride', `${L[s.id]}: adversarial scenario without STRIDE category`)
   }

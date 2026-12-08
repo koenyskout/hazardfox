@@ -6,7 +6,9 @@ import { operationOf } from '../operation/operations'
 import { ucaItem } from '../stpa/hazards'
 import type { Cause, Scenario } from '../stpa/scenario'
 import type { Expr } from '../expr/ast'
-import type { Id } from '../base/ids'
+import type { Id, Labels } from '../base/ids'
+import { idOf } from '../trace/lane'
+import { CAUSE_LABELS } from '../stpa/scenario'
 import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 
@@ -64,4 +66,23 @@ export function analyzeScenario(p: Project, s: Scenario): TraceFinding[] {
   const d = w?.ok ? diagnose(p, s) : null
   if (d && s.cause && d.cause !== s.cause && s.cause !== 'controller-failure' && s.cause !== 'other-controller' && !(s.cause === 'process-model' && d.why.startsWith('no signal'))) out.push({ type: 'cause-mismatch', cause: d.cause, why: d.why })
   return out
+}
+
+/** A finding in words: the sentence (without the step), the step it is about and the items it concerns. */
+export function describe(p: Project, f: TraceFinding, L: Labels): { text: string; step?: number; items: Id[] } {
+  const title = (id: string, fallback = 'a variable') => p.items[id as Id]?.title || fallback
+  const lane = (l: Parameters<typeof idOf>[0]) => title(idOf(l), L[idOf(l) as Id])
+  switch (f.type) {
+    case 'rule-conflict': return { step: f.step, text: `${lane(f.lane)} is set to ${f.value}, but its rules or definition give ${f.expected}`, items: [idOf(f.lane) as Id] }
+    case 'operation': return { step: f.step, text: f.msg, items: [f.op] }
+    case 'no-instances': return { text: `a condition says "no" or "all" over ${title(f.entity, 'an entity')}, but the trace names no instance of it, so it stays undecided`, items: [f.entity] }
+    case 'instance': return { text: f.why === 'bad' ? `${lane(f.lane)} names ${f.name}, but it has no such instance end` : `${f.name} (a row of ${lane(f.lane)}) is ${f.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${title(f.entity, 'its entity')}`, items: [idOf(f.lane) as Id] }
+    case 'unexplained': return { step: f.step, text: `${lane(f.lane)} changes, but no operation that occurs explains it`, items: [idOf(f.lane) as Id] }
+    case 'actuation': return { step: f.step, text: f.kind === 'uncommanded' ? `${title(f.op, 'the operation')} occurs without a command` : `${L[f.ca!]} is ${f.kind === 'late' ? 'answered by' : 'not answered by'} ${title(f.op, 'the operation')}${f.kind === 'late' ? ' only after its latency' : ''}`, items: [f.op] }
+    case 'event-arg': return { step: f.step, text: f.msg, items: [f.on] }
+    case 'law': return { step: f.step, text: `breaks the law "${title(f.law, '')}"`, items: [f.law] }
+    case 'symbol': return { step: f.step, text: `${title(f.id, L[f.id])} goes from ${f.previous} to ${f.value}, which breaks "${f.property}"`, items: [f.id] }
+    case 'no-witness': return { text: f.why, items: [] }
+    case 'cause-mismatch': return { text: `trace suggests "${CAUSE_LABELS[f.cause]}" (${f.why})`, items: [] }
+  }
 }
