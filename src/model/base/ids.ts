@@ -60,11 +60,17 @@ export type Fields<K extends Kind, V> = ItemOf<K> extends infer I ? I extends un
 /** Names of all fields of kind K (any member of a union). */
 export type FieldOf<K extends Kind> = ItemOf<K> extends infer I ? I extends unknown ? keyof I & string : never : never
 
+/** Capabilities a concept grants to kinds ("event": can happen in a trace). The kernel knows none: a concept declares its own (`declare module '../base/ids' { interface Traits { event: true } }`) and the kinds that have it list it in their spec's `traits`, so adding a kind never means editing a list elsewhere. */
+export interface Traits {}
+export type Trait = keyof Traits
+
 /** What the item kernel needs to know about one kind; each concept defines its own with `defineKind` (see `schema/register.ts`). */
 export interface KindSpec<K extends Kind> {
   kind: K
   /** What the kind is called in the UI and in messages ("Control action"). */
   name: string
+  /** The capabilities items of this kind have (see `Traits`). */
+  traits?: readonly Trait[]
   /** Label prefix (L, H, …). */
   prefix: string
   /** Kinds each link field may point to (`null`: any item): what tools list and validate. */
@@ -117,6 +123,11 @@ export const defineKind = <K extends Kind>(spec: KindSpec<K>): KindSpec<K> => {
   return ((SPECS[spec.kind] as KindSpec<K>) = spec)
 }
 export const specOf = <K extends Kind>(kind: K): KindSpec<K> | undefined => SPECS[kind] as KindSpec<K> | undefined
+
+/** The registered kinds that have a trait, in registration order. */
+export const kindsWith = (t: Trait): Kind[] => KINDS.filter((k) => SPECS[k]?.traits?.includes(t))
+/** Whether the item (a kind, an item) has the trait. */
+export const hasTrait = (i: { kind: string } | undefined | null, t: Trait): boolean => !!i && !!(SPECS as Record<string, KindSpec<Kind> | undefined>)[i.kind]?.traits?.includes(t)
 
 const LOAD_HOOKS: ((p: ProjectBase) => ProjectBase)[] = []
 /** Register a step that runs on every loaded project (e.g. derive implicit items). */

@@ -1,7 +1,7 @@
 import { TIME_UNITS, type TimeUnit, isTimeUnit } from '../../model/expr/time'
 import { type ReactNode, useState, useMemo, useEffect } from 'react'
 import { ARITY_WORD, EntityPill, Env, freshName, Q, varOpts, VarPill } from './ExprEnv'
-import { type CmpOp, EVENT_KINDS, type EventId, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS } from '../../model/expr/ast'
+import { type CmpOp, type EventId, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS } from '../../model/expr/ast'
 import { itemsOfKind } from '../../model/project/tree'
 import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { at, renameName, walk } from '../../model/expr/walk'
@@ -10,7 +10,7 @@ import { Icon } from '../../render/Icon'
 import type { Project } from '../../model/project/item'
 import { isA, isPredicate, manyEntity } from '../../model/domain/relations'
 import { RichText, TextInput } from '../common/Fields'
-import type { Id } from '../../model/base/ids'
+import { type Id, kindsWith } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
 import { type Candidate, fills, opsForType, scopeAt, slotType } from '../../model/lang/slots'
 import { ANY, BOOL, check, type Ty, typeOf } from '../../model/lang/typing'
@@ -28,7 +28,7 @@ export function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr
   const { edit } = env
   const [more, setMore] = useState(false)
   const many = firstMany(env.p)
-  const events = useMemo(() => EVENT_KINDS.some((k) => itemsOfKind(env.p, k).length > 0), [env.p])
+  const events = useMemo(() => kindsWith('event').some((k) => itemsOfKind(env.p, k).length > 0), [env.p])
   const setMembers = (of: Expr[]) => edit(path, !of.length && top ? HOLE : of.length === 1 && top ? of[0] : { k: x.k === 'or' ? 'or' : 'and', of })
   const base = x.k === 'and' || x.k === 'or' ? path : null
   const pathOf = (i: number) => (base ? [...path, i] : path)
@@ -295,7 +295,7 @@ function SinceRow({ env, x, path, remove }: { env: Env; x: Extract<Expr, { k: 'c
   const { p, edit } = env
   const labels = useLabels()
   const ev = x.l.k === 'app' && x.l.args[0].k === 'event' ? x.l.args[0].id : ''
-  const events = EVENT_KINDS.flatMap((k) => itemsOfKind(p, k))
+  const events = kindsWith('event').flatMap((k) => itemsOfKind(p, k))
   return (
     <div className="cond cond-ev">
       <TimeEdit x={x} onChange={(n) => edit(path, n)} />

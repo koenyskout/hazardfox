@@ -33,7 +33,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'operation'>({
-  kind: 'operation', name: 'Operation', prefix: 'OP',
+  kind: 'operation', name: 'Operation', traits: ['event'], prefix: 'OP',
   defaults: () => ({ spontaneous: false, params: [], derived: [], pre: null, post: [], duration: '', interrupt: [] }),
   refs: (o) => [
     ...o.params.map((x) => x.entity).filter(Boolean),
