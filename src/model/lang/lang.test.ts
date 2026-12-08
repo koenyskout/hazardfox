@@ -10,7 +10,7 @@ import { formatExpr, plainKw, printExpr } from './text/print'
 import { parseExpr } from './text/parse'
 import { fills, opsForType, slotType } from './slots'
 import { check, checkError, type TypeCtx, tyOfSpec, typeOf } from './typing'
-import { type Env, evalExpr, holds } from './eval'
+import { bareEnv, type Env, evalExpr, holds } from './eval'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
@@ -32,8 +32,7 @@ const setup = () => {
   const ca = createItem(p, 'ca', { title: 'Brake' } as never); p = ca.project
   return { p, train: train as Id<'entity'>, speed, el, gap, door, flag, n, ca: ca.id as Id<'ca'> }
 }
-const steps = (rows: { t?: number; v: Record<string, string>; since?: Record<string, number> }[], i: number): Env => ({
-  get: (l) => rows[i].v[l.key],
+const steps = (rows: { t?: number; v: Record<string, string>; since?: Record<string, number> }[], i: number): Env => bareEnv((l) => rows[i].v[l.key], {
   before: () => (i > 0 ? steps(rows, i - 1) : null),
   time: rows[i].t ?? null,
   since: (id) => rows[i].since?.[id] ?? null,
@@ -181,7 +180,7 @@ describe('typed expression language', () => {
     const e = ge(count('t', s.train, lt(variable(s.speed, 't'), num(20))), num(2))
     expect(checkError(c, e)).toBeNull()
     expect(checkError(c, count('t', s.train, variable(s.speed)))).toMatch(/true \/ false/)
-    const env = (vals: Record<string, string>): Env => ({ get: (l) => vals[l.key], before: () => null, time: null, instances: () => ['a', 'b', 'c'] })
+    const env = (vals: Record<string, string>): Env => bareEnv((l) => vals[l.key], { instances: () => ['a', 'b', 'c'] })
     const at = (x: string) => s.speed + '@' + x
     expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '9', [at('c')]: '30' }))).toBe(true)
     expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '25', [at('c')]: '30' }))).toBe(false)
@@ -318,10 +317,10 @@ describe('formatExpr words (report)', () => {
     expect(checkError(c, cmp('>', caseOf(variable(s.door), [['open', num(1)]]), num(1)))).toMatch(/not covered: closed/)
     expect(checkError(c, cmp('>', caseOf(variable(s.door), [['open', num(1)], [['open', 'closed'], num(1)]]), num(1)))).toMatch(/more than one/)
     expect(checkError(c, caseOf(variable(s.door), [['open', variable(s.flag)], ['closed', variable(s.speed)]]))).toBeTruthy()
-    const env = (door: string): Env => ({ get: (l) => (l.key === s.door ? door : undefined) })
+    const env = (door: string): Env => bareEnv((l) => (l.key === s.door ? door : undefined))
     expect(holds(c, t, env('closed'))).toBe(true)
     expect(holds(c, t, env('open'))).toBe(false)
-    expect(holds(c, t, { get: () => undefined })).toBeNull()
+    expect(holds(c, t, bareEnv(() => undefined))).toBeNull()
     const m = cmp('>', caseOf(variable(s.door), [[['open', 'closed'], num(3)]]), num(1))
     expect(checkError(c, m)).toBeNull()
     expect(holds(c, m, env('open'))).toBe(true)
@@ -329,7 +328,7 @@ describe('formatExpr words (report)', () => {
     const b = caseOf(variable(s.flag), [['true', num(1)], ['false', num(2)]])
     expect(checkError(c, b)).toBeNull()
     expect(checkError(c, caseOf(variable(s.flag), [['true', num(1)]]))).toMatch(/not covered: false/)
-    const env2: Env = { get: (l) => (l.key === s.flag ? 'true' : undefined) }
+    const env2: Env = bareEnv((l) => (l.key === s.flag ? 'true' : undefined))
     expect(evalExpr(c, b, env2)).toBe(1)
     expect(parseExpr(s.p, printExpr(b))).toEqual(b)
     expect(parseExpr(s.p, 'match Door with open, closed -> 3; other -> 1')).toBeTruthy()

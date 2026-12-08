@@ -1,5 +1,5 @@
 import { check, tyOfSpec, type TypeCtx } from '../lang/typing'
-import { holds } from '../lang/eval'
+import { bareEnv, holds } from '../lang/eval'
 import { say } from '../lang/text/sentence'
 import { usesNames, walk } from '../expr/walk'
 import { linking } from '../project/index'
@@ -27,7 +27,7 @@ export const paramCtx = (p: Project, ca: ControlAction): TypeCtx => ({ p, params
 export function argsHold(p: Project, u: Uca, args: Record<string, string> | undefined): boolean | null {
   const ca = p.items[u.ca]
   if (!u.argsWhen || ca?.kind !== 'ca') return true
-  return holds(paramCtx(p, ca), u.argsWhen, { get: () => undefined, param: (n) => args?.[n] || undefined })
+  return holds(paramCtx(p, ca), u.argsWhen, bareEnv(() => undefined, { param: (n) => args?.[n] || undefined }))
 }
 
 /** The UCAs of a control action whose parameter condition mentions one of the parameters `names`. */

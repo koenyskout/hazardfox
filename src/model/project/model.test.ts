@@ -214,7 +214,7 @@ describe('control action duration', () => {
 describe('variable types and conditions', () => {
   it('compares a variable with another variable', async () => {
     const { say } = await import('../lang/text/sentence')
-    const { holds } = await import('../lang/eval')
+    const { holds, bareEnv } = await import('../lang/eval')
     const { check } = await import('../lang/typing')
     const { gt, variable } = await import('../expr/build')
     const { makeItem } = await import('./create')
@@ -224,7 +224,7 @@ describe('variable types and conditions', () => {
     const c = gt( variable(flow), variable(dose))
     expect(say(q, c)).toBe('Flow is greater than Prescribed dose')
     expect(check({ p: q }, c).filter((d) => d.level === 'error')).toEqual([])
-    const env = (m: Record<string, string>) => ({ get: (id: string) => m[id] }) as never
+    const env = (m: Record<string, string>) => bareEnv((l) => m[l.key])
     expect(holds({ p: q }, c, env({ [flow]: '5', [dose]: '3' }))).toBe(true)
     expect(holds({ p: q }, c, env({ [flow]: '2', [dose]: '3' }))).toBe(false)
     expect(holds({ p: q }, c, env({ [flow]: '2' }))).toBeNull()

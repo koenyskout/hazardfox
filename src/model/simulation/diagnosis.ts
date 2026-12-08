@@ -71,7 +71,7 @@ export function bindings(p: Project, e: Expr | null, env: Env): Record<string, s
   walk(e, (x) => { if (x.k === 'quant' && !names.some((n) => n.name === x.name)) names.push({ name: x.name, entity: x.entity }) })
   const go = (i: number, pins: Record<string, string>, ok: (h: boolean | null) => boolean, left: { n: number }): Record<string, string> | null => {
     if (i === names.length) return --left.n >= 0 && ok(holdsExpr({ p, pins }, e, env)) ? pins : null
-    for (const x of (env.instances?.(names[i].entity) ?? []).concat('').slice(0, 20)) { const r = go(i + 1, { ...pins, [names[i].name]: x }, ok, left); if (r) return r }
+    for (const x of env.instances(names[i].entity).concat('').slice(0, 20)) { const r = go(i + 1, { ...pins, [names[i].name]: x }, ok, left); if (r) return r }
     return null
   }
   // a combination that makes the context hold, else one that does not contradict it (unknown values)

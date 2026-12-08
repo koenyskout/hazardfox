@@ -1,4 +1,5 @@
-import { type Moment, stateEnv } from './env'
+import { stateEnv } from './env'
+import type { Env } from '../lang/eval'
 import { settle } from './derived'
 import { type Phase, allTimed, schedule, sinceEvent, stepTimes } from './schedule'
 import { applyPost } from '../operation/postcondition'
@@ -30,7 +31,7 @@ export interface Replay {
   /** What the operations did at step i. */
   log(i: number): StepLog
   /** Step i as a condition sees it: its state, previous step, time and the events so far. */
-  env(i: number): Moment
+  env(i: number): Env
 }
 
 const REPLAYS = new WeakMap<Trace, WeakMap<Project, Replay>>()
@@ -47,7 +48,7 @@ function makeReplay(p: Project, t: Trace): Replay {
   const sch = schedule(p, t)
   const times = stepTimes(t)
   const raw: State = new Map(), values: State = new Map()
-  const done: State[] = [], carriedAt: State[] = [], logs: StepLog[] = [], envs: Moment[] = []
+  const done: State[] = [], carriedAt: State[] = [], logs: StepLog[] = [], envs: Env[] = []
   const last = (i: number) => Math.min(i, t.steps.length - 1)
   const advance = (i: number) => {
     for (let k = done.length; k <= last(i); k++) {
@@ -71,7 +72,7 @@ function makeReplay(p: Project, t: Trace): Replay {
   const state = (i: number): State => (t.steps.length ? (advance(i), done[last(i)]) : settle(p, new Map()))
   const carried = (i: number): State => (t.steps.length ? (advance(i), carriedAt[last(i)]) : new Map())
   const log = (i: number): StepLog => (advance(i), logs[last(i)])
-  const env = (i: number): Moment => (envs[i] ??= stateEnv(p, state(i), {
+  const env = (i: number): Env => (envs[i] ??= stateEnv(p, state(i), {
     declared: t.instances,
     before: () => (i > 0 ? env(i - 1) : null),
     time: allTimed(times.slice(0, i + 1)) ? times[i] : null,

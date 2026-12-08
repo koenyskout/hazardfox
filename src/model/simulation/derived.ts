@@ -1,5 +1,5 @@
 import { beliefsAbout } from '../stpa/processModel'
-import { type Env, evalExpr } from '../lang/eval'
+import { bareEnv, evalExpr } from '../lang/eval'
 import { rawOf } from '../operation/postcondition'
 import { itemsOfKind } from '../project/tree'
 import { Lane, type State } from '../trace/lane'
@@ -11,7 +11,7 @@ import type { Id } from '../base/ids'
 /** Value of a refined variable from its rules (first rule whose condition holds, else `otherwise`); undefined while a needed part is unknown. */
 export function ruleValue(p: Project, v: Variable, get: (l: Lane) => string | undefined): string | undefined {
   for (const r of rulesOf(v)) {
-    const h = whenHolds(p, r.when, { get })
+    const h = whenHolds(p, r.when, bareEnv(get))
     if (h === null) return undefined
     if (h !== false) return r.state
   }
@@ -22,8 +22,7 @@ export function ruleValue(p: Project, v: Variable, get: (l: Lane) => string | un
 function computedValue(p: Project, v: Variable, get: (l: Lane) => string | undefined): string | undefined {
   const e = computedOf(v)
   if (!e) return undefined
-  const env: Env = { get }
-  const x = evalExpr({ p }, e, env, {}, v.type === 'range' ? v.unit.trim() : null)
+  const x = evalExpr({ p }, e, bareEnv(get), {}, v.type === 'range' ? v.unit.trim() : null)
   return x === null ? undefined : rawOf(v, x)
 }
 

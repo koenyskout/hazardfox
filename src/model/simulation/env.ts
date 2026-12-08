@@ -5,9 +5,6 @@ import type { Lane, State } from '../trace/lane'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
-/** An `Env` that also knows the instances and the lanes of its state. */
-export type Moment = Env & Required<Pick<Env, 'instances' | 'lanes' | 'since' | 'before'>>
-
 /** Instances declared per entity (`Trace.instances`). */
 type Declared = Record<string, string[]> | undefined
 
@@ -23,7 +20,7 @@ export function universe(p: Project, declared: Declared, lanes: Lane[], entity: 
 }
 
 /** A state as an expression environment. Without `before`, `time` and `since` (a bare state, or a replay's own working state) there is no history. */
-export function stateEnv(p: Project, state: State, o: { declared?: Declared; before?: () => Env | null; time?: number | null; since?: (id: Id) => number | null } = {}): Moment {
+export function stateEnv(p: Project, state: State, o: { declared?: Declared; before?: () => Env | null; time?: number | null; since?: (id: Id) => number | null } = {}): Env {
   const lanes = () => [...state].filter(([, v]) => v !== '').map(([l]) => l)
   return { get: (l) => state.get(l), before: o.before ?? (() => null), time: o.time ?? null, since: o.since ?? (() => null), instances: (ent) => universe(p, o.declared, lanes(), ent), lanes }
 }

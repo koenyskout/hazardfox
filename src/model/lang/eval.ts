@@ -13,20 +13,22 @@ type Val = number | string | boolean | null
 /** One trace step as seen by an expression. `get` reads a lane. */
 export interface Env {
   get(lane: Lane): string | undefined
+  /** The step before (for `prev`, `heldFor`); null at the first. */
+  before(): Env | null
+  /** Step time in seconds (null: unknown). */
+  time: number | null
+  /** Seconds since the event last occurred (null: unknown). */
+  since(id: EventId): number | null
+  /** The instances of an entity known at this step; none: the aggregate lane stands for them. */
+  instances(entity: Id<'entity'>): string[]
+  /** Lane keys (with instance names) that carry a value at this step: an unnamed variable stands for any of its instances. */
+  lanes(): Lane[]
   /** Value after an operation (x'): the lane's new value (postconditions only). */
   next?(lane: Lane): string | undefined
-  /** The step before (for `prev`, `heldFor`). */
-  before?(): Env | null
-  /** Step time in seconds (null: unknown). */
-  time?: number | null
-  /** Seconds since the event last occurred (null: unknown). */
-  since?(id: EventId): number | null
-  /** The instances of an entity known at this step; none: the aggregate lane stands for them. */
-  instances?(entity: Id<'entity'>): string[]
   param?(name: string): string | undefined
-  /** Lane keys (with instance names) that carry a value at this step: an unnamed variable stands for any of its instances. */
-  lanes?(): Lane[]
 }
+/** An environment that knows only values (and what `o` adds): no history, no instances. */
+export const bareEnv = (get: Env['get'], o: Partial<Env> = {}): Env => ({ get, before: () => null, time: null, since: () => null, instances: () => [], lanes: () => [], ...o })
 type Bind = Record<string, string>
 
 /** The lane a variable reads once its instance names are bound. */
@@ -40,7 +42,7 @@ const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === '
 /** The values a side of a comparison may take: a variable with no instance named stands for its aggregate lane and each instance lane (some). */
 function alts(ctx: TypeCtx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] {
   const one = evalExpr(ctx, e, env, bind, u)
-  if (e.k !== 'var' || e.next || e.at?.some((n) => n && n in bind) || !env.lanes) return [one]
+  if (e.k !== 'var' || e.next || e.at?.some((n) => n && n in bind)) return [one]
   const v = ctx.p.items[e.id]
   if (v?.kind !== 'variable') return [one]
   const more = env.lanes().filter((l) => l.kind === 'var' && l.id === e.id && l.at.length > 0).map((l) => env.get(l)).filter((x): x is string => x !== undefined && x !== '')
@@ -78,14 +80,14 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'app': {
       const a = e.args[0]
       switch (e.fn) {
-        case 'prev': { const pe = env.before?.(); return pe ? evalExpr(ctx, a, pe, bind, wantUnit) : null }
+        case 'prev': { const pe = env.before(); return pe ? evalExpr(ctx, a, pe, bind, wantUnit) : null }
         case 'succ': case 'pred': { const x = ev(a); return typeof x === 'string' ? (e.fn === 'succ' ? symbolAfter(x) : symbolBefore(x) || null) : null }
-        case 'since': return a.k === 'event' ? env.since?.(a.id) ?? null : null
+        case 'since': return a.k === 'event' ? env.since(a.id) : null
         case 'heldFor': {
           if (evb(a) !== true) return evb(a) === null ? null : 0
           if (env.time == null) return null
           let start = env.time
-          for (let s = env.before?.() ?? null; s && evalExpr(ctx, a, s, bind) === true; s = s.before?.() ?? null) { if (s.time == null) return null; start = s.time }
+          for (let s = env.before() ?? null; s && evalExpr(ctx, a, s, bind) === true; s = s.before()) { if (s.time == null) return null; start = s.time }
           return env.time - start
         }
         default: {
@@ -123,7 +125,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'quant': {
       // different names of one entity stand for different instances
       const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
-      const all = env.instances?.(e.entity) ?? []
+      const all = env.instances(e.entity)
       const pin = ctx.pins?.[e.name]
       const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
       if (!all.length && taken.length) return null
@@ -134,7 +136,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     }
     case 'count': {
       const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
-      const inst = (env.instances?.(e.entity) ?? []).filter((x) => !taken.includes(x))
+      const inst = (env.instances(e.entity)).filter((x) => !taken.includes(x))
       if (!inst.length) return null
       const rs = inst.map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       return rs.includes(null) ? null : rs.filter(Boolean).length

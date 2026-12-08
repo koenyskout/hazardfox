@@ -5,7 +5,7 @@ import type { Expr } from '../expr/ast'
 import { instanceName, type SmtPart } from './lowering'
 import { diffLayouts, type Forbidden, instanceLayout, markDiff } from '../diagram/instanceLayout'
 import { Lane } from '../trace/lane'
-import { type Env, evalExpr } from '../lang/eval'
+import { bareEnv, type Env, evalExpr } from '../lang/eval'
 import { unfold } from '../lang/unfold'
 import { and, eq, is, or, val } from '../expr/build'
 import { say } from '../lang/text/sentence'
@@ -26,7 +26,7 @@ type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: Forbidden[] } {
   const vals = new Map<Lane, string>()
   for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(Lane.variable(w.id as Id, w.names ?? []), w.value.replace(/^#/, ''))
-  const env: Env = { get: (l) => vals.get(l), lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) }
+  const env: Env = bareEnv((l) => vals.get(l), { lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) })
   const out: Record<string, string> = {}, used = new Set<string>(), forbidden: Forbidden[] = []
   const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }
   const go = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>): void => {
