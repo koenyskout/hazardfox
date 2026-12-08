@@ -1,6 +1,6 @@
 import { isTimeUnit } from '../expr/time'
 import { ARITY } from '../expr/walk'
-import { type Expr } from '../expr/ast'
+import { type Expr, isEventItem } from '../expr/ast'
 import type { Id, ItemOf } from '../base/ids'
 import type { TypeSpec } from '../types/typeSpec'
 import type { Project } from '../project/item'
@@ -266,7 +266,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       return BOOL
     }
     case 'text': if (!e.text.trim()) err('empty text'); return BOOL
-    case 'event': { const k = p.items[e.id]?.kind; if (k !== 'ca' && k !== 'feedback' && k !== 'operation') err('not a control action, feedback or operation'); return { t: 'event' } }
+    case 'event': { if (!isEventItem(p.items[e.id])) err('not a control action, feedback, information or operation'); return { t: 'event' } }
     case 'hole': err('incomplete', 'warning'); return expect
   }
 }

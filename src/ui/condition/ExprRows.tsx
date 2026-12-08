@@ -1,7 +1,7 @@
 import { TIME_UNITS, type TimeUnit, isTimeUnit } from '../../model/expr/time'
 import { type ReactNode, useState, useMemo, useEffect } from 'react'
 import { ARITY_WORD, EntityPill, Env, freshName, Q, varOpts, VarPill } from './ExprEnv'
-import { type CmpOp, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS } from '../../model/expr/ast'
+import { type CmpOp, EVENT_KINDS, type EventId, type Expr, type Fn, QUANT_LABELS, type Quantifier, QUANTIFIERS } from '../../model/expr/ast'
 import { itemsOfKind } from '../../model/project/tree'
 import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { at, renameName, walk } from '../../model/expr/walk'
@@ -28,7 +28,7 @@ export function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr
   const { edit } = env
   const [more, setMore] = useState(false)
   const many = firstMany(env.p)
-  const events = useMemo(() => (['ca', 'feedback', 'information', 'operation'] as const).some((k) => itemsOfKind(env.p, k).length > 0), [env.p])
+  const events = useMemo(() => EVENT_KINDS.some((k) => itemsOfKind(env.p, k).length > 0), [env.p])
   const setMembers = (of: Expr[]) => edit(path, !of.length && top ? HOLE : of.length === 1 && top ? of[0] : { k: x.k === 'or' ? 'or' : 'and', of })
   const base = x.k === 'and' || x.k === 'or' ? path : null
   const pathOf = (i: number) => (base ? [...path, i] : path)
@@ -295,13 +295,13 @@ function SinceRow({ env, x, path, remove }: { env: Env; x: Extract<Expr, { k: 'c
   const { p, edit } = env
   const labels = useLabels()
   const ev = x.l.k === 'app' && x.l.args[0].k === 'event' ? x.l.args[0].id : ''
-  const events = (['ca', 'feedback', 'operation'] as const).flatMap((k) => itemsOfKind(p, k))
+  const events = EVENT_KINDS.flatMap((k) => itemsOfKind(p, k))
   return (
     <div className="cond cond-ev">
       <TimeEdit x={x} onChange={(n) => edit(path, n)} />
       <span className="cond-word">after</span>
-      <Select value={ev} onChange={(e) => edit(path, { ...x, l: { k: 'app', fn: 'since', args: [{ k: 'event', id: e.target.value as never }] } })}>
-        <option value="" disabled hidden>control action or feedback…</option>
+      <Select value={ev} onChange={(e) => edit(path, { ...x, l: { k: 'app', fn: 'since', args: [{ k: 'event', id: e.target.value as EventId }] } })}>
+        <option value="" disabled hidden>event…</option>
         {events.map((i) => <option key={i.id} value={i.id} label={`${labels[i.id]} ${renderText(labels, i.title)}`}><span className={'chip k-' + i.kind}>{labels[i.id]}</span> {renderText(labels, i.title)}</option>)}
       </Select>
       <span className="cond-word">occurred</span>

@@ -20,7 +20,7 @@ import { iconMark } from './icons'
 import { formatExpr, KW_CLOSE, KW_OPEN, plainKw, type Reader } from '../model/lang/text/print'
 import type { Expr } from '../model/expr/ast'
 import { aboutOf, computedOf, LAYER_SHORT, otherwiseOf, rulesOf, structOf, type Variable } from '../model/domain/variable'
-import type { Id, Item, Kind, Status } from '../model/base/ids'
+import { type Id, type Item, type Kind, type Status, STATUSES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import { TRACE_EVENT_LABELS } from '../model/trace/types'
 
@@ -59,7 +59,7 @@ export interface ExportOptions {
   statuses: Status[]
   tag: string
 }
-export const defaultOptions = (): ExportOptions => ({ sections: SECTIONS.map((s) => s[0]), statuses: ['draft', 'review', 'approved'], tag: '' })
+export const defaultOptions = (): ExportOptions => ({ sections: SECTIONS.map((s) => s[0]), statuses: [...STATUSES], tag: '' })
 
 export interface Table {
   /** Rendered as a grid (first column = row label, other cells a mark) instead of cards. */

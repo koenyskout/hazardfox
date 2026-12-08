@@ -1,3 +1,4 @@
+import { STATUSES } from '../model/base/ids'
 import type { Project } from '../model/project/item'
 import { ICON_RE, iconSvg, stripIcons, TABLE_ICON } from './icons'
 import { domainSvg, structureSvg } from './structureImage'
@@ -9,7 +10,6 @@ import { buildTables, chapters, type ExportOptions, type Table as Tbl, type Trac
 // without JavaScript; the script adds search, status filter, hover cards on references, diagram zoom.
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const STATUSES = ['draft', 'review', 'approved']
 const HEADING_COL: Record<string, string> = { 'Unsafe control actions': 'Unsafe control action', 'Loss scenarios': 'Scenario' }
 const LABEL = /[A-Z]+(?:-[A-Z]+)*-\d+(?:\.\d+)*/g
 const anchor = (label: string) => 'rec_' + label.replace(/[^A-Za-z0-9]/g, '_')
@@ -75,7 +75,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const card = (t: Tbl, r: string[]) => {
     const hasId = t.columns[0] === 'ID'
     const st = t.columns.indexOf('Status')
-    const status = STATUSES.includes(r[st]) ? r[st] : ''
+    const status = (STATUSES as readonly string[]).includes(r[st]) ? r[st] : ''
     const hc = t.columns.indexOf(HEADING_COL[t.name] ?? '')
     const ti = hc >= 0 ? hc : hasId ? 1 : 0
     const id = hasId ? r[0] : ''
@@ -189,7 +189,7 @@ a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link
 const JS = `
 (()=>{
 const D=JSON.parse(document.getElementById('data').textContent),$=(s,r=document)=>[...r.querySelectorAll(s)];
-const q=document.getElementById('q'),on=new Set(['draft','review','approved']);
+const q=document.getElementById('q'),on=new Set(${JSON.stringify(STATUSES)});
 function apply(){const t=q.value.trim().toLowerCase();let any=false;
 $('[data-q]').forEach(e=>{const st=e.dataset.status,ok=(!st||on.has(st))&&(!t||e.dataset.q.includes(t));e.hidden=!ok;if(ok)any=true});
 $('.sub').forEach(s=>{const items=$('[data-q]',s);const h=s.querySelector('h2');if(h)h.hidden=items.length>0&&items.every(i=>i.hidden)});

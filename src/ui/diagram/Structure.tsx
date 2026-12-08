@@ -3,6 +3,7 @@ import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
 import { getFlag, setFlag } from '../../state/settings'
 import { updateItem } from '../../model/project/edit'
+import { isArrow } from '../../model/stpa/controlStructure'
 import { applyOverrides, manuallyPlaced, resetPlacement } from '../../model/diagram/overrides'
 import type { Layout } from '../../model/diagram/geometry'
 import { layoutStructure } from '../../model/diagram/structureLayout'
@@ -128,8 +129,8 @@ function Diagram() {
     if (kind === 'resizeL' && it?.kind === 'node') { ox = it.wide; oy = it.nudge?.dx ?? 0 }
     if (kind === 'resizeH' && it?.kind === 'node') oy = it.tall
     if (kind !== 'resize' && kind !== 'resizeH' && kind !== 'resizeL' && it?.kind === 'node' && it.nudge) { ox = it.nudge.dx; oy = it.nudge.dy }
-    if (kind === 'label' && (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'information') && it.labelShift) { ox = it.labelShift.dx; oy = it.labelShift.dy }
-    if (kind === 'edge' && (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'information') && it.bend) { ox = it.bend.dx; oy = it.bend.dy }
+    if (kind === 'label' && isArrow(it) && it.labelShift) { ox = it.labelShift.dx; oy = it.labelShift.dy }
+    if (kind === 'edge' && isArrow(it) && it.bend) { ox = it.bend.dx; oy = it.bend.dy }
     drag.current = { kind, id, sx: e.clientX, sy: e.clientY, ox: kind === 'pan' ? view.x : ox, oy: kind === 'pan' ? view.y : oy, moved: false }
     if (id) select(id)
   }

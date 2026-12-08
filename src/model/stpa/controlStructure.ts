@@ -1,4 +1,4 @@
-import { Base, defineKind, Id } from '../base/ids'
+import { Base, defineKind, Id, type ItemOf } from '../base/ids'
 import { Offset } from '../base/geometry'
 import { TypeSpec } from '../types/typeSpec'
 import { dropNames, renameName } from '../expr/walk'
@@ -126,3 +126,6 @@ export const GUIDE_WORD_LABELS: Record<GuideWord, string> = {
   'too-early-late': 'Too early / too late / wrong order',
   'stopped-too-soon': 'Stopped too soon / applied too long',
 }
+
+/** The items drawn as arrows between two nodes (their placement may be adjusted by hand). */
+export const isArrow = (i: { kind: string } | undefined | null): i is ItemOf<'ca' | 'feedback' | 'information'> => i?.kind === 'ca' || i?.kind === 'feedback' || i?.kind === 'information'

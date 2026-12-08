@@ -6,7 +6,7 @@ import { parentKinds } from '../model/project/tree'
 import { checkError } from '../model/lang/typing'
 import { parseExpr } from '../model/lang/text/parse'
 import { printExpr } from '../model/lang/text/print'
-import type { Expr } from '../model/expr/ast'
+import { type Expr, isEventItem } from '../model/expr/ast'
 import { VARIABLE_TYPES, type VariableType } from '../model/types/typeSpec'
 import { normSym } from '../model/types/symbolic'
 import { Lane } from '../model/trace/lane'
@@ -184,7 +184,7 @@ const trace: Convert = (v, c) => {
       values: new Map(Object.entries((st.values ?? {}) as Rec).map(([k, x]) => [lane(k), String(x)])),
       events: ((st.events ?? []) as Rec[]).map((e) => {
         const on = r.resolve(e.on)
-        if (!['ca', 'feedback', 'information', 'operation'].includes(r.p.items[on]?.kind)) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
+        if (!isEventItem(r.p.items[on])) throw new Error(`event on ${r.labels[on]}: expected a control action, feedback, information or operation`)
         if (!(TRACE_EVENTS as readonly unknown[]).includes(e.what ?? 'occurs')) throw new Error(`event "what" must be one of ${TRACE_EVENTS.join(', ')}`)
         const args = e.args && typeof e.args === 'object' ? Object.fromEntries(Object.entries(e.args as Rec).map(([k, x]) => [k, String(x)])) : undefined
         return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }

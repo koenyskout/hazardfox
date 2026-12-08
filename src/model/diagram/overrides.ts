@@ -3,6 +3,7 @@ import type { Id } from '../base/ids'
 import { Drawn, EdgeRoute, Layout, MARGIN, Pt } from './geometry'
 import { children } from '../project/tree'
 import { updateItem } from '../project/edit'
+import { isArrow } from '../stpa/controlStructure'
 import type { Offset } from '../base/geometry'
 import { bendRoute, routeSet, segHitsBox } from './route'
 import { deviceOf, placeDevices, placeLabels } from './placement'
@@ -61,7 +62,7 @@ function settleBoxes(p: Project, nodes: Box[], box: Record<string, Box>) {
   for (let i = 0; i < 100; i++) { grow(); if (!pushApart()) break }
 }
 
-const bendOf = (p: Project, id: Id): Offset | null => { const it = p.items[id]; return it && (it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information') ? it.bend : null }
+const bendOf = (p: Project, id: Id): Offset | null => { const it = p.items[id]; return isArrow(it) ? it.bend : null }
 
 /** A straight arrow slides sideways (vertical) or up/down (horizontal) with the bend offset, staying within both boxes. */
 function slide(pts: Pt[], A: Box, B: Box, bend: Offset | null): Pt[] {
@@ -104,7 +105,7 @@ function annotate(p: Project, nodes: Box[], edges: EdgeRoute[]): EdgeRoute[] {
   const labs = placeLabels(edges.filter((e) => e.label).map((e) => ({ id: e.id, kind: e.kind, points: e.points, lines: e.label!.lines })), nodes, Object.values(devs))
   return edges.map((e) => {
     const lab = labs[e.id]
-    const it = p.items[e.id], sh = it && (it.kind === 'ca' || it.kind === 'feedback' || it.kind === 'information') ? it.labelShift : null
+    const it = p.items[e.id], sh = isArrow(it) ? it.labelShift : null
     return { ...e, device: devs[e.id] ?? null, label: lab ? (sh ? { ...lab, x: lab.x + sh.dx, y: lab.y + sh.dy } : lab) : null }
   })
 }
@@ -121,11 +122,10 @@ export function applyOverrides(p: Project, l: Layout): Drawn {
   return { nodes, edges, minX, minY, width: Math.max(1, ...xs) - minX + 20, height: Math.max(1, ...ys) - minY + 20 }
 }
 
-const isArrow = (i: Project['items'][Id]) => i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information'
 
 /** Items the user placed by hand: arrows and labels moved (`arrows`), or also nodes nudged (`all`). */
 export const manuallyPlaced = (p: Project, scope: 'arrows' | 'all'): Id[] =>
-  Object.values(p.items).filter((i) => (isArrow(i) && (i as { bend?: unknown }).bend) || (isArrow(i) && (i as { labelShift?: unknown }).labelShift) || (scope === 'all' && i.kind === 'node' && i.nudge)).map((i) => i.id)
+  Object.values(p.items).filter((i) => (isArrow(i) && (i.bend || i.labelShift)) || (scope === 'all' && i.kind === 'node' && i.nudge)).map((i) => i.id)
 
 /** Puts what `manuallyPlaced` lists back to its automatic position. */
 export function resetPlacement(p: Project, scope: 'arrows' | 'all'): Project {

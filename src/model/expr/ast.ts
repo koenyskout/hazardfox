@@ -9,7 +9,10 @@ export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ',
 
 export type Fn = (typeof FNS)[number]
 
-export type EventId = Id<'ca' | 'feedback' | 'operation'>
+/** What can happen in a trace: a control action, feedback, other information or an operation. Conditions refer to such an event (`since`), trace steps record it. */
+export const EVENT_KINDS = ['ca', 'feedback', 'information', 'operation'] as const
+export type EventId = Id<(typeof EVENT_KINDS)[number]>
+export const isEventItem = (i: { kind: string } | undefined): boolean => !!i && (EVENT_KINDS as readonly string[]).includes(i.kind)
 
 export type Expr =
   /** A number, state or symbol; its type comes from the context. `unit` marks a duration ("5 s"). */

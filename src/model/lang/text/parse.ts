@@ -3,7 +3,7 @@ import { isTimeUnit } from '../../expr/time'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
 import { itemsOfKind } from '../../project/tree'
-import { CMP_OPS, type CmpOp, type Expr, type Fn, FNS } from '../../expr/ast'
+import { CMP_OPS, type CmpOp, type EventId, type Expr, isEventItem, type Fn, FNS } from '../../expr/ast'
 import { ARITY } from '../../expr/walk'
 import type { TypeCtx } from '../typing'
 import { world } from '../scope'
@@ -202,7 +202,7 @@ class Parser {
         }
         return nx({ k: 'var', id: it.id, at })
       }
-      if (it?.kind === 'ca' || it?.kind === 'feedback' || it?.kind === 'operation') return { k: 'event', id: it.id }
+      if (it && isEventItem(it)) return { k: 'event', id: it.id as EventId }
       if (it?.kind === 'definition') {
         this.eat('(')
         const args: string[] = []
