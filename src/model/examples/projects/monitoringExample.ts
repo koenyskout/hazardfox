@@ -4,7 +4,7 @@ import { defineType } from '../../domain/namedTypes'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
 import { typeSpec } from '../../types/typeSpec'
-import { and, count, eq, every, ge, gt, iff, is, le, isNot, lt, ne, none, not, or, primed, some, param, val, variable } from '../../expr/build'
+import { and, count, eq, every, ge, implies, gt, iff, is, le, isNot, lt, ne, none, not, num, or, primed, some, param, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
 import { syncInstances } from '../../simulation/lanes'
 import { analyzeScenario } from '../../simulation/analysis'
@@ -22,7 +22,7 @@ import type { Project } from '../../project/item'
  *
  * The domain model has only what is true of the world (patients, their heart rate, consent and phone, the watch and who wears it and how often it samples,
  * a measurement and where it is, the bounds the doctor sets, who looked at whose data) and, next to it, what the solution conveys about it (the recorded value,
- * quality and time, the copy on the phone, the warning and the alert). Quality goals (effort, response time, delay, sampling) are an actual quantity next to
+ * quality and time, the copy on the phone, the warning and the follow-up flag). Quality goals (effort, response time, delay, sampling) are an actual quantity next to
  * what the care plan requires or a person accepts. Every hazard and UCA is formal: a comparison of such quantities, a difference between what the world is and what
  * the solution holds or shows, or a count over instances, never an attribute that merely says "the hazard holds".
  */
@@ -44,7 +44,7 @@ export function monitoringExampleProject(): Project {
   const H12 = b.hazard('Information is conveyed with a time other than the time it was measured (temporal mismatch)', [], { parent: H1 })
   const H13 = b.hazard('Information is conveyed with a value other than the measured one (value mismatch)', [], { parent: H1 })
   const H14 = b.hazard('Information is conveyed with another meaning than intended: the bounds the portal uses to flag differ from the ones the doctor set (semantic/context mismatch)', [], { parent: H1, description: 'Units, labels, metric definitions and reference ranges are not modelled: the model keeps one unit per variable.' })
-  const H15 = b.hazard('A derived state (alert status) does not correspond to the patient state it summarises', [], { parent: H1, description: 'Trends, summaries and scores are derived states as well; the model has the alert status, the one derived state the doctor sets bounds for.' })
+  const H15 = b.hazard('A derived state (the follow-up flag) does not correspond to the patient state it summarises', [], { parent: H1, description: 'Trends, summaries and scores are derived states as well; the model has the follow-up flag, the one derived state the doctor sets bounds for.' })
   const H2 = b.hazard('The monitoring solution conveys information as complete or reliable when it is not', [L1, L2])
   const H21 = b.hazard('Data is presented as complete although measurements are permanently missing (coverage inadequacy)', [], { parent: H2 })
   const H22 = b.hazard('Data is presented as reliable although the watch samples less often than the clinical use requires (sampling inadequacy)', [], { parent: H2 })
@@ -73,7 +73,7 @@ export function monitoringExampleProject(): Project {
   b.constraint('Every measurement must keep the time it was measured, and the clocks involved must be synchronised', H12)
   b.constraint('A measurement must not be changed between the watch and the clinician; its value is conveyed as measured', H13)
   b.constraint('The bounds used to flag a measurement must be the bounds the doctor set, in the unit they were set in, and the bounds in force must be shown back to the doctor', H14)
-  b.constraint('The alert status must follow the bounds the doctor set and the data it claims to summarise', H15)
+  b.constraint('The follow-up flag must follow the bounds the doctor set and the data it claims to summarise', H15)
   b.constraint('Gaps in the data must be visible whenever measurements are missing', H21)
   b.constraint('The sampling achieved must be compared with what the clinical use requires, and a shortfall must be shown', H22)
   b.constraint('The quality of a measurement must be recorded and shown with it', H23)
@@ -120,7 +120,7 @@ export function monitoringExampleProject(): Project {
   const vAccessed = rP(b.relationship('has accessed data of', clinician, patient, '*', '*', { reading: '{1} has accessed the data of {2}', description: 'The clinician was shown monitoring information of the patient.' }))
   const pHr = b.variable(patient, 'Heart rate', { ...bpm, definition: 'The actual heart rate of the patient (the vital sign that is monitored; any other vital sign works the same).' })
   const pAuth = b.boolean(patient, 'Monitoring authorised', { definition: 'The patient has consented to monitoring and the period of the care plan has not ended.' })
-  const pAlert = b.boolean(patient, 'Alert shown', { definition: 'The clinician is told that this patient is outside the bounds of a threshold. A flag for review, not an emergency alarm (assumption 2.1).' })
+  const pAlert = b.boolean(patient, 'Flagged for follow-up', { definition: 'The patient is marked on the dashboard as outside the bounds of a threshold, for the clinician to follow up. The solution is not an alarm or emergency system (assumption 2.1): a flag is for follow-up, not for an immediate response.' })
   const cValid = b.boolean(clinician, 'Account valid', { definition: 'The account is still valid: the person belongs to the care team and its credentials are theirs.' })
   const dState = b.variable(device, 'Device state', { states: ['worn and working', 'not worn', 'battery empty', 'faulty'], enumType: 'Device state' })
   const mValue = b.variable(measurement, 'Value', { ...bpm, definition: 'What the device measured.' })
@@ -171,35 +171,69 @@ export function monitoringExampleProject(): Project {
     return (p: string): Expr => ({ k: 'call', def: id, args: [p] })
   })()
 
+  // the top-level hazards are the failure of a domain notion; the sub-hazards are the ways it fails (checked by the solver as `hazard-refine`)
+  const def = (title: string, description: string, params: [string, Id<'entity'>][], body: Expr) => {
+    const id = b.definition(title, { description, params: params.map(([name, entity]) => ({ name, entity })), body })
+    return (...args: string[]): Expr => ({ k: 'call', def: id, args })
+  }
+  const faithful = def('is conveyed faithfully', 'Everything the solution conveys about patient p corresponds to the patient: the measurements recorded for p were taken from p, at the recorded time and with the recorded value, the bounds in force are the ones the doctor set, and the follow-up flag fits the bounds.', [['p', patient]], and(
+    every('m', measurement, and(
+      implies(is(vRecFor, 'true', 'm', 'p'), from('m', 'p')),
+      implies(and(from('m', 'p'), where('m', 'on platform')), and(is(vRecFor, 'true', 'm', 'p'), eq(variable(mRecTime, 'm'), variable(mTaken, 'm')), eq(variable(mRecValue, 'm'), variable(mValue, 'm')))))),
+    every('t', threshold, implies(is(vApplies, 'true', 't', 'p'), not(pending('t')))),
+    iff(is(pAlert, 'true', 'p'), exceeds('p'))))
+  const trustworthy = def('has data that can be taken at face value', 'Either the dashboard warns about the data of patient p, or nothing is wrong with it: no measurement is lost, every paired watch samples as often as the care plan requires, no measurement is recorded as better than it was, the conditions fit the bounds, and nothing waits on an offline phone.', [['p', patient]], or(is(pWarn, 'true', 'p'), and(
+    none('m', measurement, and(from('m', 'p'), where('m', 'lost'))),
+    none('d', device, and(is(vPaired, 'true', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p')))),
+    none('m', measurement, and(from('m', 'p'), where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'))),
+    none('m', measurement, some('t', threshold, and(from('m', 'p'), is(vApplies, 'true', 't', 'p'), ne(variable(mActivity, 'm'), variable(tFor, 't'))))),
+    none('m', measurement, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'false', 'p'))))))
+  const available = def('has its data available when needed', 'No measurement of patient p is lost or deleted, and the ones on the platform arrived within the maximum delay.', [['p', patient]], and(
+    none('m', measurement, and(from('m', 'p'), or(where('m', 'lost'), where('m', 'deleted')))),
+    every('m', measurement, implies(and(from('m', 'p'), where('m', 'on platform')), le(variable(mDelay, 'm'), variable(pMaxDelay, 'p'))))))
+  const mayAccess = def('may see the data of', 'Clinician c has a valid account, is responsible for patient p, p has authorised monitoring, and c is shown no more detail than the role permits.', [['c', clinician], ['p', patient]], and(
+    is(cValid, 'true', 'c'), is(vResp, 'true', 'c', 'p'), is(pAuth, 'true', 'p'), le(variable(cDetail, 'c'), variable(cPermitted, 'c'))))
+  const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see the data of patient p have seen it, and the latest value is not displayed on a locked phone or one used by someone else.', [['p', patient]], and(
+    every('c', clinician, implies(is(vAccessed, 'true', 'c', 'p'), mayAccess('c', 'p'))),
+    implies(is(pShown, 'true', 'p'), and(is(pLocked, 'false', 'p'), is(pOther, 'false', 'p')))))
+  const practical = def('is practical to use for', 'Following up patient p with clinician c stays within what people accept: set-up and care effort of the patient, response time, interpretation effort and unnecessary flags of the clinician.', [['c', clinician], ['p', patient]], and(
+    le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')),
+    le(variable(cResp, 'c'), variable(cRespOk, 'c')), le(variable(cInterp, 'c'), variable(cInterpOk, 'c')),
+    le(count('q', patient, and(is(vResp, 'true', 'c', 'q'), is(pAlert, 'true', 'q'), not(exceeds('q')))), variable(cFlagsOk, 'c'))))
+
   /* ---- hazard conditions */
     const hc: [Id<'hazard'>, Expr][] = [
-    [H11, some('m', measurement, some('p', patient, and(is(vRecFor, 'true', 'm', 'p'), is(vTakenFrom, 'false', 'm', 'p'))))],
-    [H12, some('m', measurement, and(where('m', 'on platform'), ne(variable(mRecTime, 'm'), variable(mTaken, 'm'))))],
-    [H13, some('m', measurement, and(where('m', 'on platform'), ne(variable(mRecValue, 'm'), variable(mValue, 'm'))))],
-    [H14, some('t', threshold, pending('t'))],
+    [H11, some('m', measurement, some('p', patient, or(and(is(vRecFor, 'true', 'm', 'p'), is(vTakenFrom, 'false', 'm', 'p')), and(from('m', 'p'), where('m', 'on platform'), is(vRecFor, 'false', 'm', 'p')))))],
+    [H12, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), ne(variable(mRecTime, 'm'), variable(mTaken, 'm')))))],
+    [H13, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), ne(variable(mRecValue, 'm'), variable(mValue, 'm')))))],
+    [H14, some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), pending('t'))))],
     [H15, some('p', patient, not(iff(is(pAlert, 'true', 'p'), exceeds('p'))))],
     [H21, some('p', patient, some('m', measurement, and(from('m', 'p'), where('m', 'lost'), is(pWarn, 'false', 'p'))))],
     [H22, some('d', device, some('p', patient, and(is(vPaired, 'true', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p')), is(pWarn, 'false', 'p'))))],
-    [H23, some('m', measurement, and(where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm')))],
+    [H23, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'), is(pWarn, 'false', 'p'))))],
     [H24, some('m', measurement, some('p', patient, some('t', threshold, and(from('m', 'p'), is(vApplies, 'true', 't', 'p'), ne(variable(mActivity, 'm'), variable(tFor, 't')), is(pWarn, 'false', 'p')))))],
     [H25, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'false', 'p'), is(pWarn, 'false', 'p'))))],
-    [H31, some('m', measurement, where('m', 'lost'))],
+    [H31, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'lost'))))],
     [H32, some('p', patient, some('m', measurement, some('n', measurement, and(from('m', 'p'), from('n', 'p'), where('m', 'on platform'), where('n', 'lost')))))],
     [H33, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), gt(variable(mDelay, 'm'), variable(pMaxDelay, 'p')))))],
-    [H34, some('m', measurement, where('m', 'deleted'))],
+    [H34, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'deleted'))))],
     [H41, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(cValid, 'false', 'c'))))],
     [H42, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(vResp, 'false', 'c', 'p'))))],
-    [H43, some('c', clinician, gt(variable(cDetail, 'c'), variable(cPermitted, 'c')))],
+    [H43, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), gt(variable(cDetail, 'c'), variable(cPermitted, 'c')))))],
     [H44, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(pAuth, 'false', 'p'))))],
     [H45, some('p', patient, and(is(pShown, 'true', 'p'), or(is(pLocked, 'true', 'p'), is(pOther, 'true', 'p'))))],
-    [H51, some('p', patient, gt(variable(pSetup, 'p'), variable(pSetupOk, 'p')))],
-    [H52, some('c', clinician, gt(variable(cResp, 'c'), variable(cRespOk, 'c')))],
-    [H53, some('p', patient, gt(variable(pCare, 'p'), variable(pCareOk, 'p')))],
-    [H54, some('c', clinician, gt(variable(cInterp, 'c'), variable(cInterpOk, 'c')))],
-    [H55, some('c', clinician, gt(count('p', patient, and(is(vResp, 'true', 'c', 'p'), is(pAlert, 'true', 'p'), not(exceeds('p')))), variable(cFlagsOk, 'c')))],
+    [H51, some('c', clinician, some('p', patient, gt(variable(pSetup, 'p'), variable(pSetupOk, 'p'))))],
+    [H52, some('c', clinician, some('p', patient, gt(variable(cResp, 'c'), variable(cRespOk, 'c'))))],
+    [H53, some('c', clinician, some('p', patient, gt(variable(pCare, 'p'), variable(pCareOk, 'p'))))],
+    [H54, some('c', clinician, some('p', patient, gt(variable(cInterp, 'c'), variable(cInterpOk, 'c'))))],
+    [H55, some('c', clinician, some('p', patient, gt(count('q', patient, and(is(vResp, 'true', 'c', 'q'), is(pAlert, 'true', 'q'), not(exceeds('q')))), variable(cFlagsOk, 'c'))))],
   ]
   for (const [h, when] of hc) b.set(h, { when })
-  b.set(H1, { when: or(...[H11, H12, H13, H14, H15].map((h) => hc.find(([x]) => x === h)![1])) })
+  b.set(H1, { when: some('p', patient, not(faithful('p'))) })
+  b.set(H2, { when: some('p', patient, not(trustworthy('p'))) })
+  b.set(H3, { when: some('p', patient, not(available('p'))) })
+  b.set(H4, { when: some('p', patient, not(protectedData('p'))) })
+  b.set(H5, { when: some('c', clinician, some('p', patient, not(practical('c', 'p')))) })
 
   /* ---- control structure */
   const doctor = b.node('Clinician', 'controller', { entities: [clinician], description: 'Doctor or care team member. Sets bounds and reviews the dashboard.' })
@@ -214,8 +248,8 @@ export function monitoringExampleProject(): Project {
   const caWear = b.ca('Wear watch', pat, pw, { actuator: 'Wrist', duration: 'continuous', description: 'Keep the watch on, charged and in range of the phone.' })
   const caSync = b.ca('Request measurements from watch', app, pw, { actuator: 'BLE', duration: 'instantaneous' })
   const caUpload = b.ca('Upload measurements', app, ecare, { actuator: 'Internet', duration: 'instantaneous', description: 'The measurements, with patient identity, time and quality, to the platform.' })
-  const caShow = b.ca('Show patient data', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Shows a patient\'s measurements, trend and alert status to a clinician, at a level of detail.' })
-  const caFlag = b.ca('Flag threshold breach', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Marks a patient on the dashboard as outside the bounds of a threshold. A flag for review, not an emergency alarm.' })
+  const caShow = b.ca('Show patient data', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Shows a patient\'s measurements, trend and follow-up flag to a clinician, at a level of detail.' })
+  const caFlag = b.ca('Flag threshold breach', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Marks a patient on the dashboard as outside the bounds of a threshold. A flag for the clinician\'s follow-up of the patient, not an alarm.' })
   const caWarn = b.ca('Show data warning', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Warns that a patient\'s data is incomplete, behind, sparsely sampled, of poor quality or outside the conditions of its bounds.' })
   const caReadings = b.ca('Show latest value to patient', app, pat, { actuator: 'Phone screen and notifications', duration: 'instantaneous', description: 'The patient sees only the latest value, never the bounds.' })
   const fbMeas = b.feedback('Measurements', pw, app, { sensor: 'Garmin watch (BLE)' })
@@ -247,12 +281,12 @@ export function monitoringExampleProject(): Project {
   const opPair = op('Pair watch and enrol', [dP, pP], null, [T_(vPaired, D_, P), T_(pAuth, P)])
   const opWear = op('Put on watch', [dP, pP], is(dState, 'not worn', D_), [T_(vWorn, D_, P), eq(primed(dState, D_), val('worn and working'))])
   const opSync = op('Fetch measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('on phone')), eq(primed(mPhoneValue, M), variable(mValue, M)), eq(primed(mPhoneQuality, M), variable(mQuality, M))])
-  const opUpload = op('Record measurement', [mP, dP, pP, ], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P)), [
+  const opUpload = op('Record measurement', [mP, dP, pP, ], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P), none('x', patient, is(vRecFor, 'true', M, 'x'))), [
     T_(vRecFor, M, P), eq(primed(mRecValue, M), variable(mPhoneValue, M)), eq(primed(mRecQuality, M), variable(mPhoneQuality, M)), eq(primed(mRecTime, M), variable(mTaken, M)), eq(primed(mWhere, M), val('on platform')),
   ])
   const opShow = op('Show patient data to clinician', [cP, pP], null, [T_(vAccessed, C, P)])
   const opFlag = op('Flag patient', [pP], null, [T_(pAlert, P)])
-  op('Take measurement of the wearer', [mP, dP, pP, hrP('value'), timeP, qualP], and(is(vWorn, 'true', D_, P), is(dState, 'worn and working', D_)), [
+  op('Take measurement of the wearer', [mP, dP, pP, hrP('value'), timeP, qualP], and(is(vWorn, 'true', D_, P), is(dState, 'worn and working', D_), none('x', patient, is(vTakenFrom, 'true', M, 'x'))), [
     T_(vTakenBy, M, D_), T_(vTakenFrom, M, P), eq(primed(mValue, M), param('value')), eq(primed(mTaken, M), param('time')), eq(primed(mQuality, M), param('quality')), eq(primed(mWhere, M), val('on watch')),
   ], true)
   op('Take measurement of someone else', [mP, dP, hrP('value'), timeP, qualP], and(none('x', patient, is(vWorn, 'true', D_, 'x')), is(dState, 'worn and working', D_)), [
@@ -444,6 +478,7 @@ export function monitoringExampleProject(): Project {
     const names = r.ends.map((_, i) => `r${i + 1}`)
     return r.ends.reduceRight((body: Expr, e, i) => every(names[i], e.entity, body), is(pv, 'false', ...names))
   })
+  b.assumption('A measurement is taken from at most one person, and recorded for at most one patient', { role: 'invariant', about: [measurement], when: every('m', measurement, and(le(count('p', patient, from('m', 'p')), num(1)), le(count('p', patient, is(vRecFor, 'true', 'm', 'p')), num(1)))) })
   b.assumption('Start of operation: nobody is paired, monitored, flagged or accessing data, and what is recorded equals what was measured', { role: 'initial', about: [patient, device, threshold, measurement, clinician], when: and(
     ...noRelations(),
     every('p', patient, and(is(pAuth, 'false', 'p'), is(pAlert, 'false', 'p'), is(pShown, 'false', 'p'), le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')))),
