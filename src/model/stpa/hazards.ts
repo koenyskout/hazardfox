@@ -6,6 +6,9 @@ import type { Scenario } from './scenario'
 
 
 /** Losses of a hazard: its own links plus inherited ones, minus exclusions along the way. */
+/** The hazards that lead to a loss, directly or by inheritance. */
+export const hazardsOfLoss = (p: Project, loss: Id<'loss'>): Id<'hazard'>[] => itemsOfKind(p, 'hazard').filter((h) => effectiveLosses(p, h.id).includes(loss)).map((h) => h.id)
+
 export function effectiveLosses(p: Project, hazardId: Id<'hazard'>): Id<'loss'>[] {
   const chain = [...ancestors(p, hazardId), p.items[hazardId]]
   let set: Id<'loss'>[] = []

@@ -4,7 +4,7 @@ import { itemsOfKind } from '../../model/project/tree'
 import { kindPlural } from '../../model/base/ids'
 import { TreeTable } from '../tables/TreeTable'
 import { chips } from './chips'
-import { effectiveLosses } from '../../model/stpa/hazards'
+import { effectiveLosses, hazardsOfLoss } from '../../model/stpa/hazards'
 import { renderText } from '../../model/project/labels'
 import { say } from '../../model/lang/text/sentence'
 
@@ -24,7 +24,7 @@ export function Step1() {
       </div>
       {sub === 'loss' && (
         <TreeTable kind="loss" extraHeader="Hazards" empty="Losses are things of value that stakeholders do not want to lose."
-          extra={(l) => chips(itemsOfKind(p, 'hazard').filter((h) => effectiveLosses(p, h.id).includes(l.id)).map((h) => h.id))} />
+          extra={(l) => chips(hazardsOfLoss(p, l.id))} />
       )}
       {sub === 'hazard' && (
         <TreeTable kind="hazard" extraHeader="Losses" empty="A hazard is a system state that, in the worst-case environment, can lead to a loss."

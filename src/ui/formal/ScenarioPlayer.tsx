@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { ucaItem } from '../../model/stpa/hazards'
 import { applyOverrides } from '../../model/diagram/overrides'
 import { type Drawn, pointAt, type Pt } from '../../model/diagram/geometry'
-import { layoutStructure } from '../../model/diagram/structureLayout'
+import { layoutStructure, structureKey } from '../../model/diagram/structureLayout'
 import { replay } from '../../model/simulation/replay'
 import { witness } from '../../model/simulation/diagnosis'
 import { controlledBy } from '../../model/stpa/processModel'
 import { variablesIn } from '../../model/domain/relations'
-import { itemsOfKind } from '../../model/project/tree'
 import { generateUcaText } from '../../model/uca/ucaText'
 import type { Lane, State } from '../../model/trace/lane'
 import type { Mismatch } from '../../model/simulation/replay'
@@ -44,7 +43,7 @@ function useProgress(key: string, ms: number) {
 }
 
 function useDrawn(p: Project): Drawn | null {
-  const sig = JSON.stringify([itemsOfKind(p, 'node').map((n) => [n.id, n.parent, n.rank, n.title, n.role, n.wide, n.tall]), itemsOfKind(p, 'ca').map((c) => [c.id, c.from, c.to, c.title]), itemsOfKind(p, 'feedback').map((c) => [c.id, c.from, c.to, c.title])])
+  const sig = structureKey(p)
   const [layout, setLayout] = useState<Awaited<ReturnType<typeof layoutStructure>> | null>(null)
   useEffect(() => {
     let live = true

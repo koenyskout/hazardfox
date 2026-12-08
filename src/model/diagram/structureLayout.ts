@@ -14,6 +14,12 @@ let elkP: Promise<InstanceType<typeof import('elkjs/lib/elk.bundled.js').default
 const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
 
 /** Auto-layout of the control structure hierarchy with ELK (layered, top = controllers). */
+/** What the automatic layout depends on (not hand placement, text or status), to tell when to lay out again. */
+export const structureKey = (p: Project): string => JSON.stringify([
+  itemsOfKind(p, 'node').map((n) => [n.id, n.parent, n.rank, n.title, n.role, n.wide, n.tall]),
+  ...(['ca', 'feedback', 'information'] as const).map((k) => itemsOfKind(p, k).map((c) => [c.id, c.from, c.to, c.title, c.rank])),
+])
+
 export async function layoutStructure(p: Project): Promise<Layout> {
   const nodes = itemsOfKind(p, 'node')
   const inTree = new Set(nodes.map((n) => n.id))

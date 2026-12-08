@@ -6,7 +6,7 @@ import { updateItem } from '../../model/project/edit'
 import { isArrow } from '../../model/stpa/controlStructure'
 import { applyOverrides, manuallyPlaced, resetPlacement } from '../../model/diagram/overrides'
 import type { Layout } from '../../model/diagram/geometry'
-import { layoutStructure } from '../../model/diagram/structureLayout'
+import { layoutStructure, structureKey } from '../../model/diagram/structureLayout'
 import { useStore } from '../../state/store'
 import { signalsOf } from '../../model/stpa/processModel'
 import { worldVariables } from '../../model/domain/relations'
@@ -80,12 +80,7 @@ function Diagram() {
   const sel = selected && ['node', 'ca', 'feedback', 'information'].includes(p.items[selected]?.kind) ? selected : null
 
   // Re-run ELK only when structure (not nudges) changes.
-  const sig = useMemo(() => JSON.stringify([
-    itemsOfKind(p, 'node').map((n) => [n.id, n.parent, n.rank, n.title, n.role, n.wide, n.tall]),
-    itemsOfKind(p, 'ca').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
-    itemsOfKind(p, 'feedback').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
-    itemsOfKind(p, 'information').map((c) => [c.id, c.from, c.to, c.title, c.rank]),
-  ]), [p])
+  const sig = useMemo(() => structureKey(p), [p])
   useEffect(() => {
     let live = true
     layoutStructure(p).then((l) => live && (setLayout(l), setErr('')), (e) => live && setErr(String(e)))
