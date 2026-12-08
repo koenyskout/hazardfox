@@ -4,9 +4,10 @@ import { defineType } from '../../domain/namedTypes'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
 import { typeSpec } from '../../types/typeSpec'
-import { and, eq, every, gt, iff, inWords, is, isNot, lt, ne, none, not, or, primed, some, param, val, variable } from '../../expr/build'
+import { and, count, eq, every, ge, gt, iff, is, le, isNot, lt, ne, none, not, or, primed, some, param, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
 import { syncInstances } from '../../simulation/lanes'
+import { analyzeScenario } from '../../simulation/analysis'
 import { scenarioHazards } from '../../stpa/hazards'
 import type { Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
@@ -19,10 +20,11 @@ import type { Project } from '../../project/item'
  * or the hospital systems (assumptions 2.8 and 2.9). Losses, hazards (with sub-hazards worded as states) and assumptions come from the project's
  * own analysis; everything else is a starter set, to be adapted.
  *
- * The domain model has only what is true of the world (patients, their heart rate and consent, the watch and who wears it, a measurement and where it is,
- * the bounds the doctor sets, who looked at whose data) and, next to it, what the solution conveys about it (the recorded value and time, the bounds it
- * applies, the alert). Hazards and UCAs are formal where these say it; where the model would need an attribute invented for the purpose (how long
- * set-up takes, whether a warning is shown, which level of detail was shown) the condition is in words, and the UCA keeps its natural statement.
+ * The domain model has only what is true of the world (patients, their heart rate, consent and phone, the watch and who wears it and how often it samples,
+ * a measurement and where it is, the bounds the doctor sets, who looked at whose data) and, next to it, what the solution conveys about it (the recorded value,
+ * quality and time, the copy on the phone, the warning and the alert). Quality goals (effort, response time, delay, sampling) are an actual quantity next to
+ * what the care plan requires or a person accepts. Every hazard and UCA is formal: a comparison of such quantities, a difference between what the world is and what
+ * the solution holds or shows, or a count over instances, never an attribute that merely says "the hazard holds".
  */
 export function monitoringExampleProject(): Project {
   const b = projectBuilder({
@@ -101,7 +103,10 @@ export function monitoringExampleProject(): Project {
   b.update((p) => defineType(p, 'range', 'Heart rate', { min: 0, max: 250, unit: 'bpm' }))
   b.update((p) => defineType(p, 'enum', 'Device state', { states: ['worn and working', 'not worn', 'battery empty', 'faulty'] }))
   b.update((p) => defineType(p, 'enum', 'Quality', { states: ['good', 'poor'] }))
-  b.update((p) => defineType(p, 'enum', 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost'] }))
+  b.update((p) => defineType(p, 'enum', 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost', 'deleted'] }))
+  b.update((p) => defineType(p, 'enum', 'Activity', { states: ['rest', 'exercise'] }))
+  b.update((p) => defineType(p, 'range', 'Seconds', { min: 0, max: 86400, unit: 'sec' }))
+  const sec = (max = 86400) => ({ type: 'range' as const, unit: 'sec', min: 0, max, rangeType: 'Seconds' })
   const bpm = { type: 'range' as const, unit: 'bpm', min: 0, max: 250, rangeType: 'Heart rate' }
   const stamp = { type: 'symbolic' as const, symbolicType: 'Timestamp' }
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
@@ -121,13 +126,40 @@ export function monitoringExampleProject(): Project {
   const mValue = b.variable(measurement, 'Value', { ...bpm, definition: 'What the device measured.' })
   const mTaken = b.variable(measurement, 'Taken at', { ...stamp, definition: 'When the measurement was taken.' })
   const mQuality = b.variable(measurement, 'Quality', { states: ['good', 'poor'], enumType: 'Quality', definition: 'The actual quality (signal, fit of the watch) of the measurement.' })
-  const mWhere = b.variable(measurement, 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost'], enumType: 'Whereabouts', definition: 'Where the measurement is: still on the watch, fetched to the phone, stored on the platform, or lost (overwritten on the watch before it was fetched).' })
+  const mWhere = b.variable(measurement, 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost', 'deleted'], enumType: 'Whereabouts', definition: 'Where the measurement is: still on the watch, fetched to the phone, stored on the platform, or lost (overwritten on the watch before it was fetched).' })
   const mRecValue = b.variable(measurement, 'Recorded value', { ...bpm, definition: 'The value the platform stores and shows.' })
   const mRecTime = b.variable(measurement, 'Recorded time', { ...stamp, definition: 'The time the platform stores and shows.' })
   const tSet = b.variable(threshold, 'Upper bound set', { ...bpm, definition: 'The upper bound the doctor set.' })
   const tSetLo = b.variable(threshold, 'Lower bound set', { ...bpm, definition: 'The lower bound the doctor set.' })
   const tApplied = b.variable(threshold, 'Upper bound applied', { ...bpm, definition: 'The upper bound the solution actually uses (in the portal) to flag measurements.' })
   const tAppliedLo = b.variable(threshold, 'Lower bound applied', { ...bpm, definition: 'The lower bound the solution actually uses (in the portal) to flag measurements.' })
+  // what a care plan, a device and the people involved make of it: actual quantities next to what is required or accepted
+  const pWarn = b.boolean(patient, 'Data warning shown', { definition: 'The dashboard warns the clinician that the data of this patient is incomplete, late, sparsely sampled, of poor quality or judged outside its conditions.' })
+  const pReq = b.variable(patient, 'Required interval', { ...sec(), definition: 'The longest time between two measurements that the care plan allows.' })
+  const pMaxDelay = b.variable(patient, 'Maximum delay', { ...sec(), definition: 'The longest time from taking a measurement to having it on the platform that the clinical use accepts.' })
+  const pOnline = b.boolean(patient, 'Phone online', { definition: 'The phone has a connection to the platform.' })
+  const pLocked = b.boolean(patient, 'Phone locked', { definition: 'The phone is locked.' })
+  const pOther = b.boolean(patient, 'Phone used by someone else', { definition: 'Someone other than the patient is using the phone.' })
+  const pShown = b.boolean(patient, 'Latest value displayed', { definition: 'The app displays the latest value on the phone (the patient sees nothing else).' })
+  const pSetup = b.variable(patient, 'Set-up effort', { type: 'range', unit: 'min', min: 0, max: 600, definition: 'What pairing and enrolment cost this patient.' })
+  const pSetupOk = b.variable(patient, 'Accepted set-up effort', { type: 'range', unit: 'min', min: 0, max: 600, definition: 'What this patient accepts for pairing and enrolment.' })
+  const pCare = b.variable(patient, 'Weekly care effort', { type: 'range', unit: 'min', min: 0, max: 2000, definition: 'What wearing, charging and configuring cost this patient per week.' })
+  const pCareOk = b.variable(patient, 'Accepted weekly care effort', { type: 'range', unit: 'min', min: 0, max: 2000, definition: 'What this patient accepts per week.' })
+  const dInterval = b.variable(device, 'Sampling interval', { ...sec(), definition: 'The time between two measurements the device takes.' })
+  const dCap = b.variable(device, 'Buffer capacity', { type: 'range', min: 0, max: 10000, definition: 'The number of measurements the device holds before it overwrites the oldest.' })
+  const mDelay = b.variable(measurement, 'Delay', { ...sec(), definition: 'The time since the measurement was taken, until it is on the platform (then fixed).' })
+  const mActivity = b.variable(measurement, 'Activity', { states: ['rest', 'exercise'], enumType: 'Activity', definition: 'What the patient was doing when it was taken.' })
+  const mPhoneValue = b.variable(measurement, 'Value on phone', { ...bpm, definition: 'The copy of the value the app holds.' })
+  const mPhoneQuality = b.variable(measurement, 'Quality on phone', { states: ['good', 'poor'], enumType: 'Quality', definition: 'The quality indication the app holds.' })
+  const mRecQuality = b.variable(measurement, 'Recorded quality', { states: ['good', 'poor'], enumType: 'Quality', definition: 'The quality the platform stores and shows.' })
+  const tFor = b.variable(threshold, 'Meant for', { states: ['rest', 'exercise'], enumType: 'Activity', definition: 'The activity the doctor set the bounds for.' })
+  const cDetail = b.variable(clinician, 'Detail shown', { states: ['summary', 'full'], ordered: true, definition: 'The level of detail the dashboard shows this clinician.' })
+  const cPermitted = b.variable(clinician, 'Permitted detail', { states: ['summary', 'full'], ordered: true, definition: 'The level of detail this clinician\'s role permits.' })
+  const cResp = b.variable(clinician, 'Response time', { ...sec(), definition: 'How long the dashboard takes to respond to this clinician.' })
+  const cRespOk = b.variable(clinician, 'Accepted response time', { ...sec(), definition: 'How long this clinician accepts to wait.' })
+  const cInterp = b.variable(clinician, 'Interpretation effort', { type: 'range', unit: 'min', min: 0, max: 600, definition: 'What it costs this clinician to interpret the information of one patient.' })
+  const cInterpOk = b.variable(clinician, 'Accepted interpretation effort', { type: 'range', unit: 'min', min: 0, max: 600, definition: 'What this clinician accepts.' })
+  const cFlagsOk = b.variable(clinician, 'Accepted flags', { type: 'range', min: 0, max: 100, definition: 'The number of patients flagged without cause at one time that this clinician accepts.' })
   for (const v of [mTaken, mRecTime]) b.set(v, { symbolicType: 'Timestamp' })
   const pending = (t: string): Expr => or(ne(variable(tApplied, t), variable(tSet, t)), ne(variable(tAppliedLo, t), variable(tSetLo, t)))
   const from = (m: string, p: string) => is(vTakenFrom, 'true', m, p)
@@ -139,35 +171,34 @@ export function monitoringExampleProject(): Project {
     return (p: string): Expr => ({ k: 'call', def: id, args: [p] })
   })()
 
-  /* ---- hazard conditions: formal where the model says it, in words otherwise */
-  const words = inWords
-  const hc: [Id<'hazard'>, Expr][] = [
+  /* ---- hazard conditions */
+    const hc: [Id<'hazard'>, Expr][] = [
     [H11, some('m', measurement, some('p', patient, and(is(vRecFor, 'true', 'm', 'p'), is(vTakenFrom, 'false', 'm', 'p'))))],
     [H12, some('m', measurement, and(where('m', 'on platform'), ne(variable(mRecTime, 'm'), variable(mTaken, 'm'))))],
     [H13, some('m', measurement, and(where('m', 'on platform'), ne(variable(mRecValue, 'm'), variable(mValue, 'm'))))],
     [H14, some('t', threshold, pending('t'))],
     [H15, some('p', patient, not(iff(is(pAlert, 'true', 'p'), exceeds('p'))))],
-    [H21, words('the dashboard shows a patient\'s data as complete although measurements of the patient are lost for good')],
-    [H22, words('the dashboard shows a patient\'s data without a warning although the watch measures less often than the care plan requires')],
-    [H23, words('a measurement of poor quality is shown as good')],
-    [H24, words('a measurement is judged against bounds that were meant for other conditions (for example taken during exercise, bounds meant for rest), without a warning')],
-    [H25, words('the dashboard shows the data as current although measurements that should have arrived are still missing')],
+    [H21, some('p', patient, some('m', measurement, and(from('m', 'p'), where('m', 'lost'), is(pWarn, 'false', 'p'))))],
+    [H22, some('d', device, some('p', patient, and(is(vPaired, 'true', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p')), is(pWarn, 'false', 'p'))))],
+    [H23, some('m', measurement, and(where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm')))],
+    [H24, some('m', measurement, some('p', patient, some('t', threshold, and(from('m', 'p'), is(vApplies, 'true', 't', 'p'), ne(variable(mActivity, 'm'), variable(tFor, 't')), is(pWarn, 'false', 'p')))))],
+    [H25, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'false', 'p'), is(pWarn, 'false', 'p'))))],
     [H31, some('m', measurement, where('m', 'lost'))],
     [H32, some('p', patient, some('m', measurement, some('n', measurement, and(from('m', 'p'), from('n', 'p'), where('m', 'on platform'), where('n', 'lost')))))],
-    [H33, words('a measurement reaches the dashboard after the time the clinical use needed it')],
-    [H34, words('a measurement that was on the platform can no longer be retrieved by the clinician')],
+    [H33, some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on platform'), gt(variable(mDelay, 'm'), variable(pMaxDelay, 'p')))))],
+    [H34, some('m', measurement, where('m', 'deleted'))],
     [H41, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(cValid, 'false', 'c'))))],
     [H42, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(vResp, 'false', 'c', 'p'))))],
-    [H43, words('a party is shown more categories or more detail of a patient\'s data than its role permits')],
+    [H43, some('c', clinician, gt(variable(cDetail, 'c'), variable(cPermitted, 'c')))],
     [H44, some('c', clinician, some('p', patient, and(is(vAccessed, 'true', 'c', 'p'), is(pAuth, 'false', 'p'))))],
-    [H45, words('the app shows readings on a phone that is locked or used by someone else')],
-    [H51, words('pairing and enrolment take the patient more effort than they accept')],
-    [H52, words('the dashboard takes longer to respond than a clinician accepts')],
-    [H53, words('charging, wearing and configuring take more effort than people accept')],
-    [H54, words('a clinician needs more effort to interpret the information than they accept')],
-    [H55, words('the solution disturbs people more often than they accept')],
+    [H45, some('p', patient, and(is(pShown, 'true', 'p'), or(is(pLocked, 'true', 'p'), is(pOther, 'true', 'p'))))],
+    [H51, some('p', patient, gt(variable(pSetup, 'p'), variable(pSetupOk, 'p')))],
+    [H52, some('c', clinician, gt(variable(cResp, 'c'), variable(cRespOk, 'c')))],
+    [H53, some('p', patient, gt(variable(pCare, 'p'), variable(pCareOk, 'p')))],
+    [H54, some('c', clinician, gt(variable(cInterp, 'c'), variable(cInterpOk, 'c')))],
+    [H55, some('c', clinician, gt(count('p', patient, and(is(vResp, 'true', 'c', 'p'), is(pAlert, 'true', 'p'), not(exceeds('p')))), variable(cFlagsOk, 'c')))],
   ]
-  for (const [h, when] of hc) if (when.k !== 'text') b.set(h, { when })
+  for (const [h, when] of hc) b.set(h, { when })
   b.set(H1, { when: or(...[H11, H12, H13, H14, H15].map((h) => hc.find(([x]) => x === h)![1])) })
 
   /* ---- control structure */
@@ -215,9 +246,9 @@ export function monitoringExampleProject(): Project {
   op('Portal stores other bounds than entered', [tP, hrP('upper'), hrP('lower')], some('x', patient, is(vApplies, 'true', T, 'x')), [eq(primed(tApplied, T), param('upper')), eq(primed(tAppliedLo, T), param('lower'))], true)
   const opPair = op('Pair watch and enrol', [dP, pP], null, [T_(vPaired, D_, P), T_(pAuth, P)])
   const opWear = op('Put on watch', [dP, pP], is(dState, 'not worn', D_), [T_(vWorn, D_, P), eq(primed(dState, D_), val('worn and working'))])
-  const opSync = op('Fetch measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('on phone'))])
-  const opUpload = op('Record measurement', [mP, dP, pP], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P)), [
-    T_(vRecFor, M, P), eq(primed(mRecValue, M), variable(mValue, M)), eq(primed(mRecTime, M), variable(mTaken, M)), eq(primed(mWhere, M), val('on platform')),
+  const opSync = op('Fetch measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('on phone')), eq(primed(mPhoneValue, M), variable(mValue, M)), eq(primed(mPhoneQuality, M), variable(mQuality, M))])
+  const opUpload = op('Record measurement', [mP, dP, pP, ], and(where(M, 'on phone'), is(vTakenBy, 'true', M, D_), is(vPaired, 'true', D_, P)), [
+    T_(vRecFor, M, P), eq(primed(mRecValue, M), variable(mPhoneValue, M)), eq(primed(mRecQuality, M), variable(mPhoneQuality, M)), eq(primed(mRecTime, M), variable(mTaken, M)), eq(primed(mWhere, M), val('on platform')),
   ])
   const opShow = op('Show patient data to clinician', [cP, pP], null, [T_(vAccessed, C, P)])
   const opFlag = op('Flag patient', [pP], null, [T_(pAlert, P)])
@@ -234,58 +265,67 @@ export function monitoringExampleProject(): Project {
   op('Watch overwrites an unfetched measurement', [mP, dP], and(is(vTakenBy, 'true', M, D_), where(M, 'on watch')), [eq(primed(mWhere, M), val('lost'))], true)
   op('Stored value is corrupted', [mP, hrP('garbled')], where(M, 'on platform'), [eq(primed(mRecValue, M), param('garbled'))], true)
   op('Clock error on the stored time', [mP, timeP], where(M, 'on platform'), [eq(primed(mRecTime, M), param('time'))], true)
+  op('Time passes for a measurement that is not on the platform yet', [mP, valP('later', sec())], isNot(mWhere, 'on platform', M), [eq(primed(mDelay, M), param('later'))], true)
+  op('Copy on the phone is corrupted', [mP, hrP('garbled')], where(M, 'on phone'), [eq(primed(mPhoneValue, M), param('garbled'))], true)
+  op('Quality indication is lost on the phone', [mP], where(M, 'on phone'), [eq(primed(mPhoneQuality, M), val('good'))], true)
+  op('Platform deletes a measurement', [mP], where(M, 'on platform'), [eq(primed(mWhere, M), val('deleted'))], true)
+  const opWarn = op('Warn about the data of a patient', [pP], null, [T_(pWarn, P)])
+  const opLatest = op('Display the latest value', [pP], null, [T_(pShown, P)])
   op('Clinician gets at patient data directly', [cP, pP], null, [T_(vAccessed, C, P)], true)
-  for (const [ca, o] of [[caThr, opSet], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag]] as const) b.set(ca, { operation: o })
+  for (const [ca, o] of [[caThr, opSet], [caPair, opPair], [caWear, opWear], [caSync, opSync], [caUpload, opUpload], [caShow, opShow], [caFlag, opFlag], [caWarn, opWarn], [caReadings, opLatest]] as const) b.set(ca, { operation: o })
 
-  /* ---- UCAs. `when` is the context the solver reads (formal where the model says it, in words otherwise); `override` is the statement as people read it. */
+  /* ---- UCAs. `when` is the context the solver reads (a formal condition); `override` is the statement as people read it. */
   const u = (ca: Id<'ca'>, guide: 'not-provided' | 'provided' | 'too-early-late' | 'stopped-too-soon', statement: string, hazards: Id<'hazard'>[], when: Expr, constraint: string) => b.uca(ca, guide, { hazards, when, constraint, override: statement })
   const sentenceOf = (a: string) => a // statements are written out below
   void sentenceOf
   // Upload measurements
-  const u11 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of an authorised patient that is waiting on the phone', [H31, H32], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), from('m', 'p'), is(pAuth, 'true', 'p'), words('the copy on the phone is what the watch measured'))))), 'The app must upload every correct measurement of an authorised patient, retrying until the platform has confirmed it')
+  const u11 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of an authorised patient that is waiting on the phone', [H31, H32], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), from('m', 'p'), is(pAuth, 'true', 'p'), le(variable(mDelay, 'm'), variable(pMaxDelay, 'p')), eq(variable(mPhoneValue, 'm'), variable(mValue, 'm')), eq(variable(mPhoneQuality, 'm'), variable(mQuality, 'm')))))), 'The app must upload every correct measurement of an authorised patient, retrying until the platform has confirmed it')
   const u12 = u(caUpload, 'provided', 'The app uploads a measurement for the patient the watch is paired to, although it was taken from someone else', [H11], some('m', measurement, some('d', device, some('p', patient, and(where('m', 'on phone'), is(vTakenBy, 'true', 'm', 'd'), is(vPaired, 'true', 'd', 'p'), is(vTakenFrom, 'false', 'm', 'p'))))), 'The app must upload a measurement only for the patient it was taken from, or ask when it is unsure who wears the watch')
-  const u13 = u(caUpload, 'provided', 'The app uploads a measurement whose value or time differs from what the watch measured', [H13, H12], words('the copy on the phone differs in value or time from what the watch measured'), 'The app must upload values and times exactly as the watch reported them and must detect a changed copy')
+  const u13 = u(caUpload, 'provided', 'The app uploads a measurement whose value or time differs from what the watch measured', [H13, H12], some('m', measurement, and(where('m', 'on phone'), ne(variable(mPhoneValue, 'm'), variable(mValue, 'm')))), 'The app must upload values and times exactly as the watch reported them and must detect a changed copy')
   const u14 = u(caUpload, 'provided', 'The app uploads measurements of a patient who has not consented, or no longer does', [H44], some('m', measurement, some('p', patient, and(where('m', 'on phone'), from('m', 'p'), is(pAuth, 'false', 'p')))), 'The app must not upload measurements of a patient who has not consented to monitoring')
-  const u15 = u(caUpload, 'provided', 'The app uploads a poor-quality measurement without telling that it is poor', [H23], some('m', measurement, and(where('m', 'on phone'), is(mQuality, 'poor', 'm'), words('nothing in the upload says that the quality is poor'))), 'The app must upload the quality of each measurement, and treat a measurement without a quality indication as unverified')
-  const u16 = u(caUpload, 'too-early-late', 'The app uploads a measurement later than the clinical use accepts', [H33, H25], some('m', measurement, and(where('m', 'on phone'), words('the upload is delayed beyond what the clinical use accepts (phone offline, app suspended, one batch a day)'))), 'The app must upload within the maximum delay of the clinical use, and tell the clinician when it cannot')
-  const u17 = u(caUpload, 'provided', 'The app uploads the same measurement twice, or measurements out of order', [H15, H22], words('a measurement is uploaded again after the platform stored it, or measurements are sent out of order'), 'The app must upload each measurement once and with a sequence number, so duplicates and gaps can be seen')
+  const u15 = u(caUpload, 'provided', 'The app uploads a poor-quality measurement without telling that it is poor', [H23], some('m', measurement, and(where('m', 'on phone'), is(mQuality, 'poor', 'm'), is(mPhoneQuality, 'good', 'm'))), 'The app must upload the quality of each measurement, and treat a measurement without a quality indication as unverified')
+  const u16 = u(caUpload, 'too-early-late', 'The app uploads a measurement later than the clinical use accepts', [H33, H25], some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'true', 'p')))), 'The app must upload within the maximum delay of the clinical use, and tell the clinician when it cannot')
+  const u19 = u(caUpload, 'provided', 'The app uploads a measurement that is already older than the clinical use accepts, without saying that it is late', [H33], some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on phone'), gt(variable(mDelay, 'm'), variable(pMaxDelay, 'p'))))), 'The app must upload within the maximum delay and make a late measurement visible as late')
+  const u17 = u(caUpload, 'provided', 'The app uploads the same measurement twice, or measurements out of order', [H15, H22], some('m', measurement, some('n', measurement, some('p', patient, and(where('m', 'on phone'), where('n', 'on platform'), from('m', 'p'), from('n', 'p'), eq(variable(mTaken, 'm'), variable(mTaken, 'n')))))), 'The app must upload each measurement once and with a sequence number, so duplicates and gaps can be seen')
   const u18 = u(caUpload, 'provided', 'The app uploads a measurement while earlier measurements of the same patient are lost, so the platform holds only part of the data', [H32], some('m', measurement, some('n', measurement, some('p', patient, and(where('m', 'on phone'), from('m', 'p'), from('n', 'p'), where('n', 'lost'))))), 'The dashboard must show the data of a patient as partial while measurements of that patient are lost')
   // Send monitoring configuration
   // Set thresholds (doctor)
   const u31 = u(caThr, 'provided', 'A clinician sets bounds for a patient they are not responsible for', [H14, H42], some('c', clinician, some('p', patient, is(vResp, 'false', 'c', 'p'))), 'The dashboard must let a clinician set bounds only for patients they are responsible for')
   const u33 = u(caThr, 'provided', 'A clinician saves bounds that the portal then keeps or uses differently from what was entered, and assumes they are in force', [H14, H15], some('t', threshold, some('p', patient, and(is(vApplies, 'true', 't', 'p'), pending('t')))), 'The portal must show the bounds in force next to what was entered, so that a difference is seen')
+  const u35 = u(caThr, 'provided', 'A clinician sets the first bounds for a patient, so that measurements already on the platform and the flags no longer fit them', [H14, H15, H24], some('t', threshold, some('p', patient, is(vApplies, 'false', 't', 'p'))), 'Bounds must be evaluated for the measurements already on the platform and every flag and warning must be updated')
   // Show patient data
   const u41 = u(caShow, 'provided', 'The dashboard shows a patient\'s data to a clinician who is not responsible for the patient', [H42], some('c', clinician, some('p', patient, is(vResp, 'false', 'c', 'p'))), 'The dashboard must show a patient\'s data only to clinicians responsible for that patient')
   const u42 = u(caShow, 'provided', 'The dashboard shows data of a patient who has not consented', [H44], some('p', patient, is(pAuth, 'false', 'p')), 'The dashboard must not show data of a patient who has not consented to monitoring')
   const u43 = u(caShow, 'provided', 'The dashboard shows a measurement under a patient it was not taken from', [H11], some('m', measurement, some('p', patient, and(is(vRecFor, 'true', 'm', 'p'), is(vTakenFrom, 'false', 'm', 'p')))), 'The dashboard must show each measurement under the patient it is recorded for, which must be the patient it was taken from')
-  const u44 = u(caShow, 'provided', 'The dashboard shows more detail than the clinician\'s role permits', [H43], words('the view contains more categories or detail than the role of the clinician permits'), 'The dashboard must show only the level of detail the clinician\'s role permits')
-  const u45 = u(caShow, 'not-provided', 'The dashboard does not show a responsible clinician the data that is on the platform', [H31, H34], some('c', clinician, some('p', patient, some('m', measurement, and(is(vResp, 'true', 'c', 'p'), is(pAuth, 'true', 'p'), is(cValid, 'true', 'c'), from('m', 'p'), where('m', 'on platform'), is(vAccessed, 'false', 'c', 'p'))))), 'A responsible clinician must always be able to see the data of their patients')
-  const u46 = u(caShow, 'too-early-late', 'The dashboard shows the requested data slower than the clinician accepts', [H52], words('the dashboard needs longer to show the requested data than the clinician accepts'), 'The dashboard must show requested data within the response time the clinician accepts')
+  const u44 = u(caShow, 'provided', 'The dashboard shows more detail than the clinician\'s role permits', [H43], some('c', clinician, gt(variable(cDetail, 'c'), variable(cPermitted, 'c'))), 'The dashboard must show only the level of detail the clinician\'s role permits')
+  const u45 = u(caShow, 'not-provided', 'The dashboard does not show a responsible clinician the data that is on the platform', [H31, H34], some('c', clinician, some('p', patient, some('m', measurement, and(is(vResp, 'true', 'c', 'p'), is(pAuth, 'true', 'p'), is(cValid, 'true', 'c'), le(variable(cDetail, 'c'), variable(cPermitted, 'c')), le(variable(cResp, 'c'), variable(cRespOk, 'c')), le(variable(cInterp, 'c'), variable(cInterpOk, 'c')), from('m', 'p'), where('m', 'on platform'), is(vAccessed, 'false', 'c', 'p'))))), 'A responsible clinician must always be able to see the data of their patients')
+  const u46 = u(caShow, 'too-early-late', 'The dashboard shows the requested data slower than the clinician accepts', [H52], some('c', clinician, gt(variable(cResp, 'c'), variable(cRespOk, 'c'))), 'The dashboard must show requested data within the response time the clinician accepts')
   const u47 = u(caShow, 'provided', 'The dashboard shows patient data to a clinician whose account is no longer valid', [H41], some('c', clinician, is(cValid, 'false', 'c')), 'The dashboard must show data only to a clinician with a valid account')
-  const u48 = u(caShow, 'provided', 'The dashboard shows the data in a way that takes the clinician too long to interpret', [H54], words('the data is shown in a way that takes the clinician more effort to interpret than they accept (long lists, mixed units, no summary)'), 'The dashboard must present data so that a clinician can interpret it with the effort they accept')
+  const u48 = u(caShow, 'provided', 'The dashboard shows the data in a way that takes the clinician too long to interpret', [H54], some('c', clinician, gt(variable(cInterp, 'c'), variable(cInterpOk, 'c'))), 'The dashboard must present data so that a clinician can interpret it with the effort they accept')
   // Flag threshold breach
   const u51 = u(caFlag, 'not-provided', 'The dashboard does not flag a patient who is outside the bounds', [H15], some('p', patient, and(exceeds('p'), is(pAlert, 'false', 'p'))), 'A patient outside the bounds set by the doctor must be flagged')
   const u52 = u(caFlag, 'provided', 'The dashboard flags a patient who is not outside the bounds', [H15, H55], some('p', patient, not(exceeds('p'))), 'A patient must be flagged only when outside the bounds set by the doctor')
   const u53 = u(caFlag, 'too-early-late', 'The dashboard flags a patient only long after the measurement outside the bounds has arrived', [H15, H33], some('p', patient, some('m', measurement, and(exceeds('p'), is(pAlert, 'false', 'p'), from('m', 'p'), where('m', 'on platform')))), 'A flag must be raised as soon as the measurement outside the bounds has been stored')
-  const u54 = u(caFlag, 'provided', 'The dashboard flags so often that clinicians are disturbed more than they accept', [H55], words('flags follow each other so often that clinicians are disturbed more than they accept'), 'The solution must not flag more often than the number agreed with the clinician')
   // Show data warning
-  const u61 = u(caWarn, 'not-provided', 'The dashboard does not warn that measurements of a patient are missing for good', [H21], words('measurements of a patient are lost for good and the dashboard shows the data as complete'), 'The dashboard must warn when measurements of a patient are missing for good')
-  const u62 = u(caWarn, 'not-provided', 'The dashboard does not warn that the watch measures less often than the care plan requires', [H22], words('the watch measures less often than the care plan requires and the dashboard shows no warning'), 'The dashboard must warn when the watch measures less often than the care plan requires')
-  const u63 = u(caWarn, 'not-provided', 'The dashboard does not warn about a poor-quality measurement', [H23], some('m', measurement, and(where('m', 'on platform'), is(mQuality, 'poor', 'm'), words('the dashboard shows it as good'))), 'The dashboard must show the quality of every measurement, and warn about measurements of poor or unknown quality')
-  const u64 = u(caWarn, 'not-provided', 'The dashboard does not warn that a measurement was taken in other conditions than its bounds are meant for', [H24], words('a measurement is judged against bounds that were meant for other conditions and the dashboard shows no warning'), 'The dashboard must warn when a measurement was taken in other conditions than its bounds are meant for')
-  const u65 = u(caWarn, 'not-provided', 'The dashboard does not warn that measurements that should have arrived are still missing', [H25], words('measurements that should have arrived are still missing and the dashboard shows the data as current'), 'The dashboard must warn when measurements that should have arrived are missing')
-  const u66 = u(caWarn, 'provided', 'The dashboard warns about a problem that does not exist', [H55], words('there is nothing wrong with the data of the patient'), 'The dashboard must warn only about real problems with the data, to keep warnings credible')
+  const u61 = u(caWarn, 'not-provided', 'The dashboard does not warn that measurements of a patient are missing for good', [H21], some('p', patient, some('m', measurement, and(from('m', 'p'), where('m', 'lost'), is(pWarn, 'false', 'p')))), 'The dashboard must warn when measurements of a patient are missing for good')
+  const u62 = u(caWarn, 'not-provided', 'The dashboard does not warn that the watch measures less often than the care plan requires', [H22], some('d', device, some('p', patient, and(is(vPaired, 'true', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p')), is(pWarn, 'false', 'p')))), 'The dashboard must warn when the watch measures less often than the care plan requires')
+  const u63 = u(caWarn, 'not-provided', 'The dashboard does not warn about a poor-quality measurement', [H23], some('m', measurement, and(where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'))), 'The dashboard must show the quality of every measurement, and warn about measurements of poor or unknown quality')
+  const u64 = u(caWarn, 'not-provided', 'The dashboard does not warn that a measurement was taken in other conditions than its bounds are meant for', [H24], some('m', measurement, some('p', patient, some('t', threshold, and(from('m', 'p'), is(vApplies, 'true', 't', 'p'), ne(variable(mActivity, 'm'), variable(tFor, 't')), is(pWarn, 'false', 'p'))))), 'The dashboard must warn when a measurement was taken in other conditions than its bounds are meant for')
+  const u65 = u(caWarn, 'not-provided', 'The dashboard does not warn that measurements that should have arrived are still missing', [H25], some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'false', 'p'), is(pWarn, 'false', 'p')))), 'The dashboard must warn when measurements that should have arrived are missing')
+  const u66 = u(caWarn, 'provided', 'The dashboard warns about a problem that does not exist', [H55], some('p', patient, and(none('m', measurement, and(from('m', 'p'), where('m', 'lost'))), none('m', measurement, and(where('m', 'on platform'), is(mQuality, 'poor', 'm'), is(mRecQuality, 'good', 'm'))), none('m', measurement, some('t', threshold, and(from('m', 'p'), is(vApplies, 'true', 't', 'p'), ne(variable(mActivity, 'm'), variable(tFor, 't'))))), none('m', measurement, and(from('m', 'p'), where('m', 'on phone'), is(pOnline, 'false', 'p'))), none('d', device, and(is(vPaired, 'true', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p')))))), 'The dashboard must warn only about real problems with the data, to keep warnings credible')
   // Wear watch, pair watch (patient)
   const u71 = u(caWear, 'not-provided', 'The patient does not wear the watch, or it is empty, although it is paired and in use', [H31, H21], some('d', device, some('p', patient, and(is(vPaired, 'true', 'd', 'p'), isNot(dState, 'worn and working', 'd')))), 'The solution must notice that the watch is not worn, empty or out of range and tell the patient and the clinician')
   const u73 = u(caWear, 'stopped-too-soon', 'The patient takes the watch off during the time it should be worn', [H21, H53], some('d', device, some('p', patient, and(is(vWorn, 'true', 'd', 'p'), is(pAuth, 'true', 'p')))), 'Charging and wearing must be designed so that the patient can keep the gap short, and gaps must be visible')
-  const u75 = u(caWear, 'provided', 'The patient wears the watch although wearing and charging take more effort than they accept', [H53], words('wearing and charging the watch takes the patient more effort per week than they accept'), 'Wearing and charging must stay within the effort the patient accepts')
+  const u75 = u(caWear, 'provided', 'The patient wears the watch although wearing and charging take more effort than they accept', [H53], some('p', patient, some('d', device, and(is(vPaired, 'true', 'd', 'p'), is(dState, 'worn and working', 'd'), gt(variable(pCare, 'p'), variable(pCareOk, 'p'))))), 'Wearing and charging must stay within the effort the patient accepts')
   const u81 = u(caPair, 'provided', 'The patient pairs the watch to their account while another person wears it', [H11], some('d', device, some('p', patient, some('x', patient, and(is(vWorn, 'true', 'd', 'x'), is(vWorn, 'false', 'd', 'p'))))), 'Pairing must tie the watch to the patient who wears it and show who it is paired to')
-  const u82 = u(caPair, 'not-provided', 'The patient who wears a watch does not pair it, although monitoring is authorised', [H51], some('p', patient, some('d', device, and(is(pAuth, 'true', 'p'), is(vWorn, 'true', 'd', 'p'), is(vPaired, 'false', 'd', 'p')))), 'Pairing must be completable by the patient alone')
-  const u83 = u(caPair, 'provided', 'The patient completes pairing after more effort than they accept', [H51], words('pairing and enrolment take the patient more effort than they accept'), 'Pairing and enrolment must stay within the effort the patient accepts')
+  const u82 = u(caPair, 'not-provided', 'The patient who wears a watch does not pair it, although monitoring is authorised', [H51], some('p', patient, some('d', device, and(is(pAuth, 'true', 'p'), is(vWorn, 'true', 'd', 'p'), is(vPaired, 'false', 'd', 'p'), le(variable(dInterval, 'd'), variable(pReq, 'p'))))), 'Pairing must be completable by the patient alone')
+  const u84 = u(caPair, 'provided', 'The patient pairs a watch whose sampling is slower than the care plan requires', [H22], some('d', device, some('p', patient, and(is(vPaired, 'false', 'd', 'p'), gt(variable(dInterval, 'd'), variable(pReq, 'p'))))), 'Enrolment must check that the watch can sample as often as the care plan requires')
+  const u83 = u(caPair, 'provided', 'The patient completes pairing after more effort than they accept', [H51], some('p', patient, some('d', device, and(is(vPaired, 'true', 'd', 'p'), gt(variable(pSetup, 'p'), variable(pSetupOk, 'p'))))), 'Pairing and enrolment must stay within the effort the patient accepts')
   // Request measurements from watch, show readings
-  const u91 = u(caSync, 'not-provided', 'The app does not fetch a measurement that is waiting on the watch', [H31, H32], some('m', measurement, some('d', device, and(is(vTakenBy, 'true', 'm', 'd'), where('m', 'on watch')))), 'The app must fetch measurements from the watch regularly, also in the background')
-  const u92 = u(caSync, 'too-early-late', 'The app fetches a measurement only after the watch has overwritten it', [H31], some('m', measurement, some('d', device, and(is(vTakenBy, 'true', 'm', 'd'), where('m', 'on watch'), words('the watch is about to overwrite it')))), 'The app must fetch before the watch overwrites unfetched data')
-  const u93 = u(caReadings, 'provided', 'The app shows readings on a phone that is locked or used by someone else', [H45], words('the phone is locked or used by someone else'), 'The app must show readings only after the phone is unlocked and must not put readings into notifications')
+  const u91 = u(caSync, 'not-provided', 'The app does not fetch a measurement that is waiting on the watch', [H31, H32], some('m', measurement, some('d', device, some('p', patient, and(is(vTakenBy, 'true', 'm', 'd'), from('m', 'p'), is(pOnline, 'true', 'p'), where('m', 'on watch'))))), 'The app must fetch measurements from the watch regularly, also in the background')
+  const u94 = u(caSync, 'provided', 'The app fetches measurements while the phone is offline, so they sit on the phone with no warning that they have not arrived', [H25], some('m', measurement, some('p', patient, and(from('m', 'p'), where('m', 'on watch'), is(pOnline, 'false', 'p'), is(pWarn, 'false', 'p')))), 'The dashboard must warn when measurements are held on the phone for longer than the care plan allows')
+  const u92 = u(caSync, 'too-early-late', 'The app fetches a measurement only after the watch has overwritten it', [H31], some('d', device, some('m', measurement, and(is(vTakenBy, 'true', 'm', 'd'), where('m', 'on watch'), ge(count('n', measurement, and(is(vTakenBy, 'true', 'n', 'd'), where('n', 'on watch'))), variable(dCap, 'd'))))), 'The app must fetch before the watch overwrites unfetched data')
+  const u93 = u(caReadings, 'provided', 'The app shows readings on a phone that is locked or used by someone else', [H45], some('p', patient, or(is(pLocked, 'true', 'p'), is(pOther, 'true', 'p'))), 'The app must show readings only after the phone is unlocked and must not put readings into notifications')
 
   // a controller's process model covers every world variable its UCA contexts mention
   for (const x of itemsOfKind(b.project, 'uca')) {
@@ -305,6 +345,10 @@ export function monitoringExampleProject(): Project {
   const s17 = sc(u17, 'A sync that was interrupted is repeated from the start, and the app has no sequence number to recognise measurements the platform already has', 'control-algorithm', app)
   const s18 = sc(u18, 'A measurement arrives while earlier measurements of the same patient are lost; the dashboard shows what it has and does not say that data is missing', 'process-model', ecare)
   const s31 = sc(u31, 'The doctor\'s role grants access to all patients of the department, so bounds can be set for a patient someone else is responsible for', 'control-algorithm', ecare)
+  const s35 = sc(u35, 'The first bounds are saved and the platform applies them to new measurements only, so flags and warnings for the measurements already there stay as they were', 'control-algorithm', ecare)
+  const s19 = sc(u19, 'A backlog is uploaded in one batch and shown with the upload time, so a measurement that was taken days ago looks current', 'process-model', app)
+  const s84 = sc(u84, 'The watch model that the hospital hands out samples every few minutes by default, and nobody compares that with the care plan', 'process-model', app)
+  const s94 = sc(u94, 'The phone has no connection when the app fetches; the measurements wait on the phone and the dashboard shows nothing about them', 'feedback', app)
   const s33 = sc(u33, 'The doctor changes the bounds, sees "saved", and assumes they are in force; a unit, decimal separator or an old value in the portal makes it use other bounds, and the page does not show the bounds in force', 'feedback', doctor)
   const s41 = sc(u41, 'A clinician account is shared or compromised (phished credentials); the responsibility list is not checked on each view', 'process-model', ecare, true)
   const s42 = sc(u42, 'Consent is withdrawn on the phone, but the dashboard keeps showing the stored data and does not know about the withdrawal', 'process-model', ecare)
@@ -317,7 +361,7 @@ export function monitoringExampleProject(): Project {
   const s51 = sc(u51, 'The platform evaluates bounds on batches or on averages, so a short excursion inside a batch is smoothed away; or default bounds are used', 'control-algorithm', ecare)
   const s52 = sc(u52, 'A measurement of poor quality (loose strap, movement) falls outside the bounds and is flagged, although the patient is fine', 'process-model', ecare)
   const s53 = sc(u53, 'A late backlog is evaluated in the order it arrives, and the flag waits behind the older measurements in the queue', 'control-algorithm', ecare)
-  const s54 = sc(u54, 'Every measurement outside the bounds sends its own flag, so one restless night produces dozens of flags a day', 'control-algorithm', ecare)
+  const s54 = sc(u52, 'Every measurement outside the bounds sends its own flag, so one restless night produces dozens of flags a day', 'control-algorithm', ecare)
   const s61 = sc(u61, 'The dashboard shows only the data it has and has no notion of a measurement that is missing; gaps look like a patient with calm readings', 'process-model', ecare)
   const s62 = sc(u62, 'The watch lowers its sampling to save battery; the platform knows neither the actual nor the required sampling interval', 'feedback', ecare)
   const s63 = sc(u63, 'The platform stores value and time only; the quality indication does not survive the upload, so poor measurements look like good ones', 'control-algorithm', ecare)
@@ -356,6 +400,10 @@ export function monitoringExampleProject(): Project {
   rq('Record the quality of each measurement and pass it on; treat a missing indication as "unknown quality" and show it', s15, s63)
   rq('Upload the time a measurement was taken (from the watch, with an offset to the phone clock at sync) and show the time of the latest measurement with a "no data since" banner', s16, s65)
   rq('Give each measurement a sequence number per device; the platform stores it once and shows gaps and partial data', s17, s61, s18)
+  rq('Re-evaluate the measurements already on the platform, and update every flag and warning, whenever bounds are set or changed', s35)
+  rq('Show the time a measurement was taken and flag a measurement older than the maximum delay as late', s19)
+  rq('Check at enrolment that the watch can sample as often as the care plan requires', s84)
+  rq('Warn when measurements have waited on the phone for longer than the care plan allows, and tell the patient to connect', s94)
   rq('Read the bounds in force back to the doctor after every save, and show a difference with what was entered', s33)
   rq('Check the clinician\'s responsibility for the patient on every view and every change of bounds, with a role-based level of detail enforced on the server', s31, s41, s44)
   b.requirement('Show a "no bounds set" state for a monitored patient without bounds', H15)
@@ -398,10 +446,11 @@ export function monitoringExampleProject(): Project {
   })
   b.assumption('Start of operation: nobody is paired, monitored, flagged or accessing data, and what is recorded equals what was measured', { role: 'initial', about: [patient, device, threshold, measurement, clinician], when: and(
     ...noRelations(),
-    every('p', patient, and(is(pAuth, 'false', 'p'), is(pAlert, 'false', 'p'))),
+    every('p', patient, and(is(pAuth, 'false', 'p'), is(pAlert, 'false', 'p'), is(pShown, 'false', 'p'), le(variable(pSetup, 'p'), variable(pSetupOk, 'p')), le(variable(pCare, 'p'), variable(pCareOk, 'p')))),
+    every('c', clinician, and(is(cDetail, 'summary', 'c'), le(variable(cResp, 'c'), variable(cRespOk, 'c')), le(variable(cInterp, 'c'), variable(cInterpOk, 'c')))),
     every('d', device, is(dState, 'not worn', 'd')),
     every('t', threshold, and(eq(variable(tApplied, 't'), variable(tSet, 't')), eq(variable(tAppliedLo, 't'), variable(tSetLo, 't')))),
-    every('m', measurement, and(where('m', 'on watch'), eq(variable(mRecValue, 'm'), variable(mValue, 'm')), eq(variable(mRecTime, 'm'), variable(mTaken, 'm')))),
+    every('m', measurement, and(where('m', 'on watch'), eq(variable(mRecValue, 'm'), variable(mValue, 'm')), eq(variable(mRecTime, 'm'), variable(mTaken, 'm')), eq(variable(mPhoneValue, 'm'), variable(mValue, 'm')))),
   ) })
 
   // a first rating (1..5) and a drafted trace for every scenario. Severity follows the worst top-level hazard (harm and disclosure 4, missing data 3, impracticality 2);
@@ -415,7 +464,9 @@ export function monitoringExampleProject(): Project {
       if (x.kind !== 'scenario') continue
       const severity = Math.max(...scenarioHazards(q, x).map((h) => severityOf.find(([r]) => r === root(h))?.[1] ?? 0), 1)
       const likelihood = x.adversarial || ['delivery', 'environment', 'controlled-process'].includes(x.cause) ? 2 : 3
-      items[x.id] = { ...x, severity, likelihood, trace: syncInstances(q, draftTrace(q, x)) }
+      const drafted = { ...x, severity, likelihood, trace: syncInstances(q, draftTrace(q, x)) } as typeof x
+      // a draft that does not show its UCA (the drafter cannot satisfy a comparison between two variables) is left out
+      items[x.id] = analyzeScenario(q, drafted).some((f) => f.type === 'no-witness') ? { ...x, severity, likelihood } : drafted
     }
     return { ...p, items } as Project
   })
