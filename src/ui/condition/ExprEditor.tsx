@@ -13,6 +13,7 @@ import { at, children, replaceAt, simplify } from '../../model/expr/walk'
 import { HOLE } from '../../model/expr/build'
 import { FeasibilityCheck } from './Feasibility'
 import { formatExpr } from '../../model/lang/text/print'
+import { bracketReader } from '../../model/lang/text/sentence'
 import { namesOf, parseExpr } from '../../model/lang/text/parse'
 import { checkError, type TypeCtx } from '../../model/lang/typing'
 import { Env } from './ExprEnv'
@@ -85,7 +86,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
 export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx: TypeCtx; onChange: (e: Expr) => void; brief?: boolean; onInvalid?: (bad: boolean) => void }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
-  const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name)
+  const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name, bracketReader(p))
   const [draft, setDraft] = useState(canonical)
   const [focus, setFocus] = useState(false)
   const [caret, setCaret] = useState(0)

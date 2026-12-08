@@ -1,4 +1,4 @@
-import { quantChain } from './print'
+import { quantChain, type Reader } from './print'
 import { type CmpOp, type Expr, QUANT_LABELS } from '../../expr/ast'
 import { mention } from '../../base/mention'
 import type { ItemOf } from '../../base/ids'
@@ -10,6 +10,11 @@ import { world } from '../scope'
 const CMP_LABELS: Record<CmpOp, string> = { '=': 'is', '≠': 'is not', '<': 'is less than', '≤': 'is at most', '>': 'is greater than', '≥': 'is at least' }
 /** Units of the parameters a sentence may mention (set while `say` runs for a parameter condition). */
 let paramUnits: Record<string, string> = {}
+/** Reads a relationship predicate as its sentence with every end in brackets (`[d] generates [m]`; an end without an instance name shows its entity or role); `parseExpr` reads it back. A next-state value stays in the variable form. */
+export const bracketReader = (p: Project): Reader => (id, at, next) => {
+  const v = p.items[id], r = v?.kind === 'variable' ? p.items[v.parent ?? ''] : null
+  return !next && r?.kind === 'relationship' && world.isPredicate(p, v as ItemOf<'variable'>) ? world.readRel(r, r.ends.map((e, i) => `[${at[i] || world.endName(p, e)}]`)) : null
+}
 const isPred = (p: Project, v: ItemOf<'variable'>) => p.items[v.parent ?? '']?.kind === 'relationship' && !v.title.trim()
 
 /** A variable with the instances it is read at: "speed of t1", "Train t1 approaches Crossing c1" (a relationship's predicate). */

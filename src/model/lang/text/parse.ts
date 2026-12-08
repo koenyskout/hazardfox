@@ -18,7 +18,7 @@ export function namesOf(p: Project): NameEntry[] {
   return out.filter(([n]) => n).sort((a, b) => b[0].length - a[0].length)
 }
 
-type Tok = { t: 'num' | 'str' | 'word' | 'ref' | 'op'; v: string; /** column in its line and whether it starts the line (for /\\ and \\/ lists) */ col: number; bol: boolean }
+type Tok = { t: 'num' | 'str' | 'word' | 'ref' | 'inst' | 'op'; v: string; /** column in its line and whether it starts the line (for /\\ and \\/ lists) */ col: number; bol: boolean }
 
 const WORD = /^[\p{L}_][\p{L}\p{N}_.]*/u
 
@@ -31,6 +31,7 @@ function tokens(src: string, names: NameEntry[]): Tok[] {
     let m: RegExpExecArray | null
     if (/^\s/.test(rest)) { i++; continue }
     if ((m = /^@\[([^\]]+)\]/.exec(rest))) { out.push({ ...pos(), t: 'ref', v: m[1] }); i += m[0].length; continue }
+    if ((m = /^\[([^\]\[\n]+)\]/.exec(rest))) { out.push({ ...pos(), t: 'inst', v: m[1].trim() }); i += m[0].length; continue }
     const nm = names.find(([n]) => rest.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest[n.length] ?? ''))
     if (nm) { out.push({ ...pos(), t: 'ref', v: nm[1] }); i += nm[0].length; continue }
     if ((m = /^\d+(\.\d+)?/.exec(rest))) { out.push({ ...pos(), t: 'num', v: m[0] }); i += m[0].length; continue }
@@ -161,7 +162,8 @@ class Parser {
       for (let k = 0; k < parts.length; k++) {
         if (k % 2) {
           const t = this.ts[i++]
-          if (t?.t === 'word') names[+parts[k]] = t.v
+          if (t?.t === 'inst') names[+parts[k]] = !this.scope.has(t.v) && [rel.ends[+parts[k]] && world.endName(this.p, rel.ends[+parts[k]]), this.p.items[rel.ends[+parts[k]]?.entity]?.title.trim()].includes(t.v) ? '' : t.v
+          else if (t?.t === 'word') names[+parts[k]] = t.v
           else if (t?.t === 'ref' && this.p.items[t.v]?.kind === 'entity') names[+parts[k]] = ''
           else { i = -1; break }
         } else {
@@ -178,7 +180,7 @@ class Parser {
   atom(): Expr {
     const at = this.i, t = this.ts[this.i++]
     if (!t) throw new Error('expression ends too early')
-    if (t.t === 'word' || t.t === 'ref') { const s = this.sentence(at); if (s) return s }
+    if (t.t === 'word' || t.t === 'ref' || t.t === 'inst') { const s = this.sentence(at); if (s) return s }
     if (t.t === 'num') {
       const u = this.peek()
       if (u?.t === 'word' && isTimeUnit(u.v)) { this.i++; return { k: 'const', v: t.v, unit: u.v } }
