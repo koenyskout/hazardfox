@@ -14,9 +14,11 @@ pretty-printed JSON file (File System Access API, IndexedDB autosave as safety n
 - UX: undo/redo, validation panel, global search/jump (Ctrl+K), keyboard-first tables.
 
 ## Model
+CLAUDE.md is the current description of the architecture and its invariants; this file keeps goals, decisions and milestones.
+
 - One normalized map `items: Record<Id, Item>`; ids are immutable UUIDs. **Labels are derived**
   (L-1, H-2.1, UCA-3, LS-3.2 …) from kind + tree position, so any move/regroup renumbers without breaking links.
-- Links are id references, declared per kind in `REF_FIELDS`; this drives dangling detection, cascade cleanup
+- Links are id references, declared per kind in its `KindSpec` (`targets`, `required`/`optional`/`list`); this drives dangling detection, cascade cleanup
   and trace views. Rich text references use `@[id]` tokens that render as the live label.
 - Hierarchies (loss, hazard, constraint, requirement, entity, control-structure node) share one tree engine:
   move, indent/outdent, group, split, merge – all undoable.
@@ -24,15 +26,15 @@ pretty-printed JSON file (File System Access API, IndexedDB autosave as safety n
   many-to-many; sub-hazards inherit parent loss links unless overridden (added / excluded).
   Split of a linked leaf asks to reassign links; unassigned links stay on the parent and are flagged.
   Group: parent rolls up. Merge: union of links.
-- Domain model: entities (tree) with attributes, relationships, and *variables* (name + states) owned by an entity;
+- Domain model: entities (tree) with relationships, operations and typed *variables* (an entity's attributes are its world variables);
   layered as world / signal / belief / internal (designation `about`, refinement `definition`, `ca.affects`); controllers own
   beliefs and internal state, feedback owns signals. Scenarios carry a trace (steps of variable values + events) that is
   checked against the UCA context, diagnosed against the causal factor and animated on the control structure. UCA contexts are structured
-  `variable = state` conditions plus optional free text, with a generated sentence that can be overridden.
+  typed `Expr` conditions (see `docs/expression-language.md`) plus optional free text.
   Control actions can map to an entity operation.
 
 ## Milestones
-1. ✅ Store, id/label engine, hierarchy ops, undo/redo, file I/O, schema versioning, tests.
+1. ✅ Store, id/label engine, hierarchy ops, undo/redo, file I/O, tests.
 2. ✅ Losses/hazards/constraints UI with tree editing, trace links, mentions.
 3. ✅ Domain model + variables.
 4. ✅ Control structure editor, ELK auto-layout, pinned nudges, SVG export.
