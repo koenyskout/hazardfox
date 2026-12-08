@@ -3,24 +3,21 @@ import { Select } from '../common/Select'
 import { ucaItem } from '../../model/stpa/hazards'
 import { updateItem } from '../../model/project/edit'
 import { operationOf } from '../../model/operation/operations'
-import { pathTrace, reach } from '../../model/simulation/reach'
 import { contextStep } from '../../model/solver/contextStep'
-import { analyzeTrace, describe } from '../../model/simulation/analysis'
-import { replay, traceState } from '../../model/simulation/replay'
-import { syncInstances, textConditions } from '../../model/simulation/lanes'
+import { analyzeTrace, describe, type FindingOf } from '../../model/simulation/analysis'
+import { replay, type Replay } from '../../model/simulation/replay'
+import { instanceLaneSuggestions, syncInstances, textConditions } from '../../model/simulation/lanes'
 import { diagnose, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
-import { beliefsAbout, feedbackInto, signalsOf } from '../../model/stpa/processModel'
 import { isMany, worldVariables } from '../../model/domain/relations'
 import { itemsOfKind } from '../../model/project/tree'
-import { addStep, delLane, delStep, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
+import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
 import { stepOf, valuesOf } from '../../model/types/typeSpec'
-import { Lane } from '../../model/trace/lane'
-import { laneOfVar, requiredAtoms } from '../../model/lang/literals'
+import { idOf, Lane } from '../../model/trace/lane'
 import { renderText } from '../../model/project/labels'
 import { shortName } from '../../model/domain/names'
 import { makeItem } from '../../model/project/create'
-import { aboutOf, type Variable, VARIABLE_LAYERS } from '../../model/domain/variable'
+import { type Variable, VARIABLE_LAYERS } from '../../model/domain/variable'
 import { CAUSE_LABELS, type Scenario } from '../../model/stpa/scenario'
 import { paramSummary } from '../../model/stpa/actionParams'
 import type { Project } from '../../model/project/item'
@@ -35,9 +32,8 @@ import { Picker } from '../common/Picker'
 import { Icon, LayerTag } from '../../render/Icon'
 import { ScenarioPlayer } from './ScenarioPlayer'
 import { InstTag, type LaneRow, lanesOf, Owner } from './traceParts'
-
-
-
+import { extendToGoal } from '../../model/simulation/reach'
+import { unansweredCommands } from '../../model/simulation/traceChecks'
 
 const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace: syncInstances(q, trace) }), key && `${s.id}:trace:${key}`)
 
@@ -57,7 +53,6 @@ function TraceChecks({ s }: { s: Scenario }) {
   )
 }
 
-/** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
 /** The parameters an event can carry values for: those of its operation (instances or values) and, for a control action, its own. */
 const eventParams = (p: Project, on: Id): { name: string; title: string }[] => {
   const op = (operationOf(p, on)?.params ?? []).map((q) => ({ name: q.name, title: q.data ? `${q.name}: value` : `${q.name}: instance of ${p.items[q.entity]?.title ?? '?'}` }))
@@ -66,177 +61,220 @@ const eventParams = (p: Project, on: Id): { name: string; title: string }[] => {
   return [...op, ...own]
 }
 
-export function TraceEditor({ s }: { s: Scenario }) {
+const pickLane = (e: React.ChangeEvent<HTMLSelectElement>, add: (lane: Lane) => void) => { const x = e.target.value; if (x && x !== '*') add(Lane.parse(x)) }
+
+/** Adds rows, instances, steps and drafted or searched steps to a trace. */
+function TraceToolbar({ s }: { s: Scenario }) {
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
   const [found, setFound] = useState('')
-  const vars = lanesOf(p, t)
   const uca = ucaItem(p, s)
-  // lanes for the instances the UCA's conditions name, with the signals and beliefs about them
-  const ctrl = uca ? p.items[uca.ca] : null
-  const instPick = uca && ctrl?.kind === 'ca' ? requiredAtoms(uca.when, {}, p).flatMap((a) => {
-    const l = a.lit
-    if (l?.kind !== 'value' && l?.kind !== 'var') return []
-    const v = p.items[l.id]
-    const k = laneOfVar(l)
-    if (v?.kind !== 'variable' || !k.at.length) return []
-    const tag = k.named.join(', ')
-    const related = [v, ...feedbackInto(p, ctrl.from).flatMap((f) => signalsOf(p, f.id)).filter((x) => aboutOf(x) === v.id), ...beliefsAbout(p, ctrl.from, v.id)]
-    return related.filter((x) => !t.lanes.includes(k.like(x.id))).map((x) => ({ k: k.like(x.id).key, label: `${shortName(p, x)} · ${tag}` }))
-  }) : []
+  const instPick = uca ? instanceLaneSuggestions(p, uca, t) : []
   const manyVars = worldVariables(p).filter((v) => isMany(p, v))
-  const addCustom = (id: Id | null) => { const v = id ? p.items[id] : null; if (v?.kind !== 'variable') return; const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (separate the ends with |)' : ''}`)?.trim(); if (n) save(s, withLanes(t, Lane.variable(id!, n.split('|')))) }
   const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
+  const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
+  const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(Lane.variable(v.id)))
+  const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
+  const addLane = (lane: Lane) => save(s, withLanes(t, lane))
+  const addCustom = (id: Id | null) => {
+    const v = id ? p.items[id] : null
+    if (v?.kind !== 'variable') return
+    const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (separate the ends with |)' : ''}`)?.trim()
+    if (n) addLane(Lane.variable(v.id, n.split('|')))
+  }
   const declare = (id: Id | null) => {
     const en = id ? p.items[id] : null
     if (en?.kind !== 'entity') return
     const n = prompt(`Instances of ${en.title} in this trace (comma separated)`, (t.instances?.[en.id] ?? []).join(', '))
-    if (n === null) return
-    const names = n.split(',').map((x) => x.trim()).filter(Boolean)
-    save(s, withInstances(t, en.id, names))
+    if (n !== null) save(s, withInstances(t, en.id, n.split(',').map((x) => x.trim()).filter(Boolean)))
   }
-  const actionAt = witness(p, s)?.step ?? -1
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
   const solveContext = async () => {
     setFound('Searching…')
     const r = await contextStep(p, s, t)
     if (r.status !== 'found') { setFound(r.reason); return }
     setFound('Added a step in which the context holds.')
-    save(s, { ...withLanes(t, ...r.step.values.keys()), steps: [...t.steps, r.step] })
+    save(s, appendStep(t, r.step))
   }
-  const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
   const findPath = (id: Id) => {
     const h = p.items[id]
     if (h?.kind !== 'hazard' || !h.when) return
-    if (!t.steps.length) { setFound('Add a start state first: the search starts from the last step.'); return }
-    const start = new Map([...traceState(p, t, t.steps.length - 1)].filter(([, v]) => v !== ''))
-    const r = reach(p, start, h.when)
-    if (!r.found) { setFound(`No way found within 6 operations (${r.explored} states tried${r.truncated ? ', search cut off' : ''}).`); return }
-    const add = pathTrace(p, start, r.path, r.chosen)
-    setFound(r.path.length ? `Reached by ${r.path.length} operation${r.path.length > 1 ? 's' : ''}, added as steps.` : 'The hazard condition already holds.')
-    save(s, { ...withLanes(t, ...add.lanes), steps: [...t.steps, ...add.steps.slice(1).map((x, k) => ({ ...x, t: 't' + (t.steps.length + k) }))] })
+    const { trace, note } = extendToGoal(p, t, h.when)
+    setFound(note)
+    if (trace !== t) save(s, trace)
   }
-  const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information'), ...itemsOfKind(p, 'operation')]
-  const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(Lane.variable(v.id)))
-  // Conditions in words are boolean lanes keyed by their text.
-  const words = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
-  const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
-  const rp = replay(p, t)
-  const mm = rp.steps().map((st) => new Map(st.mismatches().map((m) => [m.lane, m])))
-  const computed = t.steps.map((_, i) => rp.state(i))
-  const problems = analyzeTrace(p, t)
-  const conflicts = t.steps.map((_, i) => new Map(problems.flatMap((x) => (x.type === 'rule-conflict' && x.step === i ? [[x.lane.key, x.expected] as const] : []))))
-  const actIssues = problems.flatMap((x) => (x.type === 'actuation' ? [x] : []))
-  const sym = new Map(problems.flatMap((x) => (x.type === 'symbol' ? [[`${x.step}:${x.id}`, describe(p, x, labels).text] as const] : [])))
-  const lane = ({ lane: ln, key, v }: LaneRow, head: ReactNode) => (
-    <tr key={key}>
-      <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>
-      {t.steps.map((_, i) => {
-        const { value, set } = rp.step(i).valueAt(ln)
-        const m = mm[i].get(ln)
-        const c = conflicts[i].get(key)
-        const sv = sym.get(`${i}:${key}`)
-        const derived = !set && computed[i].get(ln) !== undefined && computed[i].get(ln) !== value
-        return (
-          <td key={i} className={(set ? 'set' : 'carried') + (derived ? ' computed' : '') + (m ? ' mm' : '') + (c || sv ? ' conflict' : '') + (i === actionAt ? ' act' : '')} title={sv ?? (c ? `Contradicts its parts, which give ${c}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)}>
-            <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed[i].get(ln) : value} onChange={(x) => save(s, setValue(t, i, ln, x), `${i}:${key}`)} />
-          </td>
-        )
-      })}
-    </tr>
-  )
   return (
-    <div className="trace">
-      <div className="toolbar">
-        {(uca?.when || uca?.argsWhen) && <button onClick={solveContext} title="Find world values (and parameter values) for which the UCA context holds and add them as a step">Find a context state</button>}
-        <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
-        <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
-        <span className="tb-group"><span className="muted">Rows:</span>
-        <Picker options={lanePick} onPick={(id) => id && save(s, withLanes(t, Lane.variable(id)))}><span className="muted">+ variable lane…</span></Picker>
-        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => { const x = e.target.value; if (x === '*') return; x && save(s, withLanes(t, Lane.parse(x))) }}>
+    <div className="toolbar">
+      {(uca?.when || uca?.argsWhen) && <button onClick={solveContext} title="Find world values (and parameter values) for which the UCA context holds and add them as a step">Find a context state</button>}
+      <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
+      <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
+      <span className="tb-group"><span className="muted">Rows:</span>
+        <Picker options={lanePick} onPick={(id) => id && addLane(Lane.variable(id))}><span className="muted">+ variable lane…</span></Picker>
+        {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => pickLane(e, addLane)}>
           <option value="">+ instance lane…</option>
-          {instPick.map(({ k, label }) => <option key={k} value={k}>{label}</option>)}
+          {instPick.map(({ lane, v, tag }) => <option key={lane.key} value={lane.key}>{shortName(p, v)} · {tag}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
         {manyEnts.length > 0 && <Picker options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
-        {wordPick.length > 0 && <Select value="" onChange={(e) => e.target.value && save(s, withLanes(t, Lane.parse(e.target.value)))}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
-        </span>
-        {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
-          <option value="">Find a way to a hazard…</option>
-          {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
-        </Select>}
-        {found && <span className="hint">{found}</span>}
-        <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).</span>
-      </div>
-      <TraceChecks s={s} />
-      {t.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : (
-        <div className="trace-wrap">
-          <table className="grid trace-grid">
-            <thead>
-              <tr>
-                <th />
-                {t.steps.map((st, i) => (
-                  <th key={i} className={i === actionAt ? 'act' : ''}>
-                    <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
-                    <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {VARIABLE_LAYERS.map((layer) => {
-                const rows = vars.filter((l) => l.v.layer === layer)
-                return rows.length > 0 && (
-                  <Fragment key={layer}>
-                    <tr className="layer-row"><th colSpan={t.steps.length + 1}><LayerTag layer={layer} /></th></tr>
-                    {rows.map((l) => lane(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></>))}
-                  </Fragment>
-                )
-              })}
-              {words.length > 0 && <tr className="layer-row"><th colSpan={t.steps.length + 1}>In words</th></tr>}
-              {words.map((w) => lane(w, <span className="lane-words">{w.v.title}</span>))}
-              <tr className="layer-row"><th colSpan={t.steps.length + 1}>Events</th></tr>
-              <tr>
-                <th className="muted">Events</th>
-                {t.steps.map((st, i) => (
-                  <td key={i} className={i === actionAt ? 'act' : ''}>
-                    {st.events.map((e, k) => (
-                      <div key={k} className="ev">
-                        <Ref id={e.on} />
-                        {eventParams(p, e.on).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setStep(t, i, (o) => ({ events: o.events.map((y, j) => (j === k ? { ...y, args: { ...y.args, [q.name]: x.target.value } } : y)) })), `${i}:${k}:${q.name}`)} />)}
-                        <Select value={e.what} onChange={(x) => save(s, setStep(t, i, (o) => ({ events: o.events.map((y, j) => (j === k ? { ...y, what: x.target.value as TraceEventKind } : y)) })))}>
-                          {TRACE_EVENTS.map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
-                        </Select>
-                        <button className="x" title="Remove" onClick={() => save(s, setStep(t, i, (o) => ({ events: o.events.filter((_, j) => j !== k) })))}><Icon name="x" size={12} /></button>
-                      </div>
-                    ))}
-                    {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'eff' + k} className="link" title="A command alone changes nothing: add the operation the actuator should cause" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'occurs' }] })))}>+ effect of {labels[c.id]}</button> : null })}
-                    {st.events.map((e, k) => { const c = p.items[e.on]; return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? <button key={'abs' + k} className="link" title="Record that the actuator does not respond to the command" onClick={() => save(s, setStep(t, Math.min(i + 1, t.steps.length - 1), (o) => ({ events: [...o.events, { on: c.operation!, what: 'absent' }] })))}>actuator does not respond</button> : null })}
-                    {actIssues.filter((x) => x.step === i).map((x, k) => <div key={k} className="muted" title={describe(p, x, labels).text}>⚠ {x.kind === 'uncommanded' ? 'effect without command' : x.kind === 'late' ? 'effect too late' : 'command not answered'}</div>)}
-                    <Picker options={events} onPick={(id) => id && save(s, setStep(t, i, (o) => ({ events: [...o.events, { on: id, what: 'occurs' }] })))}><span className="muted">+ event</span></Picker>
-                  </td>
-                ))}
-              </tr>
-              {uca && (
-                <tr>
-                  <th className="muted">Context of {labels[uca.id]}</th>
-                  {t.steps.map((_, i) => {
-                    const h = rp.step(i).holds(uca.when) ?? true
-                    return <td key={i} className={'ctx ' + (h ? 'ok' : h === false ? 'no' : 'unk') + (i === actionAt ? ' act' : '')}>{h ? 'holds' : h === false ? 'does not hold' : 'unknown'}</td>
-                  })}
-                </tr>
-              )}
-              <tr>
-                <th className="muted">Note</th>
-                {t.steps.map((st, i) => (
-                  <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} /></td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+        {wordPick.length > 0 && <Select value="" onChange={(e) => pickLane(e, addLane)}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
+      </span>
+      {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
+        <option value="">Find a way to a hazard…</option>
+        {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
+      </Select>}
+      {found && <span className="hint">{found}</span>}
+      <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).</span>
+    </div>
+  )
+}
+
+/** A trace's checks in one place for the grid: what a cell, a lane or a step needs to show about the findings. */
+function useCellNotes(s: Scenario) {
+  const p = useProject()
+  const labels = useLabels()
+  const t = s.trace
+  const problems = analyzeTrace(p, t)
+  const at = (step: number) => problems.filter((x) => 'step' in x && x.step === step)
+  return {
+    conflict: (step: number, lane: Lane) => at(step).find((x) => x.type === 'rule-conflict' && x.lane === lane) as FindingOf<'rule-conflict'> | undefined,
+    symbol: (step: number, lane: Lane) => at(step).find((x) => x.type === 'symbol' && x.id === idOf(lane)) as FindingOf<'symbol'> | undefined,
+    actuation: (step: number) => at(step).flatMap((x) => (x.type === 'actuation' ? [{ f: x, text: describe(p, x, labels).text }] : [])),
+  }
+}
+
+/** One lane's cells over the steps. */
+function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; row: LaneRow; notes: ReturnType<typeof useCellNotes>; actionAt: number }) {
+  const p = useProject()
+  const labels = useLabels()
+  const t = s.trace
+  const { lane, key, v } = row
+  return <>
+    {t.steps.map((_, i) => {
+      const step = rp.step(i)
+      const { value, set } = step.valueAt(lane)
+      const m = step.mismatches().find((x) => x.lane === lane)
+      const c = notes.conflict(i, lane), sv = notes.symbol(i, lane)
+      const symText = sv && describe(p, sv, labels).text
+      const computed = step.state.get(lane)
+      const derived = !set && computed !== undefined && computed !== value
+      const title = symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)
+      const cls = [set ? 'set' : 'carried', derived && 'computed', m && 'mm', (c || sv) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
+      return (
+        <td key={i} className={cls} title={title}>
+          <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed : value} onChange={(x) => save(s, setValue(t, i, lane, x), `${i}:${key}`)} />
+        </td>
+      )
+    })}
+  </>
+}
+
+/** The events of one step: editable, with what the actuator assumption still needs. */
+function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: ReturnType<typeof useCellNotes>; actionAt: number }) {
+  const p = useProject()
+  const labels = useLabels()
+  const t = s.trace
+  const events = [...itemsOfKind(p, 'ca'), ...itemsOfKind(p, 'feedback'), ...itemsOfKind(p, 'information'), ...itemsOfKind(p, 'operation')]
+  const next = Math.min(i + 1, t.steps.length - 1)
+  return (
+    <td className={i === actionAt ? 'act' : ''}>
+      {t.steps[i].events.map((e, k) => (
+        <div key={k} className="ev">
+          <Ref id={e.on} />
+          {eventParams(p, e.on).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setEventArg(t, i, k, q.name, x.target.value), `${i}:${k}:${q.name}`)} />)}
+          <Select value={e.what} onChange={(x) => save(s, setEvent(t, i, k, { what: x.target.value as TraceEventKind }))}>
+            {TRACE_EVENTS.map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
+          </Select>
+          <button className="x" title="Remove" onClick={() => save(s, delEvent(t, i, k))}><Icon name="x" size={12} /></button>
         </div>
-      )}
+      ))}
+      {unansweredCommands(p, t, i).map(({ ca, op }) => <Fragment key={ca.id}>
+        <button className="link" title="A command alone changes nothing: add the operation the actuator should cause" onClick={() => save(s, addEvent(t, next, { on: op, what: 'occurs' }))}>+ effect of {labels[ca.id]}</button>
+        <button className="link" title="Record that the actuator does not respond to the command" onClick={() => save(s, addEvent(t, next, { on: op, what: 'absent' }))}>actuator does not respond</button>
+      </Fragment>)}
+      {notes.actuation(i).map(({ f, text }, k) => <div key={k} className="muted" title={text}>⚠ {f.kind === 'uncommanded' ? 'effect without command' : f.kind === 'late' ? 'effect too late' : 'command not answered'}</div>)}
+      <Picker options={events} onPick={(id) => id && save(s, addEvent(t, i, { on: id, what: 'occurs' }))}><span className="muted">+ event</span></Picker>
+    </td>
+  )
+}
+
+/** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
+function TraceGrid({ s }: { s: Scenario }) {
+  const p = useProject()
+  const labels = useLabels()
+  const t = s.trace
+  const rp = replay(p, t)
+  const notes = useCellNotes(s)
+  const uca = ucaItem(p, s)
+  const actionAt = witness(p, s)?.step ?? -1
+  const vars = lanesOf(p, t)
+  // Conditions in words are boolean lanes keyed by their text.
+  const words: LaneRow[] = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
+  const laneRow = (row: LaneRow, head: ReactNode) => (
+    <tr key={row.key}>
+      <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, row.lane))}><Icon name="x" size={12} /></button></th>
+      <LaneCells s={s} rp={rp} row={row} notes={notes} actionAt={actionAt} />
+    </tr>
+  )
+  const section = (title: ReactNode) => <tr className="layer-row"><th colSpan={t.steps.length + 1}>{title}</th></tr>
+  return (
+    <div className="trace-wrap">
+      <table className="grid trace-grid">
+        <thead>
+          <tr>
+            <th />
+            {t.steps.map((st, i) => (
+              <th key={i} className={i === actionAt ? 'act' : ''}>
+                <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
+                <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {VARIABLE_LAYERS.map((layer) => {
+            const rows = vars.filter((l) => l.v.layer === layer)
+            return rows.length > 0 && (
+              <Fragment key={layer}>
+                {section(<LayerTag layer={layer} />)}
+                {rows.map((l) => laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></>))}
+              </Fragment>
+            )
+          })}
+          {words.length > 0 && section('In words')}
+          {words.map((w) => laneRow(w, <span className="lane-words">{w.v.title}</span>))}
+          {section('Events')}
+          <tr>
+            <th className="muted">Events</th>
+            {t.steps.map((_, i) => <EventsCell key={i} s={s} i={i} notes={notes} actionAt={actionAt} />)}
+          </tr>
+          {uca && (
+            <tr>
+              <th className="muted">Context of {labels[uca.id]}</th>
+              {t.steps.map((_, i) => {
+                const h = rp.step(i).holds(uca.when) ?? true
+                return <td key={i} className={'ctx ' + (h ? 'ok' : h === false ? 'no' : 'unk') + (i === actionAt ? ' act' : '')}>{h ? 'holds' : h === false ? 'does not hold' : 'unknown'}</td>
+              })}
+            </tr>
+          )}
+          <tr>
+            <th className="muted">Note</th>
+            {t.steps.map((st, i) => (
+              <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} /></td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function TraceEditor({ s }: { s: Scenario }) {
+  return (
+    <div className="trace">
+      <TraceToolbar s={s} />
+      <TraceChecks s={s} />
+      {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} />}
     </div>
   )
 }
@@ -268,5 +306,4 @@ export function ScenarioTrace({ s }: { s: Scenario }) {
     </div>
   )
 }
-
 

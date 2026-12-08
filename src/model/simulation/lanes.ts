@@ -1,5 +1,8 @@
 import { manyEndsOf, sameInstance, worldOf } from '../domain/relations'
-import { textLanes } from '../lang/literals'
+import { laneOfVar, requiredAtoms, textLanes } from '../lang/literals'
+import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
+import { aboutOf, type Variable } from '../domain/variable'
+import type { Uca } from '../stpa/uca'
 import { Lane, type VarLane } from '../trace/lane'
 import { computedOf, rulesOf } from '../domain/variable'
 import type { Project } from '../project/item'
@@ -53,3 +56,17 @@ export function syncInstances(p: Project, t: Trace): Trace {
 /** Texts of all conditions in words in the project (candidate trace lanes). */
 export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>
   (it.kind === 'uca' || it.kind === 'hazard' ? textLanes(it.when) : it.kind === 'definition' ? textLanes(it.body) : it.kind === 'variable' ? [...rulesOf(it).flatMap((r) => textLanes(r.when)), ...textLanes(computedOf(it))] : []).map(Lane.text)))]
+
+/** Lanes for the instances a UCA's context names that the trace does not have yet: each instance's variable with the signals and beliefs of the UCA's controller about it. `tag` is the instance names. */
+export function instanceLaneSuggestions(p: Project, u: Uca, t: Trace): { lane: Lane; v: Variable; tag: string }[] {
+  const ca = p.items[u.ca]
+  if (ca?.kind !== 'ca') return []
+  return requiredAtoms(u.when, {}, p).flatMap((a) => {
+    const l = a.lit
+    if (l?.kind !== 'value' && l?.kind !== 'var') return []
+    const v = p.items[l.id], lane = laneOfVar(l)
+    if (v?.kind !== 'variable' || !lane.at.length) return []
+    const related = [v, ...feedbackInto(p, ca.from).flatMap((f) => signalsOf(p, f.id)).filter((x) => aboutOf(x) === v.id), ...beliefsAbout(p, ca.from, v.id)]
+    return related.map((x) => ({ lane: lane.like(x.id), v: x, tag: lane.named.join(', ') })).filter((x) => !t.lanes.includes(x.lane))
+  })
+}

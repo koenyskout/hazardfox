@@ -1,4 +1,4 @@
-import type { Trace } from './types'
+import type { Trace, TraceEvent, TraceStep } from './types'
 import type { Lane } from './lane'
 import type { Id } from '../base/ids'
 
@@ -30,3 +30,14 @@ export const withInstances = (t: Trace, entity: Id, names: string[]): Trace => {
   const { instances: _i, ...r } = t
   return r
 }
+
+/** `t` with `step` appended and the lanes it sets added. */
+export const appendStep = (t: Trace, step: TraceStep): Trace => withLanes({ ...t, steps: [...t.steps, step] }, ...step.values.keys())
+
+/** `t` with event `e` added to step `i`. */
+export const addEvent = (t: Trace, i: number, e: TraceEvent): Trace => setStep(t, i, (st) => ({ events: [...st.events, e] }))
+/** `t` with event `k` of step `i` changed by the partial update `patch`. */
+export const setEvent = (t: Trace, i: number, k: number, patch: Partial<TraceEvent>): Trace => setStep(t, i, (st) => ({ events: st.events.map((e, j) => (j === k ? { ...e, ...patch } : e)) }))
+/** `t` with the argument `name` of event `k` of step `i` set to `value`. */
+export const setEventArg = (t: Trace, i: number, k: number, name: string, value: string): Trace => setStep(t, i, (st) => ({ events: st.events.map((e, j) => (j === k ? { ...e, args: { ...e.args, [name]: value } } : e)) }))
+export const delEvent = (t: Trace, i: number, k: number): Trace => setStep(t, i, (st) => ({ events: st.events.filter((_, j) => j !== k) }))

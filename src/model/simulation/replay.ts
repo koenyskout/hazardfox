@@ -31,6 +31,7 @@ export interface Mismatch { lane: Lane; world: Id; value: string; actual: string
 /** One step of a replay: what the trace says (`data`), the state after it, and what the operations did. */
 export class Step {
   private env_?: Env
+  private mismatches_?: Mismatch[]
   constructor(
     readonly replay: Replay,
     readonly i: number,
@@ -53,6 +54,7 @@ export class Step {
   }
   /** Signals and beliefs whose value differs from the world variable they are about. */
   mismatches(): Mismatch[] {
+    if (this.mismatches_) return this.mismatches_
     const { p } = this.replay, out: Mismatch[] = []
     for (const [lane, value] of this.state) {
       if (lane.kind !== 'var') continue
@@ -64,7 +66,7 @@ export class Step {
       if (!w || w.type !== v.type || actual === undefined) continue
       if (value !== actual) out.push({ lane, world: w.id, value, actual })
     }
-    return out
+    return (this.mismatches_ = out)
   }
 }
 

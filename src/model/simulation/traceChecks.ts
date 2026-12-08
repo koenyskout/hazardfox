@@ -104,6 +104,14 @@ export function emptyUniverses(p: Project, t: Trace, conds: (Expr | null)[], r: 
   return [...ents].filter((en) => t.steps.every((_, i) => !r.step(i).env.instances(en).length))
 }
 
+/** Commands at step `i` of control actions with explicit actuation whose operation does not occur (or is recorded as absent) at that step or later: what the trace should still say. */
+export function unansweredCommands(p: Project, t: Trace, i: number): { ca: ItemOf<'ca'>; op: Id }[] {
+  return t.steps[i].events.flatMap((e) => {
+    const c = p.items[e.on]
+    return c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !t.steps.slice(i).some((x) => x.events.some((y) => y.on === c.operation)) ? [{ ca: c, op: c.operation }] : []
+  })
+}
+
 /** Where a trace breaks the actuator's assumption "command, then effect": a command of a control action with explicit actuation that no occurrence of its operation answers (`none`: not by the end of the trace, or within the control action's `latency`), one that answers too late (`late`), or an occurrence nobody commanded (`uncommanded`, unless the operation is spontaneous). Effects are matched to commands in order; a command that is the last thing in the trace is not judged. */
 export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | null; op: Id; kind: 'none' | 'late' | 'uncommanded' }[] {
   const out: ReturnType<typeof actuationIssues> = []

@@ -9,6 +9,7 @@ import { settle } from './derived'
 import { syncInstances } from './lanes'
 import { traceState } from './replay'
 import { setAll, type State } from '../trace/lane'
+import { withLanes } from '../trace/steps'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
@@ -98,3 +99,15 @@ export function pathTrace(p: Project, start: State, path: TraceEvent[], chosen: 
   return syncInstances(p, { ...t, lanes: [...traceState(p, t, t.steps.length - 1).keys()] })
 }
 
+
+/** `t` extended by the operations that lead from its last step to a state where `goal` holds (each at a step of its own), and a sentence about what was found. `t` itself when there is nothing to add. */
+export function extendToGoal(p: Project, t: Trace, goal: Expr): { trace: Trace; note: string } {
+  if (!t.steps.length) return { trace: t, note: 'Add a start state first: the search starts from the last step.' }
+  const start = new Map([...traceState(p, t, t.steps.length - 1)].filter(([, v]) => v !== ''))
+  const r = reach(p, start, goal)
+  if (!r.found) return { trace: t, note: `No way found within 6 operations (${r.explored} states tried${r.truncated ? ', search cut off' : ''}).` }
+  if (!r.path.length) return { trace: t, note: 'The hazard condition already holds.' }
+  const add = pathTrace(p, start, r.path, r.chosen)
+  const steps = add.steps.slice(1).map((x, k) => ({ ...x, t: 't' + (t.steps.length + k) }))
+  return { trace: withLanes({ ...t, steps: [...t.steps, ...steps] }, ...add.lanes), note: `Reached by ${r.path.length} operation${r.path.length > 1 ? 's' : ''}, added as steps.` }
+}
