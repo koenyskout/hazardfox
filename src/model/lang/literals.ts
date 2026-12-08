@@ -1,7 +1,7 @@
 import { type TimeBound } from '../expr/time'
 import { children, renameName } from '../expr/walk'
 import { unfold } from './unfold'
-import type { EventId, Expr, Quantifier } from '../expr/ast'
+import type { CmpOp, EventId, Expr, Quantifier } from '../expr/ast'
 import type { LitCmp, LitOp } from './litCmp'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
@@ -12,7 +12,7 @@ import { Lane, type VarLane } from '../trace/lane'
 type Lit =
   | { kind: 'text'; text: string; neg: boolean }
   | { kind: 'value'; id: Id<'variable'>; at: string[]; c: LitCmp }
-  | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: LitOp }
+  | { kind: 'var'; id: Id<'variable'>; at: string[]; other: Id<'variable'>; otherAt: string[]; op: CmpOp }
   | { kind: 'event'; event: EventId }
 /** `of`: the name in the expression when the binder was renamed apart from a sibling. */
 export interface Binder { q: Quantifier; entity: Id<'entity'>; of?: string }
@@ -21,12 +21,15 @@ export interface Atom { e: Expr; lit: Lit | null; time?: TimeBound; binders: Rec
 
 const NOT: Record<LitOp, LitOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 export const negateOp = (op: LitOp): LitOp => NOT[op]
+/** The negation of a comparison between two variables (never `in` or `between`). */
+const NOT_CMP: Record<CmpOp, CmpOp> = { '=': '≠', '≠': '=', '<': '≥', '≥': '<', '≤': '>', '>': '≤' }
+export const negateCmp = (op: CmpOp): CmpOp => NOT_CMP[op]
 
 /** The lane a `var` node reads. */
 export const laneOfVar = (e: { id: Id<'variable'>; at?: string[] }): VarLane => Lane.variable(e.id, e.at)
 
 const isConst = (e: Expr): e is Extract<Expr, { k: 'const' }> => e.k === 'const'
-const FLIP: Record<string, LitOp> = { '<': '>', '≤': '≥', '>': '<', '≥': '≤', '=': '=', '≠': '≠' }
+const FLIP: Record<CmpOp, CmpOp> = { '<': '>', '≤': '≥', '>': '<', '≥': '≤', '=': '=', '≠': '≠' }
 const toVar = (e: Expr): { id: Id<'variable'>; at: string[] } | null => (e.k === 'var' ? { id: e.id, at: e.at ?? [] } : null)
 
 /** The simple shape of a condition expression, if it has one. */
@@ -42,7 +45,7 @@ export function litOf(e: Expr): { lit: Lit | null; time?: TimeBound } {
     const x = litOf(e.e).lit
     if (x?.kind === 'text') return { lit: { ...x, neg: !x.neg } }
     if (x?.kind === 'value') return { lit: { ...x, c: { ...x.c, op: NOT[x.c.op] } } }
-    if (x?.kind === 'var') return { lit: { ...x, op: NOT[x.op] } }
+    if (x?.kind === 'var') return { lit: { ...x, op: negateCmp(x.op) } }
     return { lit: null }
   }
   if (e.k === 'var') return { lit: { kind: 'value', id: e.id, at: e.at ?? [], c: { op: '=', state: 'true' } } }
@@ -68,7 +71,7 @@ export function litExpr(l: Lit): Expr {
   switch (l.kind) {
     case 'text': { const t: Expr = { k: 'text', text: l.text }; return l.neg ? { k: 'not', e: t } : t }
     case 'event': return { k: 'hole' }
-    case 'var': return { k: 'cmp', op: l.op as never, l: { k: 'var', id: l.id, ...(l.at.some(Boolean) ? { at: l.at } : {}) }, r: { k: 'var', id: l.other, ...(l.otherAt.some(Boolean) ? { at: l.otherAt } : {}) } }
+    case 'var': return { k: 'cmp', op: l.op, l: { k: 'var', id: l.id, ...(l.at.some(Boolean) ? { at: l.at } : {}) }, r: { k: 'var', id: l.other, ...(l.otherAt.some(Boolean) ? { at: l.otherAt } : {}) } }
     case 'value': {
       const x: Expr = { k: 'var', id: l.id, ...(l.at.some(Boolean) ? { at: l.at } : {}) }, c = l.c, val = (v: string): Expr => ({ k: 'const', v })
       switch (c.op) {

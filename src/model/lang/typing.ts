@@ -130,7 +130,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
         if (!end.many) return err(`end ${i + 1} of ${world.variableName(p, v)} has a single instance and cannot be named`)
         const ent = ctx.scope?.[n]
         if (!ent) return err(`${n} is not introduced by a quantifier`)
-        if (!world.isA(p, ent, end.entity as Id<'entity'>)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
+        if (!world.isA(p, ent, end.entity)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
       })
       if ((e.at?.length ?? 0) > ends.length) err('more instance names than ends')
       return tyOfSpec(v)

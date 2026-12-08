@@ -1,6 +1,6 @@
 import { createItem } from '../project/edit'
 import { linking } from '../project/index'
-import { type Atom, type Binder, litExpr, litOf, negateOp, requiredAtoms } from '../lang/literals'
+import { type Atom, type Binder, litExpr, litOf, negateCmp, negateOp, requiredAtoms } from '../lang/literals'
 import { and, quant } from '../expr/build'
 import { mapChildren } from '../expr/walk'
 import type { Expr } from '../expr/ast'
@@ -62,7 +62,7 @@ function negateLit(p: Project, e: Expr): Expr {
   if (e.k === 'cmp' && e.l.k === 'app' && (e.l.fn === 'heldFor' || e.l.fn === 'since')) return { ...e, op: e.op === '≥' ? '<' : '≥' }
   const { lit } = litOf(e)
   if (lit?.kind === 'text') return litExpr({ ...lit, neg: !lit.neg })
-  if (lit?.kind === 'var') return litExpr({ ...lit, op: negateOp(lit.op) })
+  if (lit?.kind === 'var') return litExpr({ ...lit, op: negateCmp(lit.op) })
   if (lit?.kind === 'value') {
     const v = p.items[lit.id]
     const vals = v?.kind === 'variable' ? valuesOf(v) : null

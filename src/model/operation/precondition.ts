@@ -30,10 +30,10 @@ export function resolveArgs(p: Project, o: Op, args: Record<string, string> | un
   for (const x of allParams(o)) {
     const via = x.via, rel = via && p.items[via.rel], from = via && allParams(o).find((q) => q.name === via.from)
     if (!via || rel?.kind !== 'relationship' || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
-    const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
-    const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+    const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
+    const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))
     const pred = predicateOf(p, rel.id)
-    if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity as Id<'entity'>)) continue
+    if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity)) continue
     const hits = (env.lanes()).flatMap((l) => { const { id, at: names } = l.kind === 'var' ? l : { id: '', at: [] as string[] }; return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
     if (hits.length === 1) out[x.name] = hits[0]
   }

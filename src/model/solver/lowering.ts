@@ -84,7 +84,7 @@ class Lowering {
     if (this.decls.has(smt)) return smt
     const names = namesOf(key)
     const label = `${variableName(this.p, v) || 'variable'}${step === 0 ? '' : step === 1 ? '′' : '′' + step}${names.length ? '@' + names.join('|') : ''}`
-    const base = { id: v.id as Id, names, label, smt }
+    const base = { id: v.id, names, label, smt }
     if (v.type === 'period') {
       const end = endSmt(smt)
       this.declare(smt, 'Int', { ...base, end, decode: (r) => `#${r}` })
@@ -120,7 +120,7 @@ class Lowering {
   /** The universe instances an operation's instance parameters stand for (one per parameter of the same entity). */
   private paramInst(op: ItemOf<'operation'>): Record<string, string> {
     const used = new Map<Id, number>(), out: Record<string, string> = {}
-    for (const x of allParams(op)) if (x.entity && !x.data && x.name) { const k = used.get(x.entity as Id) ?? 0; used.set(x.entity as Id, k + 1); out[x.name] = this.universe(x.entity as Id)[k % this.N] }
+    for (const x of allParams(op)) if (x.entity && !x.data && x.name) { const k = used.get(x.entity) ?? 0; used.set(x.entity, k + 1); out[x.name] = this.universe(x.entity)[k % this.N] }
     return out
   }
   private atStep<T>(step: number, f: () => T): T { this.cur = step; try { return f() } finally { this.cur = 0 } }
@@ -312,8 +312,8 @@ class Lowering {
       for (const x of allParams(op)) {
         const via = x.via, rel = via && p.items[via.rel], from = via && allParams(op).find((q) => q.name === via.from), pred = rel?.kind === 'relationship' ? predicateOf(p, rel.id) : null
         if (!via || rel?.kind !== 'relationship' || !from || !pred || !x.entity || !from.entity || !(x.name in inst) || !(via.from in inst)) continue
-        const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
-        const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+        const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
+        const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))
         if (fi < 0 || ti < 0) continue
         const at = rel.ends.map((_, i) => (i === fi ? 'f' : i === ti ? 't' : ''))
         this.asserts.push(this.atStep(step, () => this.low({ p }, { f: inst[via.from], t: inst[x.name] }, is(pred.id, 'true', ...at), { t: 'bool' })))

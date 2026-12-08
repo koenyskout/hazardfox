@@ -70,14 +70,14 @@ export function analyzeScenario(p: Project, s: Scenario): TraceFinding[] {
 
 /** A finding in words: the sentence (without the step), the step it is about and the items it concerns. */
 export function describe(p: Project, f: TraceFinding, L: Labels): { text: string; step?: number; items: Id[] } {
-  const title = (id: string, fallback = 'a variable') => p.items[id as Id]?.title || fallback
-  const lane = (l: Parameters<typeof idOf>[0]) => title(idOf(l), L[idOf(l) as Id])
+  const title = (id: string, fallback = 'a variable') => p.items[id]?.title || fallback
+  const lane = (l: Parameters<typeof idOf>[0]) => title(idOf(l), L[idOf(l)])
   switch (f.type) {
-    case 'rule-conflict': return { step: f.step, text: `${lane(f.lane)} is set to ${f.value}, but its rules or definition give ${f.expected}`, items: [idOf(f.lane) as Id] }
+    case 'rule-conflict': return { step: f.step, text: `${lane(f.lane)} is set to ${f.value}, but its rules or definition give ${f.expected}`, items: [idOf(f.lane)] }
     case 'operation': return { step: f.step, text: f.msg, items: [f.op] }
     case 'no-instances': return { text: `a condition says "no" or "all" over ${title(f.entity, 'an entity')}, but the trace names no instance of it, so it stays undecided`, items: [f.entity] }
-    case 'instance': return { text: f.why === 'bad' ? `${lane(f.lane)} names ${f.name}, but it has no such instance end` : `${f.name} (a row of ${lane(f.lane)}) is ${f.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${title(f.entity, 'its entity')}`, items: [idOf(f.lane) as Id] }
-    case 'unexplained': return { step: f.step, text: `${lane(f.lane)} changes, but no operation that occurs explains it`, items: [idOf(f.lane) as Id] }
+    case 'instance': return { text: f.why === 'bad' ? `${lane(f.lane)} names ${f.name}, but it has no such instance end` : `${f.name} (a row of ${lane(f.lane)}) is ${f.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${title(f.entity, 'its entity')}`, items: [idOf(f.lane)] }
+    case 'unexplained': return { step: f.step, text: `${lane(f.lane)} changes, but no operation that occurs explains it`, items: [idOf(f.lane)] }
     case 'actuation': return { step: f.step, text: f.kind === 'uncommanded' ? `${title(f.op, 'the operation')} occurs without a command` : `${L[f.ca!]} is ${f.kind === 'late' ? 'answered by' : 'not answered by'} ${title(f.op, 'the operation')}${f.kind === 'late' ? ' only after its latency' : ''}`, items: [f.op] }
     case 'event-arg': return { step: f.step, text: f.msg, items: [f.on] }
     case 'law': return { step: f.step, text: `breaks the law "${title(f.law, '')}"`, items: [f.law] }

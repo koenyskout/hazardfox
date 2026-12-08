@@ -58,7 +58,7 @@ export function group(p: Project, ids: Id[], title: string): { project: Project;
     throw new Error('Items to group must be siblings of the same kind')
   const ordered = [...items].sort((a, b) => a.rank - b.rank)
   const index = ordered[0].rank
-  const parent = makeItem(kind, { title, parent: items[0].parent as never })
+  const parent = makeItem(kind, { title, parent: items[0].parent })
   const project = produce(p, (d) => {
     d.items[parent.id] = parent
     placeAt(d, parent.id, undefined, index)

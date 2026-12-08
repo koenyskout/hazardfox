@@ -60,7 +60,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     const value = v.type === 'symbolic' && /^\d+$/.test(raw) ? `${pre.get(symKey(v)) ?? 'v'}${+raw + 1}` : raw + (v.type === 'range' && v.unit ? ` ${v.unit}` : '')
     const owner = p.items[v.parent ?? '']
     if (owner?.kind === 'relationship') {
-      const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity as Id, names[i] ?? '') : ''))
+      const keys = ends.map((e, i) => (p.items[e.entity]?.kind === 'entity' ? obj(e.entity, names[i] ?? '') : ''))
       if (isPredicate(p, v)) { if (!names.some(Boolean) && ends.some((e) => manyEntity(p, e.entity))) continue; if (value !== 'true' && value !== 'false') continue; const absent = value === 'false'; for (let i = 1; i < keys.length; i++) if (keys[0] && keys[i]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[i])}`), a: keys[0], b: keys[i], extra: '', absent }) }
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') { if (!names[0] && manyEntity(p, owner.id) && named.has(owner.id)) continue; objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value }) }
@@ -68,9 +68,9 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   const list = [...objs.entries()]
   const boxes: DomainBox[] = list.map(([key, o]) => {
     const head = `${o.name} : ${p.items[o.entity]?.title ?? ''}`.trim()
-    const attrs = o.attrs.map((a, i) => ({ id: `${key}#${i}` as Id, text: `${a.title} = ${a.value}`, detail: '', indent: 0 }))
+    const attrs = o.attrs.map((a, i) => ({ id: `${key}#${i}`, text: `${a.title} = ${a.value}`, detail: '', indent: 0 }))
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((a) => a.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
-    return { id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
+    return { id: key, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs }
   })
   const notes: string[] = []
   forbidden.forEach((g, i) => {
@@ -82,9 +82,9 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       const v = p.items[l.id] as Variable | undefined, owner = p.items[v?.parent ?? '']
       if (!v || v.kind !== 'variable' || !owner) continue
       const c = l.c, val = c.op === 'between' ? `[${c.state}, ${c.to}]` : c.op === 'in' ? `{${(c.set ?? []).join(', ')}}` : c.state
-      if (owner.kind === 'entity' && (l.at[0] === g.name || (!l.at.length && owner.id === g.entity))) attrs.push({ id: `${key}#${attrs.length}` as Id, text: `${v.title} ${c.op === 'between' ? '∈' : c.op} ${val}`, detail: '', indent: 0 })
+      if (owner.kind === 'entity' && (l.at[0] === g.name || (!l.at.length && owner.id === g.entity))) attrs.push({ id: `${key}#${attrs.length}`, text: `${v.title} ${c.op === 'between' ? '∈' : c.op} ${val}`, detail: '', indent: 0 })
       else if (owner.kind === 'relationship' && isPredicate(p, v)) {
-        const keys = ownerEnds(p, v).map((e, k) => (l.at[k] === g.name || (!l.at.length && e.entity === g.entity && k === 0) ? key : (l.at[k] && objs.has(`${e.entity}:${l.at[k]}`) ? `${e.entity}:${l.at[k]}` : firstOf(e.entity as Id) ?? '')))
+        const keys = ownerEnds(p, v).map((e, k) => (l.at[k] === g.name || (!l.at.length && e.entity === g.entity && k === 0) ? key : (l.at[k] && objs.has(`${e.entity}:${l.at[k]}`) ? `${e.entity}:${l.at[k]}` : firstOf(e.entity) ?? '')))
         const absent = (c.op === '=' && c.state === 'false') || (c.op === '≠' && c.state === 'true')
         if (keys[0] && keys.includes(key)) for (let k = 1; k < keys.length; k++) if (keys[k]) links.push({ rel: owner.id, label: (absent ? 'not ' : '') + (owner.title.trim() || `${endName(p, owner.ends[0])} – ${endName(p, owner.ends[k])}`), a: keys[0], b: keys[k], extra: '', ghost: true })
       }
@@ -92,7 +92,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
     if (!attrs.length && !links.some((x) => x.ghost && (x.a === key || x.b === key))) { notes.push(g.text); return }
     const head = `${plain} : ${p.items[g.entity]?.title ?? ''}`.trim()
     const w = Math.max(110, ...[head.length + 4, ...attrs.map((x) => x.text.length)].map((n) => n * DOM.charW + 2 * DOM.pad))
-    boxes.push({ id: key as Id, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs, forbidden: true })
+    boxes.push({ id: key, x: 0, y: 0, w, h: DOM.head + (attrs.length ? attrs.length * DOM.row + 12 : 0), head, title: head, attrs, forbidden: true })
   })
   const by = new Map(boxes.map((b) => [b.id as string, b]))
   // links that do not hold between the same two instances share one crossed edge: "not inside, not lives in" (every part keeps its own "not")
@@ -111,7 +111,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
   })
   for (const c of res.children ?? []) Object.assign(by.get(c.id)!, { x: c.x ?? 0, y: c.y ?? 0 })
   const routes = new Map((res.edges ?? []).map((e) => { const s = (e as ElkExtendedEdge).sections?.[0]; return [e.id, s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : []] }))
-  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id as Id, a: l.a as Id, b: l.b as Id, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}), ...(l.ghost ? { mark: 'del' as const } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
+  const edges: DomainEdge[] = kept.map((l) => ({ id: l.id, a: l.a, b: l.b, kind: 'rel', pts: routes.get(l.id) ?? [], label: [l.label, l.extra].filter(Boolean).join(': '), fromCard: '', toCard: '', self: l.a === l.b, ...(l.absent ? { absent: true } : {}), ...(l.ghost ? { mark: 'del' as const } : {}) } satisfies DomainEdge)).filter((e) => e.pts.length >= 2)
   const nh = notes.length * 18 + (notes.length ? 8 : 0), h0 = res.height ?? 80
   return { boxes, edges, width: Math.max((res.width ?? 200) + 20, ...notes.map((t) => t.length * 6.5 + 30)), height: h0 + nh, ...(notes.length ? { notes } : {}) }
 }

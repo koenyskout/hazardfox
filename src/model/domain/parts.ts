@@ -1,4 +1,4 @@
-import { onLoad, type Id } from '../base/ids'
+import { onLoad } from '../base/ids'
 import type { Project } from '../project/item'
 import { itemsOfKind } from '../project/tree'
 import { createItem, deleteItems, updateItem } from '../project/edit'
@@ -15,7 +15,7 @@ export function syncParts(p: Project): Project {
     const whole = e.relation === 'part' && e.parent && p.items[e.parent]?.kind === 'entity' ? e.parent : null
     if (!whole) continue
     wanted.add(e.id)
-    const ends = [{ entity: whole as Id<'entity'>, role: '', card: '1' }, { entity: e.id, role: '', card: '*' }]
+    const ends = [{ entity: whole, role: '', card: '1' }, { entity: e.id, role: '', card: '*' }]
     const [r, ...extra] = have.get(e.id) ?? []
     if (extra.length) q = deleteItems(q, extra.map((x) => x.id))
     if (!r) { q = createItem(q, 'relationship', { title: partTitle(e.title), reading: '{1} has {2}', part: e.id, ends }).project; continue }

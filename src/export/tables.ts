@@ -193,7 +193,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       const v = p.items[id]
       if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }
       const g = Math.max(0, ['domain', 'signal', 'belief', 'internal'].indexOf(v.layer))
-      const owner = g >= 2 && v.parent ? name(v.parent as Id) : ''
+      const owner = g >= 2 && v.parent ? name(v.parent) : ''
       return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${(owner ? shortName(p, v) : variableName(p, v)) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
     const lanes = [...new Set(states.flatMap((st) => [...st].filter(([, x]) => x !== '').map(([k]) => k)))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))

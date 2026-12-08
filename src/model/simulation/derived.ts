@@ -40,7 +40,7 @@ export function settle(p: Project, raw: State): State {
     busy.delete(id)
     return x ?? own
   }
-  const world = (l: Lane): string | undefined => (l.kind === 'var' && !l.at.length ? derive(l.id as Id, world, raw.get(l)) : raw.get(l))
+  const world = (l: Lane): string | undefined => (l.kind === 'var' && !l.at.length ? derive(l.id, world, raw.get(l)) : raw.get(l))
   for (const v of vars) if (rulesOf(v).length || computedOf(v)) { const x = world(Lane.variable(v.id)); if (x !== undefined) out.set(Lane.variable(v.id), x) }
   for (const b of vars) {
     if (b.layer !== 'belief' || !b.parent || !b.about) continue
@@ -48,7 +48,7 @@ export function settle(p: Project, raw: State): State {
     const belief = (l: Lane): string | undefined => {
       if (l.kind !== 'var' || l.at.length) return undefined
       const x = beliefsAbout(p, ctrl as Id<'node'>, l.id as Id)[0]
-      return derive(l.id as Id, belief, x ? raw.get(Lane.variable(x.id)) : undefined)
+      return derive(l.id, belief, x ? raw.get(Lane.variable(x.id)) : undefined)
     }
     const x = derive(b.about, belief, undefined)
     if (x !== undefined) out.set(Lane.variable(b.id), x)

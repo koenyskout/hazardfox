@@ -23,7 +23,7 @@ function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>
     if (!name) continue
     const e = ends.find((x) => x.end === i)
     if (!e) return 'bad'
-    out.push({ name, entity: e.entity as Id<'entity'>, end: i })
+    out.push({ name, entity: e.entity, end: i })
   }
   return out
 }
@@ -32,9 +32,9 @@ export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: st
   const out: ReturnType<typeof laneInstanceIssues> = []
   for (const lane of usedLanes(t)) {
     const ns = laneNames(p, lane)
-    if (ns === 'bad') { out.push({ lane, name: (lane as VarLane).at.join('|'), entity: '' as Id<'entity'>, why: 'bad' }); continue }
+    if (ns === 'bad') { out.push({ lane, name: (lane as VarLane).at.join('|'), entity: '', why: 'bad' }); continue }
     for (const { name, entity } of ns) {
-      const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en as Id<'entity'>)
+      const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en)
       if (decl.some((en) => sameInstance(p, en, entity))) continue
       out.push({ lane, name, entity, why: decl.length ? 'other' : 'undeclared' })
     }

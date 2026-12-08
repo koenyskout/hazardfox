@@ -67,7 +67,7 @@ export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
   const out: Candidate[] = []
   for (const v of itemsOfKind(p, 'variable')) {
     if (!assignable(p, tyOfSpec(v), ty)) continue
-    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity as Id<'entity'>, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity as Id<'entity'>)).map(([n]) => n) : [] }))
+    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity)).map(([n]) => n) : [] }))
     out.push({ k: 'var', id: v.id, ends })
   }
   if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })

@@ -93,7 +93,7 @@ export function FlatTable<K extends Kind>(props: {
           title="Delete"
           aria-label="Delete"
           disabled={!selected || !props.items.some((i) => i.id === selected)}
-          onClick={() => selected && (commit((q) => deleteItems(q, [selected as Id])), select(null))}
+          onClick={() => selected && (commit((q) => deleteItems(q, [selected])), select(null))}
         >
           <Icon name="trash" size={16} />
         </button>

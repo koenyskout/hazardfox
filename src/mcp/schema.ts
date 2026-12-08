@@ -209,7 +209,7 @@ const NAMED: Record<string, Convert> = {
     })
   },
   'operation.derived': (v, c) => rowsOf(v, (x) => named(x) && !!x.entity && isStr(x.from) && !!x.rel, 'expected [{name, entity, from, rel}]').map((x) => ({
-    name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity') as Id<'entity'>, from: x.from as string, rel: instanceOf(c, x.rel, 'relationship') as Id<'relationship'>,
+    name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity'), from: x.from as string, rel: instanceOf(c, x.rel, 'relationship'),
   })),
   'definition.params': (v, c) => {
     const rows = rowsOf(v, (x) => named(x) && !!x.entity, 'expected [{name, entity}]')
@@ -329,7 +329,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
   const refs = new Set(refFields(it.kind))
   const out: Rec = { ref: r.labels[it.id], id: it.id, kind: it.kind }
   const whenView = (e: Expr | null) => (e ? r.externalText(printExpr(e)) : '')
-  const lane = (k: Lane) => (k.kind === 'text' ? k.key : r.label(k.id as Id))
+  const lane = (k: Lane) => (k.kind === 'text' ? k.key : r.label(k.id))
   for (const f of Object.keys(describeKind(it.kind))) {
     const v = raw[f]
     if (f !== 'title' && empty(v)) continue

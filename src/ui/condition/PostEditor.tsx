@@ -70,7 +70,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
   const setRow = (i: number, x: Expr) => onChange(rows.map((r, j) => (j === i ? x : r)))
   const move = (i: number, d: number) => { const r = [...rows]; const [x] = r.splice(i, 1); r.splice(i + d, 0, x); onChange(r) }
   /** Instance names of the operation's parameters for the many-ends of a variable. */
-  const namesFor = (v: Variable) => manyEndsOf(p, v).map((e) => op.params.find((q) => q.entity && !q.data && q.name && isA(p, q.entity as Id<'entity'>, e.entity))?.name ?? '')
+  const namesFor = (v: Variable) => manyEndsOf(p, v).map((e) => op.params.find((q) => q.entity && !q.data && q.name && isA(p, q.entity, e.entity))?.name ?? '')
   const target = (id: Id<'variable'>) => { const n = namesFor(p.items[id] as Variable); return primed(id, ...(n.some(Boolean) ? n : [])) as Extract<Expr, { k: 'var' }> }
   const opts = (value: (v: Variable) => string) => varOpts(p, labels, vars, vars, value)
   const frame = op.params.filter((x) => x.entity && !x.data && x.name)
@@ -165,7 +165,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
       <div className="post-add">
         <span className="muted">Add a row:</span>
         {adders.map((a) => (
-          <Cascade key={a.key} className="decl-add" title={a.title} groups={[{ key: 'var', label: 'Variable', options: opts((v) => v.id) }]} onPick={(v) => onChange([...rows, a.make(v as Id<'variable'>)])} display={<><Icon name="plus" size={12} /> {a.label}…</>} />
+          <Cascade key={a.key} className="decl-add" title={a.title} groups={[{ key: 'var', label: 'Variable', options: opts((v) => v.id) }]} onPick={(v) => onChange([...rows, a.make(v)])} display={<><Icon name="plus" size={12} /> {a.label}…</>} />
         ))}
         <button type="button" className="decl-add select" title={KIND_HINT.require} onClick={() => onChange([...rows, HOLE])}><span className="select-val"><Icon name="plus" size={12} /> condition</span></button>
       </div>
@@ -190,7 +190,7 @@ export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null
   const ctx = useMemo<TypeCtx>(() => ({ p }), [p])
   const vars = useMemo(() => worldVariables(p).filter((w) => w.id !== v.id), [p, v.id])
   const [text, setText] = useState(false)
-  const row = eq(variable(v.id as Id<'variable'>), e ?? HOLE)
+  const row = eq(variable(v.id), e ?? HOLE)
   const diags = e ? check(ctx, row).filter((d) => d.level === 'error') : []
   const set = (x: Expr) => onChange(x.k === 'cmp' ? x.r : null)
   const env: Env = { p, root: row, ctx, vars, edit: (path, to) => set(path.length ? replaceAt(row, path, to) : to), wrap: () => {}, remove: () => {} }

@@ -116,10 +116,10 @@ function TraceToolbar({ s }: { s: Scenario }) {
           {instPick.map(({ lane, v, tag }) => <option key={lane.key} value={lane.key}>{shortName(p, v)} · {tag}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker prompt="Add a row for an instance of which variable?" options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
-        {manyEnts.length > 0 && <Picker prompt="Declare instances of which entity?" options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e as Id]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
+        {manyEnts.length > 0 && <Picker prompt="Declare instances of which entity?" options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => pickLane(e, addLane)}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
       </span>
-      {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value as Id)}>
+      {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value)}>
         <option value="">Find a way to a hazard…</option>
         {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
       </Select>}
@@ -209,7 +209,7 @@ function TraceGrid({ s }: { s: Scenario }) {
   const actionAt = witness(p, s)?.step ?? -1
   const vars = lanesOf(p, t)
   // Conditions in words are boolean lanes keyed by their text.
-  const words: LaneRow[] = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
+  const words: LaneRow[] = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key } as Variable, names: [] as string[] }] : []))
   const laneRow = (row: LaneRow, head: ReactNode) => (
     <tr key={row.key}>
       <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, row.lane))}><Icon name="x" size={12} /></button></th>

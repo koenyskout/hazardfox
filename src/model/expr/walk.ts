@@ -1,5 +1,5 @@
 import { mention, mentions } from '../base/mention'
-import { type Expr, type Fn, unreachable } from './ast'
+import { type EventId, type Expr, type Fn, unreachable } from './ast'
 import type { Id } from '../base/ids'
 
 /** The data layer of the expression language: traversal (constructors are in build.ts) (no typing, evaluation or text; see lang/). */
@@ -63,9 +63,10 @@ export function refsOf(e: Expr): Id[] {
 /** Rewrite the ids an expression refers to (`f` returns the new id, or null to leave it). */
 export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   const m = mapChildren(e, (c) => mapRefs(c, f))
-  if (m.k === 'var' || m.k === 'event') return { ...m, id: (f(m.id) ?? m.id) as never }
-  if (m.k === 'quant' || m.k === 'count') return { ...m, entity: (f(m.entity) ?? m.entity) as Id<'entity'> }
-  if (m.k === 'call') return { ...m, def: (f(m.def) ?? m.def) as Id<'definition'> }
+  if (m.k === 'var') return { ...m, id: (f(m.id) ?? m.id) }
+  if (m.k === 'event') return { ...m, id: (f(m.id) ?? m.id) as EventId }
+  if (m.k === 'quant' || m.k === 'count') return { ...m, entity: (f(m.entity) ?? m.entity) }
+  if (m.k === 'call') return { ...m, def: (f(m.def) ?? m.def) }
   if (m.k === 'text') return { ...m, text: mentions(m.text).reduce((t, id) => { const to = f(id); return to && to !== id ? t.split(mention(id)).join(mention(to)) : t }, m.text) }
   return m
 }

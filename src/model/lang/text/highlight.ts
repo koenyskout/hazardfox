@@ -49,7 +49,7 @@ function scan(p: Project, src: string, names: NameEntry[]): Tok[] {
     const rest = src.slice(i)
     let m: RegExpExecArray | null
     if ((m = /^\s+/.exec(rest))) { push('ws', m[0].length, ''); continue }
-    if ((m = /^@\[([^\]]+)\]/.exec(rest))) { push('ref', m[0].length, KIND_ROLE[p.items[m[1]]?.kind ?? ''] ?? 'err', m[1] as Id); continue }
+    if ((m = /^@\[([^\]]+)\]/.exec(rest))) { push('ref', m[0].length, KIND_ROLE[p.items[m[1]]?.kind ?? ''] ?? 'err', m[1]); continue }
     if ((m = /^\[[^\]\[\n]*\]/.exec(rest))) { push('word', m[0].length, 'inst'); continue }
     const nm = names.find(([n]) => rest.startsWith(n) && !/[\p{L}\p{N}_]/u.test(rest[n.length] ?? ''))
     if (nm) { push('ref', nm[0].length, KIND_ROLE[p.items[nm[1]]?.kind ?? ''] ?? '', nm[1]); continue }

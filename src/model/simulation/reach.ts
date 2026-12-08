@@ -26,7 +26,7 @@ function instancesOf(p: Project, state: State, entity: Id): string[] {
     if (lane.kind !== 'var') continue
     const names = lane.at, v = p.items[lane.id]
     if (v?.kind !== 'variable' || !names.length) continue
-    if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity as Id<'entity'>, v.parent as Id<'entity'>)) out.add(rel ? names.join('|') : names[0])
+    if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity, v.parent)) out.add(rel ? names.join('|') : names[0])
   }
   return out.size ? [...out] : rel || manyEntity(p, entity) ? [] : ['']
 }

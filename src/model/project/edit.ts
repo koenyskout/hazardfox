@@ -49,7 +49,7 @@ export function createItem<K extends Kind>(
     placeAt(d, item.id, undefined, index ?? Number.MAX_SAFE_INTEGER)
     specOf(kind)?.onCreate?.(d, item)
   })
-  return { project, id: item.id as Id<K> }
+  return { project, id: item.id }
 }
 
 export function updateItem(p: Project, id: Id, patch: Patch): Project {

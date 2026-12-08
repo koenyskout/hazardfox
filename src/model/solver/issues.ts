@@ -51,12 +51,12 @@ function instanceLiterals(p: Project, witness: Extract<SmtResult, { status: 'sat
     const ends = ownerEnds(p, v), binders: { name: string; entity: Id<'entity'> }[] = []
     const at = x.names.map((n, i) => {
       if (!n || !ends[i]) return ''
-      const e = ends[i].entity as Id<'entity'>, base = ((p.items[e]?.title || 'x').trim()[0] ?? 'x').toLowerCase()
+      const e = ends[i].entity, base = ((p.items[e]?.title || 'x').trim()[0] ?? 'x').toLowerCase()
       let k = 1; while (taken.has(base + k)) k++
       taken.add(base + k); binders.push({ name: base + k, entity: e })
       return base + k
     })
-    let body = eq(variable(x.id as Id<'variable'>, ...at), val(x.value.replace(/^#/, '')))
+    let body = eq(variable(x.id, ...at), val(x.value.replace(/^#/, '')))
     for (const b of binders.reverse()) body = quant('some', b.name, b.entity, body)
     out.push(body)
   }
@@ -304,7 +304,7 @@ async function operationHazards(r: Run): Promise<void> {
       for (const c of cas) {
         const ucas = itemsOfKind(p, 'uca').filter((u) => u.ca === c.id && u.guide === 'provided')
         // a text-only UCA that names the hazard counts as covering it: no way to tell where
-        if (ucas.some((u) => !u.when && u.hazards.includes(h.id as never))) continue
+        if (ucas.some((u) => !u.when && u.hazards.includes(h.id))) continue
         const covered = ucas.flatMap((u) => (u.when ? [u.when] : []))
         const r = await satisfiable(p, parts(covered.length ? [{ expr: { k: 'not', e: covered.length === 1 ? covered[0] : { k: 'or', of: covered } }, ctx }] : []), { ...opts, frame: o })
         if (r.status !== 'sat') continue

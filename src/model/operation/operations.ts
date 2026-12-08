@@ -49,8 +49,8 @@ export function viaError(p: Project, o: Op, x: OpParam): string | null {
   if (rel?.kind !== 'relationship') return 'the relationship no longer exists'
   if (!from || from === x || from.data || !from.entity || p.items[from.entity]?.kind !== 'entity') return 'it is found from a parameter that is not an instance of an entity'
   if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship'
-  const fi = rel.ends.findIndex((e) => isA(p, from.entity as Id<'entity'>, e.entity))
-  const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity as Id<'entity'>, e.entity))
+  const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
+  const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))
   if (fi < 0 || ti < 0) return `${rel.title || 'the relationship'} does not connect ${p.items[from.entity]?.title || 'the other parameter'} with ${p.items[x.entity]?.title || 'this one'}`
   if (!['1', '0..1'].includes(rel.ends[ti].card)) return `${rel.title || 'the relationship'} may relate several ${p.items[x.entity]?.title || 'instances'} to one ${p.items[from.entity]?.title || 'instance'}`
   return null
@@ -61,7 +61,7 @@ export const derivedText = (p: Project, d: Derived) => `${p.items[d.entity]?.tit
 /** What may be derived: for each instance parameter and relationship, the entity at a far end of cardinality 1 / 0..1. */
 export function derivedOptions(p: Project, o: ItemOf<'operation'>): { value: string; text: string }[] {
   return o.params.filter((q) => q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => itemsOfKind(p, 'relationship').flatMap((r) => {
-    const fi = r.ends.findIndex((e) => isA(p, q.entity as Id<'entity'>, e.entity))
+    const fi = r.ends.findIndex((e) => isA(p, q.entity, e.entity))
     return fi < 0 ? [] : r.ends.flatMap((e, ti) => (ti !== fi && ['1', '0..1'].includes(e.card) ? [{ value: `${q.name}|${r.id}|${e.entity}`, text: `${p.items[e.entity]?.title.trim() || '?'} of ${q.name} (${readRel(r, r.ends.map((_, i) => (i === fi ? q.name : p.items[r.ends[i].entity]?.title.trim() || '?')))})` }] : []))
   }))
 }

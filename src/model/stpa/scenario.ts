@@ -77,7 +77,7 @@ export const STRIDE = [
 type Stride = (typeof STRIDE)[number]
 
 /** Variables, control actions and feedback a trace mentions. */
-const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id as Id]))
+const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id]))
 
 declare module '../base/ids' {
   interface ItemKinds { scenario: Scenario }

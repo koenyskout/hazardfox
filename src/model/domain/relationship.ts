@@ -42,8 +42,8 @@ defineKind<'relationship'>({
   kind: 'relationship', name: 'Relationship', prefix: 'REL',
   defaults: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', nudge: null }),
   refs: (r) => r.ends.map((e) => e.entity).filter(Boolean),
-  rewrite: (r, from, to) => { if (to) r.ends = r.ends.map((e) => (e.entity === from ? { ...e, entity: to as Id<'entity'> } : e)) },
+  rewrite: (r, from, to) => { if (to) r.ends = r.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e)) },
   dependsOn: (r) => r.ends.map((e) => e.entity),
   // a relationship is a time-varying predicate R(from, to): it owns a boolean world variable (untitled; named after the relationship)
-  onCreate: (d, r) => { const v = makeItem('variable', { parent: r.id as Id<'relationship'>, type: 'boolean' }); d.items[v.id] = v; placeAt(d as Project, v.id, undefined, 0) },
+  onCreate: (d, r) => { const v = makeItem('variable', { parent: r.id, type: 'boolean' }); d.items[v.id] = v; placeAt(d as Project, v.id, undefined, 0) },
 })

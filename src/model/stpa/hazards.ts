@@ -52,8 +52,8 @@ export function hazardTrace(p: Project, hazardId: Id<'hazard'>): HazardTrace {
   const constraints = itemsOfKind(p, 'constraint').filter((c) => hits(c.hazards))
   const ucas = itemsOfKind(p, 'uca').filter((u) => hits(u.hazards))
   const scenarios = itemsOfKind(p, 'scenario').filter((s) => hits(scenarioHazards(p, s)))
-  const sources = new Set([...constraints, ...ucas, ...scenarios].map((x) => x.id))
-  const requirements = itemsOfKind(p, 'requirement').filter((r) => r.sources.some((x) => sources.has(x as never)))
+  const sources = new Set<Id>([...constraints, ...ucas, ...scenarios].map((x) => x.id))
+  const requirements = itemsOfKind(p, 'requirement').filter((r) => r.sources.some((x) => sources.has(x)))
   return { losses: effectiveLosses(p, hazardId), constraints, ucas, scenarios, requirements }
 }
 
@@ -82,7 +82,7 @@ export const ucaItem = (p: Project, s: Scenario): ItemOf<'uca'> | null => {
 const hazardSpec = specOf('hazard')!
 // grouping keeps every member's effective losses: the new parent takes the union (minus what it inherits), members exclude what the parent adds
 hazardSpec.onGroup = (p, d, parent, members) => {
-  const before = new Map(members.map((id) => [id, effectiveLosses(p as Project, id as Id<'hazard'>)]))
+  const before = new Map(members.map((id) => [id, effectiveLosses(p as Project, id)]))
   const par = d.items[parent] as ItemOf<'hazard'>
   const old = par.parent ? effectiveLosses(p as Project, par.parent) : []
   par.lossLinks = [...new Set([...before.values()].flat())].filter((l) => !old.includes(l))
@@ -94,7 +94,7 @@ hazardSpec.onGroup = (p, d, parent, members) => {
 }
 // merging keeps the union of the effective losses
 hazardSpec.onMerge = (p, d, keep, ids) => {
-  const losses = [...new Set(ids.flatMap((id) => effectiveLosses(p as Project, id as Id<'hazard'>)))]
+  const losses = [...new Set(ids.flatMap((id) => effectiveLosses(p as Project, id)))]
   const k = d.items[keep] as ItemOf<'hazard'>
   const inherited = k.parent ? effectiveLosses(d as Project, k.parent) : []
   k.lossLinks = losses.filter((l) => !inherited.includes(l))

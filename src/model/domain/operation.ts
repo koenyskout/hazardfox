@@ -43,8 +43,8 @@ defineKind<'operation'>({
   ],
   rewrite: (o, from, to) => {
     const gone = [...o.params.filter((x) => x.entity === from && !to), ...o.derived.filter((x) => (x.entity === from || x.rel === from) && !to)].map((x) => x.name)
-    o.params = o.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to as Id<'entity'> }] : []))
-    o.derived = o.derived.flatMap((x) => (x.entity === from || x.rel === from ? (to ? [x.entity === from ? { ...x, entity: to as Id<'entity'> } : { ...x, rel: to as Id<'relationship'> }] : []) : [x]))
+    o.params = o.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
+    o.derived = o.derived.flatMap((x) => (x.entity === from || x.rel === from ? (to ? [x.entity === from ? { ...x, entity: to } : { ...x, rel: to }] : []) : [x]))
     if (o.pre) { const w = reref(o.pre, from, to); o.pre = w && !usesNames(w, gone) ? w : null }
     const keep = (r: Expr) => { const w = reref(r, from, to); return w && !usesNames(w, gone) ? [w] : [] }
     o.post = o.post.flatMap(keep)

@@ -1,5 +1,5 @@
 import type { Project } from '../project/item'
-import type { Id } from '../base/ids'
+import type { Id, Item } from '../base/ids'
 import { Drawn, EdgeRoute, Layout, MARGIN, Pt } from './geometry'
 import { children } from '../project/tree'
 import { updateItem } from '../project/edit'
@@ -11,10 +11,10 @@ import { deviceOf, placeDevices, placeLabels } from './placement'
 
 const cumulative = (p: Project, id: Id): Pt => {
   let dx = 0, dy = 0
-  let c = p.items[id]
+  let c: Item | undefined = p.items[id]
   while (c) {
     if (c.kind === 'node' && c.nudge) { dx += c.nudge.dx; dy += c.nudge.dy }
-    c = c.parent ? p.items[c.parent] : (undefined as never)
+    c = c.parent ? p.items[c.parent] : undefined
   }
   return { x: dx, y: dy }
 }

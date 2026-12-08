@@ -23,7 +23,7 @@ defineKind<'definition'>({
   refs: (d) => [...d.params.map((x) => x.entity).filter(Boolean), ...(d.body ? refsOf(d.body) : [])],
   rewrite: (d, from, to) => {
     const gone = d.params.filter((x) => x.entity === from && !to).map((x) => x.name)
-    d.params = d.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to as Id<'entity'> }] : []))
+    d.params = d.params.flatMap((x) => (x.entity !== from ? [x] : to ? [{ ...x, entity: to }] : []))
     if (d.body) { const w = reref(d.body, from, to); d.body = w && !usesNames(w, gone) ? w : null }
   },
 })

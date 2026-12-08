@@ -95,14 +95,14 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
               onRemove={() => set({ derived: it.derived.filter((_, j) => j !== i), pre: it.pre && usesNames(it.pre, [d.name]) ? null : it.pre, post: it.post.filter((r) => !usesNames(r, [d.name])), interrupt: it.interrupt.filter((r) => !usesNames(r, [d.name])) })}
               cells={[
                 <input placeholder="name" value={d.name} onChange={(e) => { const name = e.target.value; set({ derived: it.derived.map((y, j) => (j === i ? { ...y, name } : y)), pre: d.name && name && it.pre ? renameName(it.pre, d.name, name) : it.pre, post: d.name && name ? it.post.map((r) => renameName(r, d.name, name)) : it.post, interrupt: d.name && name ? it.interrupt.map((r) => renameName(r, d.name, name)) : it.interrupt }) }} />,
-                <Select value={cur} onChange={(e) => { const [from, rel, entity] = e.target.value.split('|'); upd2({ from, rel: rel as Id<'relationship'>, entity: entity as Id<'entity'> }) }}>
+                <Select value={cur} onChange={(e) => { const [from, rel, entity] = e.target.value.split('|'); upd2({ from, rel: rel, entity: entity }) }}>
                   {!options.some((o) => o.value === cur) && <option value={cur}>{d.from ? `? of ${d.from}` : 'choose…'}</option>}
                   {options.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
                 </Select>,
               ]} />
           )
         })}
-        <div className="rule-add"><button disabled={!derivedOptions(p, it).length} title={derivedOptions(p, it).length ? '' : 'A parameter needs a relationship to a single instance of another entity'} onClick={() => { const o = derivedOptions(p, it)[0]; const [from, rel, entity] = o.value.split('|'); set({ derived: [...it.derived, { name: newDerivedName(p, it, entity as Id<'entity'>), entity: entity as Id<'entity'>, from, rel: rel as Id<'relationship'> }] }) }}><Icon name="plus" size={12} /> derived instance</button></div>
+        <div className="rule-add"><button disabled={!derivedOptions(p, it).length} title={derivedOptions(p, it).length ? '' : 'A parameter needs a relationship to a single instance of another entity'} onClick={() => { const o = derivedOptions(p, it)[0]; const [from, rel, entity] = o.value.split('|'); set({ derived: [...it.derived, { name: newDerivedName(p, it, entity), entity: entity, from, rel: rel }] }) }}><Icon name="plus" size={12} /> derived instance</button></div>
       </div>
     </EditPopup>
   )
@@ -117,7 +117,7 @@ export function PromoteDefinition({ it }: { it: ItemOf<'definition'> }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
       <SingleRef prompt="Which entity or relationship should the new variable belong to?" value={chosen} options={owners} onChange={setOwner} />
-      <button disabled={!chosen} onClick={() => { const r = chosen && promoteDefinition(p, it.id, chosen as Id<'entity'>); if (r) { commit(() => r.project); select(r.id) } }}>Make variable</button>
+      <button disabled={!chosen} onClick={() => { const r = chosen && promoteDefinition(p, it.id, chosen); if (r) { commit(() => r.project); select(r.id) } }}>Make variable</button>
     </div>
   )
 }
@@ -134,10 +134,10 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
             onRemove={() => set({ params: it.params.filter((_, j) => j !== i), body: x.name && it.body && usesNames(it.body, [x.name]) ? null : it.body })}
             cells={[
               <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value.replace(/\s/g, ''); set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), body: x.name && name && it.body ? renameName(it.body, x.name, name) : it.body }) }} />,
-              <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: (v ?? '') as Id<'entity'> })} />,
+              <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: (v ?? '') })} />,
             ]} />
         ))}
-        <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' as Id<'entity'> }] })}><Icon name="plus" size={12} /> parameter</button></div>
+        <div className="rule-add"><button onClick={() => set({ params: [...it.params, { name: '', entity: '' }] })}><Icon name="plus" size={12} /> parameter</button></div>
       </div>
     </EditPopup>
   )

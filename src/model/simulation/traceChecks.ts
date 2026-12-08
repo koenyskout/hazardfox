@@ -42,7 +42,7 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
   const varName = (lane: Lane) => p.items[idOf(lane)]?.title || 'a variable'
   t.steps.forEach((s, step) => {
     const { applied, preFailed, mid } = r.step(step).log
-    const add = (op: Op | undefined, msg: string, pre?: boolean) => out.push({ step, op: op?.id ?? ('' as Id), msg, ...(pre ? { pre } : {}) })
+    const add = (op: Op | undefined, msg: string, pre?: boolean) => out.push({ step, op: op?.id ?? (''), msg, ...(pre ? { pre } : {}) })
     for (const { op } of preFailed) add(op, `${opName(op)}: precondition does not hold, it cannot happen in this state`, true)
     // the occurrences whose rows apply, and what those rows assign or allow
     const acting = applied.filter((a) => (a.phase === 'post' ? a.op.post : a.op.interrupt).length)
@@ -67,7 +67,7 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
   const out: ReturnType<typeof symbolViolations> = []
   for (const lane of t.lanes) {
     if (lane.kind !== 'var' || lane.at.length) continue
-    const id = lane.id as Id, v = p.items[id]
+    const id = lane.id, v = p.items[id]
     if (v?.kind !== 'variable' || v.type !== 'symbolic' || !(v.unique || v.monotonic || v.sequential)) continue
     const seen: string[] = []
     t.steps.forEach((_, i) => {

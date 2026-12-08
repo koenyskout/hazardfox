@@ -25,7 +25,7 @@ type Wit = Extract<SmtResult, { status: 'sat' }>['witness']
 /** The names a condition gives to the instances of the state found: each `some x in E` binder names an instance of E where its body holds (first free one), so the example reads like the rule. */
 function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: number): { names: Record<string, string>; forbidden: Forbidden[] } {
   const vals = new Map<Lane, string>()
-  for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(Lane.variable(w.id as Id, w.names ?? []), w.value.replace(/^#/, ''))
+  for (const w of witness) if (w.id && w.value !== '' && !w.label.includes('\u2032')) vals.set(Lane.variable(w.id, w.names ?? []), w.value.replace(/^#/, ''))
   const env: Env = bareEnv((l) => vals.get(l), { lanes: () => [...vals.keys()], instances: (en) => Array.from({ length: n }, (_, i) => instanceName(p, en, i)) })
   const out: Record<string, string> = {}, used = new Set<string>(), forbidden: Forbidden[] = []
   const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }
@@ -116,13 +116,13 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
     const shown = (e: Id): string[] => (manyEntity(p, e) ? allParams(o).filter((x) => x.entity === e && !x.data && x.name).map((x) => x.name) : [''])
     const rels = itemsOfKind(p, 'relationship').flatMap((rel) => {
       const pv = predicateOf(p, rel.id)
-      return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity) && shown(e.entity as Id).length) ? [{ rel, pv }] : []
+      return pv && rel.ends.length >= 2 && rel.ends.every((e) => owners.has(e.entity) && shown(e.entity).length) ? [{ rel, pv }] : []
     })
     const ctx = opCtx(p, o)
     // preferred: related instances are shown as related (a has-part link between the first shown whole and part); else the solver decides which whole a shown part has
-    const first = (r: { rel: ItemOf<'relationship'> }) => r.rel.ends.map((e) => shown(e.entity as Id)[0])
+    const first = (r: { rel: ItemOf<'relationship'> }) => r.rel.ends.map((e) => shown(e.entity)[0])
     const preferred = rels.map((r) => ({ expr: is(r.pv.id, 'true', ...first(r)), ctx, from: 'link' }))
-    const free = rels.filter((r) => r.rel.part).flatMap((r) => pairs(r.rel.ends.map((e) => shown(e.entity as Id))).map((at) => ({ expr: or(is(r.pv.id, 'true', ...at), is(r.pv.id, 'false', ...at)), ctx, from: 'link' })))
+    const free = rels.filter((r) => r.rel.part).flatMap((r) => pairs(r.rel.ends.map((e) => shown(e.entity))).map((at) => ({ expr: or(is(r.pv.id, 'true', ...at), is(r.pv.id, 'false', ...at)), ctx, from: 'link' })))
     const opts = { instances: n, frame: o, avoid, blockOn: new Set([...base, ...rels.filter((r) => r.rel.part).map((r) => r.pv.id)]) }
     const links = rels.map((r) => ({ pv: r.pv }))
     // preferred: a variable the operation sets to a constant is shown changing (the old value differs)
@@ -145,7 +145,7 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       for (const w of r.witness) if (w.label.includes('\u2032') && set.has(w.id ?? '') && !old.has(key(w))) before.push({ ...w, label: w.label.replace('\u2032', ''), value: '?' })
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
       const seen = new Map<string, number>(), named: Record<string, string> = {}
-      for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity as Id) ? instanceName(p, x.entity as Id, k % n) : ''}`] ??= x.name }
+      for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity) ? instanceName(p, x.entity, k % n) : ''}`] ??= x.name }
       const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
       markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a), block: r.block }

@@ -135,7 +135,7 @@ function QuantRow({ env, x, path, remove }: { env: Env; x: Q; path: number[]; re
       <div className="decl">
         <span className="cond-word">for</span>
         <Select value={x.q} onChange={(ev) => edit(path, { ...x, q: ev.target.value as Quantifier })}>{QUANTIFIERS.map((q) => <option key={q} value={q}>{QUANT_LABELS[q]}</option>)}</Select>
-        <Select value={x.entity} onChange={(ev) => edit(path, { ...x, entity: ev.target.value as Id<'entity'>, name: x.name || freshName(p, env.root, ev.target.value as Id) })}>
+        <Select value={x.entity} onChange={(ev) => edit(path, { ...x, entity: ev.target.value, name: x.name || freshName(p, env.root, ev.target.value) })}>
           <option value="" disabled hidden>entity…</option>
           {entities.map((e) => <option key={e.id} value={e.id} label={e.title.trim() || 'instance'}><EntityPill e={e} /></option>)}
         </Select>
@@ -158,7 +158,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0all') return edit(path, { k: 'and', of: [HOLE, HOLE] })
     if (v === '\0any') return edit(path, { k: 'or', of: [HOLE, HOLE] })
     if (v === '\0not') return edit(path, { k: 'not', e: HOLE })
-    if (v === '\0some') return edit(path, quant('some', '', firstMany(p) ?? ('' as Id<'entity'>), HOLE))
+    if (v === '\0some') return edit(path, quant('some', '', firstMany(p) ?? (''), HOLE))
     if (v === '\0imp') return edit(path, { k: 'imp', a: HOLE, b: HOLE })
     if (v === '\0iff') return edit(path, { k: 'iff', a: HOLE, b: HOLE })
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
@@ -222,7 +222,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
     const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
     return (
       <div className="cond xr">
-        <Select value={x.def} onChange={(ev) => edit(path, { k: 'call', def: ev.target.value as Id<'definition'>, args: [] })}>
+        <Select value={x.def} onChange={(ev) => edit(path, { k: 'call', def: ev.target.value, args: [] })}>
           {itemsOfKind(env.p, 'definition').map((q) => <option key={q.id} value={q.id}>{q.title || labels[q.id]}</option>)}
         </Select>
         {d?.kind === 'definition' && d.params.map((q, i) => (
@@ -356,7 +356,7 @@ function VarOperand({ env, x, path, cands, choose }: OperandProps & { x: VarX; c
       const e = cand?.ends.find((m) => m.end === end)
       if (!e) return null
       return e.many
-        ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel as Id<'relationship'>, e.entity) }; at[end] = n; here({ ...x, at }) }}>
+        ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel, e.entity) }; at[end] = n; here({ ...x, at }) }}>
             <option value="">any {p.items[e.entity]?.title.trim() || 'instance'}</option>
             {e.names.map((n) => <option key={n}>{n}</option>)}
             {env.navigate && navs(e.entity).map((n) => <option key={n.key} value={'\0' + n.key}>{n.text}</option>)}
@@ -438,9 +438,9 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
   const pick = (v: string) => {
     const [k, a] = v.split('\0')
     switch (k) {
-      case 'var': return ensureNames(env, path, mkVar(a as Id<'variable'>), (e) => here(x.k === 'var' && x.next && e.k === 'var' ? { ...e, next: true } : e))
+      case 'var': return ensureNames(env, path, mkVar(a), (e) => here(x.k === 'var' && x.next && e.k === 'var' ? { ...e, next: true } : e))
       case 'const': return here({ k: 'const', v: a })
-      case 'number': return here({ k: 'const', v: '', ...(isTimeUnit(unit) ? { unit: unit as never } : {}) })
+      case 'number': return here({ k: 'const', v: '', ...(isTimeUnit(unit) ? { unit } : {}) })
       case 'duration': return here({ k: 'const', v: '', unit: 's' })
       case 'symbol': return here({ k: 'const', v: '' })
       case 'name': return here({ k: 'name', name: a })

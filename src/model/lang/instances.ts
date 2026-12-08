@@ -1,6 +1,5 @@
 import { mapChildren } from '../expr/walk'
 import type { Expr } from '../expr/ast'
-import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import { type TypeCtx, ownerEnds } from './typing'
 import { world } from './scope'
@@ -13,7 +12,7 @@ function remapAt(p: Project, e: Expr, scope: TypeCtx['scope'], fix: (at: string,
       if (v?.kind !== 'variable' || world.isPredicate(p, v)) return x
       const ends = ownerEnds(p, v)
       const at = ends.map((end, i) => {
-        const names = end.many ? Object.keys(sc).filter((n) => world.isA(p, sc[n], end.entity as Id<'entity'>)) : []
+        const names = end.many ? Object.keys(sc).filter((n) => world.isA(p, sc[n], end.entity)) : []
         return end.many ? fix(x.at?.[i] ?? '', names.length === 1 ? names[0] : null) : x.at?.[i] ?? ''
       })
       for (let i = ends.length; i < (x.at?.length ?? 0); i++) at.push(x.at![i])
