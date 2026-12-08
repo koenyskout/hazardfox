@@ -102,6 +102,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const matrix = (t: Tbl) => `<div class="scroll"><table><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr data-q="${esc(r.join(' ').toLowerCase())}">${r.map((c, k) => `<td>${linked(t.group && !k && i && c === t.rows[i - 1][0] ? '' : c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
 
   const nav: string[] = []
+  const toc: string[] = []
   const main: string[] = []
   let n = 0
   for (const { key, title, img: want, tables: ts } of chapters(tables, o)) {
@@ -119,6 +120,7 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
       html += `<section class="sub" id="${id}">${ts.length > 1 || key === 'step1' ? `<h2>${tico(t)}${esc(t.name)} <small>${t.rows.length}</small></h2>` : ''}${content}</section>`
     }
     nav.push(`<li><a href="#${key}" data-spy="${key}"><b>${String(n).padStart(2, '0')}</b> ${esc(title)}</a>${sub.length ? `<ul>${sub.join('')}</ul>` : ''}</li>`)
+    toc.push(`<li><a href="#${key}"><b>${String(n).padStart(2, '0')}</b> ${esc(title)}</a>${sub.length ? `<ul>${sub.join('')}</ul>` : ''}</li>`)
     main.push(`<section class="chapter" id="${key}"><h1><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h1>${html}</section>`)
   }
 
@@ -126,7 +128,8 @@ export async function buildHtml(p: Project, o: ExportOptions): Promise<string> {
   const hero = `<header class="hero"><p class="eyebrow">STPA / STPA-Sec analysis</p><h1>${esc(p.meta.name)}</h1><p class="meta">${esc([p.meta.author, date].filter(Boolean).join(' · '))}</p>${o.sections.includes('summary') ? desc : ''}</header>`
 
   const data = Object.fromEntries([...recs].map(([id, r]) => [id, { k: r.kind, t: r.title, s: r.status, f: r.fields.slice(0, 5).map(([c, v]) => [c, v.length > (c === 'Holds when' ? 900 : 220) ? v.slice(0, c === 'Holds when' ? 900 : 220) + '…' : v]) }]))
-  const body = [hero, ...main].join('\n')
+  const contents = toc.length ? `<section id="toc"><h2>Contents</h2><ul>${toc.join('')}</ul></section>` : ''
+  const body = [hero, contents, ...main].join('\n')
 
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -179,7 +182,8 @@ a.ref{text-decoration:none;border-bottom:1px dotted var(--link);color:var(--link
 #pop{position:absolute;z-index:50;width:330px;max-width:calc(100vw - 20px);background:var(--bg);border:1px solid var(--line);border-top:4px solid var(--orange);border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:10px 14px;font-size:13px;pointer-events:none}
 #pop .k{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}#pop h4{margin:2px 0 6px;color:var(--navy);font-size:14px}#pop h4 span{color:var(--orange);margin-right:6px}#pop .r{margin-top:4px}#pop .r b{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}#pop .go{margin-top:8px;color:var(--muted);font-size:11px}
 @media(max-width:820px){body{display:block}#side{position:static;height:auto;width:auto}main{padding:0 16px 60px}dl>div{grid-template-columns:1fr;gap:0}}
-@media print{#side,.zoom,#pop{display:none}body{display:block}.chapter{break-before:page}}
+#toc{display:none}
+@media print{#toc{display:block;break-after:page}#toc ul{list-style:none;margin:0;padding:0}#toc>ul>li{margin:6px 0;font-weight:600}#toc ul ul{margin:2px 0 4px 28px;font-weight:400;font-size:13px}#toc a{text-decoration:none;color:var(--text)}#toc b{color:var(--orange)}#toc small{color:var(--muted)}#side,.zoom,#pop{display:none}body{display:block}.chapter{break-before:page}}
 `
 
 const JS = `
