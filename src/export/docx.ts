@@ -1,5 +1,5 @@
 import {
-  AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
+  AlignmentType, Bookmark, BorderStyle, Document, Footer, Header, TableOfContents, HeadingLevel, ImageRun, InternalHyperlink, Packer, PageNumber, PageOrientation, Paragraph,
   ShadingType, Table, TableCell, TableRow, TextDirection, TextRun, VerticalAlign, VerticalMergeType, WidthType,
 } from 'docx'
 import type { Project } from '../model/project/item'
@@ -268,7 +268,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   for (const t of tables) if (t.columns[0] === 'ID' && !t.sheetOnly) for (const r of t.rows) if (r[0] && r[1]) titles.set(stripIcons(r[1]), [...(titles.get(stripIcons(r[1])) ?? []), r[0]])
   byTitle = new Map([...titles].filter(([, ids]) => ids.length === 1).map(([k, ids]) => [k, ids[0]]))
   const date = new Date().toISOString().slice(0, 10)
-  const kids: (Paragraph | Table)[] = []
+  const kids: (Paragraph | Table | TableOfContents)[] = []
 
   const imgs = new Map<string, Awaited<ReturnType<typeof structureSvg>>>()
   const present = [] as (readonly [string, string])[]
@@ -293,11 +293,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   }
   if (present.length) {
     kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('Contents')] }))
-    present.forEach(([key, title], i) => {
-      kids.push(new Paragraph({ style: 'TOC1', children: [new InternalHyperlink({ anchor: anchor(key), children: [ch(num2(i + 1) + '  ', 'SectionNumber'), ch(title, 'Hyperlink')] })] }))
-      const ts = chaps.get(key) ?? []
-      if (hasSubs(key, ts)) for (const t of ts) kids.push(new Paragraph({ style: 'TOC2', children: [new InternalHyperlink({ anchor: anchor(subKey(key, t.name)), children: [ch(t.name, 'Hyperlink')] })] }))
-    })
+    kids.push(new TableOfContents('Contents', { hyperlink: true, headingStyleRange: '1-2' }))
   }
 
   let n = 0
@@ -324,6 +320,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
     description: `STPA / STPA-Sec analysis of ${p.meta.name}`,
     subject: 'STPA / STPA-Sec analysis',
     keywords: 'STPA, STPA-Sec, hazard analysis, safety, security',
+    features: { updateFields: true },
     styles: STYLES as never,
     sections: [{
       properties: { titlePage: true, page: { size: { orientation: PageOrientation.PORTRAIT, width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1000, left: 1134, right: 1134, header: 500, footer: 450 } } },
