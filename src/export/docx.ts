@@ -57,6 +57,7 @@ const STYLES = {
     para('CoverHeading', 'Cover Heading', { size: 26, bold: true, color: NAVY }, { keepNext: true, spacing: { before: 360, after: 100 } }, { next: 'BodyText' }),
     para('BodyText', 'Body Text', { size: 21 }, { spacing: { after: 100, line: 276 } }),
     para('TOC1', 'toc 1', { size: 21 }, { spacing: { after: 50 } }),
+    para('TOC2', 'toc 2', { size: 19 }, { spacing: { after: 20 }, indent: { left: 500 } }),
     para('Figure', 'Figure', {}, { alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
     para('Spacer', 'Spacer', { size: 8 }, { spacing: { after: 0, line: 160 } }),
     // records (cards): Heading 3 / Record Field per status colour
@@ -245,7 +246,9 @@ const num2 = (n: number) => String(n).padStart(2, '0')
 const H1 = (key: string, num: number, text: string) => new Paragraph({
   heading: HeadingLevel.HEADING_1, children: [new Bookmark({ id: anchor(key), children: [ch(num2(num) + '  ', 'SectionNumber'), ch(text)] })],
 })
-const H2 = (text: string, icon?: string) => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ...(icon ? [...iconRun(icon), ch(' ')] : []), ch(text)] })
+const H2 = (text: string, icon?: string, key = '') => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [ch('▌ ', 'Accent'), ...(icon ? [...iconRun(icon), ch(' ')] : []), key ? new Bookmark({ id: anchor(key), children: [ch(text)] }) : ch(text)] })
+const subKey = (key: string, name: string) => `${key}_${name.replace(/[^A-Za-z0-9]+/g, '_')}`
+const hasSubs = (key: string, ts: Tbl[]) => ts.length > 1 || key === 'step1'
 
 
 /** Word report following the STPA steps; only selected sections, filtered by status/tag. */
@@ -290,7 +293,11 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
   }
   if (present.length) {
     kids.push(new Paragraph({ style: 'CoverHeading', children: [ch('Contents')] }))
-    present.forEach(([key, title], i) => kids.push(new Paragraph({ style: 'TOC1', children: [new InternalHyperlink({ anchor: anchor(key), children: [ch(num2(i + 1) + '  ', 'SectionNumber'), ch(title, 'Hyperlink')] })] })))
+    present.forEach(([key, title], i) => {
+      kids.push(new Paragraph({ style: 'TOC1', children: [new InternalHyperlink({ anchor: anchor(key), children: [ch(num2(i + 1) + '  ', 'SectionNumber'), ch(title, 'Hyperlink')] })] }))
+      const ts = chaps.get(key) ?? []
+      if (hasSubs(key, ts)) for (const t of ts) kids.push(new Paragraph({ style: 'TOC2', children: [new InternalHyperlink({ anchor: anchor(subKey(key, t.name)), children: [ch(t.name, 'Hyperlink')] })] }))
+    })
   }
 
   let n = 0
@@ -304,7 +311,7 @@ export async function buildDocx(p: Project, o: ExportOptions): Promise<Blob> {
       kids.push(new Paragraph({ style: 'Figure', children: [new ImageRun({ type: 'png', data: png, transformation: { width: Math.round(img.width * k), height: Math.round(img.height * k) }, altText: key === 'domain' ? { title: 'Domain model', description: 'Class diagram of entities, attributes, operations and relationships', name: 'domain-model' } : { title: 'Control structure', description: 'Hierarchical control structure diagram', name: 'control-structure' } })] }))
     }
     for (const t of ts) {
-      if (ts.length > 1 || key === 'step1') kids.push(H2(t.name, t.section === 'domain' ? TABLE_ICON[t.name] : undefined))
+      if (hasSubs(key, ts)) kids.push(H2(t.name, t.section === 'domain' ? TABLE_ICON[t.name] : undefined, subKey(key, t.name)))
       if (t.matrix) { kids.push(matrixTable(t), gap()); continue }
       if (t.grid) { kids.push(gridTable(t), gap()); continue }
       for (const c of cards(t)) kids.push(...c, gap())
