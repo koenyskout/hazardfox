@@ -24,7 +24,7 @@ export async function contextStep(p: Project, s: Scenario, t: Trace, opts: { ins
   for (const x of r.witness) {
     const v = x.id ? p.items[x.id] : null
     if (v?.kind !== 'variable' || v.layer !== 'domain' || computedOf(v) || rulesOf(v).length || x.value === '' || x.label.includes('′')) continue
-    values.set(Lane.variable(v.id, x.names ?? []), x.value.replace(/^#/, ''))
+    values.set(Lane.variable(v.id, x.names ?? []), x.value.replace(/#/g, ''))
   }
   const args = Object.fromEntries(Object.entries(r.params).filter(([, x]) => x !== ''))
   const events: TraceStep['events'] = Object.keys(args).length ? [{ on: u.ca, what: 'occurs', args }] : []

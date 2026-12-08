@@ -23,7 +23,8 @@ import type { Project } from '../project/item'
  * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
  * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
- * Not lowered (→ `Unsupported`): periods and their functions, prev, since, heldFor, events, successor / predecessor, holes.
+ * A period is two Ints (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
+ * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
  */
 
 export class Unsupported extends Error {}
@@ -34,7 +35,7 @@ export interface SmtPart { expr: Expr; ctx: TypeCtx; /** read the state after th
 export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'invariant' && a.when ? [{ id: a.id, expr: a.when }] : []))
 /** Name of the i-th (0-based) solver instance of an entity. */
 export const instanceName = (p: Project, entity: Id, i: number): string => `${(p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'}${i + 1}`
-interface SmtLane { smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
+interface SmtLane { /** a period's end (its `smt` is the start) */ end?: string; smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
 export interface Lowered { smt: string; lanes: SmtLane[] }
 
 const isConst = (e: Expr) => e.k === 'const' || e.k === 'hole'
@@ -45,6 +46,8 @@ const real = (n: number): string => {
   return n < 0 ? `(- ${s.slice(1)})` : s
 }
 const q = (s: string) => `|${s.replace(/[|\\]/g, '_')}|`
+/** The SMT constant of a period's end, next to its start. */
+const endSmt = (start: string) => start.slice(0, -1) + '#end|'
 
 type LowerOpts = { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[]; /** add the domain laws (default true) */ laws?: boolean }
 type Frame = { op: ItemOf<'operation'>; step: number }
@@ -82,8 +85,12 @@ class Lowering {
     const names = namesOf(key)
     const label = `${variableName(this.p, v) || 'variable'}${step === 0 ? '' : step === 1 ? '′' : '′' + step}${names.length ? '@' + names.join('|') : ''}`
     const base = { id: v.id as Id, names, label, smt }
-    if (v.type === 'period') throw new Unsupported('periods are not supported by the solver')
-    if (v.type === 'boolean') this.declare(smt, 'Bool', { ...base, decode: (r) => r })
+    if (v.type === 'period') {
+      const end = endSmt(smt)
+      this.declare(smt, 'Int', { ...base, end, decode: (r) => `#${r}` })
+      this.declare(end, 'Int', { smt: end, label: base.label + ' (end)', id: null, names: [], decode: (r) => `#${r}` })
+      this.bounds.push(`(<= ${smt} ${end})`)
+    } else if (v.type === 'boolean') this.declare(smt, 'Bool', { ...base, decode: (r) => r })
     else if (v.type === 'range') {
       this.declare(smt, 'Real', { ...base, decode: (r) => r })
       if (v.min !== null) this.bounds.push(`(>= ${smt} ${real(v.min)})`)
@@ -127,11 +134,13 @@ class Lowering {
       case 'var': {
         const v = this.p.items[e.id]
         if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
+        if (v.type === 'period') throw new Unsupported('a period is only used in comparisons and period functions')
         return this.scaled(v, this.varLane(v, laneFor(e.id, e.at, bind).key, e.next ? this.cur + 1 : this.cur))
       }
       case 'param': {
         const t = ctx.params?.[e.name]
         if (!t) throw new Unsupported(`no parameter ${e.name}`)
+        if (t.t === 'period') throw new Unsupported('period parameters are not supported')
         const smt = q('param:' + e.name)
         this.declare(smt, t.t === 'bool' ? 'Bool' : t.t === 'num' ? 'Real' : 'Int', { smt, label: '$' + e.name, id: null, names: [], decode: (r) => (t.t === 'enum' ? t.states[Number(r)] ?? r : r) })
         if (t.t === 'enum') this.bounds.push(enumBound(smt, t.states.length))
@@ -182,6 +191,18 @@ class Lowering {
   }
 
   private lowApp(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'app' }>, want: Ty): string {
+    if (e.fn === 'start' || e.fn === 'end') return this.lowPeriod(ctx, bind, e.args[0])[e.fn === 'start' ? 0 : 1]
+    if (e.fn === 'contains' || e.fn === 'overlaps' || e.fn === 'before' || e.fn === 'after') {
+      const name = [e.args[0], e.args[1]].map((x) => typeOf(ctx, x)).map((t) => (t.t === 'period' || t.t === 'sym' ? t.name : '')).find(Boolean) ?? ''
+      const [x, y] = e.args.map((a) => this.lowSpan(ctx, bind, a, name))
+      switch (e.fn) {
+        case 'contains': return `(and (<= ${x[0]} ${y[0]}) (<= ${y[1]} ${x[1]}))`
+        case 'overlaps': return `(and (<= ${x[0]} ${y[1]}) (<= ${y[0]} ${x[1]}))`
+        case 'before': return `(< ${x[1]} ${y[0]})`
+        default: return `(< ${y[1]} ${x[0]})`
+      }
+    }
+    if (e.fn === 'period') throw new Unsupported('a period is only used in comparisons and period functions')
     if (!['+', '−', '×', '÷', 'min', 'max', 'abs'].includes(e.fn)) throw new Unsupported(`${e.fn} is not supported`)
     const numUnit = (t: Ty) => (t.t === 'num' ? t.unit : null)
     const u = e.args.filter((x) => !isConst(x)).map((x) => numUnit(typeOf(ctx, x))).find((x) => x !== null) ?? numUnit(want)
@@ -198,8 +219,37 @@ class Lowering {
     }
   }
 
+  /** The start and end of a period-valued expression: a variable or `period(a, b)`; `name` is the timestamp type constants take when the expression names none. */
+  private lowPeriod(ctx: TypeCtx, bind: Bind, e: Expr, name = ''): [string, string] {
+    if (e.k === 'var') {
+      const v = this.p.items[e.id]
+      if (v?.kind !== 'variable' || v.type !== 'period') throw new Unsupported('not a period')
+      const s = this.varLane(v, laneFor(e.id, e.at, bind).key, e.next ? this.cur + 1 : this.cur)
+      return [s, endSmt(s)]
+    }
+    if (e.k === 'app' && e.fn === 'period') {
+      const t = typeOf(ctx, e), sym: Ty = { t: 'sym', name: (t.t === 'period' && t.name) || name, ordered: true, sequential: false }
+      return [this.low(ctx, bind, e.args[0], sym), this.low(ctx, bind, e.args[1], sym)]
+    }
+    throw new Unsupported('this period expression is not supported')
+  }
+  /** A period, or a timestamp as the period from itself to itself. */
+  private lowSpan(ctx: TypeCtx, bind: Bind, e: Expr, name: string): [string, string] {
+    const t = typeOf(ctx, e)
+    if (t.t === 'period' && !(isConst(e))) return this.lowPeriod(ctx, bind, e, name)
+    const x = this.low(ctx, bind, e, { t: 'sym', name: (t.t === 'sym' && t.name) || name, ordered: true, sequential: false })
+    return [x, x]
+  }
+
   private lowCmp(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'cmp' }>): string {
     const tl = typeOf(ctx, e.l), tr = typeOf(ctx, e.r)
+    if (tl.t === 'period' || tr.t === 'period') {
+      const name = (tl.t === 'period' && tl.name) || (tr.t === 'period' && tr.name) || ''
+      const [a, b] = [this.lowPeriod(ctx, bind, e.l, name), this.lowPeriod(ctx, bind, e.r, name)]
+      const same = `(and (= ${a[0]} ${b[0]}) (= ${a[1]} ${b[1]}))`
+      if (e.op !== '=' && e.op !== '≠') throw new Unsupported('periods have no order')
+      return e.op === '=' ? same : `(not ${same})`
+    }
     if (tl.t === 'inst' || tr.t === 'inst') {
       // different names stand for different instances
       const x = e.l.k === 'name' ? bind[e.l.name] : undefined, y = e.r.k === 'name' ? bind[e.r.name] : undefined
@@ -306,7 +356,7 @@ class Lowering {
         const id = idOf(Lane.parse(key)), v = this.p.items[id]
         if (v?.kind !== 'variable') continue
         const b = this.varLane(v, key, step), a = this.varLane(v, key, step + 1)
-        if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) this.asserts.push(`(= ${b} ${a})`)
+        if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) this.asserts.push(v.type === 'period' ? `(and (= ${b} ${a}) (= ${endSmt(b)} ${endSmt(a)}))` : `(= ${b} ${a})`)
       }
     })
   }
@@ -329,6 +379,7 @@ class Lowering {
   private assertRules(v: Variable, st: number) {
     const rules = rulesOf(v), comp = computedOf(v)
     if (!rules.length && !comp) return
+    if (v.type === 'period') throw new Unsupported('computed or refined periods are not supported')
     const own = this.scaled(v, this.varLane(v, v.id, st)), ctx: TypeCtx = { p: this.p }, ty = tyOfSpec(v)
     if (comp) { this.asserts.push(`(= ${own} ${this.low(ctx, {}, comp, ty)})`); return }
     const whens = rules.map((r) => this.low(ctx, {}, r.when, { t: 'bool' }))

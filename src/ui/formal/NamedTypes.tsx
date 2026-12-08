@@ -304,9 +304,9 @@ function SymbolicProps({ t, onChange, detailed }: { t: SymbolicType; onChange: (
 
 /** Popup to create a named symbolic (opaque) type. `then` gets the saved name. */
 /** Popup to create a named symbolic (opaque) type, or with `edit` (a type's name) to rename it and change its properties. */
-function SymbolicTypeDialog({ init, edit, onClose, then }: { init?: SymbolicType; edit?: string; onClose: () => void; then?: (name: string) => void }) {
+function SymbolicTypeDialog({ init, edit, name, onClose, then }: { init?: SymbolicType; edit?: string; /** suggested name of a new type */ name?: string; onClose: () => void; then?: (name: string) => void }) {
   const p = useProject()
-  const [n, setN] = useState(edit ?? '')
+  const [n, setN] = useState(edit ?? (name && !p.symbolicTypes?.[name] ? name : ''))
   const [t, setT] = useState<SymbolicType>(init ?? (edit ? p.symbolicTypes?.[edit] : undefined) ?? SYMBOLIC_DEFAULT)
   const nm = n.trim()
   const bad = !nm ? 'Name required' : nm !== edit && p.symbolicTypes?.[nm] ? 'Name already used' : ''
@@ -395,7 +395,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: P
       )}
       {creating === 'range' && <RangeTypeDialog name={null} init={{ min: x.min, max: x.max, unit: x.unit }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'range', rangeType: n })} />}
       {creating === 'symbolic' && <SymbolicTypeDialog init={symProps(x)} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'symbolic', symbolicType: n })} />}
-      {creating === 'period' && <SymbolicTypeDialog init={{ ...symProps(x), ordered: true }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'period', symbolicType: n })} />}
+      {creating === 'period' && <SymbolicTypeDialog name="Timestamp" init={{ ...symProps(x), ordered: true }} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'period', symbolicType: n })} />}
       {creating === 'enum' && <EnumTypeDialog init={x.states} ordInit={x.ordered} onClose={() => setCreating(null)} then={(n) => onChange({ ...none, type: 'enum', enumType: n })} />}
     </>
   )

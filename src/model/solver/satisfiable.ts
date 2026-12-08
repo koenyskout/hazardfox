@@ -11,6 +11,11 @@ export type SmtResult =
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 
+type Model = { name: string; value: string; raw: string }[]
+const endOf = (lane: Lowered['lanes'][number], model: Model) => (lane.end ? model.find((d) => `|${d.name}|` === lane.end) : undefined)
+/** A lane's value; a period reads `start..end` from its two constants. */
+const periodValue = (lane: Lowered['lanes'][number], d: Model[number], model: Model) => { const e = endOf(lane, model); return e ? `${lane.decode(d.value)}..${lane.decode(e.value)}` : lane.decode(d.value) }
+
 const backend = () => customBackend() ?? z3Backend
 /** Aborts the check in progress (it then reports `unknown`). */
 export const interruptSolver = () => backend().interrupt()
@@ -27,9 +32,9 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   if (v.status !== 'sat') return v
   const byName = new Map(low.lanes.map((l) => [l.smt, l]))
   const known = v.model.flatMap((d) => { const lane = byName.get(`|${d.name}|`); return lane && lane.id !== null ? [{ lane, d }] : [] })
-  const witness = known.map(({ lane, d }): Extract<SmtResult, { status: 'sat' }>['witness'][number] => ({ label: lane.label, id: lane.id!, names: lane.names, value: lane.decode(d.value) }))
+  const witness = known.map(({ lane, d }): Extract<SmtResult, { status: 'sat' }>['witness'][number] => ({ label: lane.label, id: lane.id!, names: lane.names, value: periodValue(lane, d, v.model) }))
   const params = Object.fromEntries(v.model.flatMap((d) => { const lane = byName.get(`|${d.name}|`); return lane && lane.id === null && lane.label.startsWith('$') ? [[lane.label.slice(1), lane.decode(d.value)] as const] : [] }))
-  const eqs = known.flatMap(({ lane, d }) => (opts.blockOn?.has(lane.id!) ? [`(= ${lane.smt} ${d.raw})`] : []))
+  const eqs = known.flatMap(({ lane, d }) => (opts.blockOn?.has(lane.id!) ? [`(= ${lane.smt} ${d.raw})`, ...(lane.end ? [`(= ${lane.end} ${endOf(lane, v.model)?.raw})`] : [])] : []))
   return { status: 'sat', witness, params, block: eqs.length ? `(not (and ${eqs.join(' ')}))` : 'false' }
 }
 
