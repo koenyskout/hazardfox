@@ -1,4 +1,4 @@
-import { Base, defineKind, hasTrait, Id, type Item } from '../base/ids'
+import { Base, defineKind, Has, hasTrait, Id, type ItemOf, type KindsWith } from '../base/ids'
 import { Offset } from '../base/geometry'
 import { TypeSpec } from '../types/typeSpec'
 import { dropNames, renameName } from '../expr/walk'
@@ -19,7 +19,7 @@ export interface CsNode extends Base<'node', Id<'node'>> {
 }
 
 /** Control action edge. */
-export interface ControlAction extends Base<'ca'> {
+export interface ControlAction extends Base<'ca'>, Has<'event' | 'arrow'> {
   kind: 'ca'
   from: Id<'node'>
   to: Id<'node'>
@@ -44,7 +44,7 @@ export interface ControlAction extends Base<'ca'> {
   labelShift: Offset | null
 }
 
-export interface Feedback extends Base<'feedback'> {
+export interface Feedback extends Base<'feedback'>, Has<'event' | 'arrow'> {
   kind: 'feedback'
   from: Id<'node'>
   to: Id<'node'>
@@ -55,7 +55,7 @@ export interface Feedback extends Base<'feedback'> {
 }
 
 /** Other information exchanged between two controllers outside a control / feedback relationship (Handbook, Fig. 2.13): drawn as a horizontal arrow leaving and arriving at the sides of the boxes. */
-export interface Information extends Base<'information'> {
+export interface Information extends Base<'information'>, Has<'event' | 'arrow'> {
   kind: 'information'
   from: Id<'node'>
   to: Id<'node'>
@@ -93,7 +93,7 @@ declare module '../base/ids' {
 
 defineKind<'node'>({ kind: 'node', name: 'Control structure element', targets: { entities: ['entity'] }, enums: { role: NODE_ROLES }, tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
 defineKind<'ca'>({
-  kind: 'ca', name: 'Control action', traits: ['event', 'arrow'], targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
+  kind: 'ca', name: 'Control action', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
   defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
   // renaming a parameter renames it in the UCAs' parameter conditions, removing one drops the comparisons that mention it
@@ -108,8 +108,8 @@ defineKind<'ca'>({
     }
   },
 })
-defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', traits: ['event', 'arrow'], targets: { from: ['node'], to: ['node'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
-defineKind<'information'>({ kind: 'information', name: 'Information', traits: ['event', 'arrow'], targets: { from: ['node'], to: ['node'] }, prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'information'>({ kind: 'information', name: 'Information', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'] }, prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
 
 export const GUIDE_WORDS = [
   'not-provided',
@@ -128,6 +128,6 @@ export const GUIDE_WORD_LABELS: Record<GuideWord, string> = {
 }
 
 declare module '../base/ids' { interface Traits { /** drawn as an arrow between two nodes; its placement may be adjusted by hand (`bend`, `labelShift`) */ arrow: true } }
-/** The items with the `arrow` trait; typed by the fields they share, so no list of kinds. */
-export type Arrow = Extract<Item, { bend: Offset | null; labelShift: Offset | null }>
+/** The items with the `arrow` trait. */
+export type Arrow = ItemOf<KindsWith<'arrow'>>
 export const isArrow = (i: { kind: string } | undefined | null): i is Arrow => hasTrait(i, 'arrow')

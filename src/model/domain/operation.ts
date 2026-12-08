@@ -1,10 +1,10 @@
-import { Base, defineKind, Id } from '../base/ids'
+import { Base, defineKind, Has, Id } from '../base/ids'
 import { Expr } from '../expr/ast'
 import { TypeSpec } from '../types/typeSpec'
 import { refsOf, reref, usesNames } from '../expr/walk'
 
 /** Something that can happen in the domain (e.g. lower the gate, a train enters the crossing). Free-standing, with typed parameters and a postcondition on world variables. A control action may realize it, and traces apply its postcondition when it occurs. */
-export interface Operation extends Base<'operation'> {
+export interface Operation extends Base<'operation'>, Has<'event'> {
   kind: 'operation'
   /** May occur without a command: exogenous events (a person steps in, the line gets occluded) and actuator faults. Other operations happen only as the effect of a control action realizing them. Such an operation explains changes in a trace without any command. */
   spontaneous: boolean
@@ -33,7 +33,7 @@ declare module '../base/ids' {
 }
 
 defineKind<'operation'>({
-  kind: 'operation', name: 'Operation', traits: ['event'], prefix: 'OP',
+  kind: 'operation', name: 'Operation', traits: { event: true }, prefix: 'OP',
   defaults: () => ({ spontaneous: false, params: [], derived: [], pre: null, post: [], duration: '', interrupt: [] }),
   refs: (o) => [
     ...o.params.map((x) => x.entity).filter(Boolean),

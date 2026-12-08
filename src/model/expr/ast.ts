@@ -1,4 +1,4 @@
-import { hasTrait, type Id } from '../base/ids'
+import { hasTrait, type Id, type KindsWith } from '../base/ids'
 import type { TimeUnit } from './time'
 
 export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
@@ -10,8 +10,9 @@ export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ',
 export type Fn = (typeof FNS)[number]
 
 declare module '../base/ids' { interface Traits { /** can happen in a trace: a control action, feedback, other information or an operation; conditions refer to it (`since`), trace steps record it */ event: true } }
-/** An item with the `event` trait (checked by `check`, not by type). */
-export type EventId = Id
+export type EventKind = KindsWith<'event'>
+/** The id of an item with the `event` trait. */
+export type EventId = Id<EventKind>
 export const isEventItem = (i: { kind: string } | undefined | null): boolean => hasTrait(i, 'event')
 
 export type Expr =

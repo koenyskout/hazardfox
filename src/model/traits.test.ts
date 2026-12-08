@@ -1,8 +1,16 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import './schema/register'
-import { hasTrait, kindsWith, specOf } from './base/ids'
+import { hasTrait, kindsWith, type KindsWith, specOf } from './base/ids'
+import type { EventId } from './expr/ast'
+import type { Id } from './base/ids'
 
 describe('kind traits', () => {
+  it('the compiler derives the sets from the item types', () => {
+    expectTypeOf<KindsWith<'event'>>().toEqualTypeOf<'ca' | 'feedback' | 'information' | 'operation'>()
+    expectTypeOf<KindsWith<'arrow'>>().toEqualTypeOf<'ca' | 'feedback' | 'information'>()
+    expectTypeOf<Id<'ca'>>().toExtend<EventId>()
+    expectTypeOf<Id<'loss'>>().not.toExtend<EventId>()
+  })
   it('events and arrows come from the kind specs', () => {
     expect(kindsWith('event').sort()).toEqual(['ca', 'feedback', 'information', 'operation'])
     expect(kindsWith('arrow').sort()).toEqual(['ca', 'feedback', 'information'])
