@@ -23,6 +23,11 @@ let elkP: Promise<InstanceType<typeof import('elkjs/lib/elk.bundled.js').default
 export const elk = () => (elkP ??= import('elkjs/lib/elk.bundled.js').then((m) => new m.default()))
 
 /** Class-diagram style layout of the domain model: entities with attributes (world variables) and operations, relationships and part / specialisation links. */
+/** What the automatic layout depends on (not hand placement, text or status), to tell when to lay out again. */
+export const layoutKey = (p: Project): string => JSON.stringify(Object.values(p.items)
+  .filter((i) => i.kind === 'entity' || i.kind === 'operation' || i.kind === 'relationship' || (i.kind === 'variable' && i.layer === 'domain'))
+  .map(({ description: _d, notes: _n, status: _s, tags: _t, ...rest }) => { const { nudge: _x, ...layout } = rest as typeof rest & { nudge?: unknown }; return layout }))
+
 export async function layoutDomain(p: Project, labels: Labels): Promise<DomainLayout> {
   const entities = itemsOfKind(p, 'entity').sort((a, b) => a.rank - b.rank)
   const boxes: Record<Id, DomainBox> = {}

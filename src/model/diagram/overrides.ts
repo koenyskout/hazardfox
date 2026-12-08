@@ -2,6 +2,7 @@ import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 import { Drawn, EdgeRoute, Layout, MARGIN, Pt } from './geometry'
 import { children } from '../project/tree'
+import { updateItem } from '../project/edit'
 import type { Offset } from '../base/geometry'
 import { bendRoute, routeSet, segHitsBox } from './route'
 import { deviceOf, placeDevices, placeLabels } from './placement'
@@ -118,4 +119,17 @@ export function applyOverrides(p: Project, l: Layout): Drawn {
   const ys = [...nodes.flatMap((n) => [n.y, n.y + n.h]), ...edges.flatMap((e) => [...e.points.map((q) => q.y), ...(e.label ? [e.label.y, e.label.y + e.label.h] : [])])]
   const minX = Math.min(0, ...xs) - 20, minY = Math.min(0, ...ys) - 20
   return { nodes, edges, minX, minY, width: Math.max(1, ...xs) - minX + 20, height: Math.max(1, ...ys) - minY + 20 }
+}
+
+const isArrow = (i: Project['items'][Id]) => i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information'
+
+/** Items the user placed by hand: arrows and labels moved (`arrows`), or also nodes nudged (`all`). */
+export const manuallyPlaced = (p: Project, scope: 'arrows' | 'all'): Id[] =>
+  Object.values(p.items).filter((i) => (isArrow(i) && (i as { bend?: unknown }).bend) || (isArrow(i) && (i as { labelShift?: unknown }).labelShift) || (scope === 'all' && i.kind === 'node' && i.nudge)).map((i) => i.id)
+
+/** Puts what `manuallyPlaced` lists back to its automatic position. */
+export function resetPlacement(p: Project, scope: 'arrows' | 'all'): Project {
+  let n = p
+  for (const id of manuallyPlaced(p, scope)) n = updateItem(n, id, p.items[id].kind === 'node' ? { nudge: null } : { bend: null, labelShift: null })
+  return n
 }

@@ -2,6 +2,7 @@ import { produce } from 'immer'
 import { isWorld, structOf, type Variable, type WorldVariable } from './variable'
 import { type EnumType, type RangeType, type StructField, type StructType, type SymbolicType, typeSpec } from '../types/typeSpec'
 import { normSym } from '../types/symbolic'
+import { itemsOfKind } from '../project/tree'
 import { createItem, deleteItems, Draft, updateItem } from '../project/edit'
 import type { Project } from '../project/item'
 import { specOf, type Id, type Patch } from '../base/ids'
@@ -74,6 +75,10 @@ interface TypeDefs { range: RangeType; enum: EnumType; symbolic: SymbolicType; s
 const PLAIN = { range: RANGE, enum: ENUM, symbolic: SYMBOLIC } as const
 const plain = <F extends keyof typeof PLAIN>(family: F) => PLAIN[family] as unknown as NamedKind<TypeDefs[F]>
 const REGISTRY = { range: 'rangeTypes', enum: 'enumTypes', symbolic: 'symbolicTypes', struct: 'structTypes' } as const
+
+/** The variables that follow the named type `name` of a family. */
+export const usersOfType = (p: Project, family: TypeFamily, name: string): Variable[] =>
+  itemsOfKind(p, 'variable').filter((v) => (family === 'struct' ? structOf(v)?.type : v[`${family}Type` as TypeField]) === name)
 
 /** The names of the types of a family, in definition order. */
 export const typeNames = (p: Project, family: TypeFamily): string[] => Object.keys(p[REGISTRY[family]] ?? {})

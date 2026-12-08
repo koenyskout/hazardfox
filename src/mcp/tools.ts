@@ -56,7 +56,7 @@ const show = (r: Resolver, it: Item) => view(r, it, extras(r, it))
 /** Items of a kind in label order (tree kinds depth-first). */
 function ordered(p: Project, r: Resolver, kind: Kind): Item[] {
   if (isTreeKind(kind)) return flatten(p, kind).map((x) => x.item)
-  return Object.values(p.items).filter((i) => i.kind === kind).sort((a, b) => compareLabels(r.labels[a.id], r.labels[b.id]))
+  return itemsOfKind(p, kind).sort((a, b) => compareLabels(r.labels[a.id], r.labels[b.id]))
 }
 
 /** Warnings and errors from the validator that concern the touched items. */

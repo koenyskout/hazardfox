@@ -3,7 +3,7 @@ import { Icon } from '../../render/Icon'
 import { download } from '../../state/persist'
 import { getFlag, setFlag } from '../../state/settings'
 import { updateItem } from '../../model/project/edit'
-import { applyOverrides } from '../../model/diagram/overrides'
+import { applyOverrides, manuallyPlaced, resetPlacement } from '../../model/diagram/overrides'
 import type { Layout } from '../../model/diagram/geometry'
 import { layoutStructure } from '../../model/diagram/structureLayout'
 import { useStore } from '../../state/store'
@@ -166,24 +166,16 @@ function Diagram() {
     })
   }
   const addNode = () => addItem('node', { title: '', parent: selected && p.items[selected]?.kind === 'node' ? selected : null })
-  const hasBends = Object.values(p.items).some((i) => (i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift))
-  const hasNudges = Object.values(p.items).some((i) => (i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift)))
+  const hasBends = manuallyPlaced(p, 'arrows').length > 0
+  const hasNudges = manuallyPlaced(p, 'all').length > 0
 
   return (
     <div className="diagram-wrap" tabIndex={-1} onKeyDown={(e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && sel && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) { e.preventDefault(); setDeleting(sel) } }}>
       <div className="toolbar">
         <button onClick={addNode}><Icon name="plus" size={12} /> Add element</button>
         <button onClick={fit}>Fit</button>
-        <button disabled={!hasNudges} title={hasNudges ? 'Put elements, arrows and labels you moved by hand back to their automatic positions' : 'Nothing has been moved by hand'} onClick={() => commit((q) => {
-          let n = q
-          for (const i of Object.values(q.items)) if ((i.kind === 'node' && i.nudge) || ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift))) n = updateItem(n, i.id, i.kind === 'node' ? { nudge: null } : { bend: null, labelShift: null })
-          return n
-        })}>Reset manual positions</button>
-        <button disabled={!hasBends} title={hasBends ? 'Reset only the arrows and labels you moved by hand' : 'No arrow or label has been moved by hand'} onClick={() => commit((q) => {
-          let n = q
-          for (const i of Object.values(q.items)) if ((i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'information') && (i.bend || i.labelShift)) n = updateItem(n, i.id, { bend: null, labelShift: null })
-          return n
-        })}>Auto-arrange arrows</button>
+        <button disabled={!hasNudges} title={hasNudges ? 'Put elements, arrows and labels you moved by hand back to their automatic positions' : 'Nothing has been moved by hand'} onClick={() => commit((q) => resetPlacement(q, 'all'))}>Reset manual positions</button>
+        <button disabled={!hasBends} title={hasBends ? 'Reset only the arrows and labels you moved by hand' : 'No arrow or label has been moved by hand'} onClick={() => commit((q) => resetPlacement(q, 'arrows'))}>Auto-arrange arrows</button>
         <button title="Show or hide the sensors and actuators drawn on the arrows" onClick={toggleDevices}>{devices ? 'Hide' : 'Show'} sensors/actuators</button>
         <button onClick={async () => { const s = await structureSvg(p); if (s) download('control-structure.svg', s.svg, 'image/svg+xml') }}>Export SVG</button>
         <span className="hint">Add arrows in their tabs · drag elements, arrows or labels to move them · Delete removes the selection · scroll to zoom, drag the background to pan</span>

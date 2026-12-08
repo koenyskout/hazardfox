@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLabels, useProject } from '../common/projectHooks'
 import { itemsOfKind } from '../../model/project/tree'
+import { kindPlural } from '../../model/base/ids'
 import { TreeTable } from '../tables/TreeTable'
 import { chips } from './chips'
 import { effectiveLosses } from '../../model/stpa/hazards'
@@ -17,7 +18,7 @@ export function Step1() {
       <div className="tabs">
         {(['loss', 'hazard', 'constraint'] as Sub[]).map((k) => (
           <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>
-            {k === 'loss' ? 'Losses' : k === 'hazard' ? 'Hazards' : 'System constraints'} <i>{itemsOfKind(p, k).length}</i>
+            {kindPlural(k)} <i>{itemsOfKind(p, k).length}</i>
           </button>
         ))}
       </div>

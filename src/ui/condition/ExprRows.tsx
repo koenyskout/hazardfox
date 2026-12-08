@@ -295,7 +295,7 @@ function SinceRow({ env, x, path, remove }: { env: Env; x: Extract<Expr, { k: 'c
   const { p, edit } = env
   const labels = useLabels()
   const ev = x.l.k === 'app' && x.l.args[0].k === 'event' ? x.l.args[0].id : ''
-  const events = Object.values(p.items).filter((i) => i.kind === 'ca' || i.kind === 'feedback' || i.kind === 'operation')
+  const events = (['ca', 'feedback', 'operation'] as const).flatMap((k) => itemsOfKind(p, k))
   return (
     <div className="cond cond-ev">
       <TimeEdit x={x} onChange={(n) => edit(path, n)} />

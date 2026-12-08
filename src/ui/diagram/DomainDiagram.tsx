@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { layoutDomain, nudgeDomain, type DomainLayout } from '../../model/diagram/domainLayout'
+import { layoutDomain, layoutKey, nudgeDomain, type DomainLayout } from '../../model/diagram/domainLayout'
 import { updateItem } from '../../model/project/edit'
 import { useStore } from '../../state/store'
 import { DomainSvg } from '../../render/DomainSvg'
@@ -26,7 +26,7 @@ export function DomainDiagram() {
     setAvail(el.clientWidth)
     return () => ro.disconnect()
   }, [layout])
-  const sig = useMemo(() => JSON.stringify(Object.values(p.items).filter((i) => i.kind === 'entity' || i.kind === 'operation' || i.kind === 'relationship' || (i.kind === 'variable' && i.layer === 'domain')).map((i) => [i.id, i.title, i.rank, i.parent, (i as { from?: string }).from, (i as { entity?: string }).entity, (i as { post?: unknown }).post, (i as { pre?: unknown }).pre, (i as { to?: string }).to, (i as { type?: string }).type, (i as { states?: string[] }).states, (i as { relation?: string }).relation, (i as { ends?: unknown }).ends, (i as { reading?: string }).reading, (i as { part?: boolean }).part, (i as { many?: boolean }).many, (i as { min?: number }).min, (i as { max?: number }).max, (i as { unit?: string }).unit])), [p])
+  const sig = useMemo(() => layoutKey(p), [p])
   useEffect(() => {
     let live = true
     layoutDomain(p, labels).then((l) => live && (setAuto(l), setErr('')), (e) => live && setErr(String(e)))
