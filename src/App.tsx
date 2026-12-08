@@ -102,6 +102,7 @@ export default function App() {
           <option value="crossing">Level crossing (several trains: some / every / no)</option>
           <option value="eshop">E-shop (STPA-Sec lecture example)</option>
           <option value="alarm">Burglary alarm</option>
+          <option value="monitoring">Patient monitoring platform (starter)</option>
           <optgroup label="STPA Handbook, appendices">
             {HANDBOOK_EXAMPLES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
           </optgroup>
