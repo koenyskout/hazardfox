@@ -67,7 +67,7 @@ describe('timing conditions', () => {
       { t: '1', note: '', values: stateOf({}), events: [] },
       { t: '4', note: '', values: stateOf({}), events: [{ on: ca, what: 'absent' }] },
     ] }
-    expect(replay(b.project, t).env(2).since(ev)).toBe(4)
+    expect(replay(b.project, t).step(2).env.since(ev)).toBe(4)
     expect(witness(b.project, { ...sc, trace: t })?.ok).toBe(true)
   })
   it('survives save / load, references and deletion', () => {

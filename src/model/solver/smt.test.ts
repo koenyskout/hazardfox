@@ -170,7 +170,7 @@ it('contextStep: a trace step in which the UCA context holds', async () => {
   const ucaItem = p0.items[(sc as { uca: string }).uca] as typeof u
   const lanes = [...r.step.values.keys()]
   const t = { lanes, steps: [r.step] }
-  expect(contextHolds(p0, ucaItem, replay(p0, t).env(0))).toBe(true)
+  expect(contextHolds(p0, ucaItem, replay(p0, t).step(0).env)).toBe(true)
 }, 60000)
 
 it('contextStep: finds parameter values for the condition on the action\'s parameters', async () => {

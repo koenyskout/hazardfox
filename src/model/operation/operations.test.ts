@@ -63,7 +63,7 @@ describe('operations', () => {
   it('count as events for the control actions that realize them', () => {
     const { b, e, op, ca } = setup()
     const t: Trace = { lanes: [], steps: [{ t: '0', note: '', values: stateOf({}), events: [{ on: ca, what: 'occurs' }] }, { t: '4', note: '', values: stateOf({}), events: [] }] }
-    expect(replay(b.project, t).env(1).since(op)).toBe(4)
+    expect(replay(b.project, t).step(1).env.since(op)).toBe(4)
     expect(operationOfCa(b.project, ca)?.id).toBe(op)
     expect(operationsOf(b.project, e).length).toBe(1)
   })

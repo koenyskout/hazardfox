@@ -92,7 +92,7 @@ describe('traces', () => {
 
   it('carries values forward', () => {
     const t: Trace = { lanes: [Lane.variable('a')], steps: [{ t: '0', note: '', values: stateOf({ a: '1' }), events: [] }, { t: '1', note: '', values: stateOf({}), events: [] }] }
-    expect(replay({ items: {} } as never, t).valueAt(1, Lane.variable('a'))).toEqual({ value: '1', set: false })
+    expect(replay({ items: {} } as never, t).step(1).valueAt(Lane.variable('a'))).toEqual({ value: '1', set: false })
   })
 
   it.each([['pump', exampleProject], ['train door', () => publishedExampleProject('pub-train-door')]])('drafted %s traces witness their UCA and match their cause', (_, make) => {
@@ -206,7 +206,7 @@ describe('refinement', () => {
     const t: Trace = { lanes: [speed, moving, bs, bm].map((x) => Lane.variable(x)), steps: [{ t: '0', note: '', values: stateOf({ [speed]: '0', [bs]: '0' }), events: [] }, { t: '1', note: '', values: stateOf({ [speed]: '40', [moving]: 'stopped' }), events: [] }] }
     expect(stateRecord(traceState(p, t, 0))).toMatchObject({ [moving]: 'stopped', [bm]: 'stopped' })
     expect(stateRecord(traceState(p, t, 1))).toMatchObject({ [moving]: 'moving', [bm]: 'stopped' })
-    expect(ruleConflicts(p, t, 1)).toEqual([[Lane.variable(moving), 'stopped', 'moving']])
+    expect(ruleConflicts(p, t)).toEqual([{ step: 1, lane: Lane.variable(moving), value: 'stopped', expected: 'moving' }])
     p = updateItem(p, fire, { rules: [{ state: 'true', when: is(moving, 'moving') }] })
     p = updateItem(p, moving, { rules: [{ state: 'moving', when: is(fire, 'true') }] })
     expect(validate(p).some((i) => i.rule === 'refinement-cycle')).toBe(true)

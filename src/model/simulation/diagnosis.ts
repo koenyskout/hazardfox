@@ -7,7 +7,6 @@ import type { Env } from '../lang/eval'
 import { replay } from './replay'
 import type { Trace } from '../trace/types'
 import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
-import { worldOf } from '../domain/relations'
 import type { Id } from '../base/ids'
 import type { Expr } from '../expr/ast'
 import { unfold } from '../lang/unfold'
@@ -36,32 +35,13 @@ export function witness(p: Project, s: Scenario): { step: number; ok: boolean | 
   if (step < 0) return { step, ok: false, why: 'no step shows the control action (sent or not sent)' }
   const ev = s.trace.steps[step].events.find((e) => e.on === u.ca)!
   if ((u.guide === 'not-provided') !== (ev.what === 'absent')) return { step, ok: false, why: u.guide === 'not-provided' ? 'the UCA is about not providing the action, but the trace sends it' : 'the UCA is about providing the action, but the trace does not send it' }
-  const world = contextHolds(p, u, replay(p, s.trace).env(step))
+  const world = contextHolds(p, u, replay(p, s.trace).step(step).env)
   const args = ev.what === 'absent' ? true : argsHold(p, u, ev.args)
   const ctx = kleeneAnd([world, args])
   const failed = world === false ? 'the UCA context does not hold at that step' : 'the values given for the control action\'s parameters do not satisfy the UCA\'s condition on them'
   const missing = world === null ? 'some context conditions have no value at that step' : 'a parameter the UCA\'s condition mentions has no value in the event'
   return { step, ok: ctx, why: ctx === false ? failed : ctx === null ? missing : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
 }
-
-/** Signals and beliefs whose value differs from the world variable they are about, at step i. */
-export function mismatches(p: Project, t: Trace, i: number): Mismatch[] {
-  const st = replay(p, t).state(i)
-  const out: Mismatch[] = []
-  for (const [lane, value] of st) {
-    if (lane.kind !== 'var') continue
-    const v = p.items[lane.id]
-    if (v?.kind !== 'variable' || v.layer === 'domain' || v.layer === 'internal') continue
-    const w = worldOf(p, v)
-    // a per-instance signal or belief is compared with the same instance of the world variable (or the lane for all instances)
-    const actual = w ? st.get(lane.like(w.id)) ?? (lane.at.length ? st.get(Lane.variable(w.id)) : undefined) : undefined
-    if (!w || w.type !== v.type || actual === undefined) continue
-    if (value !== actual) out.push({ lane, world: w.id, value, actual })
-  }
-  return out
-}
-
-interface Mismatch { lane: Lane; world: Id; value: string; actual: string }
 
 /** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
 export function bindings(p: Project, e: Expr | null, env: Env): Record<string, string> | null {
@@ -87,7 +67,7 @@ export function diagnose(p: Project, s: Scenario): { cause: Cause; why: string }
   if (step < 0) return null
   const r = replay(p, s.trace), st = r.state(step)
   const fbs = feedbackInto(p, ca.from)
-  const bind = bindings(p, u.when, r.env(step)) ?? {}
+  const bind = bindings(p, u.when, r.step(step).env) ?? {}
   let anyBelief = false
   for (const a of requiredAtoms(u.when, {}, p)) {
     const c = a.lit

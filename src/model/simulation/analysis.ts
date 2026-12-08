@@ -7,7 +7,6 @@ import { ucaItem } from '../stpa/hazards'
 import type { Cause, Scenario } from '../stpa/scenario'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import type { Lane } from '../trace/lane'
 import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 
@@ -16,7 +15,7 @@ type Of<T> = T extends (...a: never[]) => (infer R)[] ? R : never
 /** Everything wrong or suspicious about a trace, as one list: what it is (`type`), where (`step`, `lane`, items) and the data a message needs. */
 export type TraceFinding =
   /** A value set in the trace that its rules or definition contradict. */
-  | { type: 'rule-conflict'; step: number; lane: Lane; value: string; expected: string }
+  | ({ type: 'rule-conflict' } & Of<typeof ruleConflicts>)
   /** An occurring operation whose precondition is false (`pre`) or that disagrees with its postcondition. */
   | ({ type: 'operation' } & Of<typeof postIssues>)
   /** A condition over all / no instances of an entity the trace never names. */
@@ -44,7 +43,7 @@ export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): Tr
   const r = replay(p, t)
   const conds = [when, ...t.steps.flatMap((st) => st.events.map((e) => operationOf(p, e.on)?.pre ?? null))]
   return [
-    ...t.steps.flatMap((_, i) => ruleConflicts(p, t, i, r).map(([lane, value, expected]): TraceFinding => ({ type: 'rule-conflict', step: i, lane, value, expected }))),
+    ...ruleConflicts(p, t, r).map((x): TraceFinding => ({ type: 'rule-conflict', ...x })),
     ...postIssues(p, t, r).map((x): TraceFinding => ({ type: 'operation', ...x })),
     ...emptyUniverses(p, t, conds, r).map((entity): TraceFinding => ({ type: 'no-instances', entity })),
     ...laneInstanceIssues(p, t).map((x): TraceFinding => ({ type: 'instance', ...x })),

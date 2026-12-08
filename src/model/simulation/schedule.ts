@@ -18,8 +18,10 @@ export function sinceEvent(p: Project, t: Trace, times: (number | null)[], i: nu
 const sameArgs = (a?: Record<string, string>, b?: Record<string, string>) => !a || !b || Object.keys(a).every((k) => !(k in b) || a[k] === b[k])
 
 export type Phase = 'post' | 'interrupt'
+/** `apply`: the occurrences whose effects take place at a step; `running`: those with a `duration` that have started and not yet finished after it. */
+export interface Scheduled { apply: { e: TraceEvent; phase: Phase }[]; running: TraceEvent[] }
 /** When the effects of operation occurrences apply, per step: an instantaneous one (or any, when step times are not all numeric) at its own step; one with a `duration` at the first step at or after start + duration, or as `interrupt` at the step of a matching `interrupted` event. */
-export function schedule(p: Project, t: Trace): { e: TraceEvent; phase: Phase }[][] {
+export function schedule(p: Project, t: Trace): Scheduled[] {
   const times = stepTimes(t)
   const timed = allTimed(times)
   const pend: { e: TraceEvent; due: number }[] = []
@@ -36,6 +38,6 @@ export function schedule(p: Project, t: Trace): { e: TraceEvent; phase: Phase }[
       const d = timed ? parseTime(operationOf(p, e.on)?.duration ?? '') : null
       if (d) pend.push({ e, due: times[i]! + d }); else out.push({ e, phase: 'post' })
     }
-    return out
+    return { apply: out, running: pend.map((x) => x.e) }
   })
 }

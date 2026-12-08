@@ -12,8 +12,7 @@ import { contextStep } from '../../model/solver/contextStep'
 import { analyzeTrace } from '../../model/simulation/analysis'
 import { replay, traceState } from '../../model/simulation/replay'
 import { syncInstances, textConditions } from '../../model/simulation/lanes'
-import { whenHolds } from '../../model/simulation/env'
-import { contextHolds, diagnose, mismatches, witness } from '../../model/simulation/diagnosis'
+import { diagnose, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
 import { beliefsAbout, controlledBy, feedbackInto, signalsOf } from '../../model/stpa/processModel'
 import { isMany, variablesIn, worldVariables } from '../../model/domain/relations'
@@ -66,7 +65,7 @@ function TraceChecks({ s }: { s: Scenario }) {
   return (
     <div className="trace-checks">
       {w && <span title="Witness: the step where the UCA's context holds as the action is sent or withheld, so the trace shows the unsafe control action actually happening" className={w.ok ? 'ok' : w.ok === false ? 'bad' : 'unk'}>{w.ok ? '✓' : w.ok === false ? '✗' : '?'} Witness: {w.why}</span>}
-      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => whenHolds(p, x, replay(p, s.trace).env(w.step))} />}
+      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => replay(p, s.trace).step(w.step).holds(x)} />}
       {d && <span className={!s.cause || d.cause === s.cause ? 'ok' : 'bad'}>{!s.cause || d.cause === s.cause ? '✓' : '✗'} Trace points at <b>{CAUSE_LABELS[d.cause]}</b> ({d.why}){s.cause && d.cause !== s.cause && <> but the causal factor is {CAUSE_LABELS[s.cause]}</>}</span>}
     </div>
   )
@@ -137,8 +136,8 @@ export function TraceEditor({ s }: { s: Scenario }) {
   // Conditions in words are boolean lanes keyed by their text.
   const words = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key as Id<'variable'> } as Variable, names: [] as string[] }] : []))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
-  const mm = t.steps.map((_, i) => new Map(mismatches(p, t, i).map((m) => [m.lane, m])))
   const rp = replay(p, t)
+  const mm = rp.steps().map((st) => new Map(st.mismatches().map((m) => [m.lane, m])))
   const computed = t.steps.map((_, i) => rp.state(i))
   const problems = analyzeTrace(p, t)
   const conflicts = t.steps.map((_, i) => new Map(problems.flatMap((x) => (x.type === 'rule-conflict' && x.step === i ? [[x.lane.key, x.expected] as const] : []))))
@@ -148,7 +147,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
     <tr key={key}>
       <th>{head} <button className="x" title="Remove lane" onClick={() => save(s, delLane(t, ln))}><Icon name="x" size={12} /></button></th>
       {t.steps.map((_, i) => {
-        const { value, set } = rp.valueAt(i, ln)
+        const { value, set } = rp.step(i).valueAt(ln)
         const m = mm[i].get(ln)
         const c = conflicts[i].get(key)
         const sv = sym.get(`${i}:${key}`)
@@ -237,7 +236,7 @@ export function TraceEditor({ s }: { s: Scenario }) {
                 <tr>
                   <th className="muted">Context of {labels[uca.id]}</th>
                   {t.steps.map((_, i) => {
-                    const h = contextHolds(p, uca, rp.env(i))
+                    const h = rp.step(i).holds(uca.when) ?? true
                     return <td key={i} className={'ctx ' + (h ? 'ok' : h === false ? 'no' : 'unk') + (i === actionAt ? ' act' : '')}>{h ? 'holds' : h === false ? 'does not hold' : 'unknown'}</td>
                   })}
                 </tr>
@@ -334,11 +333,11 @@ function ScenarioPlayer({ s }: { s: Scenario }) {
   const after = traceState(p, t, step)
   const fbDone = prog >= 0.5
   const shown = ({ v, lane }: LaneRow): string | undefined => (v.layer === 'domain' || v.layer === 'internal' ? after : fbDone ? after : before).get(lane)
-  const mm = new Map(mismatches(p, t, step).map((m) => [m.lane, m]))
+  const mm = new Map(replay(p, t).step(step).mismatches().map((m) => [m.lane, m]))
   const vars = lanesOf(p, t)
   const uca = ucaItem(p, s)
   const w = witness(p, s)
-  const ctx = uca ? contextHolds(p, uca, replay(p, t).env(step)) : null
+  const ctx = uca ? replay(p, t).step(step).holds(uca.when) ?? true : null
   const box = Object.fromEntries(d.nodes.map((n) => [n.id, n]))
   const edge = Object.fromEntries(d.edges.map((e) => [e.id, e]))
   // Where each lane is drawn, right of its element: beliefs/internal on their controller, signals on their feedback, world values on the

@@ -7,7 +7,7 @@ import { endName, relName, shortName, variableName } from '../model/domain/names
 import { readRel } from '../model/domain/relationship'
 import { inheritedOperations, operationsOf } from '../model/operation/operations'
 import { opCtx } from '../model/operation/precondition'
-import { mismatches, witness } from '../model/simulation/diagnosis'
+import { witness } from '../model/simulation/diagnosis'
 import { replay } from '../model/simulation/replay'
 import { Lane, type State } from '../model/trace/lane'
 import { flatten, itemsOfKind } from '../model/project/tree'
@@ -173,7 +173,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       const changes = [...cur].filter(([k, x]) => x !== '' && x !== prev.get(k)).map(([k, x]) => ({ ...lane(k), x, was: prev.get(k) })).sort((a, b) => a.rank - b.rank || a.text.localeCompare(b.text, undefined, { numeric: true }))
       prev = cur
       const ev = st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`)
-      const mm = mismatches(p, t, i)
+      const mm = rp.step(i).mismatches()
       const key = (m: { lane: Lane; value: string; actual: string }) => `${m.lane.key}\u0000${m.value}\u0000${m.actual}`
       const warn = mm.filter((m) => !seen.has(key(m))).map((m) => `${lane(m.lane).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`)
       seen = new Set(mm.map(key))
@@ -197,12 +197,12 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
       return { g, group: owner ? `${GROUPS[g]} of ${owner}` : GROUPS[g], text: `${L[id]} ${(owner ? shortName(p, v) : variableName(p, v)) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() }
     }
     const lanes = [...new Set(states.flatMap((st) => [...st].filter(([, x]) => x !== '').map(([k]) => k)))].map((k) => ({ k, ...info(k) })).sort((a, b) => a.g - b.g || a.group.localeCompare(b.group, undefined, { numeric: true }) || a.text.localeCompare(b.text, undefined, { numeric: true }))
-    const bad = t.steps.map((_, i) => new Set(mismatches(p, t, i).map((m) => m.lane)))
+    const bad = t.steps.map((_, i) => new Set(rp.step(i).mismatches().map((m) => m.lane)))
     return {
       steps: t.steps.map((st, i) => ({
         t: st.t || String(i), note: T(st.note),
         events: st.events.map((e) => `${name(e.on) || DELETED}${e.args && Object.keys(e.args).length ? ` (${Object.entries(e.args).map(([k, x]) => `${k} = ${x}`).join(', ')})` : ''}: ${TRACE_EVENT_LABELS[e.what]}`),
-        flags: [...mismatches(p, t, i).map((m) => `≠ ${info(m.lane).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
+        flags: [...rp.step(i).mismatches().map((m) => `≠ ${info(m.lane).text} is “${m.value}” but ${L[m.world]} is “${m.actual}”`), ...(wit && wit.step === i ? [`${wit.ok ? '✓' : '✗'} ${wit.why}`] : [])],
       })),
       rows: lanes.map((l) => ({ group: l.group, name: l.text, cells: states.map((st, i) => ({ v: st.get(l.k) ?? '', changed: i > 0 && (st.get(l.k) ?? '') !== (states[i - 1].get(l.k) ?? ''), bad: bad[i].has(l.k) })) })),
     }

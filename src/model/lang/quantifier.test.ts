@@ -9,7 +9,8 @@ import { isMany } from '../domain/relations'
 import { say } from './text/sentence'
 import { varsOf } from './literals'
 import { deserialize, serialize } from '../project/serialize'
-import { diagnose, mismatches } from '../simulation/diagnosis'
+import { diagnose } from '../simulation/diagnosis'
+import { replay } from '../simulation/replay'
 import { draftTrace } from '../simulation/traceDraft'
 import { emptyUniverses } from '../simulation/traceChecks'
 import { laneInstanceIssues, syncInstances } from '../simulation/lanes'
@@ -166,7 +167,7 @@ describe('per-instance signals and beliefs', () => {
       expect(t.lanes).not.toContain(Lane.variable(sig))
       const withTrace = updateItem(r.project, r.id, { trace: t }) as Project
       const sc2 = withTrace.items[r.id] as Scenario
-      expect(mismatches(withTrace, t, 1).map((m) => m.lane.key)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
+      expect(replay(withTrace, t).step(1).mismatches().map((m) => m.lane.key)).toContain(cause === 'feedback' ? `${sig}@t1` : `${bel}@t1`)
       expect(diagnose(withTrace, sc2)?.cause).toBe(cause)
     }
   })

@@ -1,14 +1,11 @@
 import type { Project } from '../project/item'
-import type { Trace, TraceEvent } from '../trace/types'
+import type { Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
 import { idOf, type Lane, type State } from '../trace/lane'
 import { replay, type Replay } from './replay'
-import { stateEnv, whenHolds } from './env'
-import { settle } from './derived'
 import { allTimed, stepTimes } from './schedule'
 import { inFootprint } from '../operation/postcondition'
-import { isOccurrence, type Op, operationOf, operationOfCa } from '../operation/operations'
-import { resolveArgs } from '../operation/precondition'
+import { isOccurrence, operationOf, operationOfCa } from '../operation/operations'
 import { compareSymbols, symbolAfter } from '../types/symbolic'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
@@ -42,7 +39,7 @@ export function argIssues(p: Project, t: Trace): { step: number; on: Id; name: s
 export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; op: Id; msg: string; pre?: boolean }[] {
   const out: ReturnType<typeof postIssues> = []
   t.steps.forEach((s, i) => {
-    const { applied, preFailed, mid } = r.log(i)
+    const { applied, preFailed, mid } = r.step(i).log
     for (const { op } of preFailed) out.push({ step: i, op: op.id, msg: `${op.title || 'operation'}: precondition does not hold, it cannot happen in this state`, pre: true })
     const acting = applied.filter((a) => (a.phase === 'post' ? a.op.post : a.op.interrupt).length)
     const assigned: State = new Map(), choices = new Map<Lane, string[]>()
@@ -61,11 +58,8 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
   return out
 }
 
-/** Values set at step i that contradict the rules of a refined variable: [id, set value, computed value]. */
-export function ruleConflicts(p: Project, t: Trace, i: number, r: Replay = replay(p, t)): [Lane, string, string][] {
-  const st = r.state(i)
-  return [...(t.steps[i]?.values ?? new Map<Lane, string>())].flatMap(([l, x]) => (st.get(l) !== undefined && st.get(l) !== x ? [[l, x, st.get(l)!] as [Lane, string, string]] : []))
-}
+/** Values a trace sets that contradict the rules of a refined variable or the definition of a computed one: the step, the lane, the value set and the computed value. */
+export const ruleConflicts = (p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; lane: Lane; value: string; expected: string }[] => r.steps().flatMap((s) => s.ruleConflicts().map((c) => ({ step: s.i, ...c })))
 
 /** Steps where a symbolic lane breaks its type's properties: a repeated value (unique), a decrease (monotonic) or a jump (sequential). */
 export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; id: Id; property: 'unique' | 'monotonic' | 'sequential'; value: string; previous: string }[] {
@@ -76,7 +70,7 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
     if (v?.kind !== 'variable' || v.type !== 'symbolic' || !(v.unique || v.monotonic || v.sequential)) continue
     const seen: string[] = []
     t.steps.forEach((_, i) => {
-      const x = r.carried(i).get(lane)
+      const x = r.step(i).carried.get(lane)
       const prev = seen[seen.length - 1]
       if (x === undefined || x === prev) return
       if (prev !== undefined) {
@@ -96,8 +90,8 @@ export function lawIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { ste
   const out: { step: number; law: Id<'assumption'> }[] = []
   if (!laws.length) return out
   for (let i = 0; i < t.steps.length; i++) {
-    const env = r.env(i)
-    for (const a of laws) if (whenHolds(p, a.when, env) === false) out.push({ step: i, law: a.id })
+    const step = r.step(i)
+    for (const a of laws) if (step.holds(a.when) === false) out.push({ step: i, law: a.id })
   }
   return out
 }
@@ -107,7 +101,7 @@ export function emptyUniverses(p: Project, t: Trace, conds: (Expr | null)[], r: 
   const ents = new Set<Id<'entity'>>()
   for (const c of conds) if (c) walk(c, (x) => { if (x.k === 'quant' && x.q !== 'some' && p.items[x.entity]?.kind === 'entity') ents.add(x.entity) })
   if (!ents.size || !t.steps.length) return []
-  return [...ents].filter((en) => t.steps.every((_, i) => !r.env(i).instances(en).length))
+  return [...ents].filter((en) => t.steps.every((_, i) => !r.step(i).env.instances(en).length))
 }
 
 /** Where a trace breaks the actuator's assumption "command, then effect": a command of a control action with explicit actuation that no occurrence of its operation answers (`none`: not by the end of the trace, or within the control action's `latency`), one that answers too late (`late`), or an occurrence nobody commanded (`uncommanded`, unless the operation is spontaneous). Effects are matched to commands in order; a command that is the last thing in the trace is not judged. */
@@ -142,17 +136,11 @@ export function unexplained(p: Project, t: Trace, r: Replay = replay(p, t)): { s
   const out: { step: number; lane: Lane }[] = []
   if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
   if (!t.steps.some((s) => s.events.some((e) => e.what === 'occurs' && operationOf(p, e.on)))) return out
-  const active: { e: TraceEvent; op: Op; args: Record<string, string> }[] = []
   t.steps.forEach((s, i) => {
-    const { applied, mid } = r.log(i)
-    const ops = applied.map((a) => ({ op: a.op, args: a.args }))
+    const { applied, running, mid } = r.step(i).log
+    // an operation under way explains changes in its footprint as well
+    const ops = [...applied, ...running.filter((x) => !applied.some((a) => a.op === x.op))]
     const done = new Set<Lane>(applied.flatMap((a) => [...a.assigned.keys()]))
-    for (const a of applied) { const k = active.findIndex((x) => x.e === a.e); if (k >= 0) active.splice(k, 1) }
-    for (const e of s.events) {
-      const op = e.what === 'occurs' ? operationOf(p, e.on) : null
-      if (op?.duration && !applied.some((y) => y.e === e)) active.push({ e, op, args: resolveArgs(p, op, e.args, stateEnv(p, settle(p, mid), { declared: t.instances })) })
-    }
-    ops.push(...active.filter((x) => !ops.some((y) => y.op === x.op)))
     for (const [lane, v] of s.values) {
       const w = p.items[idOf(lane)]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
