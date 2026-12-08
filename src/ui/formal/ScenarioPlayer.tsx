@@ -9,7 +9,9 @@ import { controlledBy } from '../../model/stpa/processModel'
 import { variablesIn } from '../../model/domain/relations'
 import { itemsOfKind } from '../../model/project/tree'
 import { generateUcaText } from '../../model/uca/ucaText'
-import type { State } from '../../model/trace/lane'
+import type { Lane, State } from '../../model/trace/lane'
+import type { Mismatch } from '../../model/simulation/replay'
+import type { TraceEvent } from '../../model/trace/types'
 import { shortName } from '../../model/domain/names'
 import { aboutOf, type Variable } from '../../model/domain/variable'
 import { type Scenario } from '../../model/stpa/scenario'
@@ -55,43 +57,35 @@ function useDrawn(p: Project): Drawn | null {
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 const STEP_MS = 2200
+/** Within a step's animation: feedback travels first, values change halfway, the control action travels last. */
+const FEEDBACK_END = 0.45, VALUES_AT = 0.5, ACTION_START = 0.55
 
-/** Whose signal, belief or internal state a lane is (world variables need no owner). */
-export function ScenarioPlayer({ s }: { s: Scenario }) {
-  const p = useProject()
-  const labels = useLabels()
-  const d0 = useDrawn(p)
-  const d = d0 && { ...d0, width: d0.width + 240, height: d0.height + 20 }
-  const t = s.trace
+/** Which step is shown, whether it plays on, and how far its animation has come. */
+function usePlayback(s: Scenario) {
+  const n = s.trace.steps.length
   const [i, setI] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [run, setRun] = useState(0)
-  const step = Math.min(i, t.steps.length - 1)
+  const step = Math.min(i, n - 1)
   const prog = useProgress(`${s.id}:${step}:${run}`, STEP_MS)
   useEffect(() => {
     if (!playing || prog < 1) return
-    if (step >= t.steps.length - 1) { setPlaying(false); return }
+    if (step >= n - 1) { setPlaying(false); return }
     const h = setTimeout(() => setI(step + 1), 700)
     return () => clearTimeout(h)
-  }, [playing, prog, step, t.steps.length])
+  }, [playing, prog, step, n])
   useEffect(() => { setI(0); setPlaying(false) }, [s.id])
-  if (!t.steps.length) return null
-  if (!d) return <p className="empty">Laying out the control structure…</p>
-  const cur = t.steps[step]
-  const rp = replay(p, t)
-  const before: State = step > 0 ? rp.state(step - 1) : new Map()
-  const after = rp.state(step)
-  const fbDone = prog >= 0.5
-  const shown = ({ v, lane }: LaneRow): string | undefined => (v.layer === 'domain' || v.layer === 'internal' ? after : fbDone ? after : before).get(lane)
-  const mm = new Map(rp.step(step).mismatches().map((m) => [m.lane, m]))
-  const vars = lanesOf(p, t)
-  const uca = ucaItem(p, s)
-  const w = witness(p, s)
-  const ctx = uca ? rp.step(step).holds(uca.when) ?? true : null
+  const restart = () => setRun((r) => r + 1)
+  const go = (k: number) => { setI(Math.max(0, Math.min(n - 1, k))); restart() }
+  const toggle = () => { if (!playing && step >= n - 1) go(0); else restart(); setPlaying(!playing) }
+  return { step, prog, playing, go, toggle, restart, last: step >= n - 1 }
+}
+
+type Callout = { at: Pt; w: number; vars: LaneRow[] }
+/** Where each lane is drawn, right of its element: beliefs/internal on their controller, signals on their feedback, world values on the process of their entity, else where they are sensed or acted on; lanes at one place share a callout. */
+function calloutGroups(p: Project, d: Drawn, vars: LaneRow[]): Callout[] {
   const box = Object.fromEntries(d.nodes.map((n) => [n.id, n]))
   const edge = Object.fromEntries(d.edges.map((e) => [e.id, e]))
-  // Where each lane is drawn, right of its element: beliefs/internal on their controller, signals on their feedback, world values on the
-  // process of their entity, else where they are sensed or acted on.
   const worldNode = (v: Variable) => {
     const par = v.parent ? p.items[v.parent] : null
     const ents = par?.kind === 'relationship' ? par.ends.map((e) => e.entity) : [v.parent]
@@ -106,7 +100,7 @@ export function ScenarioPlayer({ s }: { s: Scenario }) {
     const node = v.layer === 'domain' ? worldNode(v) : v.parent ? box[v.parent] : null
     return node ? { at: { x: node.x + node.w + 8, y: node.y }, w: 230 } : null
   }
-  const groups = new Map<string, { at: Pt; w: number; vars: LaneRow[] }>()
+  const groups = new Map<string, Callout>()
   for (const l of vars) {
     const a = anchor(l.v)
     if (!a) continue
@@ -114,17 +108,112 @@ export function ScenarioPlayer({ s }: { s: Scenario }) {
     if (!groups.has(k)) groups.set(k, { ...a, vars: [] })
     groups.get(k)!.vars.push(l)
   }
-  const evPhase = (on: Id) => (p.items[on]?.kind === 'feedback' ? clamp01(prog / 0.45) : clamp01((prog - 0.55) / 0.45))
-  const go = (n: number) => { setI(Math.max(0, Math.min(t.steps.length - 1, n))); setRun((r) => r + 1) }
+  return [...groups.values()]
+}
+
+/** The events of the shown step drawn on their arrows: a dot travels, a lost one stops short, an absent one is crossed out. */
+function EventOverlay({ d, events, prog }: { d: Drawn; events: TraceEvent[]; prog: number }) {
+  const edge = Object.fromEntries(d.edges.map((e) => [e.id, e]))
+  const phase = (on: Id) => (edge[on]?.kind === 'feedback' ? clamp01(prog / FEEDBACK_END) : clamp01((prog - ACTION_START) / (1 - ACTION_START)))
+  return <>{events.map((e, k) => {
+    const r = edge[e.on]
+    if (!r) return null
+    const ph = phase(e.on)
+    const col = r.kind === 'ca' ? '#e8590c' : '#16a34a'
+    const pth = r.points.map((q, j) => `${j ? 'L' : 'M'}${q.x} ${q.y}`).join(' ')
+    if (e.what === 'absent') {
+      const m = pointAt(r.points, 0.5)
+      return (
+        <g key={k} opacity={ph > 0 ? 1 : 0.15}>
+          <path d={pth} fill="none" stroke="#c92a2a" strokeWidth={4} strokeDasharray="6 6" opacity={0.7} />
+          <Cross at={m} scale={0.6 + 0.4 * ph} />
+          <text x={m.x + 14} y={m.y + 4} fill="#c92a2a" fontSize={12} fontWeight={700}>not sent</text>
+        </g>
+      )
+    }
+    const at = pointAt(r.points, ph * (e.what === 'lost' ? 0.55 : 1))
+    return (
+      <g key={k}>
+        <path d={pth} fill="none" stroke={col} strokeWidth={5} opacity={0.25 + 0.35 * Math.min(ph, 1)} />
+        {(e.what !== 'lost' || ph < 1) && <circle cx={at.x} cy={at.y} r={7} fill={col} stroke="#fff" strokeWidth={2} />}
+        {e.what === 'lost' && ph >= 1 && <><Cross at={at} scale={1} /><text x={at.x + 14} y={at.y + 4} fill="#c92a2a" fontSize={12} fontWeight={700}>lost</text></>}
+      </g>
+    )
+  })}</>
+}
+
+const LAYER_VERB = { belief: 'believes', signal: 'reports', internal: 'state', domain: 'actual' } as const
+/** The values at the shown step next to the element they belong to. Signals and beliefs change once the feedback has arrived, world and internal values at once. */
+function Callouts({ p, groups, before, after, mismatch, fbDone }: { p: Project; groups: Callout[]; before: State; after: State; mismatch: Map<Lane, Mismatch>; fbDone: boolean }) {
+  return <>{groups.map((g, k) => (
+    <foreignObject key={k} x={g.at.x} y={g.at.y} width={g.w} height={10 + g.vars.length * 20}>
+      <div className="callout">
+        {g.vars.map((l) => {
+          const { v, key } = l
+          const immediate = v.layer === 'domain' || v.layer === 'internal'
+          const val = (immediate || fbDone ? after : before).get(l.lane)
+          const changed = val !== before.get(l.lane) && (immediate || fbDone)
+          const bad = mismatch.has(l.lane) && (v.layer === 'signal' || (v.layer === 'belief' && fbDone))
+          return (
+            <div key={key} className={'cv l-' + v.layer + (changed ? ' changed' : '') + (bad ? ' bad' : '')} title={bad ? `Actual: ${mismatch.get(l.lane)!.actual}` : undefined}>
+              <span className="layer"><LayerIcon layer={v.layer} size={11} />{LAYER_VERB[v.layer]}</span> {v.title || shortName(p, v)}{l.names.length > 0 && <i> {l.names.join(', ')}</i>} = <b>{val ?? '?'}</b>
+            </div>
+          )
+        })}
+      </div>
+    </foreignObject>
+  ))}</>
+}
+
+/** Every lane's value at the shown step, marked when it changed or differs from the world. */
+function StateTable({ vars, before, after, mismatch, at }: { vars: LaneRow[]; before: State; after: State; mismatch: Map<Lane, Mismatch>; at: string }) {
+  return (
+    <table className="grid player-state">
+      <thead><tr><th>Variable</th><th>Value at {at}</th><th>World</th></tr></thead>
+      <tbody>
+        {vars.map((l) => {
+          const m = mismatch.get(l.lane)
+          return (
+            <tr key={l.key} className={(after.get(l.lane) !== before.get(l.lane) ? 'changed' : '') + (m ? ' bad' : '')}>
+              <th><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></th>
+              <td>{after.get(l.lane) ?? '—'}</td>
+              <td>{m ? <>actual <b>{m.actual}</b></> : ''}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+/** The scenario's trace played on the control structure, one step at a time. */
+export function ScenarioPlayer({ s }: { s: Scenario }) {
+  const p = useProject()
+  const labels = useLabels()
+  const d0 = useDrawn(p)
+  const d = d0 && { ...d0, width: d0.width + 240, height: d0.height + 20 }
+  const t = s.trace
+  const { step, prog, playing, go, toggle, restart, last } = usePlayback(s)
+  if (!t.steps.length) return null
+  if (!d) return <p className="empty">Laying out the control structure…</p>
+  const cur = t.steps[step]
+  const rp = replay(p, t)
+  const before: State = step > 0 ? rp.state(step - 1) : new Map()
+  const after = rp.state(step)
+  const mismatch = new Map(rp.step(step).mismatches().map((m) => [m.lane, m]))
+  const vars = lanesOf(p, t)
+  const uca = ucaItem(p, s)
+  const w = witness(p, s)
+  const ctx = uca ? rp.step(step).holds(uca.when) ?? true : null
   return (
     <div className="player">
       <div className="player-bar">
         <button onClick={() => go(0)} title="First step">⏮</button>
         <button onClick={() => go(step - 1)} disabled={step === 0} title="Previous step">◀</button>
-        <button className="primary" onClick={() => { if (!playing && step >= t.steps.length - 1) go(0); else setRun((r) => r + 1); setPlaying(!playing) }}>{playing ? '⏸ Pause' : '▶ Play'}</button>
-        <button onClick={() => go(step + 1)} disabled={step >= t.steps.length - 1} title="Next step">▶</button>
+        <button className="primary" onClick={toggle}>{playing ? '⏸ Pause' : '▶ Play'}</button>
+        <button onClick={() => go(step + 1)} disabled={last} title="Next step">▶</button>
         <span className="steps">{t.steps.map((st, k) => <button key={k} className={'dot' + (k === step ? ' on' : '') + (k === w?.step ? ' act' : '')} onClick={() => go(k)} title={st.t}>{st.t}</button>)}</span>
-        <button onClick={() => setRun((r) => r + 1)} title="Replay this step">↻</button>
+        <button onClick={restart} title="Replay this step">↻</button>
       </div>
       <div className="player-caption">
         <b>{cur.t}</b> <RichView text={cur.note} />
@@ -133,66 +222,11 @@ export function ScenarioPlayer({ s }: { s: Scenario }) {
       <div className="stage">
         <StructureSvg p={p} d={d} h={{ hideDevices: false }} />
         <svg className="overlay" viewBox={`${d.minX} ${d.minY} ${d.width} ${d.height}`}>
-          {cur.events.map((e, k) => {
-            const r = edge[e.on]
-            if (!r) return null
-            const ph = evPhase(e.on)
-            const col = r.kind === 'ca' ? '#e8590c' : '#16a34a'
-            const pth = r.points.map((q, j) => `${j ? 'L' : 'M'}${q.x} ${q.y}`).join(' ')
-            if (e.what === 'absent') {
-              const m = pointAt(r.points, 0.5)
-              return (
-                <g key={k} opacity={ph > 0 ? 1 : 0.15}>
-                  <path d={pth} fill="none" stroke="#c92a2a" strokeWidth={4} strokeDasharray="6 6" opacity={0.7} />
-                  <Cross at={m} scale={0.6 + 0.4 * ph} />
-                  <text x={m.x + 14} y={m.y + 4} fill="#c92a2a" fontSize={12} fontWeight={700}>not sent</text>
-                </g>
-              )
-            }
-            const stop = e.what === 'lost' ? 0.55 : 1
-            const at = pointAt(r.points, ph * stop)
-            return (
-              <g key={k}>
-                <path d={pth} fill="none" stroke={col} strokeWidth={5} opacity={0.25 + 0.35 * Math.min(ph, 1)} />
-                {(e.what !== 'lost' || ph < 1) && <circle cx={at.x} cy={at.y} r={7} fill={col} stroke="#fff" strokeWidth={2} />}
-                {e.what === 'lost' && ph >= 1 && <><Cross at={at} scale={1} /><text x={at.x + 14} y={at.y + 4} fill="#c92a2a" fontSize={12} fontWeight={700}>lost</text></>}
-              </g>
-            )
-          })}
-          {[...groups.values()].map((g, k) => (
-            <foreignObject key={k} x={g.at.x} y={g.at.y} width={g.w} height={10 + g.vars.length * 20}>
-              <div className="callout">
-                {g.vars.map((l) => {
-                  const { v, key } = l
-                  const val = shown(l)
-                  const changed = val !== before.get(l.lane) && (v.layer === 'domain' || v.layer === 'internal' || fbDone)
-                  const bad = mm.has(l.lane) && (v.layer !== 'belief' && v.layer !== 'signal' ? false : fbDone || v.layer === 'signal')
-                  return (
-                    <div key={key} className={'cv l-' + v.layer + (changed ? ' changed' : '') + (bad ? ' bad' : '')} title={bad ? `Actual: ${mm.get(l.lane)!.actual}` : undefined}>
-                      <span className="layer"><LayerIcon layer={v.layer} size={11} />{v.layer === 'belief' ? 'believes' : v.layer === 'signal' ? 'reports' : v.layer === 'internal' ? 'state' : 'actual'}</span> {v.title || shortName(p, v)}{l.names.length > 0 && <i> {l.names.join(', ')}</i>} = <b>{val ?? '?'}</b>
-                    </div>
-                  )
-                })}
-              </div>
-            </foreignObject>
-          ))}
+          <EventOverlay d={d} events={cur.events} prog={prog} />
+          <Callouts p={p} groups={calloutGroups(p, d, vars)} before={before} after={after} mismatch={mismatch} fbDone={prog >= VALUES_AT} />
         </svg>
       </div>
-      <table className="grid player-state">
-        <thead><tr><th>Variable</th><th>Value at {cur.t}</th><th>World</th></tr></thead>
-        <tbody>
-          {vars.map((l) => {
-            const m = mm.get(l.lane)
-            return (
-              <tr key={l.key} className={(after.get(l.lane) !== before.get(l.lane) ? 'changed' : '') + (m ? ' bad' : '')}>
-                <th><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></th>
-                <td>{after.get(l.lane) ?? '—'}</td>
-                <td>{m ? <>actual <b>{m.actual}</b></> : ''}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <StateTable vars={vars} before={before} after={after} mismatch={mismatch} at={cur.t} />
     </div>
   )
 }
@@ -203,4 +237,3 @@ const Cross = ({ at, scale }: { at: Pt; scale: number }) => (
     <path d="M-5 -5L5 5M5 -5L-5 5" stroke="#c92a2a" strokeWidth={2.5} />
   </g>
 )
-
