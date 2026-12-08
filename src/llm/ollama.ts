@@ -3,7 +3,7 @@ import { customLlm, type DecisionQuestion, type LlmBackend } from './backend'
 
 export interface LlmSettings { endpoint: string; model: string; writer: string }
 
-const defaultLlm = (): LlmSettings => ({ endpoint: 'http://localhost:11434', model: 'd1', writer: 'lfm3:latest' })
+const defaultLlm = (): LlmSettings => ({ endpoint: 'http://localhost:11434', model: 'd1', writer: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF' })
 
 export const loadLlm = (): LlmSettings => getJson('decision', defaultLlm())
 export const saveLlm = (s: LlmSettings) => setJson('decision', s)

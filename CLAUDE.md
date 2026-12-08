@@ -106,7 +106,7 @@ followed by the resolved-label item description (`describe`). Each check is a vi
 (yes = mistake present, e.g. "does this hazard refer to a component failure?"). Item verdict = worst check:
 `p <= PASS` (0.4) fine, `p >= FAIL` (0.7) possible problem, otherwise unsure. Percentages are hints, not verdicts.
 Failed checks are listed per item ("Not met: …"). For non-UCA items the writer model (setting `writer`, default
-`lfm3:latest`, `chat` in `ollama.ts`) drafts a rewritten title; the rewrite is shown only if d1 finds no unmet check
+`hf.co/unsloth/Qwen4-35B-A3B-GGUF`, `chat` in `ollama.ts`) drafts a rewritten title; the rewrite is shown only if d1 finds no unmet check
 on it (up to 3 attempts, failed criteria fed back); "Apply" updates the title. d1 itself cannot write.
 Auto review (header toggle, `llm/autoReview.ts`, setting `hazardfox.autoreview`) checks all reviewable items in the
 background 1.5 s after edits; results are saved in `project.reviews` (`{key, p}` per item, key = hash of model + prompt +
