@@ -1,6 +1,6 @@
 import { mention, mentions } from '../base/mention'
 import { type Id, type Item, type Kind, specOf } from '../base/ids'
-import { frozen } from './index'
+import { frozen, getField } from './index'
 import type { Project } from './item'
 
 
@@ -12,7 +12,6 @@ export const listRefs = (kind: Kind): readonly string[] => specOf(kind)?.list ??
 export const textFields = (kind: Kind): readonly string[] => ['description', 'notes', ...(specOf(kind)?.text ?? [])]
 
 /** Dynamic field access by a registry field name; the only untyped view on items. */
-const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
 export const setField = (it: Item, f: string, v: unknown) => {
   ;(it as unknown as Record<string, unknown>)[f] = v
 }

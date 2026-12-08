@@ -19,8 +19,9 @@ function indexOf(p: Project): Index | null {
   return ix
 }
 
-const field = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
-const targets = (it: Item, f: string): (Id | null)[] => { const v = field(it, f); return Array.isArray(v) ? (v as Id[]) : [(v as Id | null | undefined) || null] }
+/** A field of an item by name: the one untyped read of an item (generic code driven by the kind specs). */
+export const getField = (it: Item, f: string): unknown => (it as unknown as Record<string, unknown>)[f]
+const targets = (it: Item, f: string): (Id | null)[] => { const v = getField(it, f); return Array.isArray(v) ? (v as Id[]) : [(v as Id | null | undefined) || null] }
 
 /** Items of a kind, in project order (a fresh array). */
 export function ofKind<K extends Kind>(p: Project, kind: K): ItemOf<K>[] {

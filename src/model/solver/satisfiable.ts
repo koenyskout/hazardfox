@@ -1,13 +1,13 @@
 import { lower, type Lowered, type SmtPart, Unsupported } from './lowering'
 import { customBackend } from './smtBackend'
 import { z3Backend } from './z3Backend'
-import type { ItemOf } from '../base/ids'
+import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 
 
 /** Lowers conditions to SMT-LIB and runs them on the SMT backend (z3 unless `setSmtBackend` says otherwise). */
 export type SmtResult =
-  | { status: 'sat'; witness: { label: string; value: string; id?: string; names?: string[] }[]; /** values of the `$parameters` the conditions mention */ params: Record<string, string>; /** an SMT assertion excluding this state's values of the variables in `opts.blockOn` (to ask for another example) */ block: string }
+  | { status: 'sat'; witness: { label: string; value: string; id?: Id<'variable'>; names?: string[] }[]; /** values of the `$parameters` the conditions mention */ params: Record<string, string>; /** an SMT assertion excluding this state's values of the variables in `opts.blockOn` (to ask for another example) */ block: string }
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 

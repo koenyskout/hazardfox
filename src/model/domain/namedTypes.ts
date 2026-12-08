@@ -72,8 +72,9 @@ const deleteNamed = (k: Where) => (p: Project, name: string): Project =>
 export type TypeFamily = 'range' | 'enum' | 'symbolic' | 'struct'
 interface TypeDefs { range: RangeType; enum: EnumType; symbolic: SymbolicType; struct: StructType }
 
-const PLAIN = { range: RANGE, enum: ENUM, symbolic: SYMBOLIC } as const
-const plain = <F extends keyof typeof PLAIN>(family: F) => PLAIN[family] as unknown as NamedKind<TypeDefs[F]>
+type PlainFamily = Exclude<TypeFamily, 'struct'>
+const PLAIN: { [F in PlainFamily]: NamedKind<TypeDefs[F]> } = { range: RANGE, enum: ENUM, symbolic: SYMBOLIC }
+const plain = <F extends PlainFamily>(family: F): NamedKind<TypeDefs[F]> => PLAIN[family]
 const REGISTRY = { range: 'rangeTypes', enum: 'enumTypes', symbolic: 'symbolicTypes', struct: 'structTypes' } as const
 
 /** The variables that follow the named type `name` of a family. */
@@ -86,7 +87,7 @@ export const typeNames = (p: Project, family: TypeFamily): string[] => Object.ke
 /** Create or change a type of `family`; whatever follows it (variables, struct instances) is brought in line. */
 export function defineType<F extends TypeFamily>(p: Project, family: F, name: string, def: TypeDefs[F]): Project {
   if (family === 'struct') return syncStructs(produce(p, (d) => { (d.structTypes ??= {})[name] = def as StructType }))
-  return produce(p, (d) => setNamed(d, plain(family as keyof typeof PLAIN), name, def as never))
+  return produce(p, (d) => setNamed(d, plain(family as PlainFamily), name, def as TypeDefs[PlainFamily]))
 }
 
 /** The same on a draft, for hooks that run inside an edit (not for structs, whose instances need `syncStructs` afterwards). */

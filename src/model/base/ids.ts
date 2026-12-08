@@ -130,6 +130,12 @@ export const defineKind = <K extends Kind>(spec: KindSpec<K> & SpecTraits<K>): K
 }
 export const specOf = <K extends Kind>(kind: K): KindSpec<K> | undefined => SPECS[kind] as KindSpec<K> | undefined
 
+/** The link and enum facts of a spec for code that works on any kind by field name (generic editors): the one untyped read of a spec. */
+export const specFields = (kind: Kind): { enums: Record<string, readonly string[]>; targets: Record<string, readonly Kind[] | null>; list: readonly string[]; required: readonly string[] } => {
+  const s = (SPECS as Record<string, KindSpec<Kind> | undefined>)[kind] as unknown as { enums?: Record<string, readonly string[]>; targets?: Record<string, readonly Kind[] | null>; list?: readonly string[]; required?: readonly string[] } | undefined
+  return { enums: s?.enums ?? {}, targets: s?.targets ?? {}, list: s?.list ?? [], required: s?.required ?? [] }
+}
+
 const traitsOf = (kind: string): Record<string, true> | undefined => (SPECS as Record<string, { traits?: Record<string, true> } | undefined>)[kind]?.traits
 /** The registered kinds that have a trait, in registration order. */
 export const kindsWith = <T extends Trait>(t: T): KindsWith<T>[] => KINDS.filter((k) => traitsOf(k)?.[t]) as KindsWith<T>[]

@@ -20,15 +20,19 @@ import type { ItemOf } from '../../model/base/ids'
 
 
 
+const SELECTABLE = ['entity', 'relationship', 'variable', 'operation', 'definition', 'assumption'] as const
+type Tab = 'diagram' | 'types' | (typeof SELECTABLE)[number]
+const isTab = (k: string | null | undefined): k is (typeof SELECTABLE)[number] => (SELECTABLE as readonly string[]).includes(k ?? '')
+
 export function Domain() {
   const p = useProject()
   const labels = useLabels()
   const structMode = useStructView()
-  const [tab, setTab] = useState<'diagram' | 'entity' | 'variable' | 'relationship' | 'operation' | 'definition' | 'assumption' | 'types'>('diagram')
+  const [tab, setTab] = useState<Tab>('diagram')
   const vars = worldVariables(p)
   const selKind = useStore((x) => x.selected && p.items[x.selected]?.kind)
   // arriving with an item selected (search, links) shows the tab it lives on
-  useEffect(() => { if (selKind && (['entity', 'relationship', 'variable', 'operation', 'definition', 'assumption'] as const).includes(selKind as never)) setTab(selKind as 'entity') }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (selKind && isTab(selKind)) setTab(selKind) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="page full">
       <div className="tabs">

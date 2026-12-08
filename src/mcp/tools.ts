@@ -35,7 +35,8 @@ interface ToolDef<S extends z.ZodRawShape = z.ZodRawShape> {
   destructive?: boolean
   run: (p: Project, args: z.infer<z.ZodObject<S>>) => Outcome | Promise<Outcome>
 }
-const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t
+/** The one place a tool's own argument shape is erased: the server validates arguments against `shape` before `run` sees them. */
+const tool = <S extends z.ZodRawShape>(t: ToolDef<S>) => t as unknown as ToolDef
 
 const kindEnum = z.enum(KINDS as [Kind, ...Kind[]])
 const ref = z.string().describe('Item label such as "H-1.2" (case-insensitive), an item id, an exact unique title, or "$alias" defined earlier in the same call')

@@ -32,9 +32,7 @@ function instancesOf(p: Project, state: State, entity: Id): string[] {
 }
 
 /** Value parameters take the states of an enum / boolean, or the ends of a range. */
-function valueChoices(x: { data?: { type: string; states: string[]; min: number | null; max: number | null } }): string[] {
-  const d = x.data
-  if (!d) return []
+function valueChoices(d: { type: string; states: string[]; min: number | null; max: number | null }): string[] {
   if (d.type === 'boolean') return ['true', 'false']
   if (d.type === 'enum') return d.states
   return [d.min, d.max].filter((v): v is number => v !== null).map(String)
@@ -44,7 +42,7 @@ const keyOf = (s: State) => JSON.stringify([...s].map(([l, v]) => [l.key, v]).so
 
 /** Every way an operation can occur in the (settled) state `st`: one event per combination of instances / values for its parameters. */
 function occurrences(p: Project, st: State, op: ItemOf<'operation'>): TraceEvent[] {
-  const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x as never) : instancesOf(p, st, x.entity)).map((v) => [x.name, v] as const))
+  const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x.data) : instancesOf(p, st, x.entity)).map((v) => [x.name, v] as const))
   if (lists.some((l) => !l.length)) return []
   let combos: (readonly [string, string])[][] = [[]]
   for (const l of lists) combos = combos.flatMap((c) => l.map((x) => [...c, x]))

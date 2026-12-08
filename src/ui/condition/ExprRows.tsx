@@ -68,7 +68,7 @@ export function Group({ env, x, path, head, top, onRemove }: { env: Env; x: Expr
             <button title="If one condition holds, another must hold too" onClick={() => put({ k: 'imp', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> if…then</button>
             <button title="Two conditions hold together or fail together" onClick={() => put({ k: 'iff', a: HOLE, b: HOLE })}><Icon name="plus" size={12} /> iff</button>
             {many && <button title="About instances of an entity that has several: some, every or no instance" onClick={() => put(quant('some', '', many, HOLE))}><Icon name="plus" size={12} /> instance</button>}
-            {events && <button title="Time since a control action or feedback occurred. Checked only in traces with step times." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>}
+            {events && <button title="Time since a control action or feedback occurred. Checked only in traces with step times." onClick={() => put({ k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as EventId }] }, r: num('', 's') })}><Icon name="plus" size={12} /> time since an event</button>}
             <button title="A condition in words, for something that is not a variable. Traces treat it as true or false." onClick={() => put({ k: 'text', text: '' })}><Icon name="plus" size={12} /> free text</button>
           </>}
         </div>}
@@ -162,7 +162,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0imp') return edit(path, { k: 'imp', a: HOLE, b: HOLE })
     if (v === '\0iff') return edit(path, { k: 'iff', a: HOLE, b: HOLE })
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
-    if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as never }] }, r: num('', 's') })
+    if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as EventId }] }, r: num('', 's') })
     const x = p.items[v]
     if (x?.kind === 'definition') { const sc = scopeAt(env.ctx, env.root, path).scope ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
     if (x?.kind !== 'variable') return
