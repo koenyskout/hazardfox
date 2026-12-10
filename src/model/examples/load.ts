@@ -11,6 +11,7 @@ import { formalizeCrewBscu } from './formalize/crewBscu'
 import { formalizeAutoholdHtv } from './formalize/autoholdHtv'
 import { formalizeAebMsiv } from './formalize/aebMsiv'
 import { formalizeTrainVtt } from './formalize/trainVtt'
+import { withLifetimes } from './lifetimes'
 import { updateItem } from '../project/edit'
 import { itemsOfKind } from '../project/tree'
 import { varsOf } from '../lang/literals'
@@ -18,12 +19,14 @@ import { and, not } from '../expr/build'
 import type { Project } from '../project/item'
 
 /** An example of the Example menu by id: the demo projects, and the Handbook / published analyses with their formal layers (domain model, conditions, operations) filled in. */
-export function loadExample(id: string): Project {
+export const loadExample = (id: string): Project => withLifetimes(id, buildExample(id))
+
+function buildExample(id: string): Project {
   if (id === 'pump') return exampleProject()
   if (id === 'medication') return medicationExampleProject()
   if (id === 'smt-flawed') {
     // train door with a UCA context and a hazard condition that contradict themselves: the solver proves they can never hold
-    let p = loadExample('pub-train-door')
+    let p = buildExample('pub-train-door')
     for (const k of ['uca', 'hazard'] as const) {
       const i = itemsOfKind(p, k).find((x) => x.when && varsOf(x.when).length)
       if (i) p = updateItem(p, i.id, { when: and(i.when!, not(i.when!)) })

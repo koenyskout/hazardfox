@@ -35,7 +35,7 @@ test.runIf(process.env.MAKEBREAK)('make / break per relationship', () => {
       if (r.ends.some((e) => ['1', '0..1'].includes(e.card))) {
         for (const c of cs.filter((c) => c.effects.has('make'))) if (!mentions(c.op.pre, v.id) && !c.effects.has('break') && !c.effects.has('either')) flags.push(`REPLACE? ${c.op.title}`)
       }
-      out += `${r.title || '(untitled)'} [${ends}] ${flags.length ? '⚑ ' + flags.join('; ') : ''}\n  make: ${names('make').join(' | ') || '-'}${init ? ' | (initial)' : ''}\n  break: ${names('break').join(' | ') || '-'}${either.length ? `\n  either: ${either.join(' | ')}` : ''}\n`
+      out += `${r.title || '(untitled)'} <${r.lifetime}> [${ends}] ${flags.length ? '⚑ ' + flags.join('; ') : ''}\n  make: ${names('make').join(' | ') || '-'}${init ? ' | (initial)' : ''}\n  break: ${names('break').join(' | ') || '-'}${either.length ? `\n  either: ${either.join(' | ')}` : ''}\n`
     }
   }
   writeFileSync('makebreak.txt', out)

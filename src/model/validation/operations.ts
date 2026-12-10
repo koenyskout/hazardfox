@@ -42,6 +42,8 @@ defineCheck(({ p, add, nm }) => {
 })
 
 defineCheck(({ p, add, nm }) => {
+  // only where operations have postconditions at all: a project that describes its operations in words is not asked what makes or ends a relationship
+  if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return
   const changes = changesOf(p)
   const inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial')
   /** Conditions that rely on the state of the world: hazards, UCA contexts, preconditions, named conditions and domain laws. */
@@ -61,7 +63,7 @@ defineCheck(({ p, add, nm }) => {
     if (life === 'comes-and-goes') {
       if (canMake && !breaks.length && !unsure) add('info', r, 'rel-never-ended', `${nm(r)}: made by ${makes.map((c) => nm(c.op)).join(', ') || 'the initial condition'}, but no operation ends it`, ops(makes))
       else if (!canMake && breaks.length) add('info', r, 'rel-never-made', `${nm(r)}: ended by ${breaks.map((c) => nm(c.op)).join(', ')}, but nothing makes it`, ops(breaks))
-      else if (!canMake && !breaks.length && r.lifetime !== 'undecided') add('info', r, 'rel-never-made', `${nm(r)}: said to ${LIFETIME_TEXT[life]}, but no operation makes or ends it`)
+      else if (!canMake && !breaks.length && r.lifetime !== 'undecided') add('info', r, 'rel-never-made', `${nm(r)}: marked “${LIFETIME_TEXT[life]}”, but no operation makes or ends it`)
     } else if (life === 'stays-once-made') {
       if (!canMake) add('info', r, 'rel-never-made', `${nm(r)}: nothing makes it`)
       if (breaks.length) add('warning', r, 'rel-lifetime', `${nm(r)}: ${LIFETIME_TEXT[life]}, but ${breaks.map((c) => nm(c.op)).join(', ')} ends it`, ops(breaks))
