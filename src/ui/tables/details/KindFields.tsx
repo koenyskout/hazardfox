@@ -5,7 +5,7 @@ import { aboutOf, isWorld, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, VARIABLE_OWNE
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
 import { printExpr } from '../../../model/lang/text/print'
-import { defaultReading, readingValid, readRel, type RelEnd } from '../../../model/domain/relationship'
+import { defaultReading, LIFETIMES, LIFETIME_TEXT, readingValid, readRel, type RelEnd } from '../../../model/domain/relationship'
 import { endName } from '../../../model/domain/names'
 import { renderText } from '../../../model/project/labels'
 import { addBelief, addSignal, affectable, beliefsAbout, beliefsOf, setLayer, signalsOf } from '../../../model/stpa/processModel'
@@ -286,6 +286,11 @@ function RelationshipFields({ it, set }: { it: ItemOf<'relationship'>; set: SetP
           {it.ends.map((e, i) => <button key={i} type="button" className="chip" onClick={() => set({ reading: `${it.reading}${/\s$/.test(it.reading) || !it.reading ? '' : ' '}{${i + 1}}` })}>{`{${i + 1}}`} {endName(p, e)}</button>)}
         </div>
         <div style={{ color: readingValid(it) || !it.reading.trim() ? 'var(--muted)' : 'var(--warn, #b45309)', marginTop: 4 }}>{readingValid(it) || !it.reading.trim() ? 'Reads: ' : 'Missing an end, default used: '}{readRel(it, it.ends.map((e) => endName(p, e)))}</div>
+      </Field>
+      <Field single label="Over time, it…" hint="Says which operations to expect: one that makes it and one that ends it (can start and end), only one that makes it (a record, such as ‘has seen’), or none (structure). Validation checks it both ways.">
+        <Select value={it.lifetime} onChange={(e) => set({ lifetime: e.target.value as typeof it.lifetime })}>
+          {LIFETIMES.map((l) => <option key={l} value={l}>{l === 'undecided' ? '(not decided)' : LIFETIME_TEXT[l]}</option>)}
+        </Select>
       </Field>
       <Field single label="Variables" hint="Properties of the link itself. Whether the relationship holds is already available as a yes/no variable.">
         <OwnedVars vars={variablesIn(p, 'domain', it.id).filter((v) => v.id !== predicateOf(p, it.id)?.id)} add="+ new variable" onNew={() => addItemInDialog('variable', { layer: 'domain', parent: it.id })} />

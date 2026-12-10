@@ -27,9 +27,16 @@ export interface Relationship extends Base<'relationship'> {
   reading: string
   /** Implicit "has part" relationship of this part entity (managed by `syncParts`, hidden from the Relationships table); empty for ordinary ones */
   part: Id<'entity'> | ''
+  /** How it behaves over time (see `Lifetime`); `undecided` = not said yet, checked like `comes-and-goes` once an operation changes it */
+  lifetime: Lifetime
   /** Manual layout nudge of its box in the domain diagram */
   nudge: Offset | null
 }
+
+/** Over time, a relationship `comes-and-goes` (made and ended by operations), `stays-once-made` (a record: made, never ended) or is `fixed` (never changes). The completeness checks (`rel-never-ended`, `rel-never-made`, `rel-lifetime`) read it. */
+export const LIFETIMES = ['undecided', 'comes-and-goes', 'stays-once-made', 'fixed'] as const
+export type Lifetime = (typeof LIFETIMES)[number]
+export const LIFETIME_TEXT: Record<Lifetime, string> = { undecided: 'not decided', 'comes-and-goes': 'can start and end', 'stays-once-made': 'once it holds, it keeps holding', fixed: 'never changes' }
 
 /** One end of a relationship: the entity, the role it plays (empty: the entity's title) and its cardinality. */
 export interface RelEnd { entity: Id<'entity'>; role: string; card: string }
@@ -39,8 +46,8 @@ declare module '../base/ids' {
 }
 
 defineKind<'relationship'>({
-  kind: 'relationship', name: 'Relationship', prefix: 'REL',
-  defaults: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', nudge: null }),
+  kind: 'relationship', name: 'Relationship', prefix: 'REL', enums: { lifetime: LIFETIMES },
+  defaults: () => ({ ends: relEnds('', '', '1', '*'), reading: '', part: '', lifetime: 'undecided', nudge: null }),
   refs: (r) => r.ends.map((e) => e.entity).filter(Boolean),
   rewrite: (r, from, to) => { if (to) r.ends = r.ends.map((e) => (e.entity === from ? { ...e, entity: to } : e)) },
   dependsOn: (r) => r.ends.map((e) => e.entity),

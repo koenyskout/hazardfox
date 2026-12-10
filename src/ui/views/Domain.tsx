@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { LIFETIME_TEXT } from '../../model/domain/relationship'
 import { linking } from '../../model/project/index'
 import { useLabels, useProject } from '../common/projectHooks'
 import { StructViewToggle, useStructView } from '../common/structView'
@@ -79,7 +80,7 @@ export function Domain() {
       )}
       {tab === 'relationship' && (
         <FlatTable kind="relationship" titleEditable
-          columns={[{ head: 'Relation', cell: (r) => r.kind === 'relationship' ? <span>{r.ends.map((e, i) => <span key={i}>{i > 0 && <span className="muted"> {i === 1 ? '' : '· '}{r.ends[i - 1].card} — {e.card} </span>}{e.entity ? <Ref id={e.entity} /> : '?'}{e.role.trim() && <span className="muted"> ({e.role})</span>}</span>)}</span> : null }]}
+          columns={[{ head: 'Relation', cell: (r) => r.kind === 'relationship' ? <span>{r.ends.map((e, i) => <span key={i}>{i > 0 && <span className="muted"> {i === 1 ? '' : '· '}{r.ends[i - 1].card} — {e.card} </span>}{e.entity ? <Ref id={e.entity} /> : '?'}{e.role.trim() && <span className="muted"> ({e.role})</span>}</span>)}</span> : null }, { head: 'Over time', cell: (r) => r.kind === 'relationship' && r.lifetime !== 'undecided' ? <span className="muted">{LIFETIME_TEXT[r.lifetime]}</span> : null }]}
           items={itemsOfKind(p, 'relationship').filter((r) => !r.part)} />
       )}
     </div>

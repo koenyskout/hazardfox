@@ -4,6 +4,7 @@ import { loadExample } from './load'
 import { itemsOfKind } from '../project/tree'
 import { changesOf, mentions } from '../operation/effects'
 import { predicateOf } from '../domain/relations'
+import { validate } from '../validation/validate'
 import { operationOfCa } from '../operation/operations'
 
 /** Opt-in prototype (`MAKEBREAK=1 npx vitest run src/model/examples/makeBreak.test.ts`): for each relationship, which operations make and break it; writes `makebreak.txt`. */
@@ -18,6 +19,7 @@ test.runIf(process.env.MAKEBREAK)('make / break per relationship', () => {
     const triggered = (o: { id: string; spontaneous: boolean }) => o.spontaneous || realized.has(o.id as never)
     const inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial')
     out += `\n## ${id}  (${ops.length} operations, ${ops.filter((o) => o.post.length).length} with posts)\n`
+    for (const i of validate(p).filter((x) => x.rule?.startsWith('rel-'))) out += `FINDING ${i.severity} ${i.rule}: ${i.message}\n`
     for (const r of itemsOfKind(p, 'relationship')) {
       if (r.part) continue
       const v = predicateOf(p, r.id)

@@ -1,4 +1,7 @@
 import { allParams, viaError } from '../operation/operations'
+import { changesOf, mentions } from '../operation/effects'
+import { predicateOf } from '../domain/relations'
+import { LIFETIME_TEXT } from '../domain/relationship'
 import { postDiags } from '../operation/postcondition'
 import { preDiags } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
@@ -11,6 +14,9 @@ const rules = defineRules({
   'op-post': { title: 'Operation postcondition does not type-check', why: 'Each row sets one variable (`x\' = value`); a new value can be read only after the row that sets it, and a variable is set once.', fix: 'Fix the row, or reorder the rows so each new value is assigned before it is used.' },
   'op-unrealized': { title: 'No control action performs this operation', why: 'An operation that is not spontaneous happens only as the effect of a control action realizing it, so as modelled nothing can ever cause it.', fix: 'Set the operation on the control action that carries it out, or mark the operation spontaneous (an event in the environment, or a fault).' },
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit; it decides when the postcondition applies in a trace with step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
+  'rel-never-ended': { title: 'Nothing ends this relationship', why: 'A relationship that can start and end needs an operation for each. If nothing ends it, every situation that depends on it being absent is unreachable, and the ways it can break (reset, timeout, hand-over, withdrawal) are not analysed.', fix: 'Add an operation whose postcondition sets the relationship to false (and a spontaneous one for ends no one commands), or set the relationship to "once it holds, it keeps holding" if it is a record.' },
+  'rel-never-made': { title: 'Nothing makes this relationship', why: 'No operation makes the relationship true and the initial condition does not mention it, so as modelled it never holds and every condition that needs it is dead.', fix: 'Add an operation that sets it to true (or add it to the initial condition), or set it to "never changes" if it is part of the fixed structure.' },
+  'rel-lifetime': { title: 'Operation contradicts the relationship\'s lifetime', why: 'The relationship is said to keep holding once made, or never to change, but an operation changes it.', fix: 'Change the relationship to "can start and end", or correct the operation.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter not named in a trace event is found by following a relationship from another parameter. This needs a relationship between the two entities that leads to a single instance.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
@@ -31,5 +37,30 @@ defineCheck(({ p, add, nm }) => {
     }
     const bad = op.params.find((x) => x.data && unnamedType(x.data))
     if (bad) add('warning', op, 'param-type', `${nm(op)}: parameter ${bad.name || '(unnamed)'} has no named type`)
+  }
+})
+
+defineCheck(({ p, add, nm }) => {
+  const changes = changesOf(p)
+  const inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial')
+  for (const r of itemsOfKind(p, 'relationship').filter((x) => !x.part)) {
+    const v = predicateOf(p, r.id)
+    if (!v) continue
+    const cs = changes.get(v.id) ?? []
+    const makes = cs.filter((c) => c.effects.has('make')), breaks = cs.filter((c) => c.effects.has('break'))
+    const unsure = cs.some((c) => c.effects.has('either'))
+    const started = inits.some((a) => mentions(a.when, v.id))
+    const canMake = makes.length > 0 || unsure || started
+    // undecided: judged as "can start and end" once an operation touches it, silent otherwise (a text-only or structural relationship is never nagged)
+    const life = r.lifetime === 'undecided' ? (cs.length ? 'comes-and-goes' : 'fixed') : r.lifetime
+    const ops = (xs: typeof cs) => xs.map((c) => c.op.id)
+    if (life === 'comes-and-goes') {
+      if (canMake && !breaks.length && !unsure) add('info', r, 'rel-never-ended', `${nm(r)}: made by ${makes.map((c) => nm(c.op)).join(', ') || 'the initial condition'}, but no operation ends it`, ops(makes))
+      else if (!canMake && breaks.length) add('info', r, 'rel-never-made', `${nm(r)}: ended by ${breaks.map((c) => nm(c.op)).join(', ')}, but nothing makes it`, ops(breaks))
+      else if (!canMake && !breaks.length && r.lifetime !== 'undecided') add('info', r, 'rel-never-made', `${nm(r)}: said to ${LIFETIME_TEXT[life]}, but no operation makes or ends it`)
+    } else if (life === 'stays-once-made') {
+      if (!canMake) add('info', r, 'rel-never-made', `${nm(r)}: nothing makes it`)
+      if (breaks.length) add('warning', r, 'rel-lifetime', `${nm(r)}: ${LIFETIME_TEXT[life]}, but ${breaks.map((c) => nm(c.op)).join(', ')} ends it`, ops(breaks))
+    } else if (makes.length || breaks.length) add('warning', r, 'rel-lifetime', `${nm(r)}: ${LIFETIME_TEXT[life]}, but ${[...makes, ...breaks].map((c) => nm(c.op)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} changes it`, ops([...makes, ...breaks]))
   }
 })

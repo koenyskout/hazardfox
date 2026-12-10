@@ -105,6 +105,9 @@ export function eshopExampleProject(): Project {
   const vRefunds = rP(b.relationship('refunds', refund, payment, '*', '1'))
   const vPaidTo = rP(b.relationship('paid out to', refund, customer, '*', '1', { description: 'The customer whose account receives the money.', reading: '{1} is paid out to {2}' }))
   const vReturns = rP(b.relationship('returns an item of', ret, order, '*', '1'))
+  /** Relationships that are records: once made, they stay (checked by `rel-lifetime`). */
+  const stays = (...vs: Id<'variable'>[]) => b.update((p) => vs.reduce((q, v) => updateItem(q, (q.items[v] as { parent: Id }).parent as Id<'relationship'>, { lifetime: 'stays-once-made' }), p))
+  stays(vPlacedBy, vIncludes, vFul, vContains, vPays, vCharged, vSeen, vRefunds, vPaidTo, vReturns)
   const oStatus = b.variable(order, 'Order status', { states: ['being composed', 'placed', 'closed', 'cancelled'], enumType: 'Order status', definition: 'Being composed: the customer is still adding items and details. Placed: the customer confirmed the order. Closed: completed. Cancelled: abandoned or called off.' })
   const oDue = b.variable(order, 'Amount due', { ...eur, definition: 'The correct total for the items and delivery that the customer ordered.' })
   const oAddr = b.variable(order, 'Delivery address', { ...address, definition: 'The address the customer gave for this order.' })

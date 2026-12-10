@@ -3,6 +3,7 @@ import { predicateOf } from '../../domain/relations'
 import { applyStructType, defineType } from '../../domain/namedTypes'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
+import { updateItem } from '../../project/edit'
 import { typeSpec } from '../../types/typeSpec'
 import { add, and, contains, count, eq, every, excluding, ge, gt, iff, implies, is, isNot, le, lt, ne, none, not, num, or, param, primed, size, some, sub, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
@@ -145,6 +146,9 @@ export function monitoringExampleProject(): Project {
   const vAccess = rel('has access to', clinician, patient, '*', '*', '{1} has access to {2}', 'Access granted on the platform (by the care coordinator).')
   const vSeen = rel('has seen data of', clinician, patient, '*', '*', '{1} has seen the data of {2}')
   const vHolds = rel('holds data of', party, patient, '*', '*', '{1} holds data of {2}')
+  /** Relationships that are records: once made, they stay (checked by `rel-lifetime`). */
+  const stays = (...vs: Id<'variable'>[]) => b.update((p) => vs.reduce((q, v) => updateItem(q, (q.items[v] as { parent: Id }).parent as Id<'relationship'>, { lifetime: 'stays-once-made' }), p))
+  stays(vTakenBy, vFrom, vApplies, vSeen)
 
   const pAuth = b.boolean(patient, 'Monitoring authorised', { definition: 'The patient has consented and the care plan that includes remote follow-up is running.' })
   const pEnrolled = b.boolean(patient, 'Enrolled', { definition: 'The patient is enrolled on the platform: measurements are accepted and shown.' })
