@@ -154,6 +154,16 @@ $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\
 \emph{Scope: several trains at one crossing.} Make $\vr{Train}$ \textsf{many}, as in the running example. Now $\vr{Zone}@t_1$ and $\vr{Zone}@t_2$ are different lanes, and the hazard needs a quantifier: $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{inside}$. In return you can state conditions such as ``a second train enters while one is already inside''.\\
 \emph{Scope: a whole line with several crossings.} Now $\vr{Crossing}$ becomes \textsf{many} as well, and $\vr{Gate}$ is a variable of $\vr{Crossing}$: one gate position per crossing, $\vr{Gate}@c_1$, $\vr{Gate}@c_2$. The relationship ``train is at crossing'' ties them together.
 \end{example}
+\paragraph{How to choose.} In the real world nearly everything is many, so ``is there more than one?'' is the wrong question. Ask instead: \emph{does any hazard, unsafe control action or scenario I care about depend on more than one instance at a time?} If all instances behave alike and do not influence each other, one \emph{representative} instance (``a train'') tells you everything the many would; the hazard for each real train is the same as for the representative. Make the entity \textsf{many} when at least one of these holds:
+\begin{description}[nosep]
+\item[Counting.] The unsafe situation depends on \emph{how many}: ``at least two trains in the crossing'', ``more patients than pumps'', ``the last train has left''. \emph{Example:} the gate must stay down until \emph{every} train has left; ``raised when the first train leaves while a second is still inside'' cannot be stated with one train.
+\item[Comparing or ordering.] Two instances are related or compared: one train \emph{follows} another, one overtakes, the second must wait for the first.
+\item[Sharing.] Instances compete for something: two trains on one section, two patients using the same pump.
+\item[Mix-up.] Identity matters: the controller acts on the \emph{wrong} instance, or an operation takes the right action on another instance than intended (an infusion order for patient~B is given to patient~A). You need an instance and its look-alike to say ``the wrong one''.
+\item[Per-instance knowledge.] A controller keeps a separate belief or signal for each instance (it tracks every train separately), so beliefs can be right for one and wrong for another.
+\end{description}
+If none of these applies, keep it single. A useful way to work is to \emph{start single and promote}: begin with ``a representative train'', and make it many the first time you cannot state a hazard or scenario without comparing, counting or telling instances apart. Making it many does not force you to model many: a trace names only the instances that matter (two trains, say), and the quantifiers range over those.
+
 Making an entity many costs something: lanes and quantifiers, more to write in traces and more to analyse. Making it single keeps things small, but anything that depends on telling instances apart disappears from the model. If the analysis shows you need to distinguish instances, change the entity to many; the conditions that mention its variables then need an instance name or a quantifier, and traces need instance names.
 
 \subsection{Variables and their types}\label{sec:variables}
@@ -586,7 +596,7 @@ Expecting $\exists t.\exists u.$ to allow $t=u$ & different names denote differe
 Writing one row in a postcondition and expecting other variables to be free & with at least one row, the footprint variables that no row defines stay \emph{unchanged} & add a row (or a choice) for each variable that may change\\
 Forgetting instance names in a trace & a variable of a many entity without names is its aggregate lane, ``in general'', and quantifiers then read that stand-in & name the instances in the trace when the instance matters\\
 Using $\mathsf{heldFor}$ or $\mathsf{since}$ without step times & both need numeric times, otherwise they are unknown & give times to the steps that need them\\
-Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & make an entity many only when a hazard depends on telling its instances apart (\S\ref{sec:entities})\\
+Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & make an entity many only when a hazard needs counting, comparing, sharing, mix-up or per-instance knowledge (\S\ref{sec:entities})\\
 Modelling operations because it looks complete & operations are optional; a half-written model produces \emph{more} findings (a relationship never made, a change nobody explains) & add operations when you want execution or search, and give them postconditions\\
 \bottomrule
 \end{tabular}
