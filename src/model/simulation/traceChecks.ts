@@ -86,9 +86,9 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
   return out
 }
 
-/** Domain laws (invariant assumptions) that a trace state breaks: the first step and law that fail. A law that is unknown in a state is not reported. */
+/** Domain laws (assumptions of role `law`) that a trace state breaks: the first step and law that fail. A law that is unknown in a state is not reported. */
 export function lawIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; law: Id<'assumption'> }[] {
-  const laws = itemsOfKind(p, 'assumption').filter((a) => a.role === 'invariant' && a.when)
+  const laws = itemsOfKind(p, 'assumption').filter((a) => a.role === 'law' && a.when)
   const out: { step: number; law: Id<'assumption'> }[] = []
   if (!laws.length) return out
   for (let i = 0; i < t.steps.length; i++) {

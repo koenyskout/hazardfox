@@ -5,12 +5,12 @@ export interface Assumption extends Base<'assumption'> {
   kind: 'assumption'
   about: Id[]
   role: AssumptionRole
-  /** Formal condition for an `invariant` / `initial` assumption: only domain laws (what is physically or contractually true), never goals the design should achieve. */
+  /** Formal condition for a `law` / `initial` assumption: only domain laws (what is physically or contractually true), never goals the design should achieve. */
   when: Expr | null
 }
 
-/** What an assumption is: a plain `note`, a formal domain `invariant` (a law that holds in every state) or the `initial` condition (holds at the start). */
-const ASSUMPTION_ROLES = ['note', 'invariant', 'initial'] as const
+/** What an assumption is: a plain `note`, a formal domain `law` (assumed to hold in every state) or the `initial` condition (holds at the start). */
+const ASSUMPTION_ROLES = ['note', 'law', 'initial'] as const
 
 export type AssumptionRole = (typeof ASSUMPTION_ROLES)[number]
 

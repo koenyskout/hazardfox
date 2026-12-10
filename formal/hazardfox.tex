@@ -117,7 +117,7 @@ There are deliberately \emph{no} future operators (``eventually'', ``always'', `
 temporal-logic idea & in HazardFox & example\\\midrule
 initial predicate & \emph{initial condition} & the gate is up, no train inside\\
 next-state action & \emph{operation} (precondition and postcondition) & lower the gate, a train enters\\
-assumption about the environment (what the spec may rely on, not prove) & \emph{domain law} (stored as role \code{invariant}): assumed to hold in every state; only checked for consistency with the rest of the model & a train never exceeds $50\,\mathrm{m/s}$\\
+assumption about the environment (what the spec may rely on, not prove) & \emph{domain law} (stored as role \code{law}; an \emph{assumed} invariant): assumed to hold in every state; only checked for consistency with the rest of the model & a train never exceeds $50\,\mathrm{m/s}$\\
 \textbf{the invariant to establish} (safety property) & ``\emph{no hazard}'': no hazard condition is ever true & never: gate up while a train is inside\\
 ``can the invariant be violated?'' & reachability, feasibility (\S\ref{sec:analyses}) & is there a sequence of operations from the initial state to a hazard?\\
 past-time operators & $\mathsf{prev}$, $\mathsf{since}$, $\mathsf{heldFor}$ & the train has been inside for 5 s\\
@@ -396,7 +396,7 @@ role (field) & free names & meaning\\\midrule
 hazard state (\code{hazard.when}) & none & the states in which the hazard is present; the hazard \emph{is reached} when it is true\\
 UCA context (\code{uca.when}) & none & the states in which issuing the control action is unsafe\\
 UCA arguments (\code{uca.argsWhen}) & $\$p$, the action's parameters & a Boolean over the parameters of the control action only, checked on the arguments of an occurrence\\
-domain law (\code{assumption.when}, role \emph{invariant}) & none & \emph{assumed} to hold in every state (an assumed invariant, not one to establish)\\
+domain law (\code{assumption.when}, role \code{law}) & none & \emph{assumed} to hold in every state (an assumed invariant, not one to establish)\\
 initial condition (\code{assumption.when}, role \emph{initial}) & none & holds in the first state\\
 named condition (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
 precondition (\code{operation.pre}) & the operation's parameters; old values only & when the operation is possible (\S\ref{sec:ops})\\

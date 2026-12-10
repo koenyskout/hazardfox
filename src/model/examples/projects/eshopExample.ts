@@ -366,7 +366,7 @@ export function eshopExampleProject(): Project {
     const names = r.ends.map((_, i) => `r${i + 1}`)
     return r.ends.reduceRight((body: Expr, e, i) => every(names[i], e.entity, body), is(pv, 'false', ...names))
   })
-  b.assumption('Law: a product that is not listed in the catalog has no promotion', { role: 'invariant', about: [product], when: every('x', product, implies(is(pPromo, 'true', 'x'), is(pListed, 'true', 'x'))) })
+  b.assumption('Law: a product that is not listed in the catalog has no promotion', { role: 'law', about: [product], when: every('x', product, implies(is(pPromo, 'true', 'x'), is(pListed, 'true', 'x'))) })
   b.assumption('Start of operation: the shop is open, products are listed and in stock without promotions, and no order has been placed', { role: 'initial', about: [shop, product, order], when: and(is(sOpen, 'true'), every('x', product, and(is(pListed, 'true', 'x'), is(pStock, 'in stock', 'x'), is(pPromo, 'false', 'x'))), every('x', order, is(oStatus, 'being composed', 'x')), every('x', customer, is(cShared, 'only what is needed', 'x')), ...noRelations()) })
   b.assumption('Payment is handled by an external payment provider that the order controller reaches through the customer\'s browser', { about: [pPay] })
   b.assumption('Financial reporting (loss of financial information, hazard "cannot produce a correct financial report") is outside the considered system', { notes: 'The slides list it as L5 / H7 and question whether it belongs here.' })

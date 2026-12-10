@@ -43,7 +43,7 @@ export function Domain() {
         <button className={tab === 'variable' ? 'on' : ''} onClick={() => setTab('variable')}><span className="layer-ico l-domain"><Icon name="layer-domain" size={13} /></span>World variables <i>{vars.length}</i></button>
         <button className={tab === 'operation' ? 'on' : ''} onClick={() => setTab('operation')}><span className="layer-ico l-operation"><Icon name="operation" size={13} /></span>Operations <i>{itemsOfKind(p, 'operation').length}</i></button>
         <button className={tab === 'definition' ? 'on' : ''} onClick={() => setTab('definition')} title="Named conditions: conditions with a name, reusable in other conditions"><span className="layer-ico l-definition"><Icon name="definition" size={13} /></span>Definitions <i>{itemsOfKind(p, 'definition').length}</i></button>
-        <button className={tab === 'assumption' ? 'on' : ''} onClick={() => setTab('assumption')} title="Assumptions, domain laws (invariants) and the initial condition">Assumptions & laws <i>{itemsOfKind(p, 'assumption').length}</i></button>
+        <button className={tab === 'assumption' ? 'on' : ''} onClick={() => setTab('assumption')} title="Assumptions, domain laws and the initial condition">Assumptions & laws <i>{itemsOfKind(p, 'assumption').length}</i></button>
         <button className={tab === 'types' ? 'on' : ''} onClick={() => setTab('types')}>Types <i>{Object.keys(p.rangeTypes ?? {}).length + Object.keys(p.enumTypes ?? {}).length + Object.keys(p.structTypes ?? {}).length}</i></button>
       </div>
       {tab === 'diagram' && <DomainDiagram />}

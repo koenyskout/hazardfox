@@ -117,11 +117,11 @@ function AssumptionFields({ it, set }: { it: ItemOf<'assumption'>; set: SetPatch
       <LinkField it={it} f="about" set={set} label="About" />
       <EnumField it={it} f="role" set={set} label="Kind" hint="A note is plain text. A law or an initial condition can be stated as a condition, so checks can use it." labels={ROLE_LABELS} />
       {it.role !== 'note' && (
-        <Field single label={it.role === 'invariant' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
-          {it.role === 'invariant' && <p className="muted"><b>Only laws of the domain, never goals.</b> A law is something the world guarantees, such as physics or a rule that cannot be broken. What the system should achieve belongs in a hazard or constraint. A law that is too strong hides real findings, because violations are then treated as impossible.</p>}
+        <Field single label={it.role === 'law' ? 'Law (holds in every state)' : 'Initial condition (holds at the start)'}>
+          {it.role === 'law' && <p className="muted"><b>Only laws of the domain, never goals.</b> A law is something the world guarantees, such as physics or a rule that cannot be broken. What the system should achieve belongs in a hazard or constraint. A law that is too strong hides real findings, because violations are then treated as impossible.</p>}
           {it.role === 'initial' && <p className="muted">What is true when the system starts. It describes the start state, not a goal; checks look for ways to reach a hazard from it.</p>}
-          <ConditionPopup title={it.role === 'invariant' ? 'Edit domain law' : 'Edit initial condition'} e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)}
-            note={<p className="muted">{it.role === 'invariant' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>} />
+          <ConditionPopup title={it.role === 'law' ? 'Edit domain law' : 'Edit initial condition'} e={it.when} onChange={(when) => set({ when })} vars={worldVariables(p)}
+            note={<p className="muted">{it.role === 'law' ? 'Only add laws of the domain, not goals the design should achieve.' : 'Describe the state the system starts in.'}</p>} />
         </Field>
       )}
     </>

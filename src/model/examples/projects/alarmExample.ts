@@ -418,8 +418,8 @@ export function alarmExampleProject(): Project {
   b.requirement('The keypad shall warn of a low battery weeks ahead, and a physical key or tag shall disarm when keypad and app fail', sc('The keypad is dark'))
 
   /* ---- laws, initial condition, scope */
-  b.assumption('Law: an intrusion in progress counts as a break-in', { role: 'invariant', about: [house], when: { k: 'imp', a: intrusion(), b: is(vBreak, 'true') } })
-  b.assumption('Law: a person who lives in the house may enter it', { role: 'invariant', about: [person], when: every('person', person, { k: 'imp', a: is(vLives, 'true', 'person'), b: is(vMay, 'true', 'person') }) })
+  b.assumption('Law: an intrusion in progress counts as a break-in', { role: 'law', about: [house], when: { k: 'imp', a: intrusion(), b: is(vBreak, 'true') } })
+  b.assumption('Law: a person who lives in the house may enter it', { role: 'law', about: [person], when: every('person', person, { k: 'imp', a: is(vLives, 'true', 'person'), b: is(vMay, 'true', 'person') }) })
   b.assumption('Start of operation: all openings closed and intact, nobody inside or warned, no loud sound, nothing taken, no break-in; people who may not enter know nothing and hold no means', { role: 'initial', about: [house, opening, person], when: and(every('opening', opening, and(is(vPos, 'closed', 'opening'), is(vCond, 'intact', 'opening'))), every('person', person, and(is(vInside, 'false', 'person'), is(vWarned, 'false', 'person'), { k: 'imp', a: is(vMay, 'false', 'person'), b: and(is(vKnows, 'false', 'person'), is(vMeans, 'false', 'person')) })), is(vLoud, 'false'), is(vTaken, 'false'), is(vBreak, 'false'), is(vResp, 'none')) })
   b.assumption('There is no professional monitoring station: residents are the only ones warned; the police are called by a resident', { about: [person] })
   b.assumption('The siren, the contacts and the motion detector are wireless components of the control unit, powered by their own batteries')

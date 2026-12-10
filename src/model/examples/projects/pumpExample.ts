@@ -307,8 +307,8 @@ export function exampleProject(): Project {
   b.assumption('Nurse verifies the prescription and the displayed rate before starting', { about: [nurse], status: 'review' })
   b.assumption('The pump network is segmented from guest and office networks', { about: [his, ctrl], description: 'If this does not hold, adversarial scenarios become far more likely.' })
   b.assumption('Biomedical engineering updates firmware only while the pump is not connected to a patient', { about: [biomed] })
-  b.assumption('Law: nothing flows through an occluded line or out of an empty container', { role: 'invariant', about: [patient, line], when: and(implies(is(vOcc, 'occluded'), eq(variable(vFlow), num(0))), implies(le(variable(vVol), num(0)), eq(variable(vFlow), num(0)))) })
-  b.assumption('Law: an occluded line or air in the line is never a usable line', { role: 'invariant', about: [line], when: or(and(is(vOcc, 'clear'), is(vAir, 'false')), isNot(vLine, 'usable')) })
+  b.assumption('Law: nothing flows through an occluded line or out of an empty container', { role: 'law', about: [patient, line], when: and(implies(is(vOcc, 'occluded'), eq(variable(vFlow), num(0))), implies(le(variable(vVol), num(0)), eq(variable(vFlow), num(0)))) })
+  b.assumption('Law: an occluded line or air in the line is never a usable line', { role: 'law', about: [line], when: or(and(is(vOcc, 'clear'), is(vAir, 'false')), isNot(vLine, 'usable')) })
   b.assumption('Start of a therapy: the pump is stopped, silent, with genuine firmware and a current library, and the line is clear', { role: 'initial', about: [pump, line], when: and(is(vRun, 'stopped'), is(vAlarm, 'none'), is(vSw, 'genuine'), is(vLib, 'current'), is(vOcc, 'clear'), is(vAir, 'false'), is(vSrc, 'authorised'), is(vData, 'protected'), eq(variable(vFlow), num(0))) })
   b.assumption('The attacker has access to the ward wireless network, but not to the pump\'s physical ports', { about: [ctrl] })
   void [sBack, h1]

@@ -33,7 +33,7 @@ export const Rating = ({ v, on }: { v: number; on: (v: number) => void }) => (
   </Select>
 )
 
-export const ROLE_LABELS: Record<AssumptionRole, string> = { note: 'Note (text only)', invariant: 'Domain law (formal)', initial: 'Initial condition (formal)' }
+export const ROLE_LABELS: Record<AssumptionRole, string> = { note: 'Note (text only)', law: 'Domain law (formal)', initial: 'Initial condition (formal)' }
 
 export const BLANK_PARAM: Param = { name: '', ...typeSpec({ type: 'range' }) }
 

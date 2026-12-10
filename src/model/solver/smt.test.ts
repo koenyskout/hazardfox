@@ -226,7 +226,7 @@ describe('domain laws and initial condition', () => {
     const e = b.entity('Pump')
     const on = b.variable(e, 'power', { layer: 'domain', type: 'boolean' })
     const flow = b.variable(e, 'flow', { layer: 'domain', type: 'range', min: 0, max: 10 })
-    const law = b.assumption('No flow without power', { role: 'invariant', when: or(le(variable(flow), num(0)), is(on, 'true')) })
+    const law = b.assumption('No flow without power', { role: 'law', when: or(le(variable(flow), num(0)), is(on, 'true')) })
     return { b, on, flow, law, primed }
   }
   it('a condition that contradicts a law can never hold, and the message cites the law', async () => {
@@ -239,8 +239,8 @@ describe('domain laws and initial condition', () => {
   })
   it('flags laws that contradict each other', async () => {
     const { b, on } = await pump()
-    b.assumption('Always off', { role: 'invariant', when: is(on, 'false') })
-    b.assumption('Always on', { role: 'invariant', when: is(on, 'true') })
+    b.assumption('Always off', { role: 'law', when: is(on, 'false') })
+    b.assumption('Always on', { role: 'law', when: is(on, 'true') })
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-inconsistent').length).toBeGreaterThan(0)
   })
   it('flags an operation that breaks a law', async () => {

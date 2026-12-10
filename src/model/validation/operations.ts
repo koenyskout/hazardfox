@@ -47,7 +47,7 @@ defineCheck(({ p, add, nm }) => {
   const changes = changesOf(p)
   const inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial')
   /** Conditions that rely on the state of the world: hazards, UCA contexts, preconditions, named conditions and domain laws. */
-  const used = [...itemsOfKind(p, 'hazard').map((x) => x.when), ...itemsOfKind(p, 'uca').map((x) => x.when), ...itemsOfKind(p, 'operation').map((x) => x.pre), ...itemsOfKind(p, 'definition').map((x) => x.body), ...itemsOfKind(p, 'assumption').filter((a) => a.role === 'invariant').map((x) => x.when)]
+  const used = [...itemsOfKind(p, 'hazard').map((x) => x.when), ...itemsOfKind(p, 'uca').map((x) => x.when), ...itemsOfKind(p, 'operation').map((x) => x.pre), ...itemsOfKind(p, 'definition').map((x) => x.body), ...itemsOfKind(p, 'assumption').filter((a) => a.role === 'law').map((x) => x.when)]
   for (const r of itemsOfKind(p, 'relationship').filter((x) => !x.part)) {
     const v = predicateOf(p, r.id)
     if (!v) continue

@@ -213,7 +213,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
   const ls = out.find((x) => x.name === 'Loss scenarios')
   if (ls) ls.traces = Object.fromEntries(scen.filter((s) => s.trace.steps.length).map((s) => [L[s.id], traceGrid(s)]))
   push('requirements', 'Requirements & mitigations', ['ID', 'Requirement', 'Description', 'Type', 'Derived from', ...tailH], tree('requirement').map(({ item }) => [...common(item), item.type, lab(item.sources), ...tail(item)]))
-  push('assumptions', 'Assumptions', ['ID', 'Assumption', 'Description', 'Kind', 'Formal condition', 'About', ...tailH], flat('assumption').map((a) => { const c = common(a); return [...c.slice(0, 3), a.role === 'invariant' ? 'Domain law' : a.role === 'initial' ? 'Initial condition' : 'Note', F(a.when), lab(a.about), ...tail(a)] }))
+  push('assumptions', 'Assumptions', ['ID', 'Assumption', 'Description', 'Kind', 'Formal condition', 'About', ...tailH], flat('assumption').map((a) => { const c = common(a); return [...c.slice(0, 3), a.role === 'law' ? 'Domain law' : a.role === 'initial' ? 'Initial condition' : 'Note', F(a.when), lab(a.about), ...tail(a)] }))
 
   // trace
   const ucaList = itemsOfKind(p, 'uca').sort(byLabel(L))
