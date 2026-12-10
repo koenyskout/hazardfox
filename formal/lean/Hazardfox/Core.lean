@@ -96,9 +96,6 @@ structure Model where
   /-- the order of symbols and ordered enumerations; `none` for symbols that are not ordered -/
   ord : String → String → Option Bool
 
-/-- Two entities can stand for the same instance: one is the other or specialises it. -/
-def Model.related (M : Model) (a b : Nat) : Bool := M.isA a b || M.isA b a
-
 /-- The instances of entity `e` in the trace: every name it uses at `e` or at a specialisation of `e` (in a lane, or
 in `uses`). An instance name is a typed constant: it belongs to the entities its uses give it and to all above them.
 The set is the same at every step and does not depend on any value (a constant domain). -/
@@ -149,11 +146,10 @@ def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Bindings) (primed : 
   let l : Lane := ⟨x, ns.map fun n => if n == "" then "" else (β.lookup n).getD ""⟩
   if primed then M.next i l else M.state i l
 
-/-- The instances bound to names of a related entity: different names stand for different instances. -/
-def taken (M : Model) (e : Nat) (β : Bindings) : List Inst := (β.filter fun b => M.related e b.2.1).map (·.2.2)
-
-/-- The instances a quantifier ranges over: those known, minus the taken ones. With none, `some` is false. -/
-def candidates (M : Model) (e : Nat) (β : Bindings) : List Inst := (M.known e).filter (· ∉ taken M e β)
+/-- The instances a quantifier ranges over: all instances of the entity in the trace, whatever other names are
+bound to (two names may stand for the same instance; a condition that needs different ones says `a ≠ b`, or
+`distinct`). With none, `some` is false. -/
+def candidates (M : Model) (e : Nat) (_β : Bindings) : List Inst := M.known e
 
 /-- Start time of the stretch in which the condition has held, scanning back from step `j` (exclusive) while
 it keeps holding; `none` (unknown) as soon as a step's truth or time is unknown, since that step could lengthen

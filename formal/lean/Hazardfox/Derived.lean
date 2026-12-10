@@ -43,6 +43,10 @@ def orN (xs : List Expr) : Expr := xs.foldr or ff
 def inSet (e : Expr) (set : List Expr) : Expr := orN (set.map (Expr.eq e))
 
 def all (n : Name) (e : Nat) (b : Expr) : Expr := Expr.not (Expr.some n e (Expr.not b))
+/-- `some distinct a, b in E: φ`: two names of one entity that stand for different instances (bound names may
+coincide otherwise). `all distinct` assumes the inequality instead. -/
+def someDistinct (a b : Name) (e : Nat) (φ : Expr) : Expr := Expr.some a e (Expr.some b e (Expr.and (ne (Expr.name a) (Expr.name b)) φ))
+def allDistinct (a b : Name) (e : Nat) (φ : Expr) : Expr := all a e (all b e (imp (ne (Expr.name a) (Expr.name b)) φ))
 def noneOf (n : Name) (e : Nat) (b : Expr) : Expr := Expr.not (Expr.some n e b)
 
 def zero : Expr := Expr.const (.num 0)

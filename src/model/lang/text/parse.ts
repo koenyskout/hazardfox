@@ -5,6 +5,7 @@ import type { Project } from '../../project/item'
 import { itemsOfKind } from '../../project/tree'
 import { CMP_OPS, type CmpOp, type EventId, type Expr, isEventItem, type Fn, FNS } from '../../expr/ast'
 import { ARITY } from '../../expr/walk'
+import { withDistinct } from './print'
 import type { TypeCtx } from '../typing'
 import { world } from '../scope'
 
@@ -90,11 +91,14 @@ class Parser {
       return { k: 'cmp', op: '=', l: { ...x, next: true }, r: x }
     }
     const t = this.peek()
-    if (t?.t === 'word' && (t.v === 'some' || t.v === 'all' || t.v === 'no') && this.ts[this.i + 1]?.t === 'word' && (this.ts[this.i + 2]?.v === 'in' || this.ts[this.i + 2]?.v === ',')) return this.quant()
+    const d = this.ts[this.i + 1]?.v === 'distinct' ? 1 : 0
+    if (t?.t === 'word' && (t.v === 'some' || t.v === 'all' || t.v === 'no') && this.ts[this.i + 1 + d]?.t === 'word' && (this.ts[this.i + 2 + d]?.v === 'in' || this.ts[this.i + 2 + d]?.v === ',')) return this.quant()
     return this.cmp()
   }
   quant(): Expr {
     const w = this.ts[this.i++].v
+    // `distinct`: every two binders of one entity differ
+    const distinct = this.peek()?.v === 'distinct' && this.ts[this.i + 1]?.t === 'word' ? (this.i++, true) : false
     // binders: `a in X`, `a, b in X` (same type), `a in X, b in Y`
     const bs: { name: string; entity: Id<'entity'> }[] = []
     for (;;) {
@@ -109,13 +113,15 @@ class Parser {
       else break
     }
     if (w === 'no' && bs.length > 1) throw new Error('"no" takes a single instance')
+    if (distinct && w === 'no') throw new Error('"distinct" needs some or all')
     this.eat(':')
     const had = bs.map((b) => this.bindings.has(b.name))
     bs.forEach((b) => this.bindings.add(b.name))
     const body = this.or()
     bs.forEach((b, k) => { if (!had[k]) this.bindings.delete(b.name) })
     const q = w === 'some' ? 'some' : w === 'all' ? 'all' : 'none'
-    return bs.reduceRight<Expr>((e, b) => ({ k: 'quant', q, name: b.name, entity: b.entity, body: e }), body)
+    const inner = distinct && q !== 'none' ? withDistinct(q, bs, body) : body
+    return bs.reduceRight<Expr>((e, b) => ({ k: 'quant', q, name: b.name, entity: b.entity, body: e }), inner)
   }
   cmp(): Expr {
     let l = this.sum()
@@ -297,7 +303,7 @@ function binderWords(p: Project, ts: Tok[]): void {
     else if (t.t === 'op' && t.v === ':') open = false
     if (t.t !== 'ref' || !(next?.v === 'in' || next?.v === ',')) return
     const countBinder = prev?.v === '(' && ts[i - 2]?.v === 'count'
-    if (countBinder || (open && (prev?.v === ',' || (prev?.t === 'word' && (prev.v === 'some' || prev.v === 'all' || prev.v === 'no'))))) { t.t = 'word'; t.v = p.items[t.v]?.title.trim() || t.v }
+    if (countBinder || (open && (prev?.v === ',' || (prev?.t === 'word' && (prev.v === 'some' || prev.v === 'all' || prev.v === 'no' || prev.v === 'distinct'))))) { t.t = 'word'; t.v = p.items[t.v]?.title.trim() || t.v }
   })
 }
 

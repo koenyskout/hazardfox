@@ -6,7 +6,6 @@ import type { Id } from '../base/ids'
 import { parseSet, setText } from '../types/sets'
 import { compareSymbols, parseInstant, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
 import { type TypeCtx, infer, isConst } from './typing'
-import { world } from './scope'
 
 // ---- evaluation
 
@@ -165,19 +164,16 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'and': return kleeneAnd(e.of.map(evb))
     case 'or': return kleeneOr(e.of.map(evb))
     case 'quant': {
-      // different names of one entity stand for different instances
-      const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
-      const all = env.instances(e.entity)
+      // a bound name ranges over every instance, also those other names stand for (write a ≠ b for different ones)
       const pin = ctx.pins?.[e.name]
-      const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
+      const inst = env.instances(e.entity).filter((x) => pin === undefined || x === pin)
       const rs = inst.map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       if (e.q === 'all') return kleeneAnd(rs)
       const any = kleeneOr(rs)
       return e.q === 'some' ? any : any === null ? null : !any
     }
     case 'count': {
-      const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
-      const inst = (env.instances(e.entity)).filter((x) => !taken.includes(x))
+      const inst = env.instances(e.entity)
       const rs = inst.map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       return rs.includes(null) ? null : rs.filter(Boolean).length
     }

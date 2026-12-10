@@ -63,7 +63,7 @@ export function say(p: Project, e: Expr | null, top = true, units?: Record<strin
       const c = quantChain(e)
       const t = say(p, c.body, true)
       const bs = c.binders.map((b, i) => (c.binders[i - 1]?.entity === b.entity ? b.name : `${(p.items[b.entity]?.title ?? '').trim() || 'instance'} ${b.name}`)).join(', ')
-      return `${QUANT_LABELS[e.q]} ${bs}${t ? ': ' + t : ''}`
+      return `${QUANT_LABELS[e.q]} ${c.distinct ? 'different ' : ''}${bs}${t ? ': ' + t : ''}`
     }
     case 'text': return e.text.trim()
     case 'call': return `${(p.items[e.def]?.title ?? '').trim() || mention(e.def)}${e.args.length ? `(${e.args.join(', ')})` : ''}`

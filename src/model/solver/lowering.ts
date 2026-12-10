@@ -287,7 +287,7 @@ class Lowering {
       return e.op === '=' ? same : `(not ${same})`
     }
     if (tl.t === 'inst' || tr.t === 'inst') {
-      // different names stand for different instances
+      // trace instances are distinct constants; bound names are compared by the instances they stand for
       const x = e.l.k === 'name' ? bind[e.l.name] : undefined, y = e.r.k === 'name' ? bind[e.r.name] : undefined
       if (x === undefined || y === undefined) throw new Unsupported('instance comparison')
       return (e.op === '=') === (x === y) ? 'true' : 'false'
@@ -317,9 +317,7 @@ class Lowering {
 
   private lowQuant(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'quant' | 'count' }>): string {
     const inner: TypeCtx = { ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }
-    // names of the same entity already bound stand for other instances
-    const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && (isA(this.p, en, e.entity) || isA(this.p, e.entity, en))).map(([n]) => bind[n])
-    const bs = this.universe(e.entity).filter((i) => !taken.includes(i)).map((i) => this.low(inner, { ...bind, [e.name]: i }, e.body))
+    const bs = this.universe(e.entity).map((i) => this.low(inner, { ...bind, [e.name]: i }, e.body))
     if (e.k === 'count') return `(to_real ${sum(bs.map((b) => `(ite ${b} 1 0)`))})`
     if (e.q === 'all') return bs.length === 0 ? 'true' : `(and ${bs.join(' ')})`
     const any = bs.length === 0 ? 'false' : `(or ${bs.join(' ')})`

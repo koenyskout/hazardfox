@@ -3,13 +3,29 @@ import type { Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
 
 
-/** Directly nested quantifiers of one kind (some / all) read as one: the binders and the innermost body. */
-export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name: string; entity: Id<'entity'> }[]; body: Expr } {
+/** The inequalities `distinct` stands for: every two binders of one entity differ (`a ≠ b`). */
+export function distinctPairs(binders: { name: string; entity: Id<'entity'> }[]): Expr[] {
+  const out: Expr[] = []
+  binders.forEach((a, i) => binders.slice(i + 1).forEach((b) => { if (a.entity === b.entity) out.push({ k: 'cmp', op: '≠', l: { k: 'name', name: a.name }, r: { k: 'name', name: b.name } }) }))
+  return out
+}
+/** Wraps a body with the inequalities of `distinct`: `some` conjoins them, `all` assumes them. */
+export function withDistinct(q: 'some' | 'all', binders: { name: string; entity: Id<'entity'> }[], body: Expr): Expr {
+  const ne = distinctPairs(binders)
+  if (!ne.length) return body
+  return q === 'some' ? { k: 'and', of: [...ne, ...(body.k === 'and' ? body.of : [body])] } : { k: 'imp', a: ne.length === 1 ? ne[0] : { k: 'and', of: ne }, b: body }
+}
+const sameExpr = (a: Expr, b: Expr) => JSON.stringify(a) === JSON.stringify(b)
+/** Directly nested quantifiers of one kind (some / all) read as one: the binders and the innermost body; `distinct` when the body starts with the inequalities of every two binders of one entity (as `withDistinct` writes them). */
+export function quantChain(x: Extract<Expr, { k: 'quant' }>): { binders: { name: string; entity: Id<'entity'> }[]; body: Expr; distinct: boolean } {
   const binders = [{ name: x.name, entity: x.entity }]
   const one = (e: Expr): Expr => ((e.k === 'and' || e.k === 'or') && e.of.length === 1 ? one(e.of[0]) : e)
   let body = one(x.body)
   while (x.q !== 'none' && body.k === 'quant' && body.q === x.q) { binders.push({ name: body.name, entity: body.entity }); body = one(body.body) }
-  return { binders, body }
+  const ne = distinctPairs(binders)
+  if (ne.length && x.q === 'some' && body.k === 'and' && body.of.length > ne.length && ne.every((n, i) => sameExpr(n, body.k === 'and' ? body.of[i] : n))) return { binders, body: one({ k: 'and', of: body.of.slice(ne.length) }), distinct: true }
+  if (ne.length && x.q === 'all' && body.k === 'imp' && sameExpr(body.a, ne.length === 1 ? ne[0] : { k: 'and', of: ne })) return { binders, body: body.b, distinct: true }
+  return { binders, body, distinct: false }
 }
 /** Report text marks keywords with these characters (`words` mode of `formatExpr`); renderers make them bold, `plainKw` strips them. */
 export const KW_OPEN = '\uE000', KW_CLOSE = '\uE001'
@@ -45,7 +61,7 @@ function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined
     }
     if (x.k === 'quant') {
       const c = quantChain(x)
-      const head = `${K(x.q === 'none' ? 'no' : x.q)} ${binderText(c.binders, name)}:`, body = fmt(c.body)
+      const head = `${K(x.q === 'none' ? 'no' : x.q)} ${c.distinct ? K('distinct') + ' ' : ''}${binderText(c.binders, name)}:`, body = fmt(c.body)
       return body.length === 1 ? [head + ' ' + body[0]] : [head, ...body.map((r) => '  ' + r)]
     }
     if (x.k === 'not' && (x.e.k === 'quant' || ((x.e.k === 'and' || x.e.k === 'or') && x.e.of.length >= 2))) {
@@ -100,7 +116,7 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ` ${K('or')} `) : 'false'; break
     case 'call': s = `${name(e.def)}(${e.args.join(', ')})`; break
     case 'count': s = `count(${e.name} ${K('in')} ${name(e.entity)}: ${sub(e.body, 0)})`; break
-    case 'quant': { const c = quantChain(e); s = `${K(e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no')} ${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
+    case 'quant': { const c = quantChain(e); s = `${K(e.q === 'some' ? 'some' : e.q === 'all' ? 'all' : 'no')} ${c.distinct ? K('distinct') + ' ' : ''}${binderText(c.binders, name)}: ${sub(c.body, 0)}`; break }
   }
   const pr = precOf(e)
   return pr < parent || ((e.k === 'ite' || e.k === 'imp' || e.k === 'case') && !last && parent > 0) || (e.k === 'quant' && !last) ? `(${s})` : s

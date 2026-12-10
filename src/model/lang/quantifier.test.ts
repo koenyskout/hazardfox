@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../project/create'
 import { relEnds } from '../domain/relationship'
 import { createItem, deleteItems, updateItem } from '../project/edit'
-import { and, every, gt, inWords, is, none, some, val, variable } from '../expr/build'
+import { and, every, gt, inWords, is, nameRef, ne, none, some, val, variable } from '../expr/build'
+import { printExpr } from './text/print'
+import { parseExpr } from './text/parse'
 import type { Expr } from '../expr/ast'
 import { addSignal, beliefsAbout, signalsOf, updatedBy, updates } from '../stpa/processModel'
 import { isMany } from '../domain/relations'
@@ -92,13 +94,18 @@ describe('instance quantification', () => {
     expect(holds({ [lane('t1', 'c1')]: 'true', [lane('t1', 'c2')]: 'false', [lane('t2', 'c1')]: 'false', [lane('t2', 'c2')]: 'true', [`${open}@c1`]: 'true', [`${open}@c2`]: 'false' })).toBe(false)
     expect(holds({ [lane('t1', 'c1')]: 'true', [lane('t1', 'c2')]: 'false', [lane('t2', 'c2')]: 'true', [`${open}@c1`]: 'true', [`${open}@c2`]: 'true' })).toBe(true)
   })
-  it('distinct names are distinct instances', () => {
+  it('two bound names may stand for the same instance, unless the condition says they differ', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     const w = some('t1', s.train, some('t2', s.train, and(zero(s.speed, 't1'), zero(s.speed, 't2'))))
+    const two = some('t1', s.train, some('t2', s.train, and(ne(nameRef('t1'), nameRef('t2')), zero(s.speed, 't1'), zero(s.speed, 't2'))))
     expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({})))).toBe(false)
-    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '0' })))).toBe(false)
-    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '0', [`${s.speed}@b`]: '0' })))).toBe(true)
+    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '0' })))).toBe(true)
+    expect(whenHolds(s.p, two, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '0' })))).toBe(false)
+    expect(whenHolds(s.p, two, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '0', [`${s.speed}@b`]: '0' })))).toBe(true)
+    // parse: "distinct" is shorthand for the inequalities
+    expect(printExpr(two)).toMatch(/^some distinct t1, t2 in /)
+    expect(parseExpr(s.p, printExpr(two))).toEqual(two)
   })
   it('a named instance can be used again, in a comparison with another variable', () => {
     const s = setup()

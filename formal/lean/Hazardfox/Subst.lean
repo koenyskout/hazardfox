@@ -53,32 +53,25 @@ theorem Bindings.lookup_cons (n : Name) (e : Nat) (j : Inst) (β : Bindings) (m 
   unfold Bindings.lookup
   by_cases h : n = m <;> simp [List.find?_cons, h]
 
-/-- The bindings see the same instances under the renaming, and take the same instances (`taken`): since different
-names are different instances, a quantifier in the body ranges over instances other than those the caller has bound. -/
-def Agree (M : Model) (σ : Name → Name) (fv : List Name) (β β' : Bindings) : Prop :=
-  (∀ m ∈ fv, β'.lookup m = β.lookup (σ m)) ∧ ∀ en, taken M en β' = taken M en β
+/-- The bindings see the same instances under the renaming. -/
+def Agree (_M : Model) (σ : Name → Name) (fv : List Name) (β β' : Bindings) : Prop :=
+  ∀ m ∈ fv, β'.lookup m = β.lookup (σ m)
 
 theorem Agree.mono {M : Model} {σ : Name → Name} {fv fv' : List Name} {β β' : Bindings}
-    (h : Agree M σ fv β β') (sub : ∀ m ∈ fv', m ∈ fv) : Agree M σ fv' β β' := ⟨fun m hm => h.1 m (sub m hm), h.2⟩
+    (h : Agree M σ fv β β') (sub : ∀ m ∈ fv', m ∈ fv) : Agree M σ fv' β β' := fun m hm => h m (sub m hm)
 
 theorem Agree.cons {M : Model} {σ : Name → Name} {n : Name} {b : Expr} {β β' : Bindings}
     (hn : ∀ m ∈ b.fv, m ≠ n → σ m ≠ n) (e : Nat) (j : Inst)
     (h : Agree M σ (b.fv.filter (· != n)) β β') :
     Agree M (fun m => if m = n then n else σ m) b.fv ((n, e, j) :: β) ((n, e, j) :: β') := by
-  refine ⟨?_, ?_⟩
-  · intro m hm
-    by_cases hmn : m = n
-    · subst hmn; simp [Bindings.lookup_cons]
-    · have := h.1 m (by simp [List.mem_filter, hm, hmn])
-      simp only [Bindings.lookup_cons, hmn, if_false, ne_eq, not_false_eq_true]
-      have hs := hn m hm hmn
-      rw [if_neg (Ne.symm hs), if_neg (Ne.symm hmn)]
-      exact this
-  · intro en
-    have := h.2 en
-    unfold taken at this ⊢
-    simp only [List.filter_cons]
-    by_cases hr : M.related en e <;> simp [hr, this]
+  intro m hm
+  by_cases hmn : m = n
+  · subst hmn; simp [Bindings.lookup_cons]
+  · have := h m (by simp [List.mem_filter, hm, hmn])
+    simp only [Bindings.lookup_cons, hmn, if_false, ne_eq, not_false_eq_true]
+    have hs := hn m hm hmn
+    rw [if_neg (Ne.symm hs), if_neg (Ne.symm hmn)]
+    exact this
 
 theorem hσ_upd {σ : Name → Name} {n : Name} (hn : n ≠ "") (h : ∀ m, m ≠ "" → σ m ≠ "") :
     ∀ m, m ≠ "" → (fun m => if m = n then n else σ m) m ≠ "" := by
@@ -121,11 +114,11 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | const v => intros; rfl
   | var x ns p =>
     intro σ β β' i hσ _ hA
-    have := lookup_getD_map (M := M) hσ hA.1
+    have := lookup_getD_map (M := M) hσ hA
     simp only [Expr.rename, eval, readLane, this]
   | name n =>
     intro σ β β' i hσ _ hA
-    simp [Expr.rename, eval, hA.1 n (by simp [Expr.fv])]
+    simp [Expr.rename, eval, hA n (by simp [Expr.fv])]
   | param p => intros; rfl
   | since ev => intros; rfl
   | text w => intros; rfl
@@ -166,7 +159,7 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | some n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
-    have hc : candidates M en β = candidates M en β' := by unfold candidates; rw [hA.2 en]
+    have hc : candidates M en β = candidates M en β' := rfl
     simp only [Expr.rename, eval, hc]
     congr 2
     apply List.map_congr_left
@@ -175,7 +168,7 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | count n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
-    have hc : candidates M en β = candidates M en β' := by unfold candidates; rw [hA.2 en]
+    have hc : candidates M en β = candidates M en β' := rfl
     simp only [Expr.rename, eval, hc]
     have hm : (candidates M en β').map (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
         (candidates M en β').map (fun j => (eval M ((n, en, j) :: β') body i).asB) :=

@@ -14,7 +14,7 @@ type NameEntry = [string, Id]
 interface Tok { start: number; end: number; t: 'ws' | 'num' | 'str' | 'word' | 'ref' | 'op' | 'bad'; v: string; id?: Id; role: Role }
 
 const WORD = /^[\p{L}_][\p{L}\p{N}_.]*/u
-const KEYWORDS = ['and', 'or', 'iff', 'not', 'match', 'with', 'some', 'all', 'no', 'count', 'in', 'between', 'true', 'false']
+const KEYWORDS = ['and', 'or', 'iff', 'not', 'match', 'with', 'some', 'all', 'no', 'distinct', 'count', 'in', 'between', 'true', 'false']
 const KW_ROLE: Record<string, Role> = { and: 'and', or: 'or', not: 'not' }
 const KIND_ROLE: Record<string, Role> = { variable: 'var', entity: 'ent', ca: 'ev', feedback: 'ev', operation: 'ev' }
 

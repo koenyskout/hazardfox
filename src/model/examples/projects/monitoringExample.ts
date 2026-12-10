@@ -5,7 +5,7 @@ import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
 import { updateItem } from '../../project/edit'
 import { typeSpec } from '../../types/typeSpec'
-import { add, and, contains, count, eq, every, excluding, ge, gt, iff, implies, is, isNot, le, lt, ne, none, not, num, or, param, primed, size, some, sub, val, variable } from '../../expr/build'
+import { add, and, contains, count, eq, every, excluding, ge, gt, iff, implies, is, isNot, le, lt, nameRef, ne, none, not, num, or, param, primed, size, some, sub, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
 import { analyzeScenario } from '../../simulation/analysis'
 import { scenarioHazards } from '../../stpa/hazards'
@@ -236,7 +236,7 @@ export function monitoringExampleProject(): Project {
     every('f', phone, implies(R(vLogged, 'f', 'p'), and(
       implies(R(fShows, 'f'), and(N(fLocked, 'f'), N(fOther, 'f'), R(pAcct, 'p'))),
       is(fIntegrity, 'intact', 'f')))),
-    every('m', measurement, every('f', phone, implies(and(R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f')), none('q', patient, R(vLogged, 'f', 'q'))))),
+    every('m', measurement, every('f', phone, implies(and(R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f')), none('q', patient, and(ne(nameRef('q'), nameRef('p')), R(vLogged, 'f', 'q')))))),
     every('x', party, implies(R(vHolds, 'x', 'p'), R(vAgreed, 'p', 'x')))))
   const attention = (c: string) => count('q', patient, and(R(vAccess, c, 'q'), or(R(pFlag, 'q'), R(pNotice, 'q'))))
   const beingMeasured = def('is being measured', 'An authorised patient p has a working set-up, and the watch p wears outlasts p\'s charging routine.', [['p', patient]], and(
@@ -269,7 +269,7 @@ export function monitoringExampleProject(): Project {
     [H44, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), N(pAuth, 'p'))))],
     [H45, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(fShows, 'f'), or(R(fLocked, 'f'), R(fOther, 'f')))))],
     [H46, some('x', party, some('p', patient, and(R(vHolds, 'x', 'p'), N(vAgreed, 'p', 'x'))))],
-    [H48, some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f'), R(vLogged, 'f', 'q'))))))],
+    [H48, some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(ne(nameRef('p'), nameRef('q')), R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f'), R(vLogged, 'f', 'q'))))))],
     [H47, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), is(fIntegrity, 'compromised', 'f'))))],
     [H5, some('p', patient, not(beingMeasured('p')))],
     [H51, some('p', patient, and(R(pAuth, 'p'), none('w', watch, some('f', phone, and(R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'))))))],
@@ -460,7 +460,7 @@ export function monitoringExampleProject(): Project {
   // patient
   const uI1 = u(caLogin, 'provided', 'The patient logs in on a phone that someone else uses', [H45, H11], some('f', phone, some('p', patient, and(R(pAcct, 'p'), R(fOther, 'f')))), 'The app must ask who is using it when that is unclear and support only personal phones with a screen lock')
   const uI2 = u(caLogin, 'provided', 'The patient logs in on a compromised phone', [H47], some('f', phone, is(fIntegrity, 'compromised', 'f')), 'The app must check phone and app integrity before it accepts a login')
-  const uI4 = u(caLogin, 'provided', 'A patient logs in on a phone whose app still holds another patient\'s measurements', [H48], some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(R(vHeld, 'm', 'f'), R(vFrom, 'm', 'q'), R(pAcct, 'p')))))), 'The app must erase all data of an account when its session ends, before another account can log in')
+  const uI4 = u(caLogin, 'provided', 'A patient logs in on a phone whose app still holds another patient\'s measurements', [H48], some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(ne(nameRef('p'), nameRef('q')), R(vHeld, 'm', 'f'), R(vFrom, 'm', 'q'), R(pAcct, 'p')))))), 'The app must erase all data of an account when its session ends, before another account can log in')
   const uI3 = u(caLogin, 'not-provided', 'An enrolled patient does not log in on their own phone', [H51], some('f', phone, some('p', patient, and(R(pAcct, 'p'), R(pEnrolled, 'p'), R(pAuth, 'p'), none('g', phone, R(vLogged, 'g', 'p')), is(fIntegrity, 'intact', 'f'), N(fOther, 'f')))), 'Logging in must be possible without help, with a recovery path')
   const uP1 = u(caBond, 'provided', 'The patient pairs to their phone a watch that someone else is wearing', [H11], some('w', watch, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), N(vWorn, 'w', 'p'), is(wState, 'worn and working', 'w'))))), 'Pairing must check that the patient wears the watch (e.g. by a code shown on the watch)')
   const uP2 = u(caBond, 'provided', 'The patient pairs a watch that measures less often than their care plan requires', [H22], some('w', watch, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), gt(V(wInterval, 'w'), V(pReq, 'p')))))), 'Pairing must set and check the sampling the care plan requires')

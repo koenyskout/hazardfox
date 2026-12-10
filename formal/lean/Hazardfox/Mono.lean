@@ -263,12 +263,12 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) :
                   · exact iha β i
   | some n e body ih =>
     intro β i
-    have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
+    have : candidates M e β = candidates M' e β := by unfold candidates; rw [R.known_eq]
     simp only [eval, this]
     exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih _ i))
   | count n e body ih =>
     intro β i
-    have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
+    have : candidates M e β = candidates M' e β := by unfold candidates; rw [R.known_eq]
     simp only [eval, this]
     exact count_mono _ _ _ fun j => asB_mono (ih _ i)
   | prev a ih =>
