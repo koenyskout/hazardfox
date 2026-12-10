@@ -13,6 +13,7 @@ import { ReviewDot } from '../review/Review'
 import { Icon, StatusIcon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { ItemHover } from '../common/Ref'
+import { SearchBox, useItemMatcher } from '../common/search'
 
 
 
@@ -44,6 +45,8 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
   const [multi, setMulti] = useState<Set<Id>>(new Set())
   const [collapsed, setCollapsed] = useState<Set<Id>>(new Set())
   const [dialog, setDialog] = useState<Dialog>(null)
+  const [query, setQuery] = useState('')
+  const matches = useItemMatcher(query)
   const [drop, setDrop] = useState<{ id: Id; pos: 'before' | 'after' | 'into' } | null>(null)
   const dragId = useRef<Id | null>(null)
   const refs = useRef<Record<Id, HTMLInputElement | null>>({})
@@ -51,6 +54,11 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
   const wide = kind === 'entity' || kind === 'node' // their label is the title, so it needs room
   const rows = useMemo(() => {
     const all = flatten(p, kind)
+    if (matches) { // matches and the ancestors that lead to them; collapsing is ignored
+      const keep = new Set<Id>()
+      for (const { item } of all) if (matches(item)) for (let x: Item | undefined = item; x && !keep.has(x.id); x = x.parent ? p.items[x.parent] : undefined) keep.add(x.id)
+      return all.filter(({ item }) => keep.has(item.id))
+    }
     const hidden = new Set<Id>()
     return all.filter(({ item }) => {
       if (item.parent && (hidden.has(item.parent) || collapsed.has(item.parent))) {
@@ -59,7 +67,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
       }
       return true
     })
-  }, [p, kind, collapsed])
+  }, [p, kind, collapsed, matches])
 
   const focusRow = (id: Id) => setTimeout(() => refs.current[id]?.focus(), 0)
   const add = (parent: Id | null, index?: number) => {
@@ -154,6 +162,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
         <button disabled={ids.length < 2} title="Combine the selected items into one with all their links" onClick={() => askMerge()}><Icon name="merge" /> Merge…</button>
         <span className="sep" />
         <button disabled={ids.length < 1} className="icon-btn danger" aria-label="Delete" onClick={() => setDialog({ type: 'delete', ids })} title="Delete (Ctrl+Backspace)"><Icon name="trash" size={16} /></button>
+        <SearchBox value={query} onChange={setQuery} count={`${rows.filter((r) => matches?.(r.item)).length} found`} />
         <span className="hint">Enter: new item · Tab / ⇧Tab: indent / outdent · Alt+↑↓: move up / down · or drag to reorder</span>
       </div>
       <div className="rows">
@@ -163,7 +172,8 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
           {extraHeader && <span className="ext">{extraHeader}</span>}
           {extra2Header && <span className="ext ext2">{extra2Header}</span>}
         </div>
-        {rows.length === 0 && <div className="empty">{empty ? empty + ' ' : ''}Start with “Add {kindName(kind).toLowerCase()}” above.</div>}
+        {rows.length === 0 && query && <div className="empty">No match.</div>}
+        {rows.length === 0 && !query && <div className="empty">{empty ? empty + ' ' : ''}Start with “Add {kindName(kind).toLowerCase()}” above.</div>}
         {rows.map(({ item, depth }, i) => {
           const hasKids = !isLeaf(p, item.id)
           const sel = multi.has(item.id)

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { deleteItems, updateItem } from '../../model/project/edit'
 import { shift } from '../../model/project/restructure'
 import { useStore } from '../../state/store'
@@ -11,6 +11,7 @@ import { ReviewDot } from '../review/Review'
 import { Icon, StatusIcon } from '../../render/Icon'
 import { ChipLabel } from '../common/ChipLabel'
 import { Picker } from '../common/Picker'
+import { SearchBox, useItemMatcher } from '../common/search'
 
 
 
@@ -21,7 +22,7 @@ interface Column<K extends Kind> {
 }
 
 /** Table for flat (non-tree) kinds: add, edit title inline, reorder, delete. */
-export function FlatTable<K extends Kind>(props: {
+export function FlatTable<K extends Kind>(all: {
   kind: K
   items: ItemOf<K>[]
   columns: Column<K>[]
@@ -51,6 +52,10 @@ export function FlatTable<K extends Kind>(props: {
   /** Several add buttons (e.g. different kinds of one item); replaces the default one. */
   adds?: { label: string; init?: Patch<K> }[]
 }) {
+  const [query, setQuery] = useState('')
+  const matches = useItemMatcher(query)
+  const found = matches ? all.items.filter(matches) : all.items
+  const props = { ...all, items: found, groups: matches ? undefined : all.groups }
   const ids = useIds()
   const names = useLabels()
   /** variables show their name pill, as everywhere else */
@@ -89,6 +94,7 @@ export function FlatTable<K extends Kind>(props: {
             ? <Picker key={a.label} prompt={`${a.label.replace(/…$/, '')} to which ${kindName(props.addTo[0]?.kind ?? props.kind).toLowerCase()}?`} options={props.addTo} onPick={(id) => id && addItem(props.kind, { ...a.init, parent: id } as Patch<K>)}><Icon name="plus" /> {a.label}</Picker>
             : <button key={a.label} onClick={() => addItem(props.kind, a.init)}><Icon name="plus" /> {a.label}</button>
         ))}
+        <SearchBox value={query} onChange={setQuery} count={`${found.length} of ${all.items.length}`} />
         <button disabled={!selected} title="Move up" onClick={() => selected && commit((q) => shift(q, selected, -1))}><Icon name="up" /></button>
         <button disabled={!selected} title="Move down" onClick={() => selected && commit((q) => shift(q, selected, 1))}><Icon name="down" /></button>
         <button
@@ -110,7 +116,7 @@ export function FlatTable<K extends Kind>(props: {
           ))}
           <span className="stc" title="Status">Status</span>
         </div>
-        {props.items.length === 0 && !props.groups?.length && <div className="empty">Nothing here yet.</div>}
+        {props.items.length === 0 && !props.groups?.length && <div className="empty">{query ? 'No match.' : 'Nothing here yet.'}</div>}
         {rows.map((r, i) => {
           if ('head' in r && props.nestAsGroup) return <div key={'h' + i} className="row group" style={{ paddingLeft: 12 + r.depth * 18, position: 'relative' }}>{props.guides && <Guides depth={r.depth} step={18} left={12} next={rows[i + 1]?.depth ?? 0} />}<span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span><span className="gtitle">{r.head}</span></div>
           if ('head' in r) return <div key={'h' + i} className="row group sub" style={{ paddingLeft: 12 + r.depth * 18 }}>{props.guides && <Guides depth={r.depth} step={18} left={12} next={rows[i + 1]?.depth ?? 0} />}<span className="muted">▸</span> <b>{r.head}</b></div>

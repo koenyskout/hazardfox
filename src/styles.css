@@ -811,3 +811,5 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .guides.inline { align-self: stretch; margin: -2px -10px -3px 0; }
 .guides.abs { position: absolute; top: 0; bottom: -1px; }
 .row .ttl { align-self: stretch; }
+
+.searchbox { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; } .searchbox input { width: 160px; padding: 3px 8px; }
