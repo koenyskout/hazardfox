@@ -801,3 +801,9 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .modal-actions.foot .feasible { position: static; margin: 0; box-shadow: none; }
 .rule-add button.more { color: var(--muted, #64748b); border-style: dashed; }
 .example-nav { display: inline-flex; gap: 4px; margin-left: 6px; vertical-align: middle; }
+
+/* tree guides: one vertical line per ancestor level (see ui/common/Guides.tsx) */
+.guides { --guide: color-mix(in srgb, var(--muted) 65%, transparent); flex: none; pointer-events: none;
+  background: repeating-linear-gradient(to right, transparent 0 calc(var(--step) / 2 - 0.5px), var(--guide) 0 calc(var(--step) / 2 + 0.5px), transparent 0 var(--step)); }
+.guides.inline { align-self: stretch; margin: -2px 0 -3px; }
+.guides.abs { position: absolute; top: 0; bottom: -1px; }

@@ -1,3 +1,4 @@
+import { Guides } from '../common/Guides'
 import { useState } from 'react'
 import { addBelief, addSignal, beliefsAbout, controlledBy, feedbackInto, signalsInto, updatedBy } from '../../model/stpa/processModel'
 import { refines } from '../../model/domain/refinement'
@@ -63,9 +64,9 @@ export function VariableMap({ only }: { only?: string } = {}) {
             const path = dotted ? [] : structPath(w), prev = i && !dotted ? structPath(all[i - 1]) : []
             let k = 0
             while (k < path.length && path[k] === prev[k]) k++
-            return [...path.slice(k).map((h, j) => <tr key={w.id + 'h' + j} className="group sub"><th colSpan={2 + ctrls.length} style={{ paddingLeft: 12 + (k + j) * 16 }}><span className="muted">▸</span> {h}</th></tr>), (
+            return [...path.slice(k).map((h, j) => <tr key={w.id + 'h' + j} className="group sub"><th colSpan={2 + ctrls.length} style={{ paddingLeft: 12 + (k + j) * 16, position: 'relative' }}><Guides depth={k + j} step={16} left={12} /><span className="muted">▸</span> {h}</th></tr>), (
             <tr key={w.id} className={isComputed(p, w) ? 'computed' : ''}>
-              <th style={path.length ? { paddingLeft: 12 + path.length * 16 } : undefined}><Ref id={w.id} />{isComputed(p, w) && <span className="calc" title="Computed from more detailed world variables">ƒ computed</span>}<br /><small className="muted">{describeStates(w)}</small>{isComputed(p, w) && <div className="via"><span className="muted">from</span> {refines(p, w).map((id) => <Ref key={id} id={id} />)}</div>}</th>
+              <th style={path.length ? { paddingLeft: 12 + path.length * 16, position: 'relative' } : undefined}>{path.length > 0 && <Guides depth={path.length} step={16} left={12} />}<Ref id={w.id} />{isComputed(p, w) && <span className="calc" title="Computed from more detailed world variables">ƒ computed</span>}<br /><small className="muted">{describeStates(w)}</small>{isComputed(p, w) && <div className="via"><span className="muted">from</span> {refines(p, w).map((id) => <Ref key={id} id={id} />)}</div>}</th>
               <td>{controlledBy(p, w.id).map((c) => <Ref key={c.id} id={c.id} />)}</td>
               {ctrls.map((c) => {
                 const bel = beliefsAbout(p, c.id, w.id)

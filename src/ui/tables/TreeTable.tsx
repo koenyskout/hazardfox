@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { deleteItems, updateItem } from '../../model/project/edit'
+import { Guides } from '../common/Guides'
 import { group, indent, merge, moveItem, outdent, shift, split } from '../../model/project/restructure'
 import { useStore } from '../../state/store'
 import { cascadeSet, incoming, linkedTo } from '../../model/project/refs'
@@ -185,8 +186,8 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
             >
               <span className={'lbl' + (wide ? ' wide' : '')}><span className={'chip k-' + item.kind}><ChipLabel it={item} label={idLabels[item.id]} /></span></span>
               <span className="ttl">
+                <Guides depth={depth} step={20} />
                 <button
-                  style={{ marginLeft: depth * 20 }}
                   className={'twisty' + (hasKids ? '' : ' none')}
                   onClick={(e) => {
                     e.stopPropagation()
