@@ -7,8 +7,25 @@ Every construct of `Expr` in the implementation that is not in `Hazardfox.Expr` 
 shorthand over the core, and its meaning is proved to be the one `eval.ts` gives it.
 -/
 namespace Hazardfox
+
+namespace Kl
+/-- `kleeneOr([!a, b])` in the implementation: Kleene's strong implication. -/
+def imp : Kl → Kl → Kl
+  | some false, _ => some true
+  | _, some true => some true
+  | some true, some false => some false
+  | _, _ => none
+
+/-- Kleene's strong equivalence: unknown as soon as a side is unknown. -/
+def iff : Kl → Kl → Kl
+  | some a, some b => some (a == b)
+  | _, _ => none
+end Kl
+
 namespace Expr
 
+/-- A hole of an incomplete condition: unknown (it differs from `?` only in typing, where it fits every sort). -/
+def hole : Expr := Expr.const .unk
 def tt : Expr := Expr.const (.bool true)
 def ff : Expr := Expr.const (.bool false)
 
@@ -22,7 +39,6 @@ def ge (a b : Expr) : Expr := Expr.not (Expr.lt a b)
 def between (e lo hi : Expr) : Expr := Expr.and (ge e lo) (le e hi)
 
 def orN (xs : List Expr) : Expr := xs.foldr or ff
-def andN (xs : List Expr) : Expr := xs.foldr Expr.and tt
 /-- `e in {s₁, …, sₙ}` -/
 def inSet (e : Expr) (set : List Expr) : Expr := orN (set.map (Expr.eq e))
 
@@ -30,14 +46,16 @@ def all (n : Name) (e : Nat) (b : Expr) : Expr := Expr.not (Expr.some n e (Expr.
 def noneOf (n : Name) (e : Nat) (b : Expr) : Expr := Expr.not (Expr.some n e b)
 
 def zero : Expr := Expr.const (.num 0)
+def sub (a b : Expr) : Expr := Expr.add a (Expr.mul (Expr.const (.num (-1))) b)
 def min (a b : Expr) : Expr := Expr.ite (Expr.lt a b) a b
 def max (a b : Expr) : Expr := Expr.ite (Expr.lt a b) b a
-def abs (a : Expr) : Expr := Expr.ite (Expr.lt a zero) (Expr.sub zero a) a
+def abs (a : Expr) : Expr := Expr.ite (Expr.lt a zero) (sub zero a) a
 
-/-- `match on with vs₁ → e₁; …`: the first arm listing the state gives the value; none: unknown. -/
-def caseOn (on : Expr) : List (List String × Expr) → Expr
-  | [] => Expr.hole
-  | (vs, e) :: rest => Expr.ite (inSet on (vs.map fun v => Expr.const (.sym v))) e (caseOn on rest)
+/-- `match on with vs₁ → e₁; …` (on an enumeration state or a yes/no value): the first arm listing the value gives
+the result; none: unknown. -/
+def caseOn (on : Expr) : List (List Val × Expr) → Expr
+  | [] => hole
+  | (vs, e) :: rest => Expr.ite (inSet on (vs.map Expr.const)) e (caseOn on rest)
 
 /-- `UNCHANGED x` (postconditions) -/
 def unchanged (x : Nat) (ns : List Name) : Expr := Expr.eq (Expr.var x ns true) (Expr.var x ns false)
@@ -55,10 +73,6 @@ theorem Kl.iff_def : ∀ x y : Kl, Kl.and (Kl.imp x y) (Kl.imp y x) = Kl.iff x y
   rintro (_ | ⟨_ | _⟩) (_ | ⟨_ | _⟩) <;> rfl
 theorem Kl.not_not : ∀ x : Kl, Kl.not (Kl.not x) = x := by
   rintro (_ | ⟨_ | _⟩) <;> rfl
-theorem Kl.and_comm : ∀ x y : Kl, Kl.and x y = Kl.and y x := by
-  rintro (_ | ⟨_ | _⟩) (_ | ⟨_ | _⟩) <;> rfl
-theorem Kl.or_comm : ∀ x y : Kl, Kl.or x y = Kl.or y x := by
-  rintro (_ | ⟨_ | _⟩) (_ | ⟨_ | _⟩) <;> rfl
 theorem Kl.orList_def (xs : List Kl) : Kl.orList xs = Kl.not (Kl.andList (xs.map Kl.not)) := by
   induction xs with
   | nil => rfl
@@ -127,29 +141,19 @@ theorem eval_inSet (e : Expr) (set : List Expr) :
 
 /-! ### Quantifiers -/
 theorem eval_all (n : Name) (e : Nat) (b : Expr) :
-    eval M β (Expr.all n e b) i =
-      match candidates M i e β with
-      | none => .unk
-      | some js => (Kl.andList (js.map fun j => (eval M ((n, e, j) :: β) b i).asB)).val := by
-  unfold Expr.all
-  simp only [eval]
-  cases candidates M i e β with
-  | none => rfl
-  | some js =>
-    simp only [eval, List.map_map, Function.comp_def, asB_val]
-    rw [Kl.andList_def]
-    simp [List.map_map, Function.comp_def]
+    eval M β (Expr.all n e b) i = (Kl.andList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) b i).asB)).val := by
+  simp only [Expr.all, eval, asB_val, List.map_map, Function.comp_def]
+  rw [Kl.andList_def]
+  simp [List.map_map, Function.comp_def]
 
 theorem eval_noneOf (n : Name) (e : Nat) (b : Expr) :
-    eval M β (Expr.noneOf n e b) i =
-      match candidates M i e β with
-      | none => .unk
-      | some js => (Kl.not (Kl.orList (js.map fun j => (eval M ((n, e, j) :: β) b i).asB))).val := by
-  unfold Expr.noneOf
-  rw [eval]
-  cases h : candidates M i e β with
-  | none => simp [eval, h, Val.asB, Kl.not, Kl.val]
-  | some js => simp [eval, h, asB_val]
+    eval M β (Expr.noneOf n e b) i = (Kl.not (Kl.orList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) b i).asB))).val := by
+  simp [Expr.noneOf, eval, asB_val]
+
+/-- Over no candidate, `some` is false and `all` true (the standard empty domain). -/
+theorem eval_some_empty (n : Name) (e : Nat) (b : Expr) (h : candidates M i e β = []) :
+    eval M β (Expr.some n e b) i = .bool false ∧ eval M β (Expr.all n e b) i = .bool true := by
+  simp [eval_all, eval, h, Kl.orList, Kl.andList, Kl.val]
 
 /-! ### Numbers -/
 theorem eval_min_num (x y : Rat) :
@@ -160,34 +164,44 @@ theorem eval_max_num (x y : Rat) :
     eval M β (Expr.max (Expr.const (.num x)) (Expr.const (.num y))) i = .num (if x < y then y else x) := by
   by_cases h : x < y <;> simp [Expr.max, eval, ltV, Kl.val, Val.asB, h]
 
+theorem eval_sub (a b : Expr) :
+    eval M β (Expr.sub a b) i = arith (fun x y => some (x - y)) (eval M β a i) (eval M β b i) := by
+  simp only [Expr.sub, eval]
+  cases eval M β a i <;> cases eval M β b i <;> simp [arith]
+  grind
+
 theorem eval_abs_num (x : Rat) :
     eval M β (Expr.abs (Expr.const (.num x))) i = .num (if x < 0 then 0 - x else x) := by
-  by_cases h : x < 0 <;> simp [Expr.abs, Expr.zero, eval, ltV, Kl.val, Val.asB, arith, h]
+  by_cases h : x < 0 <;> simp [Expr.abs, Expr.zero, eval_sub, eval, ltV, Kl.val, Val.asB, arith, h]
 
 /-! ### `match` -/
-theorem orList_eqV_hit (s : String) (vs : List String) (hs : s ∈ vs) :
-    Kl.orList (vs.map fun v => eqV (.sym s) (.sym v)) = some true := by
+theorem orList_eqV_hit (s : Val) (hk : s ≠ .unk) (vs : List Val) (hs : s ∈ vs) :
+    Kl.orList (vs.map fun v => eqV s v) = some true := by
   induction vs with
   | nil => cases hs
   | cons v vs ih =>
     by_cases hv : s = v
-    · subst hv; simp [Kl.orList, eqV, Kl.or]
+    · subst hv; cases s <;> simp_all [Kl.orList, eqV, Kl.or]
     · have hs' : s ∈ vs := by simpa [hv] using hs
       have h := ih hs'
       simp only [List.map_cons, Kl.orList, List.foldr_cons] at *
       rw [h]
-      cases eqV (.sym s) (.sym v) with
+      cases eqV s v with
       | none => rfl
       | some b => cases b <;> rfl
 
-theorem eval_caseOn_hit (on : Expr) (s : String) (vs : List String) (e : Expr)
-    (rest : List (List String × Expr)) (hon : eval M β on i = .sym s) (hs : s ∈ vs) :
+/-- The first arm that lists the (known) value gives the result; this holds for enumeration states and yes/no values alike. -/
+theorem eval_caseOn_hit (on : Expr) (s : Val) (hk : s ≠ .unk) (vs : List Val) (e : Expr)
+    (rest : List (List Val × Expr)) (hon : eval M β on i = s) (hs : s ∈ vs) :
     eval M β (Expr.caseOn on ((vs, e) :: rest)) i = eval M β e i := by
-  have h : eval M β (Expr.inSet on (vs.map fun v => Expr.const (.sym v))) i = .bool true := by
+  have h : eval M β (Expr.inSet on (vs.map Expr.const)) i = .bool true := by
     rw [eval_inSet, hon, List.map_map]
-    have := orList_eqV_hit s vs hs
+    have := orList_eqV_hit s hk vs hs
     simpa [Function.comp_def, eval, Kl.val] using congrArg Kl.val this
   simp [Expr.caseOn, eval, h, Val.asB]
+
+/-- A value no arm lists gives unknown (the typing makes arms exhaustive, so this does not happen in a typed condition). -/
+theorem eval_caseOn_nil (on : Expr) : eval M β (Expr.caseOn on []) i = .unk := rfl
 
 /-! ### Calls of named conditions are inlined, so they add nothing to the semantics; see formal/hazardfox.tex §4.5. -/
 

@@ -11,18 +11,6 @@ namespace Hazardfox
 
 /-! ## A postcondition determines the new state -/
 
-/-- A defining row `x' = e` that holds fixes the new value to the (known) value of `e`. -/
-theorem row_val (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
-    (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    M.next i ⟨x, []⟩ = eval M β e i ∧ eval M β e i ≠ .unk := by
-  have h' : (eqV (readLane M i x [] β true) (eval M β e i)).val = .bool true := h
-  have hr : readLane M i x [] β true = M.next i ⟨x, []⟩ := by simp [readLane]
-  rw [hr] at h'
-  revert h'
-  generalize M.next i ⟨x, []⟩ = a
-  generalize eval M β e i = b
-  cases a <;> cases b <;> simp [eqV, Kl.val]
-
 /-- Rows `x' = e` given in dependency order: each right-hand side is flat, and reads new values only of
 variables defined by earlier rows (`done`). -/
 def Ordered : List Nat → List (Nat × Expr) → Prop
@@ -32,7 +20,7 @@ def Ordered : List Nat → List (Nat × Expr) → Prop
 /-- **Unique solution.** Two new states that satisfy the same ordered defining rows, over the same old state,
 agree on every defined variable. (This is why `applyPost` can compute the new state row by row.) -/
 theorem rows_unique {M M' : Model} (hlane : M.state = M'.state)
-    (hr : M.known = M'.known ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
+    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
     (β : Bindings) (i : Nat) :
     ∀ (rows : List (Nat × Expr)) (done : List Nat), Ordered done rows →
       (∀ y ∈ done, M.next i ⟨y, []⟩ = M'.next i ⟨y, []⟩) →
@@ -116,20 +104,16 @@ inductive Reach (law : State → Prop) : State → Prop
   | start {s} : init s → law s → Reach law s
   | next {s s'} : Reach law s → step s s' → law s' → Reach law s'
 
-/-- A hazard reachable with laws is reachable without them; so a law that is too strong makes findings
-disappear (it never creates them). -/
-theorem reach_mono_laws {law : State → Prop} {s : State} (h : Reach init step law s) :
-    Reach init step (fun _ => True) s := by
-  induction h with
-  | start hi _ => exact .start hi trivial
-  | next _ hs _ ih => exact .next ih hs trivial
-
-/-- More laws, fewer reachable states. -/
+/-- More laws, fewer reachable states: a law that is too strong makes findings disappear, it never creates them. -/
 theorem reach_anti {l1 l2 : State → Prop} (h12 : ∀ s, l2 s → l1 s) {s : State} (h : Reach init step l2 s) :
     Reach init step l1 s := by
   induction h with
   | start hi hl => exact .start hi (h12 _ hl)
   | next _ hs hl ih => exact .next ih hs (h12 _ hl)
+
+/-- In particular, a hazard reachable with laws is reachable without them. -/
+theorem reach_mono_laws {law : State → Prop} {s : State} (h : Reach init step law s) :
+    Reach init step (fun _ => True) s := reach_anti init step (fun _ _ => trivial) h
 end
 
 end Hazardfox

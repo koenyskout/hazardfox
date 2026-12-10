@@ -10,11 +10,11 @@ means its body, provided the renaming does not capture (`Safe`, which `unfold`'s
 -/
 namespace Hazardfox
 
-/-- Instance names an expression reads without binding them (`""` is the aggregate lane, not a name). -/
+/-- Instance names an expression reads without binding them (`""` marks an end with a single instance, not a name). -/
 def Expr.fv : Expr → List Name
   | .var _ ns _ => ns.filter (· != "")
   | .name n => [n]
-  | .add a b | .sub a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.fv ++ b.fv
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.fv ++ b.fv
   | .not a | .prev a | .heldFor a => a.fv
   | .ite c a b => c.fv ++ a.fv ++ b.fv
   | .some n _ b | .count n _ b => b.fv.filter (· != n)
@@ -25,7 +25,6 @@ def Expr.rename (σ : Name → Name) : Expr → Expr
   | .var x ns p => .var x (ns.map fun n => if n == "" then "" else σ n) p
   | .name n => .name (σ n)
   | .add a b => .add (a.rename σ) (b.rename σ)
-  | .sub a b => .sub (a.rename σ) (b.rename σ)
   | .mul a b => .mul (a.rename σ) (b.rename σ)
   | .div a b => .div (a.rename σ) (b.rename σ)
   | .eq a b => .eq (a.rename σ) (b.rename σ)
@@ -41,7 +40,7 @@ def Expr.rename (σ : Name → Name) : Expr → Expr
 
 /-- No capture: a binder's name is not the image of a different free name. -/
 def Expr.safe (σ : Name → Name) : Expr → Prop
-  | .add a b | .sub a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.safe σ ∧ b.safe σ
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.safe σ ∧ b.safe σ
   | .not a | .prev a | .heldFor a => a.safe σ
   | .ite c a b => c.safe σ ∧ a.safe σ ∧ b.safe σ
   | .some n _ b | .count n _ b =>
@@ -53,10 +52,10 @@ theorem Bindings.lookup_cons (n : Name) (e : Nat) (j : Inst) (β : Bindings) (m 
   unfold Bindings.lookup
   by_cases h : n = m <;> simp [List.find?_cons, h]
 
-/-- The bindings see the same instances under the renaming, and bind the same entities. -/
+/-- The bindings see the same instances under the renaming, and take the same instances (`taken`): since different
+names are different instances, a quantifier in the body ranges over instances other than those the caller has bound. -/
 def Agree (M : Model) (σ : Name → Name) (fv : List Name) (β β' : Bindings) : Prop :=
-  (∀ m ∈ fv, β'.lookup m = β.lookup (σ m)) ∧
-  ∀ en, (β'.filter fun b => M.rel en b.2.1).map (·.2.2) = (β.filter fun b => M.rel en b.2.1).map (·.2.2)
+  (∀ m ∈ fv, β'.lookup m = β.lookup (σ m)) ∧ ∀ en, taken M en β' = taken M en β
 
 theorem Agree.mono {M : Model} {σ : Name → Name} {fv fv' : List Name} {β β' : Bindings}
     (h : Agree M σ fv β β') (sub : ∀ m ∈ fv', m ∈ fv) : Agree M σ fv' β β' := ⟨fun m hm => h.1 m (sub m hm), h.2⟩
@@ -76,8 +75,9 @@ theorem Agree.cons {M : Model} {σ : Name → Name} {n : Name} {b : Expr} {β β
       exact this
   · intro en
     have := h.2 en
+    unfold taken at this ⊢
     simp only [List.filter_cons]
-    by_cases hr : M.rel en e <;> simp [hr, this]
+    by_cases hr : M.related en e <;> simp [hr, this]
 
 theorem hσ_upd {σ : Name → Name} {n : Name} (hn : n ≠ "") (h : ∀ m, m ≠ "" → σ m ≠ "") :
     ∀ m, m ≠ "" → (fun m => if m = n then n else σ m) m ≠ "" := by
@@ -121,15 +121,14 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | var x ns p =>
     intro σ β β' i hσ _ hA
     have := lookup_getD_map (M := M) hσ hA.1
-    simp only [Expr.rename, eval, readLane, any_map_rename hσ, this]
+    simp only [Expr.rename, eval, readLane, this]
   | name n =>
     intro σ β β' i hσ _ hA
     simp [Expr.rename, eval, hA.1 n (by simp [Expr.fv])]
   | param p => intros; rfl
-  | hole => intros; rfl
   | since ev => intros; rfl
   | text w => intros; rfl
-  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb
+  | add a b iha ihb | mul a b iha ihb | div a b iha ihb
   | eq a b iha ihb | lt a b iha ihb | and a b iha ihb =>
     intro σ β β' i hσ hs hA
     simp only [Expr.rename, eval, iha σ β β' i hσ hs.1 (hA.mono (by intro m hm; simp_all [Expr.fv])),
@@ -160,28 +159,19 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
     obtain ⟨hn0, hn, hsb⟩ := hs
     have hc : candidates M i en β = candidates M i en β' := by unfold candidates; rw [hA.2 en]
     simp only [Expr.rename, eval, hc]
-    cases candidates M i en β' with
-    | none => rfl
-    | some js =>
-      simp only
-      congr 2
-      apply List.map_congr_left
-      intro j _
-      rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (by exact (hA.mono (by intro m hm; simp_all [Expr.fv]))))]
+    congr 2
+    apply List.map_congr_left
+    intro j _
+    rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (by exact (hA.mono (by intro m hm; simp_all [Expr.fv]))))]
   | count n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
-    have ht : (β.filter fun b => M.rel en b.2.1).map (·.2.2) = (β'.filter fun b => M.rel en b.2.1).map (·.2.2) := (hA.2 en).symm
-    simp only [Expr.rename, eval, ht]
-    have : ∀ j ∈ (M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2)),
-        (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i) = eval M ((n, en, j) :: β') body i := by
-      intro j _
-      exact ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (hA.mono (by intro m hm; simp_all [Expr.fv])))
-    have hm : ((M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
-          (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
-        ((M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
-          (fun j => (eval M ((n, en, j) :: β') body i).asB) :=
-      List.map_congr_left fun j hj => by rw [this j hj]
+    have hc : candidates M i en β = candidates M i en β' := by unfold candidates; rw [hA.2 en]
+    simp only [Expr.rename, eval, hc]
+    have hm : (candidates M i en β').map (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
+        (candidates M i en β').map (fun j => (eval M ((n, en, j) :: β') body i).asB) :=
+      List.map_congr_left fun j _ => by
+        rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (hA.mono (by intro m hm; simp_all [Expr.fv])))]
     simp only [hm]
 
 end Hazardfox

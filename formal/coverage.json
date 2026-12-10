@@ -82,7 +82,7 @@
       "lean": "since"
     },
     "hole": {
-      "class": "core",
+      "class": "derived",
       "lean": "hole"
     }
   },
@@ -92,7 +92,7 @@
       "lean": "add"
     },
     "−": {
-      "class": "core",
+      "class": "derived",
       "lean": "sub"
     },
     "×": {

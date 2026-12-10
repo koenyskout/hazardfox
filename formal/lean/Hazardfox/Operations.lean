@@ -24,11 +24,12 @@ def Row.toExpr : Row → Expr
   | .forAll n e r => Expr.all n e r.toExpr
   | .constraint e => e
 
-/-- The lanes a row defines at step `i` (instance names of the quantifiers resolved). -/
+/-- The lanes a row defines at step `i` (instance names of the quantifiers resolved; like `Expr.all`, a quantified
+row skips the instances bound to other names, e.g. the operation's parameters). -/
 def Row.defines (M : Model) (i : Nat) : Bindings → Row → List (Nat × List Inst)
   | β, .assign x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .choice x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
-  | β, .forAll n e r => (M.known i e).flatMap fun j => if j == "" then [] else r.defines M i ((n, e, j) :: β)
+  | β, .forAll n e r => (candidates M i e β).flatMap fun j => r.defines M i ((n, e, j) :: β)
   | _, .constraint _ => []
 
 structure Op where
@@ -48,21 +49,18 @@ def Occurs (o : Op) : Prop :=
   (o.post ≠ [] → ∀ x ns, fp x ns = true → (x, ns) ∉ o.post.flatMap (·.defines M i β) →
       M.next i ⟨x, ns⟩ = M.state i ⟨x, ns⟩)
 
-/-- `UNCHANGED x` is the row `x' = x`. -/
-def Row.unchanged (x : Nat) (ns : List Name) : Row := .assign x ns (Expr.var x ns false)
-
-theorem unchanged_expr (x : Nat) (ns : List Name) :
-    (Row.unchanged x ns).toExpr = Expr.unchanged x ns := rfl
-
-/-- A defining row `x' = e` with known sides fixes the new value: it is the value of `e`. -/
-theorem assign_fixes (x : Nat) (e : Expr) (v : Val) (hv : v ≠ .unk)
-    (he : eval M β e i = v) (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    M.next i ⟨x, []⟩ = v := by
-  simp only [Row.toExpr, eval, he, readLane] at h
-  by_cases hu : M.next i ⟨x, []⟩ = .unk
-  · simp [hu, eqV, Kl.val] at h
-  · simp [hu, eqV] at h
-    cases hn : M.next i ⟨x, []⟩ <;> cases v <;> simp_all [eqV, Kl.val]
+/-- A defining row `x' = e` that holds fixes the new value to the value of `e`, which is known.
+(`UNCHANGED x` is the row `assign x ns (var x ns false)`, whose formula is `Expr.unchanged x ns`.) -/
+theorem row_val (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
+    (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
+    M.next i ⟨x, []⟩ = eval M β e i ∧ eval M β e i ≠ .unk := by
+  have h' : (eqV (readLane M i x [] β true) (eval M β e i)).val = .bool true := h
+  have hr : readLane M i x [] β true = M.next i ⟨x, []⟩ := by simp [readLane]
+  rw [hr] at h'
+  revert h'
+  generalize M.next i ⟨x, []⟩ = a
+  generalize eval M β e i = b
+  cases a <;> cases b <;> simp [eqV, Kl.val]
 
 end Hazardfox
 
@@ -88,13 +86,14 @@ def Lifetime.allows : Lifetime → Val → Val → Prop
   | .fixed, a, b => ¬ made a b ∧ ¬ broken a b
 
 /-- What a row can do to a Boolean variable, read off its right-hand side: `make` sets it true, `brk`
-sets it false, `either` is not decided by the syntax (an expression, a parameter, the old value). -/
+sets it false, `either` is anything else (an expression, a parameter, another lane's value): it may do both. -/
 inductive Effect where
   | make | brk | either
   deriving DecidableEq
 
 /-- The literal values a right-hand side for variable `x` can take, through conditionals (`case` is a
-chain of them). The variable's own old value (`UNCHANGED x`) changes nothing and contributes no effect. -/
+chain of them). The same lane's old value (`UNCHANGED x`) changes nothing and contributes no effect; a copy of
+another lane, even of the same variable at another instance, may change it. -/
 def leaves (x : Nat) : Expr → List Effect
   | .const (.bool true) => [.make]
   | .const (.bool false) => [.brk]
@@ -137,21 +136,17 @@ theorem make_only_not_broken (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
     (hrow : eval M β (Row.assign x [] e).toExpr i = .bool true) :
     ¬ broken (M.state i ⟨x, []⟩) (M.next i ⟨x, []⟩) := by
   rcases eval_make_or_same M β i x e h with he | he | he
-  · have := assign_fixes M β i x e (.bool true) (by simp) he hrow
+  · have := (row_val M β i x e hrow).1.trans he
     simp [broken, this]
   · simp [Row.toExpr, eval, he, eqV, Kl.val] at hrow
     cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
   · by_cases hu : M.state i ⟨x, []⟩ = .unk
     · simp [Row.toExpr, eval, he, hu, eqV, Kl.val] at hrow
       cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
-    · have := assign_fixes M β i x e (M.state i ⟨x, []⟩) hu he hrow
+    · have := (row_val M β i x e hrow).1.trans he
       simp [broken, this]
       intro h1 h2
       simp_all
-
-/-- The one-click operations that make / end a relationship have exactly the row shapes the lifetime check classifies. -/
-example (x : Nat) : leaves x (Expr.const (.bool true)) = [.make] := rfl
-example (x : Nat) : leaves x (Expr.const (.bool false)) = [.brk] := rfl
 
 /-- The one-click operations that make / end a relationship have exactly the row shapes the lifetime check classifies. -/
 example (x : Nat) : leaves x (Expr.const (.bool true)) = [.make] := rfl

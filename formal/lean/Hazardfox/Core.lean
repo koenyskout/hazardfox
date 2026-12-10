@@ -36,18 +36,6 @@ def or : Kl → Kl → Kl
   | some false, some false => some false
   | _, _ => none
 
-/-- `kleeneOr([!a, b])` in the implementation. -/
-def imp : Kl → Kl → Kl
-  | some false, _ => some true
-  | _, some true => some true
-  | some true, some false => some false
-  | _, _ => none
-
-/-- Unknown as soon as a side is unknown (not Kleene's weak equivalence). -/
-def iff : Kl → Kl → Kl
-  | some a, some b => some (a == b)
-  | _, _ => none
-
 def andList (xs : List Kl) : Kl := xs.foldr and (some true)
 def orList (xs : List Kl) : Kl := xs.foldr or (some false)
 end Kl
@@ -70,8 +58,9 @@ abbrev Bindings := List (Name × Nat × Inst)
 
 def Bindings.lookup (β : Bindings) (n : Name) : Option Inst := (β.find? (·.1 == n)).map (·.2.2)
 
-/-- A *lane*: a variable at particular instances (`Speed@t1`). `ns = []` is the aggregate lane, "the
-instances in general"; a `""` entry leaves that end aggregate. -/
+/-- A *lane*: a variable at particular instances (`Speed@t1`): `ns[k]` names the instance at end `k` of the
+variable's owner, `""` an end with a single instance. Every end with many instances is named: there is no lane for
+"all instances". -/
 structure Lane where
   var : Nat
   ns : List Inst
@@ -89,30 +78,34 @@ structure Model where
   next : Nat → State
   /-- the lanes the trace carries -/
   lanes : List Lane
-  /-- the entity at each end of variable `x`: lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]` -/
+  /-- the entity at each end of world variable `x`: lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]`
+  (signals and beliefs have none: what a controller believes does not make an instance known) -/
   ends : Nat → List Nat
   /-- instances declared for an entity: `(entity, name)` -/
   decl : List (Nat × Inst)
   time : Nat → Option Rat
   /-- seconds since event `ev` last occurred, at step `i` -/
   since : Nat → Nat → Option Rat
-  /-- two entities can stand for the same instance (one specialises the other) -/
-  rel : Nat → Nat → Bool
+  /-- `isA e' e`: entity `e'` is `e` or one of its specialisations -/
+  isA : Nat → Nat → Bool
   /-- the value of an operation or control-action parameter -/
   param : String → Val
   /-- a condition in words, as a boolean lane -/
   text : Nat → String → Val
-  /-- the order of symbols and ordered enumerations -/
-  ord : String → String → Bool
+  /-- the order of symbols and ordered enumerations; `none` for symbols that are not ordered -/
+  ord : String → String → Option Bool
 
-/-- The instances of entity `e` *known* at step `i`: those declared for an entity that can stand for
-`e`, and those named in a lane that has a value in the state, at such an end. A state that names a new
-instance therefore adds it; with none known the aggregate lane stands for them (`candidates`). -/
+/-- Two entities can stand for the same instance: one is the other or specialises it. -/
+def Model.related (M : Model) (a b : Nat) : Bool := M.isA a b || M.isA b a
+
+/-- The instances of entity `e` *known* at step `i`: those declared for `e` or a specialisation of it, and those
+named in a world lane that has a value in the state, at an end of `e` or of a specialisation. A state that
+names a new instance therefore adds it. -/
 def Model.known (M : Model) (i e : Nat) : List Inst :=
-  let declared := M.decl.filterMap fun (e', n) => if M.rel e e' && n != "" then some n else none
+  let declared := M.decl.filterMap fun (e', n) => if M.isA e' e && n != "" then some n else none
   let named := M.lanes.flatMap fun l =>
     if M.state i l = .unk then []
-    else (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.rel e e' && n != "" then some n else none
+    else (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.isA e' e && n != "" then some n else none
   (declared ++ named).eraseDups
 
 /-- The core syntax. -/
@@ -122,7 +115,6 @@ inductive Expr where
   | name (n : Name)
   | param (p : String)
   | add (a b : Expr)
-  | sub (a b : Expr)
   | mul (a b : Expr)
   | div (a b : Expr)
   | eq (a b : Expr)
@@ -136,36 +128,31 @@ inductive Expr where
   | heldFor (a : Expr)
   | since (ev : Nat)
   | text (w : String)
-  | hole
 
 def eqV : Val → Val → Kl
   | .unk, _ => none
   | _, .unk => none
   | a, b => some (a == b)
 
-def ltV (ord : String → String → Bool) : Val → Val → Kl
+def ltV (ord : String → String → Option Bool) : Val → Val → Kl
   | .num a, .num b => some (decide (a < b))
-  | .sym a, .sym b => some (ord a b)
+  | .sym a, .sym b => ord a b
   | _, _ => none
 
 def arith (f : Rat → Rat → Option Rat) : Val → Val → Val
   | .num a, .num b => (f a b).elim .unk .num
   | _, _ => .unk
 
-/-- The lane a variable reads: named ends take the bound instance, an unbound name is `""`;
-a named lane without a value falls back to the aggregate lane. -/
+/-- The lane a variable reads: each named end takes the instance bound to its name (an unbound name: `""`). -/
 def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Bindings) (primed : Bool) : Val :=
-  let get := fun ns => if primed then M.next i ⟨x, ns⟩ else M.state i ⟨x, ns⟩
-  let v := get (ns.map fun n => if n == "" then "" else (β.lookup n).getD "")
-  if v = .unk ∧ ns.any (· != "") then get [] else v
+  let l : Lane := ⟨x, ns.map fun n => if n == "" then "" else (β.lookup n).getD ""⟩
+  if primed then M.next i l else M.state i l
 
-/-- The instances a quantifier ranges over: those known, minus the ones bound to a related entity
-(different names stand for different instances); with none known the aggregate lane (`""`) stands
-for them, unless a related name is bound (then unknown). -/
-def candidates (M : Model) (i e : Nat) (β : Bindings) : Option (List Inst) :=
-  let taken := (β.filter fun b => M.rel e b.2.1).map (·.2.2)
-  let all := M.known i e
-  if all.isEmpty then (if taken.isEmpty then some [""] else none) else some (all.filter (· ∉ taken))
+/-- The instances bound to names of a related entity: different names stand for different instances. -/
+def taken (M : Model) (e : Nat) (β : Bindings) : List Inst := (β.filter fun b => M.related e b.2.1).map (·.2.2)
+
+/-- The instances a quantifier ranges over: those known, minus the taken ones. With none, `some` is false. -/
+def candidates (M : Model) (i e : Nat) (β : Bindings) : List Inst := (M.known i e).filter (· ∉ taken M e β)
 
 /-- Time the condition has held, scanning back from step `j` (exclusive) while it keeps holding. -/
 def back (ev : Nat → Kl) (t : Nat → Option Rat) (cur : Rat) : Nat → Option Rat
@@ -179,7 +166,6 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
   | β, .name n, _ => ((β.lookup n).map Val.sym).getD .unk
   | _, .param p, _ => M.param p
   | β, .add a b, i => arith (fun x y => some (x + y)) (eval M β a i) (eval M β b i)
-  | β, .sub a b, i => arith (fun x y => some (x - y)) (eval M β a i) (eval M β b i)
   | β, .mul a b, i => arith (fun x y => some (x * y)) (eval M β a i) (eval M β b i)
   | β, .div a b, i => arith (fun x y => if y = 0 then none else some (x / y)) (eval M β a i) (eval M β b i)
   | β, .eq a b, i => (eqV (eval M β a i) (eval M β b i)).val
@@ -191,15 +177,10 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
       | none => .unk
       | some true => eval M β a i
       | some false => eval M β b i
-  | β, .some n e body, i =>
-      match candidates M i e β with
-      | none => .unk
-      | some js => (Kl.orList (js.map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
+  | β, .some n e body, i => (Kl.orList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
   | β, .count n e body, i =>
-      let taken := (β.filter fun b => M.rel e b.2.1).map (·.2.2)
-      let js := (M.known i e).filter (· ∉ taken)
-      let rs := js.map fun j => (eval M ((n, e, j) :: β) body i).asB
-      if js.isEmpty ∨ rs.any (· = none) then .unk else .num ((rs.filter (· = some true)).length)
+      let rs := (candidates M i e β).map fun j => (eval M ((n, e, j) :: β) body i).asB
+      if rs.any (· = none) then .unk else .num ((rs.filter (· = some true)).length)
   | β, .prev a, i => match i with | 0 => .unk | j + 1 => eval M β a j
   | β, .heldFor a, i =>
       match (eval M β a i).asB with
@@ -214,6 +195,5 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
               | some s => .num (ti - s)
   | _, .since ev, i => (M.since ev i).elim .unk .num
   | _, .text w, i => (M.text i w).asB.val
-  | _, .hole, _ => .unk
 
 end Hazardfox

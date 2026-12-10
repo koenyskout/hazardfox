@@ -73,22 +73,22 @@ theorem commute {A B : Action} {FA FB : Lane → Prop} (hdisj : ∀ l, ¬(FA l �
 
 /-! ### What an expression reads
 
-`Indep` is a semantic condition. For expressions without history (`prev`, `heldFor`) and without instance
-names it follows from the variables they mention: only those lanes can influence the value. -/
+`Indep` is a semantic condition. For expressions without history (`prev`, `heldFor`) that read variables of
+single entities only, it follows from the variables they mention: only those lanes can influence the value. -/
 
 /-- Variables an expression reads in the old state (`q = false`) or the new one (`q = true`). -/
 def Expr.rd (q : Bool) : Expr → List Nat
   | .var x _ p => if p = q then [x] else []
-  | .add a b | .sub a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.rd q ++ b.rd q
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.rd q ++ b.rd q
   | .not a => a.rd q
   | .ite c a b => c.rd q ++ a.rd q ++ b.rd q
   | .some _ _ b | .count _ _ b => b.rd q
   | _ => []
 
-/-- No history, no instance names (the lane read is the aggregate lane). -/
+/-- No history and only variables read without instance names (those of single entities, on lane `⟨x, []⟩`). -/
 def Expr.flat : Expr → Bool
   | .var _ ns _ => ns.isEmpty
-  | .add a b | .sub a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.flat && b.flat
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.flat && b.flat
   | .not a => a.flat
   | .ite c a b => c.flat && a.flat && b.flat
   | .some _ _ b | .count _ _ b => b.flat
@@ -100,7 +100,7 @@ the same value. -/
 theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
     (i : Nat) (hl : ∀ x, x ∈ e.rd false → M.state i ⟨x, []⟩ = M'.state i ⟨x, []⟩)
     (hn : ∀ x, x ∈ e.rd true → M.next i ⟨x, []⟩ = M'.next i ⟨x, []⟩)
-    (hr : M.known = M'.known ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord) :
+    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord) :
     ∀ β, eval M β e i = eval M' β e i := by
   obtain ⟨hI, hR, hP, hT, hO⟩ := hr
   induction e with
@@ -109,18 +109,16 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
     intro β
     have hns : ns = [] := by simpa [Expr.flat] using hf
     subst hns
-    simp only [eval, readLane, List.map_nil, List.any_nil, Bool.and_false, and_false, if_false]
     cases p
-    · simpa using hl x (by simp [Expr.rd])
-    · simpa using hn x (by simp [Expr.rd])
+    · simpa [eval, readLane] using hl x (by simp [Expr.rd])
+    · simpa [eval, readLane] using hn x (by simp [Expr.rd])
   | name n => intros; rfl
   | param p => intros; simp [eval, hP]
-  | hole => intros; rfl
   | text w => intros; simp [eval, hT]
   | since ev => simp [Expr.flat] at hf
   | prev a _ => simp [Expr.flat] at hf
   | heldFor a _ => simp [Expr.flat] at hf
-  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb
+  | add a b iha ihb | mul a b iha ihb | div a b iha ihb
   | eq a b iha ihb | lt a b iha ihb | and a b iha ihb =>
     simp only [Expr.flat, Bool.and_eq_true] at hf
     intro β
@@ -137,17 +135,14 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
       ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
   | some n en body ih =>
     intro β
-    have hc : candidates M i en β = candidates M' i en β := by unfold candidates; rw [hI, hR]
+    have hc : candidates M i en β = candidates M' i en β := by unfold candidates taken Model.related; rw [hI, hR]
     simp only [eval, hc]
-    cases candidates M' i en β with
-    | none => rfl
-    | some js =>
-      simp only
-      congr 2
-      exact List.map_congr_left fun j _ => by rw [ih hf hl hn _]
+    congr 2
+    exact List.map_congr_left fun j _ => by rw [ih hf hl hn _]
   | count n en body ih =>
     intro β
-    simp only [eval, hI, hR]
+    have hc : candidates M i en β = candidates M' i en β := by unfold candidates taken Model.related; rw [hI, hR]
+    simp only [eval, hc]
     have hm : ∀ js : List Inst, js.map (fun j => (eval M ((n, en, j) :: β) body i).asB) = js.map (fun j => (eval M' ((n, en, j) :: β) body i).asB) :=
       fun js => List.map_congr_left fun j _ => by rw [ih hf hl hn _]
     simp only [hm]

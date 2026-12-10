@@ -22,7 +22,7 @@ def Val.ok : Ty → Val → Prop
   | .sym, .sym _ => True
   | _, _ => False
 
-/-- Typing: `Γ` gives variable sorts, `Θ` parameter sorts. Variables are read on their own lane. -/
+/-- Typing: `Γ` gives variable sorts, `Θ` parameter sorts. A hole (`Expr.hole`, the constant `?`) fits every sort. -/
 inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
   | const_bool (b) : HasTy Γ Θ (.const (.bool b)) .bool
   | const_num (q) : HasTy Γ Θ (.const (.num q)) .num
@@ -32,7 +32,6 @@ inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
   | name (n) : HasTy Γ Θ (.name n) .sym
   | param (p) : HasTy Γ Θ (.param p) (Θ p)
   | add {a b} : HasTy Γ Θ a .num → HasTy Γ Θ b .num → HasTy Γ Θ (.add a b) .num
-  | sub {a b} : HasTy Γ Θ a .num → HasTy Γ Θ b .num → HasTy Γ Θ (.sub a b) .num
   | mul {a b} : HasTy Γ Θ a .num → HasTy Γ Θ b .num → HasTy Γ Θ (.mul a b) .num
   | div {a b} : HasTy Γ Θ a .num → HasTy Γ Θ b .num → HasTy Γ Θ (.div a b) .num
   | eq {a b t} : HasTy Γ Θ a t → HasTy Γ Θ b t → HasTy Γ Θ (.eq a b) .bool
@@ -47,7 +46,6 @@ inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
   | heldFor {a} : HasTy Γ Θ a .bool → HasTy Γ Θ (.heldFor a) .num
   | since (ev) : HasTy Γ Θ (.since ev) .num
   | text (w) : HasTy Γ Θ (.text w) .bool
-  | hole (t) : HasTy Γ Θ .hole t
 
 /-- A model fits the typing when its lanes, parameters and words hold values of their sorts. -/
 structure Fits (Γ : Nat → Ty) (Θ : String → Ty) (M : Model) : Prop where
@@ -71,12 +69,14 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
   | const_unk t => intros; simp [eval, Val.ok]
   | var x ns p =>
     intro β i
-    cases p <;> (simp only [eval, readLane, Bool.false_eq_true, ↓reduceIte]; split <;> first | exact hM.lane _ _ _ | exact hM.next _ _ _)
+    cases p
+    · simpa [eval, readLane] using hM.lane i x _
+    · simpa [eval, readLane] using hM.next i x _
   | name n =>
     intro β i; simp only [eval]
     cases (β.lookup n) <;> simp [Val.ok]
   | param p => intros; exact hM.param p
-  | add _ _ _ _ | sub _ _ _ _ | mul _ _ _ _ | div _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
+  | add _ _ _ _ | mul _ _ _ _ | div _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
   | eq _ _ _ _ | lt_num _ _ _ _ | lt_sym _ _ _ _ | not _ _ | and _ _ _ _ => intros; simp only [eval]; exact kl_ok _
   | ite hc ha hb _ iha ihb =>
     intro β i; simp only [eval]
@@ -85,7 +85,7 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
     | some b => cases b
                 · exact ihb β i
                 · exact iha β i
-  | some _ _ => intros; simp only [eval]; split <;> first | trivial | exact kl_ok _
+  | some _ _ => intros; simp only [eval]; exact kl_ok _
   | count _ _ => intros; simp only [eval]; split <;> simp [Val.ok]
   | prev _ ih =>
     intro β i; cases i with
@@ -103,7 +103,6 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
         cases back (fun j => (eval M β _ j).asB) M.time ti i <;> simp [Val.ok]
   | since ev => intros; simp only [eval]; cases M.since ev _ <;> simp [Val.ok]
   | text w => intros; exact hM.text _ w
-  | hole t => intros; simp [eval, Val.ok]
 
 /-! ## Refinement rules -/
 

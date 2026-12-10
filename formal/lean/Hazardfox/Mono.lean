@@ -1,14 +1,14 @@
 import Hazardfox.Derived
 
 /-!
-# Monotonicity: unknown is never a violation
+# Monotonicity: findings survive more knowledge
 
 Refining a model (an unknown value becomes known) never changes a condition that already had a value:
-if it was true or false it stays so. This is the formal content of "an unknown condition is never reported
-as a violation", and of the claim that a finding on partial information survives completing it.
+if it was true or false it stays so. So a finding made on partial information (a condition true or false)
+survives completing it; an unknown condition is not a finding at all.
 
-It holds for a *fixed* set of instances and for expressions that read lanes directly. The two exceptions
-(`universe_not_monotone`, `fallback_not_monotone`) are the implementation's conventions about instances.
+It holds for a *fixed* set of known instances and for conditions without `heldFor`; the two exceptions are
+`universe_not_monotone` and `heldFor_not_monotone`.
 -/
 namespace Hazardfox
 
@@ -25,28 +25,19 @@ structure Refines (M M' : Model) : Prop where
   time : ∀ i, M.time i = none ∨ M.time i = M'.time i
   since : ∀ ev i, M.since ev i = none ∨ M.since ev i = M'.since ev i
   known : M.known = M'.known
-  rel : M.rel = M'.rel
+  isA : M.isA = M'.isA
   param : ∀ p, M.param p ⊑ M'.param p
   text : ∀ i w, M.text i w ⊑ M'.text i w
   ord : M.ord = M'.ord
 
-/-- Expressions whose variables are read on their own lane (no instance names, so no aggregate fallback) and that
-do not use `heldFor` (whose runs end at an unknown step, see `heldFor_not_monotone`). -/
+/-- Conditions without `heldFor` (whose stretches end at an unknown step, see `heldFor_not_monotone`). -/
 def Expr.plain : Expr → Bool
-  | .var _ ns _ => ns.all (· == "")
-  | .add a b | .sub a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.plain && b.plain
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.plain && b.plain
   | .not a | .prev a => a.plain
   | .heldFor _ => false
   | .ite c a b => c.plain && a.plain && b.plain
   | .some _ _ b | .count _ _ b => b.plain
   | _ => true
-
-/-- A list of instance names that are all `""` (the aggregate lane) has no real name: `readLane` has no fallback. -/
-theorem any_noNames {ns : List Name} (h : ns.all (· == "") = true) : ns.any (· != "") = false := by
-  rw [Bool.eq_false_iff]; intro h'
-  obtain ⟨a, ha, hne⟩ := List.any_eq_true.1 h'
-  have := List.all_eq_true.1 h a ha
-  simp_all
 
 theorem Kl.and_mono {a a' b b' : Kl} (ha : Kl.le a a') (hb : Kl.le b b') : Kl.le (Kl.and a b) (Kl.and a' b') := by
   unfold Kl.le at *
@@ -81,7 +72,7 @@ theorem eqV_mono {a a' b b' : Val} (ha : a ⊑ a') (hb : b ⊑ b') : Kl.le (eqV 
   · cases a <;> simp [eqV, Kl.le]
   · exact Or.inr rfl
 
-theorem ltV_mono {o : String → String → Bool} {a a' b b' : Val} (ha : a ⊑ a') (hb : b ⊑ b') :
+theorem ltV_mono {o : String → String → Option Bool} {a a' b b' : Val} (ha : a ⊑ a') (hb : b ⊑ b') :
     Kl.le (ltV o a b) (ltV o a' b') := by
   rcases ha with rfl | rfl
   · simp [ltV, Kl.le]
@@ -97,22 +88,21 @@ theorem arith_mono (f : Rat → Rat → Option Rat) {a a' b b' : Val} (ha : a �
   · cases a <;> simp [arith, Val.le]
   · exact Or.inr rfl
 
-/-- The value of `count`: unknown without instances or with an unknown body, else the number of true bodies. -/
-def countV (js : List Inst) (f : Inst → Kl) : Val :=
-  if js.isEmpty ∨ (js.map f).any (· = none) then .unk else .num (((js.map f).filter (· = some true)).length : Nat)
-
-theorem countV_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j) (g j)) : countV js f ⊑ countV js g := by
-  by_cases hk : js.isEmpty ∨ (js.map f).any (· = none)
-  · left; unfold countV; rw [if_pos hk]
+/-- `count` is a number once every body is known, and then it no longer changes. -/
+theorem count_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j) (g j)) :
+    (if (js.map f).any (· = none) then Val.unk else .num (((js.map f).filter (· = some true)).length : Nat)) ⊑
+    (if (js.map g).any (· = none) then Val.unk else .num (((js.map g).filter (· = some true)).length : Nat)) := by
+  by_cases hk : (js.map f).any (· = none)
+  · left; rw [if_pos hk]
   · right
     have hall : ∀ j ∈ js, g j = f j := by
       intro j hj
       rcases h j with h1 | h1
-      · exfalso; apply hk; right; simp only [List.any_eq_true, List.mem_map]
+      · exfalso; apply hk; simp only [List.any_eq_true, List.mem_map]
         exact ⟨f j, ⟨j, hj, rfl⟩, by simp [h1]⟩
       · exact h1.symm
     have hm : js.map g = js.map f := List.map_congr_left hall
-    simp only [countV, hm]
+    simp only [hm]
 
 /-- **Monotonicity.** Refining the model refines every value: a known value stays, an unknown may become known. -/
 theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) :
@@ -121,14 +111,12 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
   | const v => intro β i; exact Or.inr rfl
   | var x ns p =>
     intro β i
-    have hany := any_noNames (show ns.all (· == "") = true from hp)
-    simp only [eval, readLane, hany, Bool.and_false, and_false, if_false]
     cases p
-    · simpa using R.state i ⟨x, _⟩
-    · simpa using R.next i ⟨x, _⟩
+    · simpa [eval, readLane] using R.state i _
+    · simpa [eval, readLane] using R.next i _
   | name n => intro β i; exact Or.inr rfl
   | param p => intro β i; simpa [eval] using R.param p
-  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
+  | add a b iha ihb | mul a b iha ihb | div a b iha ihb =>
     intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
     exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
   | eq a b iha ihb =>
@@ -157,22 +145,14 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
                   · exact iha hp.1.2 β i
   | some n e body ih =>
     intro β i
-    have : candidates M i e β = candidates M' i e β := by unfold candidates; rw [R.known, R.rel]
+    have : candidates M i e β = candidates M' i e β := by unfold candidates taken Model.related; rw [R.known, R.isA]
     simp only [eval, this]
-    cases candidates M' i e β with
-    | none => exact Or.inl rfl
-    | some js =>
-      exact val_mono (Kl.orList_mono js _ _ fun j => asB_mono (ih hp _ i))
+    exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih hp _ i))
   | count n e body ih =>
     intro β i
-    have : eval M β (.count n e body) i = countV ((M.known i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
-        (fun j => (eval M ((n, e, j) :: β) body i).asB) := rfl
-    have h' : eval M' β (.count n e body) i = countV ((M.known i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
-        (fun j => (eval M' ((n, e, j) :: β) body i).asB) := by
-      show eval M' β (.count n e body) i = _
-      simp only [eval, R.known, R.rel, countV]
-    rw [this, h']
-    exact countV_mono _ _ _ fun j => asB_mono (ih hp _ i)
+    have : candidates M i e β = candidates M' i e β := by unfold candidates taken Model.related; rw [R.known, R.isA]
+    simp only [eval, this]
+    exact count_mono _ _ _ fun j => asB_mono (ih hp _ i)
   | prev a ih =>
     intro β i
     cases i with
@@ -186,48 +166,31 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
   | text w =>
     intro β i
     exact val_mono (asB_mono (R.text i w))
-  | hole => intro β i; exact Or.inr rfl
 
 /-! ### Where it is not monotone
 
-Three behaviours of the implementation are *not* monotone. They are conventions, not accidents; the
+Two behaviours are *not* monotone. They are conventions, not accidents; the
 counterexamples make the assumption explicit. -/
 
 /-- A model that knows nothing (a base for the examples). -/
 def blank : Model :=
   { state := fun _ _ => .unk, next := fun _ _ => .unk, lanes := [], ends := fun _ => [], decl := [],
-    time := fun _ => none, since := fun _ _ => none, rel := fun _ _ => false,
-    param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => false }
+    time := fun _ => none, since := fun _ _ => none, isA := fun _ _ => false,
+    param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => none }
 
 /-- Learning a new instance can change `all` from true to false: quantifiers range over the *known* instances,
 and a state that gives a value to a lane naming a new instance makes it known. Monotonicity therefore fixes
 the known instances (`Refines.known`). -/
 theorem universe_not_monotone :
     let φ := Expr.all "n" 1 (Expr.eq (Expr.var 0 ["n"] false) (Expr.const (.bool true)))
-    let M : Model := { blank with lanes := [⟨0, ["a"]⟩, ⟨0, ["b"]⟩], ends := fun _ => [1], rel := fun _ _ => true,
+    let M : Model := { blank with lanes := [⟨0, ["a"]⟩, ⟨0, ["b"]⟩], ends := fun _ => [1], isA := fun _ _ => true,
                                   state := fun _ l => if l.ns = ["a"] then .bool true else .unk }
     let M' : Model := { M with state := fun _ l => if l.ns = ["a"] then .bool true else .bool false }
     M.known 0 1 = ["a"] ∧ M'.known 0 1 = ["a", "b"] ∧
     eval M [] φ 0 = .bool true ∧ eval M' [] φ 0 = .bool false := by decide
 
-/-- A named lane without a value falls back to the aggregate lane, so giving it a value can change the answer:
-`Expr.plain` excludes instance names. (The refinement only makes the named lane known.) -/
-theorem fallback_not_monotone :
-    let φ := Expr.var 0 ["n"] false
-    let M : Model := { blank with state := fun _ l => if l.ns = [] then .bool true else .unk }
-    let M' : Model := { M with state := fun _ l => if l.ns = [] then .bool true else .bool false }
-    Refines M M' ∧ eval M [("n", 1, "a")] φ 0 = .bool true ∧ eval M' [("n", 1, "a")] φ 0 = .bool false := by
-  intro φ M M'
-  refine ⟨⟨?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_, rfl⟩, by decide, by decide⟩
-  · intro i l; by_cases h : l.ns = [] <;> simp [M, M', h, Val.le]
-  · intro i l; simp [M, M', blank, Val.le]
-  · intro i; simp [M, M', blank]
-  · intro ev i; simp [M, M', blank]
-  · intro p; simp [M, M', blank, Val.le]
-  · intro i w; simp [M, M', blank, Val.le]
-
 /-- `heldFor` stops at an earlier step whose truth is unknown, as if it were false; learning that step was true
-lengthens the run. So `heldFor(φ) < 5 s` can be true on partial information and false on complete information
+lengthens the stretch. So `heldFor(φ) < 5 s` can be true on partial information and false on complete information
 (whereas `heldFor(φ) ≥ 5 s`, once true, stays true). `heldFor` is excluded from `Expr.plain`. -/
 theorem heldFor_not_monotone :
     let φ := Expr.heldFor (Expr.eq (Expr.var 0 [] false) (Expr.const (.bool true)))
