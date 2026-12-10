@@ -88,7 +88,7 @@ $\ulcorner\text{words}\urcorner$ & a condition written as a sentence instead of 
 \section{The big picture: states, conditions and steps}\label{sec:picture}
 Before the details, here is the one idea everything else is built on. It will be familiar if you have seen TLA$^+$ or temporal logic; if not, no matter, it is only a few sentences.
 
-\paragraph{A system over time is a sequence of states.} A \emph{state} says what is true of the world at one moment: the gate is up, a train is approaching. A \emph{behaviour} (in HazardFox: a \emph{trace}) is a sequence of states, one per \emph{step}. Here is a tiny one, with a single train for now:
+\paragraph{A system over time is a sequence of states.} A \emph{state} says what is true of the world at one moment: the gate is up, a train is approaching. A \emph{trace} is a sequence of states, one per \emph{step}. (Temporal logic calls this a \emph{behaviour}; in HazardFox and in this note it is always a \emph{trace}.) Here is a tiny one, with a single train for now:
 \begin{center}\small
 \begin{tabular}{@{}c l l l@{}}
 \toprule
@@ -110,7 +110,7 @@ Had the gate stayed up in step 2, step 3 would show $\vr{Gate}=\textsf{up}$ and 
 \end{description}
 There are deliberately \emph{no} future operators (``eventually'', ``always'', ``until'') inside conditions. Questions about the future are asked \emph{from outside}, about the whole model, as the analyses of \S\ref{sec:analyses}.
 
-\paragraph{The model says which behaviours are possible.} As in a TLA$^+$ specification (an initial predicate, a next-state action, invariants), a HazardFox model describes the behaviours that can happen:
+\paragraph{The model says which traces are possible.} A trace is just a sequence; the \emph{model} says which sequences can really happen. As in a TLA$^+$ specification (an initial predicate, a next-state action, invariants), a HazardFox model describes the possible traces:
 \begin{center}\small
 \begin{tabular}{@{}p{4.4cm} p{5.2cm} p{5.2cm}@{}}
 \toprule
@@ -124,9 +124,9 @@ past-time operators & $\mathsf{prev}$, $\mathsf{since}$, $\mathsf{heldFor}$ & th
 \bottomrule
 \end{tabular}
 \end{center}
-A behaviour is \emph{possible} if it starts in the initial condition, every step is an occurrence of some operation, and every state satisfies the laws. Safety then reads: ``in no possible behaviour is the hazard condition true in some state''. HazardFox cannot prove that in general; it \emph{searches} for a counterexample (a way to the hazard) within bounds, and says what it found.
+A trace is \emph{possible} if it starts in the initial condition, every step is an occurrence of some operation, and every state satisfies the laws. Safety then reads: ``in no possible trace is the hazard condition true in some state''. HazardFox cannot prove that in general; it \emph{searches} for a counterexample (a way to the hazard) within bounds, and says what it found.
 
-\paragraph{Where behaviours come from.} Two sources. The analyst \emph{writes} a trace as a scenario (``this is how it could go wrong''), and HazardFox \emph{replays} it: it evaluates the conditions in each step and applies the operations, and flags what contradicts the model (a false precondition, a broken law, a change nobody explains). Or HazardFox \emph{generates} one by searching over operations. In both cases a step may leave values blank: unknown is not wrong.
+\paragraph{Where traces come from.} Two sources. The analyst \emph{writes} a trace as a scenario (``this is how it could go wrong''), and HazardFox \emph{replays} it: it evaluates the conditions in each step and applies the operations, and flags what contradicts the model (a false precondition, a broken law, a change nobody explains). Or HazardFox \emph{generates} a possible trace by searching over operations. In both cases a step may leave values blank: unknown is not wrong.
 
 The sections below build this up in order: what a state contains (\S\ref{sec:domain}), how conditions are written (\S\ref{sec:lang}) and where they are used (\S\ref{sec:conditions}), how operations define steps (\S\ref{sec:ops}), who knows what (\S\ref{sec:beliefs}), and what can be asked (\S\ref{sec:analyses}). A complete example (\S\ref{sec:example}) then runs through all of them, and \S\ref{sec:pitfalls} lists common mistakes.
 
@@ -336,7 +336,7 @@ $\mathsf{heldFor}(\varphi)$ is how long $\varphi$ has been true continuously ($0
 $\mathsf{prev}(\vr{Gate}=\textsf{down})$ is $\T$ in step 3 and unknown in step 0. $\mathsf{heldFor}(\vr{Zone}@t_1=\textsf{inside})$ is $10\,\mathrm{s}$ in step 4 ($20-10$; it started in step 2).
 $\mathsf{heldFor}(\vr{Zone}@t_1=\textsf{inside})\ge 5\,\mathrm{s}$ is the context ``a train has been inside for at least 5 seconds''. $\mathsf{since}(\textit{Lower gate})$ is $10\,\mathrm{s}$ in step 3, because the command was sent in step 1 (time 5).
 \end{example}
-If the previous step does not decide $\varphi$ (it is unknown), the run of ``true'' steps ends there, as if $\varphi$ were false.
+If the previous step does not decide $\varphi$ (it is unknown), the stretch of ``true'' steps ends there, as if $\varphi$ were false.
 
 \subsection{Named conditions}\label{sec:defs}
 %% covers: item:definition expr:call
@@ -600,7 +600,7 @@ known instances & the instances that exist in a state: declared or named in a la
 name (in a condition) & a quantifier's or parameter's placeholder for an instance ($t$) & bound variable\\
 bindings & which instance each name currently denotes & variable assignment, environment\\
 signal, belief & variables about a world variable: what a sensor reports on feedback, and what a controller believes & (no equivalent; the process model of STPA)\\
-trace, step & a sequence of states over time; one element of it & run, behaviour\\
+trace, step & a sequence of states over time; one element of it & behaviour (TLA$^+$), run\\
 condition & an expression that is true, false or unknown at a step & formula\\
 operation & something that changes the world, with pre- and postcondition & action (TLA$^+$)\\
 footprint & the lanes an occurrence is allowed to change & frame\\
@@ -694,7 +694,7 @@ U_i(E)\setminus\mathrm{taken}&\text{otherwise}
 \]
 $\mathsf{count}$ ranges over $J=U_i(E)\setminus\mathrm{taken}$: $\U$ if $J=\emptyset$ or a body is $\U$, else the number of true bodies.
 \paragraph{Time.} $\sem{\mathsf{prev}(a)}{}{i}=\sem a{}{i-1}$ ($\U$ at $i=0$). $\sem{\mathsf{since}(\epsilon)}{}{i}$ is the time since $\epsilon$ last occurred ($\U$ if unknown). $\mathsf{heldFor}(\varphi)$: $\U$ if $\varphi$ is $\U$, $0$ if $\F$; if $\T$, $t_i-t_s$ where $s\le i$ is least such that $\varphi$ is $\T$ at every step of
-$s..i$, and $\U$ as soon as a needed time is $\U$ (an unknown $\varphi$ at an earlier step ends the run). $\sem{\ulcorner w\urcorner}{}{i}$ is the Boolean lane $w$; $\sem{\mathsf{hole}}{}{}=\U$.
+$s..i$, and $\U$ as soon as a needed time is $\U$ (an unknown $\varphi$ at an earlier step ends the stretch). $\sem{\ulcorner w\urcorner}{}{i}$ is the Boolean lane $w$; $\sem{\mathsf{hole}}{}{}=\U$.
 \impl{\code{lang/eval.ts} (\code{evalExpr}), \code{formal/lean/Hazardfox/Core.lean} (\code{eval})}
 
 \subsection{Derived forms}\label{sec:derived}
@@ -771,7 +771,7 @@ implementation behaves like it is what the tests of Section~\ref{sec:sync} (and,
  \begin{itemize}
  \item \code{universe\_not\_monotone}: giving a value to a lane that names a new instance makes that instance known, which can turn a true $\mathsf{all}$ false, since quantifiers range over the known instances. The monotonicity statement therefore fixes the known instances.
  \item \code{fallback\_not\_monotone}: a named lane without a value falls back to the aggregate lane, so giving it a value can change the result.
- \item \code{heldFor\_not\_monotone}: the run stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
+ \item \code{heldFor\_not\_monotone}: the stretch stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
  \end{itemize}
  So ``never reported on unknown'' holds for conditions without history and instance names; elsewhere a finding that depends on partial information can change when it is completed.
 \item[Inlining a named condition preserves meaning (\code{eval\_rename}).] \emph{In words: using a named condition means the same as writing out its body.} Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
