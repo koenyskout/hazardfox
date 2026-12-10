@@ -5,7 +5,7 @@ export const CMP_OPS = ['=', '≠', '<', '≤', '>', '≥'] as const
 
 export type CmpOp = (typeof CMP_OPS)[number]
 
-export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor', 'period', 'start', 'end', 'contains', 'overlaps', 'before', 'after'] as const
+export const FNS = ['+', '−', '×', '÷', 'min', 'max', 'abs', 'prev', 'succ', 'pred', 'since', 'heldFor', 'period', 'start', 'end', 'contains', 'overlaps', 'before', 'after', 'size', 'including', 'excluding'] as const
 
 export type Fn = (typeof FNS)[number]
 

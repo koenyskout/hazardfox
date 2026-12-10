@@ -17,6 +17,8 @@ export type Ty =
   | { t: 'enum'; states: string[]; ordered?: boolean }
   | { t: 'sym'; name: string; ordered: boolean; sequential: boolean }
   | { t: 'period'; name: string; ordered: boolean }
+  /** a set of states of an enumeration (`states` empty: any set, used for slots) */
+  | { t: 'set'; states: string[] }
   | { t: 'inst'; entity: Id<'entity'> }
   | { t: 'event' }
 
@@ -24,7 +26,7 @@ export const BOOL: Ty = { t: 'bool' }
 export const ANY: Ty = { t: 'any' }
 /** The type of a variable, control-action parameter or struct field. */
 export const tyOfSpec = (s: TypeSpec): Ty =>
-  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : { t: 'enum', states: s.states, ordered: !!s.ordered }
+  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : s.type === 'set' ? { t: 'set', states: s.states } : { t: 'enum', states: s.states, ordered: !!s.ordered }
 /** Whether a named symbolic type holds points in time (subtracting two gives seconds). */
 export const isTimeType = (p: Project, name: string) => !!name && !!p.symbolicTypes?.[name]?.time
 /** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */
@@ -38,6 +40,7 @@ export function assignable(p: Project, from: Ty, to: Ty): boolean {
   switch (from.t) {
     case 'num': return unitOk(from.unit, (to as typeof from).unit)
     case 'enum': return sameSet(from.states, (to as typeof from).states)
+    case 'set': return !from.states.length || !(to as typeof from).states.length || sameSet(from.states, (to as typeof from).states)
     case 'sym': return from.name === (to as typeof from).name
     case 'period': return !from.name || !(to as typeof from).name || from.name === (to as typeof from).name
     case 'inst': return world.isA(p, from.entity, (to as typeof from).entity)
@@ -52,6 +55,7 @@ function tyName(t: Ty): string {
     case 'enum': return `one of ${t.states.join(' | ')}`
     case 'sym': return t.name ? `symbol (${t.name})` : 'symbol'
     case 'period': return t.name ? `period (${t.name})` : 'period'
+    case 'set': return t.states.length ? `set of ${t.states.join(' | ')}` : 'a set'
     case 'inst': return 'an instance'
     case 'event': return 'an event'
   }
@@ -182,7 +186,23 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
           if (t.t !== 'any' && t.t !== 'period') { err(`${e.fn} needs a period, found ${tyName(t)}`); return ANY }
           return t.t === 'period' ? { t: 'sym', name: t.name, ordered: t.ordered, sequential: false } : ANY
         }
+        case 'size': {
+          const t = sub(a, 0)
+          if (t.t !== 'any' && t.t !== 'set') err(`size needs a set, found ${tyName(t)}`)
+          return { t: 'num', unit: '' }
+        }
+        case 'including': case 'excluding': {
+          const t = sub(a, 0)
+          if (t.t !== 'any' && t.t !== 'set') { err(`${e.fn} needs a set first, found ${tyName(t)}`); return ANY }
+          if (t.t === 'set') want(b, 1, { t: 'enum', states: t.states })
+          else sub(b, 1)
+          return t
+        }
         case 'contains': case 'overlaps': case 'before': case 'after': {
+          if (e.fn === 'contains') {
+            const probe = infer(ctx, a, [...path, 0], [], ANY)
+            if (probe.t === 'set') { sub(a, 0); want(b, 1, { t: 'enum', states: probe.states }); return BOOL }
+          }
           const stamp = (t: Ty): Ty => (t.t === 'period' ? { t: 'sym', name: t.name, ordered: t.ordered, sequential: false } : t.t === 'sym' ? t : ANY)
           const exp = (x: Expr, t: Ty): Ty => (isConst(x) ? (e.fn === 'overlaps' ? t : stamp(t)) : ANY)
           const [ta, tb] = isConst(a) && !isConst(b) ? (() => { const y = sub(b, 1); return [sub(a, 0, exp(a, y)), y] as [Ty, Ty] })() : (() => { const x = sub(a, 0); return [x, sub(b, 1, exp(b, x))] as [Ty, Ty] })()

@@ -13,6 +13,7 @@ import { isMany, worldVariables } from '../../model/domain/relations'
 import { itemsOfKind } from '../../model/project/tree'
 import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
 import { stepOf, valuesOf } from '../../model/types/typeSpec'
+import { parseSet, setText } from '../../model/types/sets'
 import { idOf, Lane } from '../../model/trace/lane'
 import { renderText } from '../../model/project/labels'
 import { shortName } from '../../model/domain/names'
@@ -287,6 +288,17 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
       {vals.map((x) => <option key={x}>{x}</option>)}
     </Select>
   )
+  if (v.type === 'set') {
+    const shown = value !== '' ? value : carried
+    const has = new Set(parseSet(shown ?? '') ?? [])
+    const flip = (x: string) => { const m = new Set(has); if (m.has(x)) m.delete(x); else m.add(x); onChange(setText(m, v.states)) }
+    return (
+      <span className={'set-input' + (value === '' ? ' carried' : '')} title={value === '' && carried !== undefined ? `↳ ${carried} (from an earlier step)` : 'Click a state to add or remove it'}>
+        {v.states.map((x) => <button type="button" key={x} className={'chip' + (has.has(x) ? ' on' : '')} onClick={() => flip(x)}>{x}</button>)}
+        {value !== '' && <button type="button" className="icon-btn" aria-label="Use previous" title="Use the previous value" onClick={() => onChange('')}>×</button>}
+      </span>
+    )
+  }
   if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} onChange={(e) => onChange(e.target.value)} />
   return <input type="number" value={value} step={stepOf(v)} min={v.min ?? undefined} max={v.max ?? undefined} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} onChange={(e) => onChange(e.target.value)} />
 }

@@ -3,6 +3,7 @@ import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
+import { parseSet, setText } from '../types/sets'
 import { compareSymbols, parseInstant, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
 import { type TypeCtx, infer, isConst } from './typing'
 import { world } from './scope'
@@ -72,6 +73,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
       if ((raw === undefined || raw === '') && e.at?.some(Boolean)) raw = read(Lane.variable(e.id))
       if (raw === undefined || raw === '') return null
       if (v.type === 'range') { const n = numeric(raw); return n === null ? null : n * secs(v.unit.trim()) }
+      if (v.type === 'set') { const m = parseSet(raw); return m ? setText(m, v.states) : null }
       return v.type === 'boolean' ? raw === 'true' : raw
     }
     case 'name': return bind[e.name] ?? null
@@ -86,7 +88,19 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
         case 'succ': case 'pred': { const x = ev(a); return typeof x === 'string' ? (e.fn === 'succ' ? symbolAfter(x) : symbolBefore(x) || null) : null }
         case 'period': { const x = word(ev(a)), y = word(ev(e.args[1])); return x && y ? periodText(x, y) : null }
         case 'start': case 'end': { const x = word(ev(a)); const r = x ? parsePeriod(x) : null; return r ? r[e.fn] : null }
-        case 'contains': case 'overlaps': case 'before': case 'after': { const x = word(ev(a)), y = word(ev(e.args[1])); return x && y ? periodRelation(e.fn, x, y) : null }
+        case 'contains': case 'overlaps': case 'before': case 'after': {
+          const x = word(ev(a)), y = word(ev(e.args[1]))
+          const m = e.fn === 'contains' && x ? parseSet(x) : null
+          if (m) return y === null ? null : m.includes(y)
+          return x && y ? periodRelation(e.fn, x, y) : null
+        }
+        case 'size': { const x = word(ev(a)); const m = x ? parseSet(x) : null; return m ? m.length : null }
+        case 'including': case 'excluding': {
+          const x = word(ev(a)), y = word(ev(e.args[1])), m = x ? parseSet(x) : null
+          if (!m || y === null) return null
+          const t = tyOfSide(ctx, a)
+          return setText(e.fn === 'including' ? [...m, y] : m.filter((z) => z !== y), t.t === 'set' ? t.states : [])
+        }
         case 'since': return a.k === 'event' ? env.since(a.id) : null
         case 'heldFor': {
           if (evb(a) !== true) return evb(a) === null ? null : 0

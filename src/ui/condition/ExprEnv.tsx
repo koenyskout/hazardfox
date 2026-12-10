@@ -18,7 +18,7 @@ export type Edit = (path: number[], to: Expr) => void
 
 export interface Env { /** adds (or finds) a parameter of the operation that is the instance of `entity` related to the instance `from` by `rel`; returns its name (only inside operations) */ navigate?: (from: string, rel: Id<'relationship'>, entity: Id<'entity'>) => string; /** whether a variable at this path may be switched between its value before and after (postconditions) */ newOk?: (path: number[]) => boolean; p: Project; root: Expr; ctx: TypeCtx; vars: Variable[]; edit: Edit; wrap: (path: number[], q: Q) => void; remove: (path: number[]) => void }
 
-export const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for', period: 'period', start: 'start of', end: 'end of', contains: 'contains', overlaps: 'overlaps', before: 'is before', after: 'is after' }
+export const ARITY_WORD: Record<Fn, string> = { '+': '+', '−': '−', '×': '×', '÷': '÷', min: 'min', max: 'max', abs: 'abs', prev: 'previous', succ: 'next', pred: 'before', since: 'since', heldFor: 'held for', period: 'period', start: 'start of', end: 'end of', contains: 'contains', overlaps: 'overlaps', before: 'is before', after: 'is after', size: 'size of', including: 'with', excluding: 'without' }
 
 /** A variable as a pill (layer icon, short name); the owner follows when the name does not say it (or other listed variables share the name). */
 export function VarPill({ v, vars, owned }: { v: Variable; vars: Variable[]; /** the owner is shown elsewhere (a heading) */ owned?: boolean }) {

@@ -3,6 +3,7 @@ import { isA, manyEntity, predicateOf } from '../domain/relations'
 import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
 import { compareSymbols, parseInstant } from '../types/symbolic'
+import { setText } from '../types/sets'
 import { allParams } from '../operation/operations'
 import { assignment, choice, quantAssign } from '../operation/postcondition'
 import { laneFor } from '../lang/eval'
@@ -24,6 +25,7 @@ import type { Project } from '../project/item'
  * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
  * A period is two Ints or, over a time type, two Reals (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
+ * A set of n states is an n-bit vector (bit i = state i); contains / including / excluding / size are bit operations.
  * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
  */
 
@@ -52,6 +54,12 @@ const endSmt = (start: string) => start.slice(0, -1) + '#end|'
 type LowerOpts = { instances?: number; frame?: ItemOf<'operation'>; /** a sequence of operations, one per step (step i → i+1), each framed */ frames?: { op: ItemOf<'operation'>; step: number }[]; /** add the domain laws (default true) */ laws?: boolean }
 type Frame = { op: ItemOf<'operation'>; step: number }
 const sum = (xs: string[]) => (xs.length === 0 ? '0' : xs.length === 1 ? xs[0] : `(+ ${xs.join(' ')})`)
+/** Sets of n states are bit-vectors of n bits, bit i = state i. */
+const bvLit = (n: number, members: number[]) => '#b' + Array.from({ length: n }, (_, k) => (members.includes(n - 1 - k) ? '1' : '0')).join('')
+const bvSet = (states: string[]) => (r: string) => {
+  const bits = r.startsWith('#b') ? r.slice(2) : r.startsWith('#x') ? BigInt('0x' + r.slice(2)).toString(2).padStart(states.length, '0') : null
+  return bits === null ? r : setText(states.filter((_, i) => bits[bits.length - 1 - i] === '1'), states)
+}
 const enumBound = (smt: string, n: number) => `(and (>= ${smt} 0) (< ${smt} ${Math.max(1, n)}))`
 const namesOf = (key: string) => (key.includes('@') ? key.slice(key.indexOf('@') + 1).split('|') : [])
 
@@ -97,7 +105,10 @@ class Lowering {
       if (v.min !== null) this.bounds.push(`(>= ${smt} ${real(v.min)})`)
       if (v.max !== null) this.bounds.push(`(<= ${smt} ${real(v.max)})`)
     } else if (v.type === 'symbolic') { const [sort, decode] = this.symSort(v.symbolicType); this.declare(smt, sort, { ...base, decode }) }
-    else {
+    else if (v.type === 'set') {
+      if (!v.states.length) throw new Unsupported('a set of an enumeration without states')
+      this.declare(smt, `(_ BitVec ${v.states.length})`, { ...base, decode: bvSet(v.states) })
+    } else {
       this.declare(smt, 'Int', { ...base, decode: (r) => v.states[Number(r)] ?? r })
       this.bounds.push(enumBound(smt, v.states.length))
     }
@@ -196,6 +207,7 @@ class Lowering {
   }
 
   private lowApp(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'app' }>, want: Ty): string {
+    if (e.fn === 'size' || e.fn === 'including' || e.fn === 'excluding' || (e.fn === 'contains' && typeOf(ctx, e.args[0]).t === 'set')) return this.lowSet(ctx, bind, e)
     if (e.fn === 'start' || e.fn === 'end') return this.lowPeriod(ctx, bind, e.args[0])[e.fn === 'start' ? 0 : 1]
     if (e.fn === 'contains' || e.fn === 'overlaps' || e.fn === 'before' || e.fn === 'after') {
       const name = [e.args[0], e.args[1]].map((x) => typeOf(ctx, x)).map((t) => (t.t === 'period' || t.t === 'sym' ? t.name : '')).find(Boolean) ?? ''
@@ -223,6 +235,22 @@ class Lowering {
       case 'min': return `(ite (< ${a[0]} ${a[1]}) ${a[0]} ${a[1]})`
       case 'max': return `(ite (> ${a[0]} ${a[1]}) ${a[0]} ${a[1]})`
       default: return `(ite (< ${a[0]} 0.0) (- ${a[0]}) ${a[0]})`
+    }
+  }
+
+  /** Membership, size, and a set with a member added or removed (bit operations). */
+  private lowSet(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'app' }>): string {
+    const t = typeOf(ctx, e.args[0])
+    if (t.t !== 'set' || !t.states.length) throw new Unsupported('not a set of known states')
+    const n = t.states.length, S = this.low(ctx, bind, e.args[0], t)
+    const bit = (i: number) => `(= ((_ extract ${i} ${i}) ${S}) #b1)`
+    if (e.fn === 'size') return `(+ 0.0 ${t.states.map((_, i) => `(ite ${bit(i)} 1.0 0.0)`).join(' ')})`
+    const x = this.low(ctx, bind, e.args[1], { t: 'enum', states: t.states })
+    const mask = /^\d+$/.test(x) ? bvLit(n, [Number(x)]) : t.states.slice(0, -1).reduceRight((acc, _, i) => `(ite (= ${x} ${i}) ${bvLit(n, [i])} ${acc})`, bvLit(n, [n - 1]))
+    switch (e.fn) {
+      case 'contains': return `(not (= (bvand ${S} ${mask}) ${bvLit(n, [])}))`
+      case 'including': return `(bvor ${S} ${mask})`
+      default: return `(bvand ${S} (bvnot ${mask}))`
     }
   }
 

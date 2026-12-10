@@ -1,7 +1,7 @@
 /** What a value type is: the type shared by variables, control-action parameters and struct fields, the named types it may follow, and how to list and describe its values. */
 
 /** Values a condition on this variable may compare with, or null when free numeric input. */
-export const valuesOf = (v: TypeSpec | undefined): string[] | null => (v?.type === 'boolean' ? ['true', 'false'] : v?.type === 'range' || v?.type === 'symbolic' || v?.type === 'period' ? null : v?.states ?? [])
+export const valuesOf = (v: TypeSpec | undefined): string[] | null => (v?.type === 'boolean' ? ['true', 'false'] : v?.type === 'range' || v?.type === 'symbolic' || v?.type === 'period' || v?.type === 'set' ? null : v?.states ?? [])
 
 const num = (n: number) => String(n)
 
@@ -10,6 +10,7 @@ export function describeStates(v: TypeSpec): string {
   if (v.type === 'boolean') return 'true | false'
   if (v.type === 'symbolic') return `${v.symbolicType || 'symbolic'} (${[v.ordered && 'ordered', v.unique && 'unique', v.monotonic && 'monotonic', v.sequential && 'sequential', v.time && 'time'].filter(Boolean).join(', ')})`
   if (v.type === 'period') return `period of ${v.symbolicType || 'timestamps'}`
+  if (v.type === 'set') return `set of ${v.enumType || `{${v.states.join(', ')}}`}`
   if (v.type !== 'range') return v.ordered ? v.states.join(' < ') : v.states.join(' | ')
   const u = v.unit ? ' ' + v.unit : ''
   if (v.min !== null && v.max !== null) return `${num(v.min)}–${num(v.max)}${u}`
@@ -59,12 +60,12 @@ export interface StructField extends TypeSpec { name: string; /** name of anothe
 /** A reusable composite (e.g. Position: x, y): applying it to an owner creates one world variable per field, titled "<name>.<field>". */
 export interface StructType { fields: StructField[] }
 
-export const VARIABLE_TYPES = ['enum', 'boolean', 'range', 'symbolic', 'period'] as const
+export const VARIABLE_TYPES = ['enum', 'boolean', 'range', 'symbolic', 'period', 'set'] as const
 
 export type VariableType = (typeof VARIABLE_TYPES)[number]
 
-export const VARIABLE_TYPE_LABELS: Record<VariableType, string> = { enum: 'Enumeration (named states)', boolean: 'Boolean (true / false)', range: 'Numeric range', symbolic: 'Symbolic (opaque values)', period: 'Period (from one timestamp to another)' }
+export const VARIABLE_TYPE_LABELS: Record<VariableType, string> = { enum: 'Enumeration (named states)', boolean: 'Boolean (true / false)', range: 'Numeric range', symbolic: 'Symbolic (opaque values)', period: 'Period (from one timestamp to another)', set: 'Set (of states of an enumeration)' }
 
 /** A range, enum or symbolic type that follows no named type (the checks ask for one). */
 export const unnamedType = (x: { type: string; rangeType?: string; enumType?: string; symbolicType?: string }): boolean =>
-  (x.type === 'range' && !x.rangeType) || (x.type === 'enum' && !x.enumType) || ((x.type === 'symbolic' || x.type === 'period') && !x.symbolicType)
+  (x.type === 'range' && !x.rangeType) || ((x.type === 'enum' || x.type === 'set') && !x.enumType) || ((x.type === 'symbolic' || x.type === 'period') && !x.symbolicType)

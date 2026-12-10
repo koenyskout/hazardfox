@@ -240,8 +240,8 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
       <VariableLinks v={it} />
       <Field label="Type">
         <DataTypeSelect x={it} own="only for this variable" onChange={(patch) => commit((q) => updateItem(q, it.id, patch as Patch<'variable'>))} />
-        {it.type === 'enum' && (
-          <Field label="States" hint={it.enumType ? undefined : 'The values this variable can take.'}>
+        {(it.type === 'enum' || it.type === 'set') && (
+          <Field label={it.type === 'set' ? 'Members from' : 'States'} hint={it.type === 'set' ? 'The value is a set of these states, written {a, b} in traces (empty: {}). Conditions ask whether it contains a state, how many members it has, or compare it with another set; a postcondition may add or remove a member (with / without).' : it.enumType ? undefined : 'The values this variable can take.'}>
             <EnumTypePicker x={it} name={it.title} onChange={(patch) => commit((q) => updateItem(q, it.id, patch))}>
               {!it.enumType && <EditPopup title={`States of ${it.title || 'variable'}`} lines={it.states} empty="No states" button="Edit states…"><StringList value={it.states} onChange={(v) => set({ states: v }, 'states')} placeholder="State" addLabel="Add state" /></EditPopup>}
             </EnumTypePicker>

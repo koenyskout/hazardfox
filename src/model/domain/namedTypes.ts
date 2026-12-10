@@ -163,7 +163,7 @@ specOf('variable')!.onUpdate = (d, v, _before, patch) => {
   else if ('rangeType' in patch) Object.assign(v, t)
   else if ('min' in patch || 'max' in patch || 'unit' in patch) setPlainType(d as Project, 'range', v.rangeType, { min: v.min, max: v.max, unit: v.unit })
   const e = d.enumTypes?.[v.enumType]
-  if (v.type !== 'enum' || !e) v.enumType = ''
+  if ((v.type !== 'enum' && v.type !== 'set') || !e) v.enumType = ''
   else if ('enumType' in patch) { v.states = [...e.states]; v.ordered = !!e.ordered }
   else if ('states' in patch || 'ordered' in patch) setPlainType(d as Project, 'enum', v.enumType, { states: v.states, ordered: v.ordered })
   Object.assign(v, normSym(v))

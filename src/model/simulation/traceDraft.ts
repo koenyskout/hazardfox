@@ -124,7 +124,7 @@ function draftCaTrace(p: Project, s: Scenario): Trace {
     const words = new Set(ca.title.toLowerCase().split(/\W+/).filter(Boolean))
     const score = (x: string) => x.toLowerCase().split(/\W+/).filter((y) => words.has(y)).length
     const ranked = vals && [...vals].sort((x, y) => score(y) - score(x))
-    const intended = ranked ? ranked[0] ?? '' : w.type === 'symbolic' ? symbolAfter(initialValue(w)) : String(Number(initialValue(w)) + stepOf(w) * 10)
+    const intended = ranked ? ranked[0] ?? '' : w.type === 'symbolic' ? symbolAfter(initialValue(w)) : w.type === 'set' ? `{${w.states[0] ?? ''}}` : String(Number(initialValue(w)) + stepOf(w) * 10)
     const a = ranked ? (ranked.find((x) => !score(x) && x !== intended) ?? ranked.find((x) => x !== intended) ?? intended) : initialValue(w)
     lanes.push(Lane.variable(w.id))
     init.values.set(Lane.variable(w.id), a)
@@ -183,7 +183,7 @@ export function pickValue(v: Variable, c: LitCmp, negate = false): string {
 }
 
 /** A neutral starting value. */
-const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === 'symbolic' ? 'x1' : String(v.min ?? 0)))
+const initialValue = (v: Variable): string => (valuesOf(v)?.[0] ?? (v.type === 'symbolic' ? 'x1' : v.type === 'set' ? '{}' : String(v.min ?? 0)))
 
 const NEGATE: Record<LitOp, LitOp> = { '=': '≠', '≠': '=', in: 'not in', 'not in': 'in', '<': '≥', '≥': '<', '≤': '>', '>': '≤', between: 'not between', 'not between': 'between' }
 

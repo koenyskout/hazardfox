@@ -99,3 +99,10 @@ export const overlaps = (a: Expr, b: Expr) => app('overlaps', a, b)
 export const before = (a: Expr, b: Expr) => app('before', a, b)
 
 export const after = (a: Expr, b: Expr) => app('after', a, b)
+
+/** Sets (of states of an enumeration): `contains(s, x)` is membership; the number of members; the set with a member added or removed. */
+export const size = (s: Expr) => app('size', s)
+
+export const including = (s: Expr, x: Expr) => app('including', s, x)
+
+export const excluding = (s: Expr, x: Expr) => app('excluding', s, x)
