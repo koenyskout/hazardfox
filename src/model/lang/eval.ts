@@ -154,12 +154,14 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
   }
 }
 function compare(ctx: TypeCtx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boolean | null {
-  const a = typeof l === 'boolean' || typeof r === 'boolean' ? null : numeric(l), b = numeric(r)
+  const t = tyOfSide(ctx, el), s = tyOfSide(ctx, er)
+  // symbols are names, even when they look like numbers ("01" is not "1")
+  const sym = t.t === 'sym' || s.t === 'sym'
+  const a = sym || typeof l === 'boolean' || typeof r === 'boolean' ? null : numeric(l), b = numeric(r)
   if (a !== null && b !== null) return op === '=' ? a === b : op === '≠' ? a !== b : op === '<' ? a < b : op === '≤' ? a <= b : op === '>' ? a > b : a >= b
   const x = String(l), y = String(r)
   if (op === '=') return x === y
   if (op === '≠') return x !== y
-  const t = tyOfSide(ctx, el), s = tyOfSide(ctx, er)
   const en = t.t === 'enum' && t.ordered ? t : s.t === 'enum' && s.ordered ? s : null
   if (en) {
     const i = en.states.indexOf(x), j = en.states.indexOf(y)

@@ -140,6 +140,14 @@ export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | 
     const end = t.steps.length - 1
     for (const c of pend) if (c.due !== null ? times[end]! > c.due : c.step < end) out.push({ step: c.step, ca: c.ca, op: o.id, kind: 'none' })
   }
+  // an operation that no explicit command causes occurs on its own only if it is spontaneous (a command with ideal actuation is the operation itself)
+  if (itemsOfKind(p, 'ca').length) {
+    const explicit = new Set(cas.map((c) => operationOfCa(p, c.id)!.id))
+    t.steps.forEach((s, i) => s.events.forEach((e) => {
+      const o = p.items[e.on]
+      if (o?.kind === 'operation' && e.what === 'occurs' && !o.spontaneous && !explicit.has(o.id)) out.push({ step: i, ca: null, op: o.id, kind: 'uncommanded' })
+    }))
+  }
   return out.sort((a, b) => a.step - b.step)
 }
 

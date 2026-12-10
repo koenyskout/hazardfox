@@ -9,12 +9,14 @@ import type { Project } from '../project/item'
 export type Effect = 'make' | 'break' | 'either'
 export interface Change { op: ItemOf<'operation'>; phase: 'post' | 'interrupt'; effects: Set<Effect> }
 
-/** The values a right-hand side can take, as far as they are literal: `true` / `false`, through `ite` and `case`; the variable's own old value changes nothing; anything else is `either`. */
-function leaves(e: Expr, out: Set<Effect>, self: Id): void {
+type Target = Extract<Expr, { k: 'var' }>
+const sameLane = (a: Target, b: Target) => a.id === b.id && (a.at ?? []).join('|') === (b.at ?? []).join('|')
+/** The values a right-hand side can take, as far as they are literal: `true` / `false`, through `ite` and `case`; the old value of the very lane assigned changes nothing (`UNCHANGED x`; the same variable at other instances may differ); anything else is `either`. */
+function leaves(e: Expr, out: Set<Effect>, self: Target): void {
   if (e.k === 'const') out.add(e.v === 'true' ? 'make' : e.v === 'false' ? 'break' : 'either')
   else if (e.k === 'ite') { leaves(e.a, out, self); leaves(e.b, out, self) }
   else if (e.k === 'case') e.arms.forEach((a) => leaves(a.e, out, self))
-  else if (e.k === 'var' && !e.next && e.id === self) return // the variable's own old value (`UNCHANGED x`): no effect
+  else if (e.k === 'var' && !e.next && sameLane(e, self)) return
   else out.add('either')
 }
 
@@ -30,8 +32,8 @@ export function changesOf(p: Project): Map<Id, Change[]> {
         const target = a?.l ?? c?.l
         if (!target) continue
         const s = per.get(target.id) ?? new Set<Effect>()
-        if (a) leaves(a.r, s, target.id)
-        else c!.set.forEach((x) => leaves(x, s, target.id))
+        if (a) leaves(a.r, s, target)
+        else c!.set.forEach((x) => leaves(x, s, target))
         if (s.size) per.set(target.id, s)
       }
       for (const [v, effects] of per) out.set(v, [...(out.get(v) ?? []), { op, phase, effects }])

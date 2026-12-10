@@ -58,14 +58,18 @@ function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e:
   if (r.failed.length) return []
   let outs: { a: State; pick: State }[] = [{ a: r.assigned, pick: new Map() }]
   for (const [lane, vals] of r.choices) outs = outs.flatMap((x) => vals.filter((v) => v !== '').map((v) => ({ a: new Map(x.a).set(lane, v), pick: new Map(x.pick).set(lane, v) }))).slice(0, maxChoices)
-  return outs.map(({ a, pick }) => ({ ns: setAll(new Map(s), [...a].filter(([, v]) => v !== '')), pick }))
+  // a row whose value is unknown leaves the lane unknown, as in a replay
+  return outs.map(({ a, pick }) => { const ns = setAll(new Map(s), [...a].filter(([, v]) => v !== '')); for (const [l, v] of a) if (v === '') ns.delete(l); return { ns, pick } })
 }
 
-/** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (those named in the state's lanes); a choice row branches over its values. Sound for what it finds (the path is a real run of the model); not complete beyond the depth and state limits. */
+/** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (those named in the state's lanes); a choice row branches over its values. Every state on the path keeps the domain laws (none of them is false). What it finds is a real run of the model; finding nothing proves nothing beyond the depth and state limits. */
 export function reach(p: Project, start: State, target: Expr, o: ReachOptions = {}): ReachResult {
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
   const ops = itemsOfKind(p, 'operation').filter((x) => x.post.length)
   const holds = (s: State) => whenHolds(p, target, stateEnv(p, settle(p, s))) === true
+  // states that break a domain law are not possible
+  const laws = itemsOfKind(p, 'assumption').filter((x) => x.role === 'law' && x.when)
+  const lawful = (s: State) => { const env = stateEnv(p, settle(p, s)); return laws.every((l) => whenHolds(p, l.when, env) !== false) }
   const seen = new Set([keyOf(start)])
   let layer: { s: State; path: TraceEvent[]; chosen: State[] }[] = [{ s: start, path: [], chosen: [] }]
   let explored = 1, truncated = false
@@ -78,6 +82,7 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
         const k = keyOf(ns)
         if (seen.has(k)) continue
         seen.add(k); explored++
+        if (!lawful(ns)) continue
         const np = [...path, e], nc = [...chosen, pick]
         if (holds(ns)) return { found: true, path: np, chosen: nc, explored, truncated }
         if (explored >= maxStates) return { found: false, path: [], chosen: [], explored, truncated: true }
