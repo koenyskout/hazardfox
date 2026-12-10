@@ -14,7 +14,7 @@ namespace Hazardfox
 def Expr.fv : Expr → List Name
   | .var _ ns _ => ns.filter (· != "")
   | .name n => [n]
-  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.fv ++ b.fv
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b | .heldGe a b => a.fv ++ b.fv
   | .not a | .prev a | .heldFor a => a.fv
   | .ite c a b => c.fv ++ a.fv ++ b.fv
   | .some n _ b | .count n _ b => b.fv.filter (· != n)
@@ -33,6 +33,7 @@ def Expr.rename (σ : Name → Name) : Expr → Expr
   | .not a => .not (a.rename σ)
   | .prev a => .prev (a.rename σ)
   | .heldFor a => .heldFor (a.rename σ)
+  | .heldGe a d => .heldGe (a.rename σ) (d.rename σ)
   | .ite c a b => .ite (c.rename σ) (a.rename σ) (b.rename σ)
   | .some n e b => .some n e (b.rename (fun m => if m = n then n else σ m))
   | .count n e b => .count n e (b.rename (fun m => if m = n then n else σ m))
@@ -40,7 +41,7 @@ def Expr.rename (σ : Name → Name) : Expr → Expr
 
 /-- No capture: a binder's name is not the image of a different free name. -/
 def Expr.safe (σ : Name → Name) : Expr → Prop
-  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.safe σ ∧ b.safe σ
+  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b | .heldGe a b => a.safe σ ∧ b.safe σ
   | .not a | .prev a | .heldFor a => a.safe σ
   | .ite c a b => c.safe σ ∧ a.safe σ ∧ b.safe σ
   | .some n _ b | .count n _ b =>
@@ -146,6 +147,14 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
     simp only [Expr.rename, eval, ih σ β β' i hσ hs hA]
     have : (fun j => (eval M β (a.rename σ) j).asB) = fun j => (eval M β' a j).asB := by
       funext j; rw [ih σ β β' j hσ hs hA]
+    rw [this]
+  | heldGe a d iha ihd =>
+    intro σ β β' i hσ hs hA
+    have hA1 : Agree M σ a.fv β β' := (hA.mono (by intro m hm; simp_all [Expr.fv]))
+    have hA2 : Agree M σ d.fv β β' := (hA.mono (by intro m hm; simp_all [Expr.fv]))
+    simp only [Expr.rename, eval, ihd σ β β' i hσ hs.2 hA2]
+    have : (fun j => (eval M β (a.rename σ) j).asB) = fun j => (eval M β' a j).asB := by
+      funext j; rw [iha σ β β' j hσ hs.1 hA1]
     rw [this]
   | ite c a b ihc iha ihb =>
     intro σ β β' i hσ hs hA

@@ -7,7 +7,8 @@ Refining a model (an unknown value becomes known) never changes a condition that
 if it was true or false it stays so. So a finding made on partial information (a condition true or false)
 survives completing it; an unknown condition is not a finding at all.
 
-It holds for conditions without `heldFor` (`heldFor_not_monotone`). The instances quantifiers range over are
+It holds for every condition: `heldFor` is unknown while an earlier step could lengthen the stretch, and
+`heldGe` (held for at least `d`) decides as soon as enough is known. The instances quantifiers range over are
 those of the trace, the same whatever the values, so learning values never changes them; a trace that names
 *another* instance asks a different question (`universe_not_monotone`).
 -/
@@ -32,15 +33,6 @@ structure Refines (M M' : Model) : Prop where
   param : ∀ p, M.param p ⊑ M'.param p
   text : ∀ i w, M.text i w ⊑ M'.text i w
   ord : M.ord = M'.ord
-
-/-- Conditions without `heldFor` (whose stretches end at an unknown step, see `heldFor_not_monotone`). -/
-def Expr.plain : Expr → Bool
-  | .add a b | .mul a b | .div a b | .eq a b | .lt a b | .and a b => a.plain && b.plain
-  | .not a | .prev a => a.plain
-  | .heldFor _ => false
-  | .ite c a b => c.plain && a.plain && b.plain
-  | .some _ _ b | .count _ _ b => b.plain
-  | _ => true
 
 theorem Kl.and_mono {a a' b b' : Kl} (ha : Kl.le a a') (hb : Kl.le b b') : Kl.le (Kl.and a b) (Kl.and a' b') := by
   unfold Kl.le at *
@@ -107,12 +99,131 @@ theorem count_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j) 
     have hm : js.map g = js.map f := List.map_congr_left hall
     simp only [hm]
 
+/-- The start of a stretch, once known, stays the same when more is known. -/
+theorem back_mono {ev ev' : Nat → Kl} {t t' : Nat → Option Rat} (hev : ∀ j, Kl.le (ev j) (ev' j))
+    (ht : ∀ j, t j = none ∨ t j = t' j) : ∀ j cur r, back ev t cur j = some r → back ev' t' cur j = some r := by
+  intro j
+  induction j with
+  | zero => intro cur r h; simpa [back] using h
+  | succ j ih =>
+    intro cur r h
+    unfold back at h ⊢
+    rcases hev j with h1 | h1
+    · rw [h1] at h; simp at h
+    · rw [← h1]
+      cases hj : ev j with
+      | none => rw [hj] at h; simp at h
+      | some b =>
+        rw [hj] at h
+        cases b
+        · simpa using h
+        · simp only at h ⊢
+          rcases ht j with h2 | h2
+          · rw [h2] at h; simp at h
+          · rw [← h2]
+            cases htj : t j with
+            | none => rw [htj] at h; simp at h
+            | some tj => rw [htj] at h; exact ih tj r h
+
+theorem allTrue_mono {ev ev' : Nat → Kl} (hev : ∀ j, Kl.le (ev j) (ev' j)) {s i : Nat}
+    (h : allTrue ev s i = true) : allTrue ev' s i = true := by
+  simp only [allTrue, List.all_eq_true, List.mem_range, beq_iff_eq] at h ⊢
+  intro k hk
+  rcases hev (s + k) with h1 | h1
+  · have := h k hk; rw [h1] at this; simp at this
+  · rw [← h1]; exact h k hk
+
+theorem noneFalse_back {ev ev' : Nat → Kl} (hev : ∀ j, Kl.le (ev j) (ev' j)) {s i : Nat}
+    (h : noneFalse ev' s i = true) : noneFalse ev s i = true := by
+  simp only [noneFalse, List.all_eq_true, List.mem_range, bne_iff_ne, ne_eq] at h ⊢
+  intro k hk hf
+  rcases hev (s + k) with h1 | h1
+  · rw [h1] at hf; simp at hf
+  · rw [hf] at h1; exact h k hk h1.symm
+
+theorem allTrue_noneFalse {ev : Nat → Kl} {s i : Nat} (h : allTrue ev s i = true) : noneFalse ev s i = true := by
+  simp only [allTrue, noneFalse, List.all_eq_true, List.mem_range, beq_iff_eq, bne_iff_ne, ne_eq] at h ⊢
+  intro k hk hf; rw [h k hk] at hf; simp at hf
+
+theorem allTrue_last {ev : Nat → Kl} {s i : Nat} (hs : s ≤ i) (h : allTrue ev s i = true) : ev i = some true := by
+  simp only [allTrue, List.all_eq_true, List.mem_range, beq_iff_eq] at h
+  have := h (i - s) (by omega)
+  rwa [show s + (i - s) = i by omega] at this
+
+/-- ``Held for at least `d`'' only gets more decided when more is known. -/
+theorem heldGeV_mono {ev ev' : Nat → Kl} {t t' : Nat → Option Rat} (hev : ∀ j, Kl.le (ev j) (ev' j))
+    (ht : ∀ j, t j = none ∨ t j = t' j) (d : Rat) (i : Nat) : heldGeV ev t d i ⊑ heldGeV ev' t' d i := by
+  unfold heldGeV
+  by_cases hd : d ≤ 0
+  · simp [hd, Val.le]
+  simp only [hd, if_false]
+  by_cases hf : ev i = some false
+  · have : ev' i = some false := by rcases hev i with h | h <;> simp_all
+    simp [hf, this, Val.le]
+  simp only [hf, if_false]
+  cases hti : t i with
+  | none => exact Or.inl rfl
+  | some ti =>
+    have hti' : t' i = some ti := by rcases ht i with h | h <;> simp_all
+    simp only
+    -- the stretch conditions in M carry over to M' (certain truth) and back (possible truth)
+    have tr : ∀ s, sureFrom ev t d ti i s = true → sureFrom ev' t' d ti i s = true := by
+      intro s hs
+      simp only [sureFrom, Bool.and_eq_true] at hs ⊢
+      refine ⟨allTrue_mono hev hs.1, ?_⟩
+      rcases ht s with h | h
+      · rw [h] at hs; simp at hs
+      · rw [← h]; exact hs.2
+    have may : ∀ s, mayFrom ev' t' d ti i s = true → mayFrom ev t d ti i s = true := by
+      intro s hs
+      simp only [mayFrom, Bool.and_eq_true] at hs ⊢
+      refine ⟨noneFalse_back hev hs.1, ?_⟩
+      rcases ht s with h | h
+      · rw [h]
+      · rw [h]; exact hs.2
+    by_cases hT : (List.range (i + 1)).any (sureFrom ev t d ti i) = true
+    · obtain ⟨s, hsr, hs⟩ := List.any_eq_true.mp hT
+      have hs' := tr s hs
+      have hlast : ev' i ≠ some false := by
+        have := allTrue_last (Nat.lt_succ_iff.mp (List.mem_range.mp hsr)) (Bool.and_eq_true _ _ |>.mp (by simpa [sureFrom] using hs')).1
+        simp [this]
+      have hT' : (List.range (i + 1)).any (sureFrom ev' t' d ti i) = true :=
+        List.any_eq_true.mpr ⟨s, hsr, hs'⟩
+      rw [if_pos hT, if_neg hlast, hti']
+      simp only
+      rw [if_pos hT']
+      exact Or.inr rfl
+    · rw [if_neg hT]
+      by_cases hM : (List.range (i + 1)).any (mayFrom ev t d ti i) = true
+      · rw [if_pos hM]; exact Or.inl rfl
+      · rw [if_neg hM]
+        right
+        by_cases hf' : ev' i = some false
+        · rw [if_pos hf']
+        have hT' : ¬ (List.range (i + 1)).any (sureFrom ev' t' d ti i) = true := by
+          intro h
+          obtain ⟨s, hsr, hs⟩ := List.any_eq_true.mp h
+          apply hM
+          refine List.any_eq_true.mpr ⟨s, hsr, may s ?_⟩
+          simp only [sureFrom, mayFrom, Bool.and_eq_true] at hs ⊢
+          refine ⟨allTrue_noneFalse hs.1, ?_⟩
+          cases h2 : t' s with
+          | none => rfl
+          | some ts => rw [h2] at hs; exact hs.2
+        have hM' : ¬ (List.range (i + 1)).any (mayFrom ev' t' d ti i) = true := by
+          intro h
+          obtain ⟨s, hsr, hs⟩ := List.any_eq_true.mp h
+          exact hM (List.any_eq_true.mpr ⟨s, hsr, may s hs⟩)
+        rw [if_neg hf', hti']
+        simp only
+        rw [if_neg hT', if_neg hM']
+
 /-- The same trace has the same instances, whatever it knows about their values. -/
 theorem Refines.known_eq {M M' : Model} (R : Refines M M') : M.known = M'.known := by
   funext e; simp only [Model.known, R.lanes, R.uses, R.ends, R.isA]
 
 /-- **Monotonicity.** Refining the model refines every value: a known value stays, an unknown may become known. -/
-theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) :
+theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) :
     ∀ (β : Bindings) (i : Nat), eval M β e i ⊑ eval M' β e i := by
   induction e with
   | const v => intro β i; exact Or.inr rfl
@@ -124,23 +235,23 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
   | name n => intro β i; exact Or.inr rfl
   | param p => intro β i; simpa [eval] using R.param p
   | add a b iha ihb | mul a b iha ihb | div a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
+    intro β i
+    exact arith_mono _ (iha β i) (ihb β i)
   | eq a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact val_mono (eqV_mono (iha hp.1 β i) (ihb hp.2 β i))
+    intro β i
+    exact val_mono (eqV_mono (iha β i) (ihb β i))
   | lt a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    simp only [eval]; rw [← R.ord]; exact val_mono (ltV_mono (iha hp.1 β i) (ihb hp.2 β i))
+    intro β i
+    simp only [eval]; rw [← R.ord]; exact val_mono (ltV_mono (iha β i) (ihb β i))
   | not a ih =>
     intro β i
-    exact val_mono (Kl.not_mono (asB_mono (ih hp β i)))
+    exact val_mono (Kl.not_mono (asB_mono (ih β i)))
   | and a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact val_mono (Kl.and_mono (asB_mono (iha hp.1 β i)) (asB_mono (ihb hp.2 β i)))
+    intro β i
+    exact val_mono (Kl.and_mono (asB_mono (iha β i)) (asB_mono (ihb β i)))
   | ite c a b ihc iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    have hc := asB_mono (ihc hp.1.1 β i)
+    intro β i
+    have hc := asB_mono (ihc β i)
     simp only [eval]
     rcases hc with hc | hc
     · rw [hc]; exact Or.inl rfl
@@ -148,24 +259,55 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
       cases (eval M β c i).asB with
       | none => exact Or.inl rfl
       | some b => cases b
-                  · exact ihb hp.2 β i
-                  · exact iha hp.1.2 β i
+                  · exact ihb β i
+                  · exact iha β i
   | some n e body ih =>
     intro β i
     have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
     simp only [eval, this]
-    exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih hp _ i))
+    exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih _ i))
   | count n e body ih =>
     intro β i
     have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
     simp only [eval, this]
-    exact count_mono _ _ _ fun j => asB_mono (ih hp _ i)
+    exact count_mono _ _ _ fun j => asB_mono (ih _ i)
   | prev a ih =>
     intro β i
     cases i with
     | zero => exact Or.inl rfl
-    | succ j => exact ih hp β j
-  | heldFor a ih => simp [Expr.plain] at hp
+    | succ j => exact ih β j
+  | heldFor a ih =>
+    intro β i
+    simp only [eval]
+    rcases asB_mono (ih β i) with h | h
+    · rw [h]; exact Or.inl rfl
+    · rw [← h]
+      cases hb : (eval M β a i).asB with
+      | none => exact Or.inl rfl
+      | some b =>
+        cases b
+        · exact Or.inr rfl
+        · rcases R.time i with ht | ht
+          · simp only [ht]; exact Or.inl rfl
+          · rw [← ht]
+            cases hti : M.time i with
+            | none => exact Or.inl rfl
+            | some ti =>
+              simp only
+              cases hbk : back (fun j => (eval M β a j).asB) M.time ti i with
+              | none => exact Or.inl rfl
+              | some st =>
+                rw [back_mono (fun j => asB_mono (ih β j)) R.time i ti st hbk]
+                exact Or.inr rfl
+  | heldGe a d iha ihd =>
+    intro β i
+    simp only [eval]
+    rcases ihd β i with h | h
+    · rw [h]; exact Or.inl rfl
+    · rw [← h]
+      split
+      · exact heldGeV_mono (fun j => asB_mono (iha β j)) R.time _ _
+      · exact Or.inl rfl
   | since ev =>
     intro β i
     simp only [eval]
@@ -176,8 +318,8 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
 
 /-! ### Where it is not monotone
 
-Two behaviours are *not* monotone. They are conventions, not accidents; the
-counterexamples make the assumption explicit. -/
+One behaviour is *not* monotone, and it is a convention, not an accident; the counterexample makes the
+assumption explicit. -/
 
 /-- A model that knows nothing (a base for the examples). -/
 def blank : Model :=
@@ -196,33 +338,9 @@ theorem universe_not_monotone :
     M.known 1 = ["a"] ∧ M'.known 1 = ["a", "b"] ∧
     eval M [] φ 0 = .bool true ∧ eval M' [] φ 0 = .bool false := by decide
 
-/-- `heldFor` stops at an earlier step whose truth is unknown, as if it were false; learning that step was true
-lengthens the stretch. So `heldFor(φ) < 5 s` can be true on partial information and false on complete information
-(whereas `heldFor(φ) ≥ 5 s`, once true, stays true). `heldFor` is excluded from `Expr.plain`. -/
-theorem heldFor_not_monotone :
-    let φ := Expr.heldFor (Expr.eq (Expr.var 0 [] false) (Expr.const (.bool true)))
-    let M : Model := { blank with state := fun i _ => if i = 0 then .unk else .bool true,
-                                  time := fun i => if i = 0 then some 0 else some 5 }
-    let M' : Model := { M with state := fun _ _ => .bool true }
-    Refines M M' ∧ eval M [] φ 1 = .num 0 ∧ eval M' [] φ 1 = .num 5 := by
-  intro φ M M'
-  have hR : Refines M M' := by
-    refine ⟨?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, ?_, ?_, rfl⟩
-    · intro i l; by_cases h : i = 0 <;> simp [M, M', h, Val.le]
-    · intro i l; simp [M, M', blank, Val.le]
-    · intro i; by_cases h : i = 0 <;> simp [M, M', h]
-    · intro ev i; simp [M, M', blank]
-    · intro p; simp [M, M', blank, Val.le]
-    · intro i w; simp [M, M', blank, Val.le]
-  refine ⟨hR, ?_, ?_⟩
-  · simp [φ, M, eval, readLane, eqV, Val.asB, Kl.val, back, blank]
-    grind
-  · simp [φ, M, M', eval, readLane, eqV, Val.asB, Kl.val, back, blank]
-    grind
-
 /-- Consequence of `eval_mono`: a value found on partial information is the value on complete information. -/
-theorem known_stays {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) (β : Bindings) (i : Nat)
+theorem known_stays {M M' : Model} (R : Refines M M') (e : Expr) (β : Bindings) (i : Nat)
     (b : Bool) (h : eval M β e i = .bool b) : eval M' β e i = .bool b := by
-  rcases eval_mono R e hp β i with h1 | h1 <;> simp_all
+  rcases eval_mono R e β i with h1 | h1 <;> simp_all
 
 end Hazardfox

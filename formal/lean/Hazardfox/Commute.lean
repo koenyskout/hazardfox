@@ -92,7 +92,7 @@ def Expr.flat : Expr → Bool
   | .not a => a.flat
   | .ite c a b => c.flat && a.flat && b.flat
   | .some _ _ b | .count _ _ b => b.flat
-  | .prev _ | .heldFor _ | .since _ => false
+  | .prev _ | .heldFor _ | .heldGe _ _ | .since _ => false
   | _ => true
 
 /-- Models that agree on the lanes of the mentioned variables (and everything else) give a flat expression
@@ -118,6 +118,7 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
   | since ev => simp [Expr.flat] at hf
   | prev a _ => simp [Expr.flat] at hf
   | heldFor a _ => simp [Expr.flat] at hf
+  | heldGe a d _ _ => simp [Expr.flat] at hf
   | add a b iha ihb | mul a b iha ihb | div a b iha ihb
   | eq a b iha ihb | lt a b iha ihb | and a b iha ihb =>
     simp only [Expr.flat, Bool.and_eq_true] at hf

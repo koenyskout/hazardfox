@@ -126,6 +126,7 @@ inductive Expr where
   | count (n : Name) (e : Nat) (body : Expr)
   | prev (a : Expr)
   | heldFor (a : Expr)
+  | heldGe (a d : Expr)
   | since (ev : Nat)
   | text (w : String)
 
@@ -154,10 +155,39 @@ def taken (M : Model) (e : Nat) (β : Bindings) : List Inst := (β.filter fun b 
 /-- The instances a quantifier ranges over: those known, minus the taken ones. With none, `some` is false. -/
 def candidates (M : Model) (e : Nat) (β : Bindings) : List Inst := (M.known e).filter (· ∉ taken M e β)
 
-/-- Time the condition has held, scanning back from step `j` (exclusive) while it keeps holding. -/
+/-- Start time of the stretch in which the condition has held, scanning back from step `j` (exclusive) while
+it keeps holding; `none` (unknown) as soon as a step's truth or time is unknown, since that step could lengthen
+the stretch. -/
 def back (ev : Nat → Kl) (t : Nat → Option Rat) (cur : Rat) : Nat → Option Rat
   | 0 => some cur
-  | j + 1 => if ev j = some true then (match t j with | none => none | some tj => back ev t tj j) else some cur
+  | j + 1 => match ev j with
+    | some true => (match t j with | none => none | some tj => back ev t tj j)
+    | some false => some cur
+    | none => none
+
+/-- The condition is certainly true on steps `s..i`. -/
+def allTrue (ev : Nat → Kl) (s i : Nat) : Bool := (List.range (i + 1 - s)).all fun k => ev (s + k) == some true
+/-- The condition may be true on steps `s..i` (none of them is known false). -/
+def noneFalse (ev : Nat → Kl) (s i : Nat) : Bool := (List.range (i + 1 - s)).all fun k => ev (s + k) != some false
+
+/-- The condition is certainly true on `s..i`, and `tᵢ − tₛ ≥ d` (with `tᵢ = ti`). -/
+def sureFrom (ev : Nat → Kl) (t : Nat → Option Rat) (d ti : Rat) (i s : Nat) : Bool :=
+  allTrue ev s i && (match t s with | some ts => decide (d ≤ ti - ts) | none => false)
+/-- The condition may be true on `s..i`, and `tᵢ − tₛ` may be at least `d`. -/
+def mayFrom (ev : Nat → Kl) (t : Nat → Option Rat) (d ti : Rat) (i s : Nat) : Bool :=
+  noneFalse ev s i && (match t s with | some ts => decide (d ≤ ti - ts) | none => true)
+
+/-- ``The condition has held for at least `d` at step `i`'': true if it is certainly true on a stretch
+`s..i` with `tᵢ − tₛ ≥ d`; false if no such stretch is even possible; otherwise unknown. -/
+def heldGeV (ev : Nat → Kl) (t : Nat → Option Rat) (d : Rat) (i : Nat) : Val :=
+  if d ≤ 0 then .bool true
+  else if ev i = some false then .bool false
+  else match t i with
+    | none => .unk
+    | some ti =>
+      if (List.range (i + 1)).any (sureFrom ev t d ti i) then .bool true
+      else if (List.range (i + 1)).any (mayFrom ev t d ti i) then .unk
+      else .bool false
 
 /-- Value of an expression at step `i` under the bindings `β` (unknown = `Val.unk`). -/
 def eval (M : Model) : Bindings → Expr → Nat → Val
@@ -193,6 +223,10 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
               match back (fun j => (eval M β a j).asB) M.time ti i with
               | none => .unk
               | some s => .num (ti - s)
+  | β, .heldGe a d, i =>
+      match eval M β d i with
+      | .num dv => heldGeV (fun j => (eval M β a j).asB) M.time dv i
+      | _ => .unk
   | _, .since ev, i => (M.since ev i).elim .unk .num
   | _, .text w, i => (M.text i w).asB.val
 

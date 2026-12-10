@@ -10,6 +10,25 @@ import { world } from './scope'
 
 // ---- evaluation
 
+/** Whether `a` has held for at least `d` seconds (Lean `heldGe`): true when it is certainly true on a stretch of steps
+ * back to one at least `d` before now, false when no such stretch is even possible, otherwise unknown. Unlike the
+ * exact `heldFor`, it decides as soon as enough is known (e.g. 5 s known true, even if what came before is not). */
+function heldAtLeast(ctx: TypeCtx, a: Expr, env: Env, bind: Bind, d: number): boolean | null {
+  if (d <= 0) return true
+  if (evalExpr(ctx, a, env, bind) === false) return false
+  const now = env.time
+  if (now == null) return null
+  let allTrue = true, may = false
+  for (let s: Env | null = env; s; s = s.before()) {
+    const x = evalExpr(ctx, a, s, bind)
+    if (x === false) break
+    if (x !== true) allTrue = false
+    if (allTrue && s.time != null && now - s.time >= d) return true
+    if (s.time == null || now - s.time >= d) may = true
+  }
+  return may ? null : false
+}
+
 type Val = number | string | boolean | null
 /** One trace step as seen by an expression. `get` reads a lane. */
 export interface Env {
@@ -91,10 +110,17 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
         }
         case 'since': return a.k === 'event' ? env.since(a.id) : null
         case 'heldFor': {
+          // exact or unknown: an earlier step of unknown truth or time could lengthen the stretch
           if (evb(a) !== true) return evb(a) === null ? null : 0
           if (env.time == null) return null
           let start = env.time
-          for (let s = env.before() ?? null; s && evalExpr(ctx, a, s, bind) === true; s = s.before()) { if (s.time == null) return null; start = s.time }
+          for (let s = env.before(); s; s = s.before()) {
+            const x = evalExpr(ctx, a, s, bind)
+            if (x === null) return null
+            if (x !== true) break
+            if (s.time == null) return null
+            start = s.time
+          }
           return env.time - start
         }
         default: {
@@ -112,6 +138,10 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     }
     case 'cmp': {
       const u = isConst(e.l) ? tyUnit(ctx, e.r) : tyUnit(ctx, e.l)
+      if (e.l.k === 'app' && e.l.fn === 'heldFor' && (e.op === '≥' || e.op === '<')) {
+        const d = ev(e.r, u), h = typeof d === 'number' ? heldAtLeast(ctx, e.l.args[0], env, bind, d) : null
+        return h === null ? null : e.op === '≥' ? h : !h
+      }
       const l = ev(e.l, u), r = ev(e.r, u)
       return l === null || r === null ? null : compare(ctx, e.op, l, r, e.l, e.r)
     }

@@ -44,6 +44,7 @@ inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
   | count {n e b} : HasTy Γ Θ b .bool → HasTy Γ Θ (.count n e b) .num
   | prev {a t} : HasTy Γ Θ a t → HasTy Γ Θ (.prev a) t
   | heldFor {a} : HasTy Γ Θ a .bool → HasTy Γ Θ (.heldFor a) .num
+  | heldGe {a d} : HasTy Γ Θ a .bool → HasTy Γ Θ d .num → HasTy Γ Θ (.heldGe a d) .bool
   | since (ev) : HasTy Γ Θ (.since ev) .num
   | text (w) : HasTy Γ Θ (.text w) .bool
 
@@ -101,6 +102,19 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
       | some ti =>
         simp only
         cases back (fun j => (eval M β _ j).asB) M.time ti i <;> simp [Val.ok]
+  | heldGe _ _ _ _ =>
+    intro β i; simp only [eval]
+    split
+    · unfold heldGeV; split
+      · simp [Val.ok]
+      · split
+        · simp [Val.ok]
+        · split
+          · simp [Val.ok]
+          · split
+            · simp [Val.ok]
+            · split <;> simp [Val.ok]
+    · simp [Val.ok]
   | since ev => intros; simp only [eval]; cases M.since ev _ <;> simp [Val.ok]
   | text w => intros; exact hM.text _ w
 
