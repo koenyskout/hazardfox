@@ -148,6 +148,14 @@ $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\
 ($\same$) if one specialises the other: $\vr{ExpressTrain}\same\vr{Train}$ but $\vr{Train}\not\same\vr{Section}$. So an express train $e_1$ is also a train, and when we ask ``is there a train inside?'' it counts.
 \end{example}
 
+\paragraph{Single or many is a modelling choice.} Whether an entity is single or many is not a fact about the world but a decision about what your analysis must be able to tell apart. There are usually several trains in reality; you model $\vr{Train}$ as \emph{many} only if the hazard involves their being \emph{different} (two trains at once, one overtaking another, a train following another). Choose the simplest option that can still express the hazards you are analysing.
+\begin{example}\label{ex:scope}
+\emph{Scope: one train at one crossing.} Make $\vr{Train}$ \textsf{single}. Then $\vr{Zone}$ has one value, no instance names are needed, and the hazard is just $\vr{Gate}=\textsf{up}\wedge\vr{Zone}=\textsf{inside}$. Simple, but ``two trains in the crossing'' cannot even be said.\\
+\emph{Scope: several trains at one crossing.} Make $\vr{Train}$ \textsf{many}, as in the running example. Now $\vr{Zone}@t_1$ and $\vr{Zone}@t_2$ are different lanes, and the hazard needs a quantifier: $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{inside}$. In return you can state conditions such as ``a second train enters while one is already inside''.\\
+\emph{Scope: a whole line with several crossings.} Now $\vr{Crossing}$ becomes \textsf{many} as well, and $\vr{Gate}$ is a variable of $\vr{Crossing}$: one gate position per crossing, $\vr{Gate}@c_1$, $\vr{Gate}@c_2$. The relationship ``train is at crossing'' ties them together.
+\end{example}
+Making an entity many costs something: lanes and quantifiers, more to write in traces and more to analyse. Making it single keeps things small, but anything that depends on telling instances apart disappears from the model. If the analysis shows you need to distinguish instances, change the entity to many and add the names; nothing else about the model has to change.
+
 \subsection{Variables and their types}\label{sec:variables}
 %% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
 What can be said about an entity is expressed by its \emph{variables} (attributes). A variable has a \emph{type}, which says what values it can take:
@@ -578,6 +586,7 @@ Expecting $\exists t.\exists u.$ to allow $t=u$ & different names denote differe
 Writing one row in a postcondition and expecting other variables to be free & with at least one row, the footprint variables that no row defines stay \emph{unchanged} & add a row (or a choice) for each variable that may change\\
 Forgetting instance names in a trace & a variable of a many entity without names is its aggregate lane, ``in general'', and quantifiers then read that stand-in & name the instances in the trace when the instance matters\\
 Using $\mathsf{heldFor}$ or $\mathsf{since}$ without step times & both need numeric times, otherwise they are unknown & give times to the steps that need them\\
+Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & make an entity many only when a hazard depends on telling its instances apart (\S\ref{sec:entities})\\
 Modelling operations because it looks complete & operations are optional; a half-written model produces \emph{more} findings (a relationship never made, a change nobody explains) & add operations when you want execution or search, and give them postconditions\\
 \bottomrule
 \end{tabular}
