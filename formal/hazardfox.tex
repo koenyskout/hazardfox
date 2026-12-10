@@ -149,30 +149,27 @@ $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\
 ($\same$) if one specialises the other: $\vr{ExpressTrain}\same\vr{Train}$ but $\vr{Train}\not\same\vr{Section}$. So an express train $e_1$ is also a train, and when we ask ``is there a train inside?'' it counts.
 \end{example}
 
-\paragraph{Single or many is a modelling choice.} Whether an entity is single or many is not a fact about the world but a decision about what your analysis must be able to tell apart. There are usually several trains in reality; you model $\vr{Train}$ as \emph{many} only if the hazard involves their being \emph{different} (two trains at once, one overtaking another, a train following another). Choose the simplest option that can still express the hazards you are analysing.
-\begin{example}\label{ex:scope}
-\emph{Scope: one train at one crossing.} Make $\vr{Train}$ \textsf{single}. Then $\vr{Zone}$ has one value, no instance names are needed, and the hazard is just $\vr{Gate}=\textsf{up}\wedge\vr{Zone}=\textsf{inside}$. Simple, but ``two trains in the crossing'' cannot even be said.\\
-\emph{Scope: several trains at one crossing.} Make $\vr{Train}$ \textsf{many}, as in the running example. Now $\vr{Zone}@t_1$ and $\vr{Zone}@t_2$ are different lanes, and the hazard needs a quantifier: $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{inside}$. In return you can state conditions such as ``a second train enters while one is already inside''.\\
-\emph{Scope: a whole line with several crossings.} Now $\vr{Crossing}$ becomes \textsf{many} as well, and $\vr{Gate}$ is a variable of $\vr{Crossing}$: one gate position per crossing, $\vr{Gate}@c_1$, $\vr{Gate}@c_2$. The relationship ``train is at crossing'' ties them together.
-\end{example}
-\paragraph{First decide which system you are analysing.} The same product is often used many times: one gate controller is installed at every crossing of a line. Whether the entities it deals with are many depends on what the \emph{analysed system} is.
+\paragraph{Single or many is a modelling choice.} Whether an entity is single or many is not a fact about the world, since nearly everything in the real world exists many times. It is a decision about what \emph{this analysis} must be able to tell apart. Two questions settle it, in this order.
+
+\emph{1. Which system are you analysing?} The same product is often installed many times, but the analysis usually covers one installation.
 \begin{itemize}[nosep]
-\item \emph{One installation.} If you analyse the controller of \emph{one} crossing, and the crossings do not influence each other, model one crossing: $\vr{Gate}$ is single, and the other crossings are not part of the model. A hazard that exists at one crossing exists at every crossing built the same way, so analysing one is enough. Do not make $\vr{Crossing}$ many just because the design will be deployed many times.
-\item \emph{A system that coordinates or is shared by several.} If the analysed system is a control centre for the whole line, or if the crossings share something (one power supply, one radio link, one operator, a sequence in which a train passes them), the instances \emph{do} interact, and $\vr{Crossing}$ must be many. \emph{Example:} the centre closes the crossings ahead of an approaching train in order. The hazard ``the train reaches a crossing whose gate is still up'' compares the train's position with the gates of \emph{different} crossings, and a rule such as ``never two adjacent crossings open at once'' needs two crossings in the model.
+\item If you analyse the controller of \emph{one} crossing and the crossings do not influence each other, model one crossing: $\vr{Gate}$ is single and the other crossings are not in the model. A hazard that exists at one crossing exists at every crossing built the same way.
+\item If the analysed system coordinates or is shared by several (a control centre for the whole line; crossings that share a power supply, an operator or a sequence in which a train passes them), the instances interact and $\vr{Crossing}$ must be many. \emph{Example:} the centre closes the crossings ahead of a train in order, and the hazard ``the train reaches a crossing whose gate is still up'' compares the train with the gates of \emph{different} crossings.
 \end{itemize}
-In short: the boundary of the analysed system decides which instances are inside the model, and the criteria below decide whether those need to be told apart. You can do both analyses in turn: first the single crossing, then the line, with $\vr{Crossing}$ many.
-
-\paragraph{How to choose.} In the real world nearly everything is many, so ``is there more than one?'' is the wrong question. Ask instead: \emph{does any hazard, unsafe control action or scenario I care about depend on more than one instance at a time?} If all instances behave alike and do not influence each other, one \emph{representative} instance (``a train'') tells you everything the many would; the hazard for each real train is the same as for the representative. Within the system you chose, make the entity \textsf{many} when at least one of these holds:
+\emph{2. Within that system, does a hazard, unsafe control action or scenario depend on telling instances apart?} If all instances behave alike and do not influence each other, one representative instance (``a train'') shows everything the many would. Make the entity many when at least one of these holds:
 \begin{description}[nosep]
-\item[Counting.] The unsafe situation depends on \emph{how many}: ``at least two trains in the crossing'', ``more patients than pumps'', ``the last train has left''. \emph{Example:} the gate must stay down until \emph{every} train has left; ``raised when the first train leaves while a second is still inside'' cannot be stated with one train.
-\item[Comparing or ordering.] Two instances are related or compared: one train \emph{follows} another, one overtakes, the second must wait for the first.
-\item[Sharing.] Instances compete for something: two trains on one section, two patients using the same pump.
-\item[Mix-up.] Identity matters: the controller acts on the \emph{wrong} instance, or an operation takes the right action on another instance than intended (an infusion order for patient~B is given to patient~A). You need an instance and its look-alike to say ``the wrong one''.
-\item[Per-instance knowledge.] A controller keeps a separate belief or signal for each instance (it tracks every train separately), so beliefs can be right for one and wrong for another.
+\item[Counting.] The situation depends on \emph{how many}: ``two trains in the crossing'', ``the last train has left''. The gate must stay down until \emph{every} train has left, which cannot be said with one train.
+\item[Comparing or ordering.] One instance follows, overtakes or must wait for another.
+\item[Sharing.] Instances compete for something: two trains on one section, two patients on one pump.
+\item[Mix-up.] The controller or an operation acts on the \emph{wrong} instance (an infusion meant for patient~B is given to patient~A); ``the wrong one'' needs two instances.
+\item[Per-instance knowledge.] A controller keeps a separate belief or signal per instance, so it can be right about one and wrong about another.
 \end{description}
-If none of these applies, keep it single. A useful way to work is to \emph{start single and promote}: begin with ``a representative train'', and make it many the first time you cannot state a hazard or scenario without comparing, counting or telling instances apart. Making it many does not force you to model many: a trace names only the instances that matter (two trains, say), and the quantifiers range over those.
-
-Making an entity many costs something: lanes and quantifiers, more to write in traces and more to analyse. Making it single keeps things small, but anything that depends on telling instances apart disappears from the model. If the analysis shows you need to distinguish instances, change the entity to many; the conditions that mention its variables then need an instance name or a quantifier, and traces need instance names.
+\begin{example}\label{ex:scope}
+\emph{One train at one crossing:} $\vr{Train}$ single. $\vr{Zone}$ has one value and the hazard is $\vr{Gate}=\textsf{up}\wedge\vr{Zone}=\textsf{inside}$; ``two trains in the crossing'' cannot be said.\\
+\emph{Several trains at one crossing} (the running example): $\vr{Train}$ many. $\vr{Zone}@t_1$ and $\vr{Zone}@t_2$ are different lanes, the hazard needs a quantifier, $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{inside}$, and ``a second train enters while one is inside'' becomes expressible.\\
+\emph{A line with several crossings:} $\vr{Crossing}$ many as well, and the gate becomes a variable of $\vr{Crossing}$: $\vr{Gate}@c_1$, $\vr{Gate}@c_2$, tied to the trains by a relationship ``train is at crossing''.
+\end{example}
+If none of the five applies, keep it single. A good way to work is to \emph{start single and promote}: begin with a representative train and make it many the first time you cannot state a hazard without counting, comparing or telling instances apart. Many is not free: it adds lanes and quantifiers, and conditions and traces must name instances. Single is not free either: whatever depends on telling instances apart disappears from the model. Making an entity many does not oblige you to model many, because a trace names only the instances that matter (two trains, say) and quantifiers range over those.
 
 \subsection{Variables and their types}\label{sec:variables}
 %% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
@@ -205,35 +202,46 @@ names are presentation. The cardinality of an end (``each train is on exactly on
 
 \subsubsection*{How a relationship behaves over time}\label{sec:lifetime}
 %% covers: enum:domain/relationship.ts:lifetime
-Some relationships come and go (a train is on a section only for a while); others, once true, stay true (a record that a message was sent); others never change (which section is next to which). A relationship can declare this as its \emph{lifetime}:
+Some relationships come and go (a train is on a section only for a while), some once true stay true (a record that a message was sent), some never change (which section is next to which). A relationship can say which it is, as its \emph{lifetime}:
 \begin{center}\small
-\begin{tabular}{@{}l p{9.5cm}@{}}
+\begin{tabular}{@{}l p{6.4cm} p{4.6cm}@{}}
 \toprule
-\textsf{comes-and-goes} & ``can start and end'': every change is allowed\\
-\textsf{stays-once-made} & ``once it holds it keeps holding'', e.g.\ a record that a message was sent\\
-\textsf{fixed} & ``never changes'', e.g.\ which section is next to which\\
-\textsf{undecided} & not said yet (treated like \textsf{comes-and-goes}, see below)\\
+lifetime & meaning & example\\\midrule
+\textsf{comes-and-goes} & can start and end & train is on section\\
+\textsf{stays-once-made} & once true, it stays true & message was sent\\
+\textsf{fixed} & never changes & section is next to section\\
+\textsf{undecided} & not said yet; treated like \textsf{comes-and-goes} & \\
 \bottomrule
 \end{tabular}
 \end{center}
-For one change of one lane (a variable on particular instances, \S\ref{sec:states}) from $v$ to $v'$, write $\mathrm{made}(v,v')$ if $v=\F\wedge v'=\T$ and $\mathrm{broken}(v,v')$ if $v=\T\wedge v'=\F$. The declaration allows
-\[
-\begin{array}{ll}
-\textsf{comes-and-goes},\ \textsf{undecided}: & \text{every change};\\
-\textsf{stays-once-made}: & \neg\mathrm{broken};\\
-\textsf{fixed}: & \neg\mathrm{made}\wedge\neg\mathrm{broken}.
-\end{array}
-\]
-A lifetime is a \emph{declared property, not a law}: no analysis assumes it. It is \emph{checked} against the operations of the model (\S\ref{sec:ops}).
-For this the checker looks at what a row of an operation (an equation such as $\vr{IsOn}'=\T$) can do to a Boolean variable: the literal values $\mathrm{leaves}(e)$ that the right-hand side $e$ can take, looking through conditionals, are \emph{make}
-(the literal $\T$), \emph{break} (the literal $\F$), \emph{nothing} (the variable's own old value, i.e.\ $\mathsf{UNCHANGED}$) or \emph{either} (any other expression: a parameter, another variable, a computation; this silences findings, because the checker cannot know).
-It warns when an operation breaks a \textsf{stays-once-made} relationship or changes a \textsf{fixed} one (\code{rel-lifetime}), says so when a relationship can be made but never ended or the other way
-round (\code{rel-never-ended}, \code{rel-never-made}), and nudges when conditions rely on a relationship that nothing changes and nobody said it is fixed
-(\code{rel-lifetime-undecided}); an \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once an operation touches it, and is never nagged otherwise. None of these checks run in a project in which no operation has a postcondition: operations described only in words are never asked what makes or ends a relationship (the principle of optional formalism).
+A lifetime is a \emph{declaration, not a law}: no analysis assumes it. It is \emph{checked} against the operations (\S\ref{sec:ops}), which are the only things that change a relationship.
+
+\paragraph{What the check looks at.} Each row of an operation that assigns the relationship has a right-hand side. The check asks which literal values that side can produce, looking through conditionals, and gives each row one effect:
+\begin{center}\small
+\begin{tabular}{@{}l p{6cm} p{4.2cm}@{}}
+\toprule
+effect & the row\ldots & example\\\midrule
+\emph{make} & sets it to the literal $\T$ & $\vr{IsOn}'=\T$\\
+\emph{break} & sets it to the literal $\F$ & $\vr{IsOn}'=\F$\\
+\emph{nothing} & keeps its own old value & $\mathsf{UNCHANGED}\ \vr{IsOn}$\\
+\emph{either} & anything else: a parameter, another variable, a computation, a copy from another instance & $\vr{IsOn}'=\$p$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\emph{Either} means the checker cannot tell, so it stays silent rather than guess.
+
+\paragraph{What it reports.}
+\begin{itemize}[nosep]
+\item An operation \emph{breaks} a \textsf{stays-once-made} relationship, or \emph{makes or breaks} a \textsf{fixed} one: a warning (\code{rel-lifetime}). The declaration and the operations disagree.
+\item A relationship that can be made but never ended, or ended but never made (\code{rel-never-ended}, \code{rel-never-made}): an info.
+\item Conditions use a relationship that no operation changes and nobody said is \textsf{fixed} (\code{rel-lifetime-undecided}): an info.
+\end{itemize}
+An \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once some operation touches it, and is never nagged otherwise. None of these checks run in a project in which no operation has a postcondition: operations described only in words are never asked what makes or ends a relationship (the principle of optional formalism).
+
 \begin{example}
-If every row that assigns $\vr{IsOn}$ in an operation assigns the literal $\T$ or keeps the old value ($\vr{IsOn}'=\vr{IsOn}$), that operation can never \emph{break} $\vr{IsOn}$; an operation with only $\mathsf{UNCHANGED}$ rows does not count as changing it at all. This is the direction of soundness the
-Lean file proves (\code{make\_only\_not\_broken}): if a row $x'=e$ holds and its literal values are all $\T$ or the old value, the step is not a \emph{broken} one.
+$\mathsf{Move}(t,s)$ has the rows $\vr{IsOn}(t,s)'=\T$ (make) and $\vr{IsOn}(t,\mathit{old})'=\F$ (break). If $\vr{IsOn}$ were declared \textsf{stays-once-made}, the second row would be flagged. An operation whose rows are all $\T$ or $\mathsf{UNCHANGED}$ can never end the relationship, and an operation with only $\mathsf{UNCHANGED}$ rows does not count as changing it. This is the direction the Lean file proves (\code{make\_only\_not\_broken}): if a row holds and its literal values are all $\T$ or the old value, the step does not end the relationship.
 \end{example}
+For readers who want it exactly: for one change of one lane (a variable on particular instances, \S\ref{sec:states}) from $v$ to $v'$, $\mathrm{made}$ means $v=\F\wedge v'=\T$ and $\mathrm{broken}$ means $v=\T\wedge v'=\F$. \textsf{stays-once-made} allows every change except $\mathrm{broken}$; \textsf{fixed} allows neither $\mathrm{made}$ nor $\mathrm{broken}$; the other two allow every change.
 \impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}}
 
 \subsection{States, lanes and traces}\label{sec:states}
@@ -605,7 +613,7 @@ Expecting $\exists t.\exists u.$ to allow $t=u$ & different names denote differe
 Writing one row in a postcondition and expecting other variables to be free & with at least one row, the footprint variables that no row defines stay \emph{unchanged} & add a row (or a choice) for each variable that may change\\
 Expecting ``every train'' to be unknown when the trace names no train & over no known instance $\forall$ is true and $\exists$ false & declare or name the instances the trace is about (one is often enough)\\
 Using $\mathsf{heldFor}$ or $\mathsf{since}$ without step times & both need numeric times, otherwise they are unknown & give times to the steps that need them\\
-Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & make an entity many only when the analysed system coordinates or shares them, or a hazard needs counting, comparing, sharing, mix-up or per-instance knowledge (\S\ref{sec:entities})\\
+Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & decide by the two questions of \S\ref{sec:entities}: which system, and does a hazard depend on telling instances apart\\
 Modelling operations because it looks complete & operations are optional; a half-written model produces \emph{more} findings (a relationship never made, a change nobody explains) & add operations when you want execution or search, and give them postconditions\\
 \bottomrule
 \end{tabular}
