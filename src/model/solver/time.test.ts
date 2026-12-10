@@ -6,7 +6,7 @@ import { check, checkError } from '../lang/typing'
 import { formatExpr } from '../lang/text/print'
 import { parseExpr } from '../lang/text/parse'
 import { defineType } from '../domain/namedTypes'
-import { compareSymbols, parseInstant } from '../types/symbolic'
+import { compareSymbols, sameSymbol, parseInstant } from '../types/symbolic'
 import { satisfiable } from './satisfiable'
 import type { Lane } from '../trace/lane'
 
@@ -29,8 +29,13 @@ describe('points in time', () => {
     expect(parseInstant('10:05:30')).toBe(36330)
     expect(parseInstant('2026-12-10T10:05:00Z')! - parseInstant('2026-12-10')!).toBe(36300)
     expect(parseInstant('t3')).toBeNull()
-    expect(compareSymbols('9:59', '10:00')).toBeLessThan(0)
-    expect(compareSymbols('2 min', '100')).toBeGreaterThan(0)
+    expect(compareSymbols('9:59', '10:00', true)).toBeLessThan(0)
+    expect(compareSymbols('2 min', '100', true)).toBeGreaterThan(0)
+    expect(sameSymbol('600', '10 min', true)).toBe(true)
+    // outside a time type, symbols are names: different ones are never equal, even when they look like numbers
+    expect(compareSymbols('2 min', '100')).toBeLessThan(0)
+    expect(compareSymbols('01', '1')).not.toBe(0)
+    expect(sameSymbol('600', '10 min')).toBe(false)
   })
   it('the difference of two timestamps is a duration in seconds', () => {
     const s = setup(), ctx = { p: s.p }

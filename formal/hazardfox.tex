@@ -780,9 +780,9 @@ These add values and functions but no logical machinery; each is a total functio
 \begin{center}\small
 \begin{tabular}{@{}l p{11.2cm}@{}}
 \toprule
-symbols & ordered symbols compare by natural order (\code{t2<t10}); $\mathsf{succ}/\mathsf{pred}$ only on \emph{sequential} types.
-Properties checked on traces, not in expressions: \emph{unique} (no repeats), \emph{monotonic} (never decreases), \emph{sequential} (changes go to the successor).
-A \emph{time} type holds points in time (seconds, clock times, dates): $b-a$ of two such values is a number of seconds.\\
+symbols & symbols are names: two are equal only if they are the same name, and ordered symbols compare by natural order (\code{t2<t10}; names that look like numbers are still names, so \code{01} and \code{1} differ); $\mathsf{succ}/\mathsf{pred}$ only on \emph{sequential} types.
+Properties checked on traces, not in expressions: \emph{unique} (no repeats), \emph{monotonic} (never decreases), \emph{sequential} (changes go to the successor).\\
+time & A \emph{time} type (a symbolic type with the time property; every project has \textsf{Timestamp}) holds points in time, written as seconds (\code{600}, \code{10 min}), clock times (\code{10:05}) or dates. Its values \emph{are} numbers of seconds that keep their written form: they are equal and ordered as instants (\code{600} $=$ \code{10 min} $<$ \code{10:05}), and $b-a$ is a duration. Only a time type reads its values this way; the solver takes them as reals.\\
 periods & $\mathsf{Period}(\sigma)$: values $a..b$ of an ordered symbolic type; $\mathsf{period}(a,b)$, $\mathsf{start}$, $\mathsf{end}$; $\mathsf{contains}(P,x)$ ($x$ a point or period), $\mathsf{overlaps}$,
 $\mathsf{before}(a,b)$ ($\mathrm{end}(a)<\mathrm{start}(b)$), $\mathsf{after}$; ends inclusive.\\
 sets & $\mathsf{Set}(S)$: subsets of the states of an enumeration $S$, written $\{a,b\}$; $\mathsf{contains}(X,x)$, $\mathsf{size}(X)$, $\mathsf{including}(X,x)$, $\mathsf{excluding}(X,x)$; equal by $=/\neq$.\\

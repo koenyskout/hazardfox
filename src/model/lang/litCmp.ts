@@ -1,4 +1,4 @@
-import { compareSymbols } from '../types/symbolic'
+import { compareSymbols, sameSymbol } from '../types/symbolic'
 import type { TypeSpec } from '../types/typeSpec'
 
 /** The normal form of a comparison of a variable with constants (`speed > 5`, `door in {open, closed}`): what traces, drafts, diagnosis and refinement understand (see `litOf`). */
@@ -14,8 +14,8 @@ export function satisfies(v: TypeSpec, c: LitCmp, value: string | undefined): bo
   if (value === undefined || value === '') return null
   if ((c.op === 'in' || c.op === 'not in')) return (c.set ?? []).includes(value) === (c.op === 'in')
   if (v.type === 'symbolic') {
-    const k = compareSymbols(value, c.state)
-    return c.op === '=' ? value === c.state : c.op === '≠' ? value !== c.state : !v.ordered ? null : c.op === '<' ? k < 0 : c.op === '≤' ? k <= 0 : c.op === '>' ? k > 0 : c.op === '≥' ? k >= 0 : null
+    const k = compareSymbols(value, c.state, !!v.time), same = sameSymbol(value, c.state, !!v.time)
+    return c.op === '=' ? same : c.op === '≠' ? !same : !v.ordered ? null : c.op === '<' ? k < 0 : c.op === '≤' ? k <= 0 : c.op === '>' ? k > 0 : c.op === '≥' ? k >= 0 : null
   }
   if (v.type !== 'range') {
     if (c.op === '=') return value === c.state

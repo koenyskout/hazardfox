@@ -9,8 +9,13 @@ export const normSym = (t: Partial<SymbolicType>): SymbolicType => {
 export const SYMBOLIC_DEFAULT: SymbolicType = { ordered: false, unique: false, monotonic: false, sequential: false, time: false }
 export const symProps = (v: Partial<SymbolicType>): SymbolicType => normSym({ ...SYMBOLIC_DEFAULT, ...v })
 const NATURAL = new Intl.Collator(undefined, { numeric: true })
-/** Order of two symbolic constants: by time when both are points in time (`parseInstant`), else natural order of the symbols (t2 < t10). */
-export const compareSymbols = (a: string, b: string) => { const x = parseInstant(a), y = parseInstant(b); return x !== null && y !== null ? x - y : NATURAL.compare(a, b) }
+/** Order of two symbolic constants. In a time type (`time`), values are points in time, compared as seconds (`parseInstant`: 10:05 is after 600); otherwise symbols are names in natural order (t2 < t10), and two different names are never equal in it (01 before 1). */
+export const compareSymbols = (a: string, b: string, time = false) => {
+  const x = time ? parseInstant(a) : null, y = time ? parseInstant(b) : null
+  return x !== null && y !== null ? x - y : NATURAL.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
+}
+/** Equality of two symbolic constants: the same name, or in a time type the same point in time (600 = 10 min). */
+export const sameSymbol = (a: string, b: string, time = false) => a === b || (time && compareSymbols(a, b, true) === 0)
 const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/
 const DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?$/
 /** A value of a time type in seconds: a number with an optional time unit ("600", "10 min"), a clock time ("10:05", "10:05:30", seconds since midnight) or an ISO date / date-time (seconds since 1970, UTC unless a zone is given); null for other symbols ("t3"). */
@@ -40,11 +45,11 @@ export function parsePeriod(raw: string): { start: string; end: string } | null 
   return start && end ? { start, end } : null
 }
 /** The relation between two intervals or points (a timestamp is the period from itself to itself); ends are inclusive: periods that only touch overlap. null when a side is no period or timestamp. */
-export function periodRelation(rel: 'contains' | 'overlaps' | 'before' | 'after', a: string, b: string): boolean | null {
+export function periodRelation(rel: 'contains' | 'overlaps' | 'before' | 'after', a: string, b: string, time = false): boolean | null {
   const span = (x: string) => parsePeriod(x) ?? (x.trim() ? { start: x.trim(), end: x.trim() } : null)
   const x = span(a), y = span(b)
   if (!x || !y) return null
-  const lt = (u: string, v: string) => compareSymbols(u, v) < 0, le = (u: string, v: string) => compareSymbols(u, v) <= 0
+  const lt = (u: string, v: string) => compareSymbols(u, v, time) < 0, le = (u: string, v: string) => compareSymbols(u, v, time) <= 0
   switch (rel) {
     case 'contains': return le(x.start, y.start) && le(y.end, x.end)
     case 'overlaps': return le(x.start, y.end) && le(y.start, x.end)

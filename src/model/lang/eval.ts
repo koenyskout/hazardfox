@@ -4,8 +4,8 @@ import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import { parseSet, setText } from '../types/sets'
-import { compareSymbols, parseInstant, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
-import { type TypeCtx, infer, isConst } from './typing'
+import { compareSymbols, sameSymbol, parseInstant, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
+import { type TypeCtx, infer, isConst, isTimeType } from './typing'
 
 // ---- evaluation
 
@@ -98,7 +98,8 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
           const x = word(ev(a)), y = word(ev(e.args[1]))
           const m = e.fn === 'contains' && x ? parseSet(x) : null
           if (m) return y === null ? null : m.includes(y)
-          return x && y ? periodRelation(e.fn, x, y) : null
+          const ty = [a, e.args[1]].map((z) => tyOfSide(ctx, z)).find((z) => z.t === 'period' || z.t === 'sym')
+          return x && y ? periodRelation(e.fn, x, y, !!ty && 'name' in ty && isTimeType(ctx.p, ty.name)) : null
         }
         case 'size': { const x = word(ev(a)); const m = x ? parseSet(x) : null; return m ? m.length : null }
         case 'including': case 'excluding': {
@@ -186,8 +187,9 @@ function compare(ctx: TypeCtx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): b
   const a = sym || typeof l === 'boolean' || typeof r === 'boolean' ? null : numeric(l), b = numeric(r)
   if (a !== null && b !== null) return op === '=' ? a === b : op === '≠' ? a !== b : op === '<' ? a < b : op === '≤' ? a <= b : op === '>' ? a > b : a >= b
   const x = String(l), y = String(r)
-  if (op === '=') return x === y
-  if (op === '≠') return x !== y
+  const time = (t.t === 'sym' && isTimeType(ctx.p, t.name)) || (s.t === 'sym' && isTimeType(ctx.p, s.name))
+  if (op === '=') return sameSymbol(x, y, time)
+  if (op === '≠') return !sameSymbol(x, y, time)
   const en = t.t === 'enum' && t.ordered ? t : s.t === 'enum' && s.ordered ? s : null
   if (en) {
     const i = en.states.indexOf(x), j = en.states.indexOf(y)
@@ -195,7 +197,7 @@ function compare(ctx: TypeCtx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): b
     return op === '<' ? i < j : op === '≤' ? i <= j : op === '>' ? i > j : i >= j
   }
   if (!(t.t === 'sym' && t.ordered) && !(s.t === 'sym' && s.ordered)) return null
-  const k = compareSymbols(x, y)
+  const k = compareSymbols(x, y, time)
   return op === '<' ? k < 0 : op === '≤' ? k <= 0 : op === '>' ? k > 0 : k >= 0
 }
 const tyOfSide = (ctx: TypeCtx, e: Expr) => infer(ctx, e, [], [])

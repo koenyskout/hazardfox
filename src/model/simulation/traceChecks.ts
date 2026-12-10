@@ -78,7 +78,7 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
       if (x === undefined || x === UNKNOWN || x === prev) return
       if (prev !== undefined) {
         if (v.unique && seen.includes(x)) out.push({ step: i, id, property: 'unique', value: x, previous: prev })
-        if (v.monotonic && compareSymbols(x, prev) < 0) out.push({ step: i, id, property: 'monotonic', value: x, previous: prev })
+        if (v.monotonic && compareSymbols(x, prev, !!v.time) < 0) out.push({ step: i, id, property: 'monotonic', value: x, previous: prev })
         if (v.sequential && x !== symbolAfter(prev)) out.push({ step: i, id, property: 'sequential', value: x, previous: prev })
       }
       seen.push(x)
