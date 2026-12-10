@@ -11,8 +11,6 @@ footprints can be applied in either order with the same result, so a search over
 namespace Hazardfox
 open Classical
 
-abbrev Lane := Nat × List Inst
-abbrev State := Lane → Val
 abbrev Action := State → State → Prop
 
 /-- Take the lanes of `G` from `u`, the others from `s`. -/
@@ -100,9 +98,9 @@ def Expr.flat : Expr → Bool
 /-- Models that agree on the lanes of the mentioned variables (and everything else) give a flat expression
 the same value. -/
 theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
-    (i : Nat) (hl : ∀ x, x ∈ e.rd false → M.lane i x [] = M'.lane i x [])
-    (hn : ∀ x, x ∈ e.rd true → M.next i x [] = M'.next i x [])
-    (hr : M.inst = M'.inst ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord) :
+    (i : Nat) (hl : ∀ x, x ∈ e.rd false → M.state i ⟨x, []⟩ = M'.state i ⟨x, []⟩)
+    (hn : ∀ x, x ∈ e.rd true → M.next i ⟨x, []⟩ = M'.next i ⟨x, []⟩)
+    (hr : M.known = M'.known ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord) :
     ∀ β, eval M β e i = eval M' β e i := by
   obtain ⟨hI, hR, hP, hT, hO⟩ := hr
   induction e with

@@ -20,11 +20,11 @@ def Kl.le (a b : Kl) : Prop := a = none ∨ a = b
 
 /-- `M'` knows at least what `M` knows, about the same instances. -/
 structure Refines (M M' : Model) : Prop where
-  lane : ∀ i x ns, M.lane i x ns ⊑ M'.lane i x ns
-  next : ∀ i x ns, M.next i x ns ⊑ M'.next i x ns
+  state : ∀ i l, M.state i l ⊑ M'.state i l
+  next : ∀ i l, M.next i l ⊑ M'.next i l
   time : ∀ i, M.time i = none ∨ M.time i = M'.time i
   since : ∀ ev i, M.since ev i = none ∨ M.since ev i = M'.since ev i
-  inst : M.inst = M'.inst
+  known : M.known = M'.known
   rel : M.rel = M'.rel
   param : ∀ p, M.param p ⊑ M'.param p
   text : ∀ i w, M.text i w ⊑ M'.text i w
@@ -124,8 +124,8 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
     have hany := any_noNames (show ns.all (· == "") = true from hp)
     simp only [eval, readLane, hany, Bool.and_false, and_false, if_false]
     cases p
-    · simpa using R.lane i x _
-    · simpa using R.next i x _
+    · simpa using R.state i ⟨x, _⟩
+    · simpa using R.next i ⟨x, _⟩
   | name n => intro β i; exact Or.inr rfl
   | param p => intro β i; simpa [eval] using R.param p
   | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
@@ -157,7 +157,7 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
                   · exact iha hp.1.2 β i
   | some n e body ih =>
     intro β i
-    have : candidates M i e β = candidates M' i e β := by unfold candidates; rw [R.inst, R.rel]
+    have : candidates M i e β = candidates M' i e β := by unfold candidates; rw [R.known, R.rel]
     simp only [eval, this]
     cases candidates M' i e β with
     | none => exact Or.inl rfl
@@ -165,12 +165,12 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
       exact val_mono (Kl.orList_mono js _ _ fun j => asB_mono (ih hp _ i))
   | count n e body ih =>
     intro β i
-    have : eval M β (.count n e body) i = countV ((M.inst i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
+    have : eval M β (.count n e body) i = countV ((M.known i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
         (fun j => (eval M ((n, e, j) :: β) body i).asB) := rfl
-    have h' : eval M' β (.count n e body) i = countV ((M.inst i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
+    have h' : eval M' β (.count n e body) i = countV ((M.known i e).filter (· ∉ (β.filter fun b => M.rel e b.2.1).map (·.2.2)))
         (fun j => (eval M' ((n, e, j) :: β) body i).asB) := by
       show eval M' β (.count n e body) i = _
-      simp only [eval, R.inst, R.rel, countV]
+      simp only [eval, R.known, R.rel, countV]
     rw [this, h']
     exact countV_mono _ _ _ fun j => asB_mono (ih hp _ i)
   | prev a ih =>
@@ -195,29 +195,32 @@ counterexamples make the assumption explicit. -/
 
 /-- A model that knows nothing (a base for the examples). -/
 def blank : Model :=
-  { lane := fun _ _ _ => .unk, next := fun _ _ _ => .unk, time := fun _ => none, since := fun _ _ => none,
-    inst := fun _ _ => [], rel := fun _ _ => false, param := fun _ => .unk, text := fun _ _ => .unk,
-    ord := fun _ _ => false }
+  { state := fun _ _ => .unk, next := fun _ _ => .unk, lanes := [], ends := fun _ => [], decl := [],
+    time := fun _ => none, since := fun _ _ => none, rel := fun _ _ => false,
+    param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => false }
 
 /-- Learning a new instance can change `all` from true to false: quantifiers range over the *known* instances,
-so monotonicity needs a fixed set of them (`Refines.inst`). -/
+and a state that gives a value to a lane naming a new instance makes it known. Monotonicity therefore fixes
+the known instances (`Refines.known`). -/
 theorem universe_not_monotone :
     let φ := Expr.all "n" 1 (Expr.eq (Expr.var 0 ["n"] false) (Expr.const (.bool true)))
-    let M : Model := { blank with inst := fun _ _ => ["a"], lane := fun _ _ ns => if ns = ["a"] then .bool true else .unk }
-    let M' : Model := { M with inst := fun _ _ => ["a", "b"], lane := fun _ _ ns => if ns = ["a"] then .bool true else .bool false }
+    let M : Model := { blank with lanes := [⟨0, ["a"]⟩, ⟨0, ["b"]⟩], ends := fun _ => [1], rel := fun _ _ => true,
+                                  state := fun _ l => if l.ns = ["a"] then .bool true else .unk }
+    let M' : Model := { M with state := fun _ l => if l.ns = ["a"] then .bool true else .bool false }
+    M.known 0 1 = ["a"] ∧ M'.known 0 1 = ["a", "b"] ∧
     eval M [] φ 0 = .bool true ∧ eval M' [] φ 0 = .bool false := by decide
 
 /-- A named lane without a value falls back to the aggregate lane, so giving it a value can change the answer:
 `Expr.plain` excludes instance names. (The refinement only makes the named lane known.) -/
 theorem fallback_not_monotone :
     let φ := Expr.var 0 ["n"] false
-    let M : Model := { blank with lane := fun _ _ ns => if ns = [] then .bool true else .unk }
-    let M' : Model := { M with lane := fun _ _ ns => if ns = [] then .bool true else .bool false }
+    let M : Model := { blank with state := fun _ l => if l.ns = [] then .bool true else .unk }
+    let M' : Model := { M with state := fun _ l => if l.ns = [] then .bool true else .bool false }
     Refines M M' ∧ eval M [("n", 1, "a")] φ 0 = .bool true ∧ eval M' [("n", 1, "a")] φ 0 = .bool false := by
   intro φ M M'
   refine ⟨⟨?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_, rfl⟩, by decide, by decide⟩
-  · intro i x ns; by_cases h : ns = [] <;> simp [M, M', h, Val.le]
-  · intro i x ns; simp [M, M', blank, Val.le]
+  · intro i l; by_cases h : l.ns = [] <;> simp [M, M', h, Val.le]
+  · intro i l; simp [M, M', blank, Val.le]
   · intro i; simp [M, M', blank]
   · intro ev i; simp [M, M', blank]
   · intro p; simp [M, M', blank, Val.le]
@@ -228,15 +231,15 @@ lengthens the run. So `heldFor(φ) < 5 s` can be true on partial information and
 (whereas `heldFor(φ) ≥ 5 s`, once true, stays true). `heldFor` is excluded from `Expr.plain`. -/
 theorem heldFor_not_monotone :
     let φ := Expr.heldFor (Expr.eq (Expr.var 0 [] false) (Expr.const (.bool true)))
-    let M : Model := { blank with lane := fun i _ _ => if i = 0 then .unk else .bool true,
+    let M : Model := { blank with state := fun i _ => if i = 0 then .unk else .bool true,
                                   time := fun i => if i = 0 then some 0 else some 5 }
-    let M' : Model := { M with lane := fun _ _ _ => .bool true }
+    let M' : Model := { M with state := fun _ _ => .bool true }
     Refines M M' ∧ eval M [] φ 1 = .num 0 ∧ eval M' [] φ 1 = .num 5 := by
   intro φ M M'
   have hR : Refines M M' := by
     refine ⟨?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_, rfl⟩
-    · intro i x ns; by_cases h : i = 0 <;> simp [M, M', h, Val.le]
-    · intro i x ns; simp [M, M', blank, Val.le]
+    · intro i l; by_cases h : i = 0 <;> simp [M, M', h, Val.le]
+    · intro i l; simp [M, M', blank, Val.le]
     · intro i; by_cases h : i = 0 <;> simp [M, M', h]
     · intro ev i; simp [M, M', blank]
     · intro p; simp [M, M', blank, Val.le]

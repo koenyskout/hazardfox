@@ -173,13 +173,13 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
     obtain ⟨hn0, hn, hsb⟩ := hs
     have ht : (β.filter fun b => M.rel en b.2.1).map (·.2.2) = (β'.filter fun b => M.rel en b.2.1).map (·.2.2) := (hA.2 en).symm
     simp only [Expr.rename, eval, ht]
-    have : ∀ j ∈ (M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2)),
+    have : ∀ j ∈ (M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2)),
         (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i) = eval M ((n, en, j) :: β') body i := by
       intro j _
       exact ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (hA.mono (by intro m hm; simp_all [Expr.fv])))
-    have hm : ((M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
+    have hm : ((M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
           (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
-        ((M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
+        ((M.known i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
           (fun j => (eval M ((n, en, j) :: β') body i).asB) :=
       List.map_congr_left fun j hj => by rw [this j hj]
     simp only [hm]

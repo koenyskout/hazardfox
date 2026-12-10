@@ -51,8 +51,8 @@ inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
 
 /-- A model fits the typing when its lanes, parameters and words hold values of their sorts. -/
 structure Fits (Γ : Nat → Ty) (Θ : String → Ty) (M : Model) : Prop where
-  lane : ∀ i x ns, (M.lane i x ns).ok (Γ x)
-  next : ∀ i x ns, (M.next i x ns).ok (Γ x)
+  lane : ∀ i x ns, (M.state i ⟨x, ns⟩).ok (Γ x)
+  next : ∀ i x ns, (M.next i ⟨x, ns⟩).ok (Γ x)
   param : ∀ p, (M.param p).ok (Θ p)
   text : ∀ i w, ((M.text i w).asB.val).ok .bool
 

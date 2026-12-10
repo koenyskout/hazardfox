@@ -28,7 +28,7 @@ def Row.toExpr : Row → Expr
 def Row.defines (M : Model) (i : Nat) : Scope → Row → List (Nat × List Inst)
   | β, .assign x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .choice x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
-  | β, .forAll n e r => (M.inst i e).flatMap fun j => if j == "" then [] else r.defines M i ((n, e, j) :: β)
+  | β, .forAll n e r => (M.known i e).flatMap fun j => if j == "" then [] else r.defines M i ((n, e, j) :: β)
   | _, .constraint _ => []
 
 structure Op where
@@ -46,7 +46,7 @@ def Occurs (o : Op) : Prop :=
   (∀ r ∈ o.post, eval M β r.toExpr i ≠ .bool false) ∧
   -- frame: with at least one row, a footprint lane no row defines is unchanged
   (o.post ≠ [] → ∀ x ns, fp x ns = true → (x, ns) ∉ o.post.flatMap (·.defines M i β) →
-      M.next i x ns = M.lane i x ns)
+      M.next i ⟨x, ns⟩ = M.state i ⟨x, ns⟩)
 
 /-- `UNCHANGED x` is the row `x' = x`. -/
 def Row.unchanged (x : Nat) (ns : List Name) : Row := .assign x ns (Expr.var x ns false)
@@ -57,12 +57,12 @@ theorem unchanged_expr (x : Nat) (ns : List Name) :
 /-- A defining row `x' = e` with known sides fixes the new value: it is the value of `e`. -/
 theorem assign_fixes (x : Nat) (e : Expr) (v : Val) (hv : v ≠ .unk)
     (he : eval M β e i = v) (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    M.next i x [] = v := by
+    M.next i ⟨x, []⟩ = v := by
   simp only [Row.toExpr, eval, he, readLane] at h
-  by_cases hu : M.next i x [] = .unk
+  by_cases hu : M.next i ⟨x, []⟩ = .unk
   · simp [hu, eqV, Kl.val] at h
   · simp [hu, eqV] at h
-    cases hn : M.next i x [] <;> cases v <;> simp_all [eqV, Kl.val]
+    cases hn : M.next i ⟨x, []⟩ <;> cases v <;> simp_all [eqV, Kl.val]
 
 end Hazardfox
 
@@ -105,7 +105,7 @@ def leaves (x : Nat) : Expr → List Effect
 /-- With only `make` leaves the value is true, unknown, or (a copy) the variable's old value. -/
 theorem eval_make_or_same (M : Model) (β : Scope) (i x : Nat) (e : Expr)
     (h : ∀ f ∈ leaves x e, f = Effect.make) :
-    eval M β e i = .bool true ∨ eval M β e i = .unk ∨ eval M β e i = M.lane i x [] := by
+    eval M β e i = .bool true ∨ eval M β e i = .unk ∨ eval M β e i = M.state i ⟨x, []⟩ := by
   induction e generalizing β with
   | const v => cases v with
     | bool b => cases b <;> simp_all [leaves, eval]
@@ -135,16 +135,16 @@ relationship: if the row holds, the new value is not an ended one (`broken` need
 theorem make_only_not_broken (M : Model) (β : Scope) (i x : Nat) (e : Expr)
     (h : ∀ f ∈ leaves x e, f = Effect.make)
     (hrow : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    ¬ broken (M.lane i x []) (M.next i x []) := by
+    ¬ broken (M.state i ⟨x, []⟩) (M.next i ⟨x, []⟩) := by
   rcases eval_make_or_same M β i x e h with he | he | he
   · have := assign_fixes M β i x e (.bool true) (by simp) he hrow
     simp [broken, this]
   · simp [Row.toExpr, eval, he, eqV, Kl.val] at hrow
     cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
-  · by_cases hu : M.lane i x [] = .unk
+  · by_cases hu : M.state i ⟨x, []⟩ = .unk
     · simp [Row.toExpr, eval, he, hu, eqV, Kl.val] at hrow
       cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
-    · have := assign_fixes M β i x e (M.lane i x []) hu he hrow
+    · have := assign_fixes M β i x e (M.state i ⟨x, []⟩) hu he hrow
       simp [broken, this]
       intro h1 h2
       simp_all

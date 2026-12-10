@@ -135,9 +135,15 @@ Lean file proves (\code{make\_only\_not\_broken}): if a row $x'=e$ holds and its
 \impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}}
 
 \subsection{States, lanes and traces}\label{sec:states}
-To say \emph{what holds}, we need the values. The value of a variable \emph{at particular instances} is called a \emph{lane}: $\vr{Speed}@t_1$ is one lane, $\vr{Speed}@t_2$ another,
-$\vr{IsOn}@(t_1,s_3)$ a lane of the relationship. A \emph{state} assigns a value to some lanes; a lane without a value is \emph{unknown}. Instance names are not declared in advance: the
-instances \emph{known} in a state are those declared for the entity or named in one of its lanes. A \emph{trace} is a sequence of states, optionally with a time for each, together with the
+To say \emph{what holds}, we need the values. Four notions, each built on the previous, keep apart what the model talks about, what a condition talks about, and what a quantifier ranges over:
+\begin{description}[nosep]
+\item[Instance.] A name for one member of a many entity: $t_1$, $t_2$. Instances are not declared in advance; they appear in lanes (or may be declared for an entity).
+\item[Lane.] A variable \emph{at particular instances}: $\vr{Speed}@t_1$ is one lane, $\vr{Speed}@t_2$ another, $\vr{IsOn}@(t_1,s_3)$ a lane of the relationship. The \emph{aggregate lane} $\vr{Speed}$ (no instance named) stands for ``the trains in general''.
+\item[State.] A value for some lanes; a lane without a value is \emph{unknown}. (In Lean a state is a total function from lanes to values, and ``no value'' is the value $\U$.)
+\item[Known instances.] The instances of an entity \emph{known in a state}: those declared for it, and those named in a lane that has a value in that state. This is the finite set the quantifiers range over (\S\ref{sec:quantifiers}); a state that gives a value to $\vr{Zone}@t_2$ makes $t_2$ known.
+\end{description}
+A fifth notion lives in the \emph{condition}, not in the model: a \emph{scope} maps the instance \emph{names} that quantifiers and operation parameters bind (the $t$ in $\vr{Zone}@t$) to the instance each currently stands for. A name in a condition is not an instance; it denotes one. (As in first-order logic: instances are the domain, known instances are the domain of the current state, the scope is the variable assignment.)
+A \emph{trace} is a sequence of states, optionally with a time for each, together with the
 events (a control action sent, a feedback lost, an operation occurring) that happen in each step; values carry forward from step to step until a step sets them anew.
 
 \begin{example}[a trace]\label{ex:trace}
@@ -154,10 +160,10 @@ step & time & $\vr{Gate}$ & $\vr{Zone}@t_1$ & $\vr{Zone}@t_2$ & events\\\midrule
 \bottomrule
 \end{tabular}
 \end{center}
-In step 0 only $t_1$ is known; in step 1 the lane $\vr{Zone}@t_2$ introduces $t_2$. In step 4 the gate has no value: it is \emph{unknown} whether it is up.
+In step 0 only $t_1$ is known; in step 1 the lane $\vr{Zone}@t_2$ has a value, so $t_2$ is known too. In step 4 the gate has no value: it is \emph{unknown} whether it is up.
 We evaluate conditions on this trace throughout.
 \end{example}
-\impl{\code{trace/types.ts}, \code{trace/lane.ts}, \code{simulation/env.ts} (\code{universe})}
+\impl{\code{trace/types.ts}, \code{trace/lane.ts}, \code{simulation/env.ts} (\code{universe}). Lean (\code{Core.lean}): \code{Lane}, \code{State}, \code{Model.known}, \code{Scope}.}
 
 %% covers: item:node item:loss item:constraint item:requirement
 %% covers: item:ca item:feedback item:information item:scenario
@@ -212,7 +218,7 @@ $\ne,\le,>,\ge$ are available, as are $\mathsf{between}(x,l,h)$ (``$l\le x\le h$
 a shorthand (\S\ref{sec:derived}), e.g.\ $\mathsf{between}(x,l,h)=(x\ge l\wedge x\le h)$. Hence $\mathsf{between}(9,\U,3)$ is false (since $9\le 3$ is false whatever the lower bound is), not unknown.
 Ordering needs an order: $\vr{Zone}@t<\textsf{inside}$ is only meaningful if $\vr{Zone}$ is an \emph{ordered} enumeration (states ranked by their list position); otherwise HazardFox rejects it.
 
-\subsection{Instances: quantifiers and counting}
+\subsection{Instances: quantifiers and counting}\label{sec:quantifiers}
 %% covers: expr:quant expr:count quant:some quant:all quant:none
 A variable of a many entity is about \emph{some} train unless a train is named. Instance names are introduced by quantifiers:
 \[
@@ -420,8 +426,10 @@ $\llbracket\mathsf{Enum}(S)\rrbracket=S$ (ordered enumerations rank their states
 variable $\mathrm{pred}(R)$ with ends $(e_i,\ \mathrm{many}^*(e_i)\vee\mathit{card}_i\in\{\ast,1..\ast\})$. The layer of a variable (world, signal, belief, internal) is an attribution; a signal or belief takes the ends of the world variable it is \code{about}.
 \impl{\code{domain/variable.ts}, \code{relationship.ts}, \code{relations.ts} (\code{predicateOf}, \code{endsOf})}
 
-\paragraph{States.} Let $\mathrm{Inst}$ be instance names and $\varepsilon\notin\mathrm{Inst}$ the aggregate name. A \emph{lane} is $(x,\bar\imath)$ with $\bar\imath\in(\mathrm{Inst}\cup\{\varepsilon\})^n$ (shorter lists address the aggregate lane). A \emph{state} is a partial function $\sigma$ from lanes to values, undefined $=\U$, with
-$\sigma(x,\bar\imath)\in\llbracket\tau(x)\rrbracket\cup\{\U\}$. A \emph{trace} is a sequence of steps $i=0..N$, each with a state $\sigma_i$, a time $t_i\in\mathbb Q\cup\{\U\}$, events, and for every entity $e$ the finite set $U_i(e)$ of \emph{known instances}: those declared for some $e'\same e$ together with the names that occur in a domain lane at an end of such an $e'$.
+\paragraph{States.} Let $\mathrm{Inst}$ be instance names and $\varepsilon\notin\mathrm{Inst}$ the aggregate name. A \emph{lane} is $(x,\bar\imath)$ with $\bar\imath\in(\mathrm{Inst}\cup\{\varepsilon\})^n$ (shorter lists address the aggregate lane; \code{Lane}). A \emph{state} is a partial function $\sigma$ from lanes to values, undefined $=\U$, with
+$\sigma(x,\bar\imath)\in\llbracket\tau(x)\rrbracket\cup\{\U\}$ (\code{State}, total with $\U$). A \emph{trace} is a finite set of lanes $\mathcal L$ and a sequence of steps $i=0..N$, each with a state $\sigma_i$, a time $t_i\in\mathbb Q\cup\{\U\}$, events, and for every entity $e$ the finite set of \emph{known instances}
+\begin{multline*}U_i(e)=\{\,n \mid (e',n)\text{ declared},\ e'\same e\,\}\ \cup\\ \{\,\imath_k \mid (x,\bar\imath)\in\mathcal L,\ \sigma_i(x,\bar\imath)\ne\U,\ \imath_k\ne\varepsilon,\ \text{end } k \text{ of } x \text{ is an } e'\same e\,\}\end{multline*}
+(\code{Model.known}). Because $U_i$ is read off $\sigma_i$, giving a value to a lane can enlarge it. A \emph{scope} $\beta$ is the part that is not in the model: it binds the instance names of a condition to pairs (entity, instance) (\code{Scope}).
 A state evaluated without a trace (reachability, the solver) uses the names it mentions. A \emph{model} is $\mathcal M=(\Sigma,\mathcal D,\mathcal L,\iota,\mathcal O)$: signature, named conditions, laws, initial condition, operations.
 
 \section{Typing}\label{sec:typing}
@@ -549,9 +557,9 @@ The Lean files prove the following about the model above. Each is a statement ab
 implementation behaves like it is what the tests of Section~\ref{sec:sync} (and, for the solver, its own tests) are for.
 
 \begin{description}
-\item[Unknown is never a violation (\code{eval\_mono}, \code{known\_stays}).] If a model $M'$ knows at least what $M$ knows (every lane unknown or equal), then for every expression $e$ without instance names and without \code{heldFor}: $\sem{e}{}{M}\sk\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. Three conventions are \emph{not} monotone, and Lean proves the counterexamples:
+\item[Unknown is never a violation (\code{eval\_mono}, \code{known\_stays}).] If a model $M'$ knows at least what $M$ knows (every lane unknown or equal) and has the same known instances (\code{Refines.known}), then for every expression $e$ without instance names and without \code{heldFor}: $\sem{e}{}{M}\sk\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. Three conventions are \emph{not} monotone, and Lean proves the counterexamples:
  \begin{itemize}
- \item \code{universe\_not\_monotone}: learning a new instance can turn a true $\mathsf{all}$ false, since quantifiers range over the known instances. The monotonicity statement therefore fixes the instances.
+ \item \code{universe\_not\_monotone}: giving a value to a lane that names a new instance makes that instance known, which can turn a true $\mathsf{all}$ false, since quantifiers range over the known instances. The monotonicity statement therefore fixes the known instances.
  \item \code{fallback\_not\_monotone}: a named lane without a value falls back to the aggregate lane, so giving it a value can change the result.
  \item \code{heldFor\_not\_monotone}: the run stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
  \end{itemize}

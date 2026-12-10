@@ -14,12 +14,12 @@ namespace Hazardfox
 /-- A defining row `x' = e` that holds fixes the new value to the (known) value of `e`. -/
 theorem row_val (M : Model) (β : Scope) (i x : Nat) (e : Expr)
     (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    M.next i x [] = eval M β e i ∧ eval M β e i ≠ .unk := by
+    M.next i ⟨x, []⟩ = eval M β e i ∧ eval M β e i ≠ .unk := by
   have h' : (eqV (readLane M i x [] β true) (eval M β e i)).val = .bool true := h
-  have hr : readLane M i x [] β true = M.next i x [] := by simp [readLane]
+  have hr : readLane M i x [] β true = M.next i ⟨x, []⟩ := by simp [readLane]
   rw [hr] at h'
   revert h'
-  generalize M.next i x [] = a
+  generalize M.next i ⟨x, []⟩ = a
   generalize eval M β e i = b
   cases a <;> cases b <;> simp [eqV, Kl.val]
 
@@ -31,14 +31,14 @@ def Ordered : List Nat → List (Nat × Expr) → Prop
 
 /-- **Unique solution.** Two new states that satisfy the same ordered defining rows, over the same old state,
 agree on every defined variable. (This is why `applyPost` can compute the new state row by row.) -/
-theorem rows_unique {M M' : Model} (hlane : M.lane = M'.lane)
-    (hr : M.inst = M'.inst ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
+theorem rows_unique {M M' : Model} (hlane : M.state = M'.state)
+    (hr : M.known = M'.known ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
     (β : Scope) (i : Nat) :
     ∀ (rows : List (Nat × Expr)) (done : List Nat), Ordered done rows →
-      (∀ y ∈ done, M.next i y [] = M'.next i y []) →
+      (∀ y ∈ done, M.next i ⟨y, []⟩ = M'.next i ⟨y, []⟩) →
       (∀ r ∈ rows, eval M β (Row.assign r.1 [] r.2).toExpr i = .bool true) →
       (∀ r ∈ rows, eval M' β (Row.assign r.1 [] r.2).toExpr i = .bool true) →
-      ∀ y ∈ done ++ rows.map (·.1), M.next i y [] = M'.next i y [] := by
+      ∀ y ∈ done ++ rows.map (·.1), M.next i ⟨y, []⟩ = M'.next i ⟨y, []⟩ := by
   intro rows
   induction rows with
   | nil => intro done _ hd _ _ y hy; simpa using hd y (by simpa using hy)
@@ -50,7 +50,7 @@ theorem rows_unique {M M' : Model} (hlane : M.lane = M'.lane)
     have e2 := row_val M' β i x e (h2 (x, e) (by simp))
     have hev : eval M β e i = eval M' β e i :=
       eval_congr e hf i (fun y h => by rw [hlane]) (fun y h => hd y (hdep y h)) hr β
-    have hx : M.next i x [] = M'.next i x [] := by rw [e1.1, e2.1, hev]
+    have hx : M.next i ⟨x, []⟩ = M'.next i ⟨x, []⟩ := by rw [e1.1, e2.1, hev]
     have := ih (x :: done) hrest (by
         intro y hy; rcases List.mem_cons.1 hy with rfl | hy
         · exact hx
@@ -101,7 +101,7 @@ theorem impossible_sound (M : Model) (β : Scope) (i x : Nat) (ctx pre : Expr) (
   have a2 := hd.holds h2
   simp only [eval, readLane, List.map_nil, List.any_nil, Bool.and_false, and_false, if_false] at a1 a2
   revert a1 a2
-  generalize M.lane i x [] = v
+  generalize M.state i ⟨x, []⟩ = v
   cases v <;> cases c <;> cases d <;> simp_all [eqV, Kl.val]
 
 /-! ## Laws can only hide findings

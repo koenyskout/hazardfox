@@ -70,17 +70,32 @@ abbrev Scope := List (Name × Nat × Inst)
 
 def Scope.lookup (β : Scope) (n : Name) : Option Inst := (β.find? (·.1 == n)).map (·.2.2)
 
-/-- Everything an expression reads: step `i` of a trace plus the state after an operation (`next`). -/
+/-- A *lane*: a variable at particular instances (`Speed@t1`). `ns = []` is the aggregate lane, "the
+instances in general"; a `""` entry leaves that end aggregate. -/
+structure Lane where
+  var : Nat
+  ns : List Inst
+  deriving DecidableEq
+
+/-- A *state* gives a value to lanes; a lane without a value has the value `Val.unk`. -/
+abbrev State := Lane → Val
+
+/-- Everything an expression reads: step `i` of a trace, the state after an operation (`next`, for
+`x'`), the declared and named instances, and the rest of the model. -/
 structure Model where
-  /-- value of variable `x` on the lane with these instance names (`""`: all instances alike) at step `i` -/
-  lane : Nat → Nat → List Inst → Val
-  /-- the value after an operation (`x'`), postconditions only -/
-  next : Nat → Nat → List Inst → Val
+  /-- the state at step `i` (values carried forward) -/
+  state : Nat → State
+  /-- the state an operation leads to from step `i`: postconditions only -/
+  next : Nat → State
+  /-- the lanes the trace carries -/
+  lanes : List Lane
+  /-- the entity at each end of variable `x`: lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]` -/
+  ends : Nat → List Nat
+  /-- instances declared for an entity: `(entity, name)` -/
+  decl : List (Nat × Inst)
   time : Nat → Option Rat
   /-- seconds since event `ev` last occurred, at step `i` -/
   since : Nat → Nat → Option Rat
-  /-- the instances of entity `e` known at step `i` -/
-  inst : Nat → Nat → List Inst
   /-- two entities can stand for the same instance (one specialises the other) -/
   rel : Nat → Nat → Bool
   /-- the value of an operation or control-action parameter -/
@@ -89,6 +104,16 @@ structure Model where
   text : Nat → String → Val
   /-- the order of symbols and ordered enumerations -/
   ord : String → String → Bool
+
+/-- The instances of entity `e` *known* at step `i`: those declared for an entity that can stand for
+`e`, and those named in a lane that has a value in the state, at such an end. A state that names a new
+instance therefore adds it; with none known the aggregate lane stands for them (`candidates`). -/
+def Model.known (M : Model) (i e : Nat) : List Inst :=
+  let declared := M.decl.filterMap fun (e', n) => if M.rel e e' && n != "" then some n else none
+  let named := M.lanes.flatMap fun l =>
+    if M.state i l = .unk then []
+    else (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.rel e e' && n != "" then some n else none
+  (declared ++ named).eraseDups
 
 /-- The core syntax. -/
 inductive Expr where
@@ -130,7 +155,7 @@ def arith (f : Rat → Rat → Option Rat) : Val → Val → Val
 /-- The lane a variable reads: named ends take the bound instance, an unbound name is `""`;
 a named lane without a value falls back to the aggregate lane. -/
 def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Scope) (primed : Bool) : Val :=
-  let get := fun ns => if primed then M.next i x ns else M.lane i x ns
+  let get := fun ns => if primed then M.next i ⟨x, ns⟩ else M.state i ⟨x, ns⟩
   let v := get (ns.map fun n => if n == "" then "" else (β.lookup n).getD "")
   if v = .unk ∧ ns.any (· != "") then get [] else v
 
@@ -139,7 +164,7 @@ def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Scope) (primed : Boo
 for them, unless a related name is bound (then unknown). -/
 def candidates (M : Model) (i e : Nat) (β : Scope) : Option (List Inst) :=
   let taken := (β.filter fun b => M.rel e b.2.1).map (·.2.2)
-  let all := M.inst i e
+  let all := M.known i e
   if all.isEmpty then (if taken.isEmpty then some [""] else none) else some (all.filter (· ∉ taken))
 
 /-- Time the condition has held, scanning back from step `j` (exclusive) while it keeps holding. -/
@@ -172,7 +197,7 @@ def eval (M : Model) : Scope → Expr → Nat → Val
       | some js => (Kl.orList (js.map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
   | β, .count n e body, i =>
       let taken := (β.filter fun b => M.rel e b.2.1).map (·.2.2)
-      let js := (M.inst i e).filter (· ∉ taken)
+      let js := (M.known i e).filter (· ∉ taken)
       let rs := js.map fun j => (eval M ((n, e, j) :: β) body i).asB
       if js.isEmpty ∨ rs.any (· = none) then .unk else .num ((rs.filter (· = some true)).length)
   | β, .prev a, i => match i with | 0 => .unk | j + 1 => eval M β a j
