@@ -3,7 +3,7 @@ import { unfold } from './unfold'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
-import { compareSymbols, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
+import { compareSymbols, parseInstant, parsePeriod, periodRelation, periodText, symbolAfter, symbolBefore } from '../types/symbolic'
 import { type TypeCtx, infer, isConst } from './typing'
 import { world } from './scope'
 
@@ -96,6 +96,10 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
           return env.time - start
         }
         default: {
+          if (e.fn === '−' && e.args.some((x) => tyOfSide(ctx, x).t === 'sym')) {
+            const [x, y] = e.args.map((x) => { const w = word(ev(x)); return w === null ? null : parseInstant(w) })
+            return x === null || y === null ? null : x - y
+          }
           const u = e.args.filter((x) => !isConst(x)).map((x) => tyUnit(ctx, x)).find((x) => x !== null) ?? wantUnit
           const n = e.args.map((x) => numeric(ev(x, u)))
           if (n.includes(null)) return null

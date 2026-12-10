@@ -2,11 +2,11 @@ import { secs } from '../expr/time'
 import { isA, manyEntity, predicateOf } from '../domain/relations'
 import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
-import { compareSymbols } from '../types/symbolic'
+import { compareSymbols, parseInstant } from '../types/symbolic'
 import { allParams } from '../operation/operations'
 import { assignment, choice, quantAssign } from '../operation/postcondition'
 import { laneFor } from '../lang/eval'
-import { type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
+import { isTimeType, type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
@@ -19,11 +19,11 @@ import type { Project } from '../project/item'
 
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
- * Sorts: boolean → Bool, range → Real (times in seconds), enumeration / symbolic → Int (state index / distinct constants, ordered ones ranked).
+ * Sorts: boolean → Bool, range → Real (times in seconds), enumeration / symbolic → Int (state index / distinct constants, ordered ones ranked); a symbolic type with `time` → Real seconds (written times are numbers, so `b − a` is a duration).
  * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
  * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
- * A period is two Ints (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
+ * A period is two Ints or, over a time type, two Reals (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
  * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
  */
 
@@ -87,15 +87,16 @@ class Lowering {
     const base = { id: v.id, names, label, smt }
     if (v.type === 'period') {
       const end = endSmt(smt)
-      this.declare(smt, 'Int', { ...base, end, decode: (r) => `#${r}` })
-      this.declare(end, 'Int', { smt: end, label: base.label + ' (end)', id: null, names: [], decode: (r) => `#${r}` })
+      const [sort, decode] = this.symSort(v.symbolicType)
+      this.declare(smt, sort, { ...base, end, decode })
+      this.declare(end, sort, { smt: end, label: base.label + ' (end)', id: null, names: [], decode })
       this.bounds.push(`(<= ${smt} ${end})`)
     } else if (v.type === 'boolean') this.declare(smt, 'Bool', { ...base, decode: (r) => r })
     else if (v.type === 'range') {
       this.declare(smt, 'Real', { ...base, decode: (r) => r })
       if (v.min !== null) this.bounds.push(`(>= ${smt} ${real(v.min)})`)
       if (v.max !== null) this.bounds.push(`(<= ${smt} ${real(v.max)})`)
-    } else if (v.type === 'symbolic') this.declare(smt, 'Int', { ...base, decode: (r) => `#${r}` })
+    } else if (v.type === 'symbolic') { const [sort, decode] = this.symSort(v.symbolicType); this.declare(smt, sort, { ...base, decode }) }
     else {
       this.declare(smt, 'Int', { ...base, decode: (r) => v.states[Number(r)] ?? r })
       this.bounds.push(enumBound(smt, v.states.length))
@@ -104,9 +105,13 @@ class Lowering {
     lv.set(v.id, [...(lv.get(v.id) ?? []), key])
     return smt
   }
+  /** Symbols of a time type are seconds (Real), other symbols distinct Ints. */
+  private symSort(type: string): [string, (r: string) => string] { return isTimeType(this.p, type) ? ['Real', (r) => r] : ['Int', (r) => `#${r}`] }
   private symConst(type: string, name: string, ordered: boolean): string {
+    const at = isTimeType(this.p, type) ? parseInstant(name) : null
+    if (at !== null) return real(at)
     const smt = q(`sym:${type}:${name}`)
-    this.declare(smt, 'Int', { smt, label: name, id: null, names: [], decode: (r) => r })
+    this.declare(smt, this.symSort(type)[0], { smt, label: name, id: null, names: [], decode: (r) => r })
     const m = this.syms.get(type) ?? new Map<string, { ordered: boolean }>()
     m.set(name, { ordered }); this.syms.set(type, m)
     return smt
@@ -142,7 +147,7 @@ class Lowering {
         if (!t) throw new Unsupported(`no parameter ${e.name}`)
         if (t.t === 'period') throw new Unsupported('period parameters are not supported')
         const smt = q('param:' + e.name)
-        this.declare(smt, t.t === 'bool' ? 'Bool' : t.t === 'num' ? 'Real' : 'Int', { smt, label: '$' + e.name, id: null, names: [], decode: (r) => (t.t === 'enum' ? t.states[Number(r)] ?? r : r) })
+        this.declare(smt, t.t === 'bool' ? 'Bool' : t.t === 'num' || (t.t === 'sym' && isTimeType(this.p, t.name)) ? 'Real' : 'Int', { smt, label: '$' + e.name, id: null, names: [], decode: (r) => (t.t === 'enum' ? t.states[Number(r)] ?? r : r) })
         if (t.t === 'enum') this.bounds.push(enumBound(smt, t.states.length))
         return smt
       }
@@ -203,6 +208,8 @@ class Lowering {
       }
     }
     if (e.fn === 'period') throw new Unsupported('a period is only used in comparisons and period functions')
+    const st = e.args.map((x) => typeOf(ctx, x)).find((t) => t.t === 'sym')
+    if (e.fn === '−' && st) { const [a, b] = e.args.map((x) => this.low(ctx, bind, x, st)); return `(- ${a} ${b})` }
     if (!['+', '−', '×', '÷', 'min', 'max', 'abs'].includes(e.fn)) throw new Unsupported(`${e.fn} is not supported`)
     const numUnit = (t: Ty) => (t.t === 'num' ? t.unit : null)
     const u = e.args.filter((x) => !isConst(x)).map((x) => numUnit(typeOf(ctx, x))).find((x) => x !== null) ?? numUnit(want)

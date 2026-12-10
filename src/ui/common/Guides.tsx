@@ -5,10 +5,10 @@ export function Guides({ depth, step, left, next }: { depth: number; step: numbe
   if (depth <= 0) return null
   const levels = Array.from({ length: depth }, (_, j) => j)
   const style: React.CSSProperties = {
-    width: depth * step,
+    width: depth * step + 10,
     backgroundImage: levels.map(() => 'linear-gradient(var(--guide), var(--guide))').join(','),
     backgroundSize: levels.map((j) => `1px ${next != null && j >= next ? '50%' : '100%'}`).join(','),
-    backgroundPosition: levels.map((j) => `${Math.round((j + 0.9) * step)}px 0`).join(','),
+    backgroundPosition: levels.map((j) => `${Math.round((j + 1) * step + 9)}px 0`).join(','),
     ...(left == null ? {} : { left }),
   }
   return <span className={'guides' + (left == null ? ' inline' : ' abs')} style={style} aria-hidden />

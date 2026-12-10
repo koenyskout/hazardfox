@@ -34,7 +34,7 @@ export const affectable = (p: Project, node: Id) => (p.items[node]?.kind === 'no
 export const controlledBy = (p: Project, world: Id<'variable'>) => linking(p, 'ca', 'affects', world)
 
 /** A variable of another layer about `world`, with the same type and value set. */
-const copyOf = (p: Project, world: Variable) => ({ title: variableName(p, world), type: world.type, states: [...world.states], unit: world.unit, min: world.min, max: world.max, rangeType: world.rangeType, enumType: world.enumType, ordered: world.ordered, unique: world.unique, monotonic: world.monotonic, sequential: world.sequential, symbolicType: world.symbolicType, about: world.id })
+const copyOf = (p: Project, world: Variable) => ({ title: variableName(p, world), type: world.type, states: [...world.states], unit: world.unit, min: world.min, max: world.max, rangeType: world.rangeType, enumType: world.enumType, ordered: world.ordered, unique: world.unique, monotonic: world.monotonic, sequential: world.sequential, time: world.time, symbolicType: world.symbolicType, about: world.id })
 
 /** Add a belief about a world variable to a controller (no-op if it has one). */
 export function addBelief(p: Project, node: Id<'node'>, world: Id<'variable'>): { project: Project; id: Id<'variable'> } {

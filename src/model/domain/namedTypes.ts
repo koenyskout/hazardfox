@@ -30,7 +30,7 @@ const ENUM: NamedKind<EnumType> = { registry: 'enumTypes', field: 'enumType', ap
 
 const SYMBOLIC: NamedKind<SymbolicType> = { registry: 'symbolicTypes', field: 'symbolicType', apply: (v, t) => Object.assign(v, t), normalize: normSym }
 
-const SYM_KEYS = ['ordered', 'unique', 'monotonic', 'sequential']
+const SYM_KEYS = ['ordered', 'unique', 'monotonic', 'sequential', 'time']
 
 /** Everything that names a type: variables, control-action parameters, value parameters of operations and struct fields. */
 function* nameHolders(d: Draft): Generator<NameHolder> {

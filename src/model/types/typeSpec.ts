@@ -8,7 +8,7 @@ const num = (n: number) => String(n)
 /** "running | stopped", "true | false" or "0–100 %". */
 export function describeStates(v: TypeSpec): string {
   if (v.type === 'boolean') return 'true | false'
-  if (v.type === 'symbolic') return `${v.symbolicType || 'symbolic'} (${[v.ordered && 'ordered', v.unique && 'unique', v.monotonic && 'monotonic', v.sequential && 'sequential'].filter(Boolean).join(', ')})`
+  if (v.type === 'symbolic') return `${v.symbolicType || 'symbolic'} (${[v.ordered && 'ordered', v.unique && 'unique', v.monotonic && 'monotonic', v.sequential && 'sequential', v.time && 'time'].filter(Boolean).join(', ')})`
   if (v.type === 'period') return `period of ${v.symbolicType || 'timestamps'}`
   if (v.type !== 'range') return v.ordered ? v.states.join(' < ') : v.states.join(' | ')
   const u = v.unit ? ' ' + v.unit : ''
@@ -27,7 +27,7 @@ export function stepOf(v: TypeSpec): number {
 }
 
 /** A value type with its defaults: an enum without states; `over` overrides. */
-export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, symbolicType: '', ...over })
+export const typeSpec = (over: Partial<TypeSpec> = {}): TypeSpec => ({ type: 'enum', states: [], unit: '', min: null, max: null, rangeType: '', enumType: '', ordered: false, unique: false, monotonic: false, sequential: false, time: false, symbolicType: '', ...over })
 
 /** The value type shared by variables, control-action parameters and struct fields: enum `states`, boolean, range (`min`/`max`/`unit`) or symbolic; optionally following a named range / enum type. */
 export interface TypeSpec {
@@ -38,6 +38,8 @@ export interface TypeSpec {
   unique: boolean
   monotonic: boolean
   sequential: boolean
+  /** symbolic: the values are points in time ("600", "10:05", "2026-12-10T10:05"; implies ordered), so subtracting two gives a duration in seconds */
+  time?: boolean
   /** Name of the project's `symbolicTypes` entry that `ordered` / `unique` / … follow ('' = own properties) */
   symbolicType: string
 }
@@ -49,7 +51,7 @@ export interface RangeType { min: number | null; max: number | null; unit: strin
 /** A reusable list of states; `ordered`: the list order is the order of the values (first = lowest), so conditions may compare them with < ≤ > ≥. */
 export interface EnumType { states: string[]; ordered?: boolean }
 
-export interface SymbolicType { ordered: boolean; unique?: boolean; monotonic?: boolean; sequential?: boolean }
+export interface SymbolicType { ordered: boolean; unique?: boolean; monotonic?: boolean; sequential?: boolean; time?: boolean }
 
 /** A field of a struct type: a name and a variable type, optionally sharing a named range / enum type. */
 export interface StructField extends TypeSpec { name: string; /** name of another struct type this field is an instance of ('' = plain field) */ structType?: string }

@@ -25,6 +25,8 @@ export const ANY: Ty = { t: 'any' }
 /** The type of a variable, control-action parameter or struct field. */
 export const tyOfSpec = (s: TypeSpec): Ty =>
   s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : { t: 'enum', states: s.states, ordered: !!s.ordered }
+/** Whether a named symbolic type holds points in time (subtracting two gives seconds). */
+export const isTimeType = (p: Project, name: string) => !!name && !!p.symbolicTypes?.[name]?.time
 /** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */
 const hasOrder = (t: Ty): boolean => t.t === 'any' || t.t === 'num' || (t.t === 'sym' && t.ordered) || (t.t === 'enum' && !!t.ordered)
 const unitOk = (a: string | null, b: string | null) => a === null || b === null || a === b || (isTimeUnit(a) && isTimeUnit(b))
@@ -143,6 +145,13 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       switch (e.fn) {
         case '+': case '−': case 'min': case 'max': {
           const [ta, tb] = pair(a, b, 0, 1)
+          if (e.fn === '−' && (ta.t === 'sym' || tb.t === 'sym')) {
+            // the time between two points in time
+            const st = [ta, tb].find((t) => t.t === 'sym') as Extract<Ty, { t: 'sym' }>
+            if (![ta, tb].every((t) => t.t === 'any' || (t.t === 'sym' && t.name === st.name))) err(`− needs two points in time of one type, found ${tyName(ta)} and ${tyName(tb)}`)
+            else if (!isTimeType(p, st.name)) err(`${tyName(st)} is not a time type, so its values have no distance`)
+            return { t: 'num', unit: 's' }
+          }
           if (!nums(ta, tb)) { d.push({ path, msg: `${e.fn} needs numbers`, level: 'error' }); return { t: 'num', unit: null } }
           const ua = ta.t === 'num' ? ta.unit : null, ub = tb.t === 'num' ? tb.unit : null
           if (!unitOk(ua, ub)) err(`units differ: ${ua || 'none'} and ${ub || 'none'}`)

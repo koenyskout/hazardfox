@@ -1,16 +1,30 @@
 import type { SymbolicType } from './typeSpec'
 
 /** Symbolic (opaque) values: consistent properties, and the order of the constants. */
-/** Symbolic properties made consistent: monotonic / sequential imply ordered. */
+/** Symbolic properties made consistent: monotonic / sequential / time imply ordered. */
 export const normSym = (t: Partial<SymbolicType>): SymbolicType => {
-  const monotonic = !!t.monotonic, sequential = !!t.sequential, ordered = !!t.ordered || monotonic || sequential, unique = !!t.unique
-  return { ordered, unique, monotonic, sequential }
+  const monotonic = !!t.monotonic, sequential = !!t.sequential, time = !!t.time, ordered = !!t.ordered || monotonic || sequential || time, unique = !!t.unique
+  return { ordered, unique, monotonic, sequential, time }
 }
-export const SYMBOLIC_DEFAULT: SymbolicType = { ordered: false, unique: false, monotonic: false, sequential: false }
+export const SYMBOLIC_DEFAULT: SymbolicType = { ordered: false, unique: false, monotonic: false, sequential: false, time: false }
 export const symProps = (v: Partial<SymbolicType>): SymbolicType => normSym({ ...SYMBOLIC_DEFAULT, ...v })
 const NATURAL = new Intl.Collator(undefined, { numeric: true })
-/** Order of two symbolic constants: natural order of the symbols (t2 < t10). */
-export const compareSymbols = (a: string, b: string) => NATURAL.compare(a, b)
+/** Order of two symbolic constants: by time when both are points in time (`parseInstant`), else natural order of the symbols (t2 < t10). */
+export const compareSymbols = (a: string, b: string) => { const x = parseInstant(a), y = parseInstant(b); return x !== null && y !== null ? x - y : NATURAL.compare(a, b) }
+const CLOCK = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/
+const DATE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?$/
+/** A value of a time type in seconds: a number with an optional time unit ("600", "10 min"), a clock time ("10:05", "10:05:30", seconds since midnight) or an ISO date / date-time (seconds since 1970, UTC unless a zone is given); null for other symbols ("t3"). */
+export function parseInstant(raw: string): number | null {
+  const s = raw.trim()
+  const n = /^(-?\d+(?:\.\d+)?)\s*(ms|s|min|h)?$/.exec(s)
+  if (n) return Number(n[1]) * { ms: 0.001, s: 1, min: 60, h: 3600 }[n[2] ?? 's']!
+  const c = CLOCK.exec(s)
+  if (c) return Number(c[1]) * 3600 + Number(c[2]) * 60 + Number(c[3] ?? 0)
+  if (!DATE.test(s)) return null
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/.test(s) && s.length > 10
+  const ms = Date.parse((s.length === 10 ? s + 'T00:00' : s.replace(' ', 'T')) + (zoned ? '' : 'Z'))
+  return Number.isFinite(ms) ? ms / 1000 : null
+}
 const SYM = /^(.*?)(\d+)$/
 /** A symbol that sorts after `s` (t3 → t4). */
 export const symbolAfter = (s: string) => { const m = SYM.exec(s); return m ? m[1] + (Number(m[2]) + 1) : s + '1' }

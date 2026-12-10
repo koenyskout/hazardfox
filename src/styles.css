@@ -804,6 +804,6 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 
 /* tree guides: one vertical line per ancestor level (see ui/common/Guides.tsx) */
 .guides { --guide: color-mix(in srgb, var(--muted) 10%, var(--line)); flex: none; pointer-events: none; background-repeat: no-repeat; }
-.guides.inline { align-self: stretch; margin: -2px 0 -3px; }
+.guides.inline { align-self: stretch; margin: -2px -10px -3px 0; }
 .guides.abs { position: absolute; top: 0; bottom: -1px; }
 .row .ttl { align-self: stretch; }
