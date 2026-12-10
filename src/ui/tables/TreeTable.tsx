@@ -186,7 +186,7 @@ export function TreeTable<K extends Kind>({ kind, extra, extraHeader, extra2, ex
             >
               <span className={'lbl' + (wide ? ' wide' : '')}><span className={'chip k-' + item.kind}><ChipLabel it={item} label={idLabels[item.id]} /></span></span>
               <span className="ttl">
-                <Guides depth={depth} step={20} />
+                <Guides depth={depth} step={20} next={rows[i + 1]?.depth ?? 0} />
                 <button
                   className={'twisty' + (hasKids ? '' : ' none')}
                   onClick={(e) => {
