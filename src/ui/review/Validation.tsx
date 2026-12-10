@@ -11,7 +11,8 @@ import { type Issue, type RuleId, RULES, SEVERITIES, type Severity } from '../..
 import { validate } from '../../model/validation/validate'
 import { Ref } from '../common/Ref'
 import { VIEW_OF } from '../common/viewOfKind'
-import { addItem, commit, useProject } from '../common/projectHooks'
+import { addItem, addItemInDialog, commit, useProject } from '../common/projectHooks'
+import { relationshipOperation } from '../../model/operation/relationshipOperation'
 import { askConfirm } from '../common/dialogs'
 import { addBelief } from '../../model/stpa/processModel'
 import { updateItem } from '../../model/project/edit'
@@ -53,6 +54,8 @@ const ACTIONS: Partial<Record<RuleId, { label: string; run: (id: Id, related: Id
   'trace-no-witness': { label: 'Redraft trace', run: async (id) => { if (await askConfirm('The trace is replaced by a drafted one.', { title: 'Redraft trace?', confirm: 'Replace' })) commit((p) => { const s = p.items[id]; return s?.kind === 'scenario' ? updateItem(p, id, { trace: draftTrace(p, s) }) : p }) } },
   'uca-gap': { label: 'Add draft UCA', run: (_id, _r, d) => { if (!d) return; const n = addItem('uca', { ca: d.ca, guide: 'provided', hazards: d.hazards, when: d.when }); useStore.getState().goto('ucas', n) } },
   'op-hazard': { label: 'Add guard', run: (id, _r, _d, g) => { if (g) commit((p) => { const o = p.items[id]; return o?.kind === 'operation' ? updateItem(p, id, { pre: o.pre ? and(o.pre, g) : g }) : p }) } },
+  'rel-never-ended': { label: 'Add operation that ends it', run: (id) => { const o = relationshipOperation(useStore.getState().project, id, false); if (o) addItemInDialog('operation', o) } },
+  'rel-never-made': { label: 'Add operation that makes it', run: (id) => { const o = relationshipOperation(useStore.getState().project, id, true); if (o) addItemInDialog('operation', o) } },
   'hazard-no-constraint': { label: 'Add constraint', run: (id) => { const n = addItem('constraint', { hazards: [id] }); useStore.getState().goto('step1', n) } },
   'uca-no-scenario': { label: 'Add scenario', run: (id) => { const n = addItem('scenario', { scenarioType: 'uca', uca: id }); useStore.getState().goto('scenarios', n) } },
   'ca-no-scenarios': { label: 'Add scenario', run: (id) => { const n = addItem('scenario', { scenarioType: 'ca', ca: id }); useStore.getState().goto('scenarios', n) } },

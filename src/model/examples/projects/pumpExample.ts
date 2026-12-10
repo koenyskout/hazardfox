@@ -62,9 +62,9 @@ export function exampleProject(): Project {
   const line = b.entity('Infusion line', { parent: pump, relation: 'part', description: 'Administration set from container to patient, including the air and pressure sensing sections.' })
   const container = b.entity('Drug container')
   const library = b.entity('Drug library', { description: 'Per-drug limits (soft and hard) and concentrations stored on the pump.' })
-  b.relationship('infuses', pump, patient, '1', '1')
+  const vInfuses = b.predicate(b.relationship('infuses', pump, patient, '1', '1'))
   b.relationship('is for', order, patient, '*', '1')
-  b.relationship('hangs', pump, container, '1', '1')
+  const vHangs = b.predicate(b.relationship('hangs', pump, container, '1', '1'))
   b.relationship('uses', pump, library, '*', '1')
 
   b.update((p) => defineType(p, 'range', 'Rate', { min: 0, max: 500, unit: 'ml/h' }))
@@ -117,6 +117,11 @@ export function exampleProject(): Project {
   b.operation('Line is cleared', { spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vOcc, 'occluded'), post: [eq(primed(vOcc), val('clear'))] })
   b.operation('Air enters line', { spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vAir, 'false'), post: [eq(primed(vAir), val('true'))] })
   b.operation('Container runs empty', { spontaneous: true, params: [{ name: 'container', entity: container }], pre: gt(variable(vVol), num(0)), post: [eq(primed(vVol), num(0))] })
+  // pumps and containers are reused: the pump is attached to the next patient, a new container is hung
+  b.operation('Pump is attached to a patient', { spontaneous: true, params: pp, pre: is(vInfuses, 'false'), post: [eq(primed(vInfuses), val('true'))] })
+  b.operation('Pump is detached from a patient', { spontaneous: true, params: pp, pre: is(vInfuses, 'true'), post: [eq(primed(vInfuses), val('false'))] })
+  b.operation('Container is hung on the pump', { spontaneous: true, params: [pp[0], { name: 'container', entity: container }], pre: is(vHangs, 'false'), post: [eq(primed(vHangs), val('true'))] })
+  b.operation('Container is taken off the pump', { spontaneous: true, params: [pp[0], { name: 'container', entity: container }], pre: is(vHangs, 'true'), post: [eq(primed(vHangs), val('false'))] })
   b.operation('Attacker changes therapy', { spontaneous: true, params: [pp[0], rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vSrc), val('unauthorised'))] })
   b.operation('Attacker alters drug library', { spontaneous: true, params: [{ name: 'library', entity: library }], post: [eq(primed(vLib), val('tampered'))] })
 

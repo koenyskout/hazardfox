@@ -7,7 +7,7 @@ type Marks = Partial<Record<Exclude<Lifetime, 'undecided'>, string[]>>
 
 /** How the relationships of each example behave over time, by relationship title (the ones the builders do not mark themselves). `fixed`: the analysis takes it as given; `stays-once-made`: a record; `comes-and-goes`: made and ended by operations, or in the Handbook examples a situation of the world whose changes the example leaves to the environment. */
 const MARKS: Record<string, Marks> = {
-  pump: { fixed: ['infuses', 'is for', 'hangs', 'uses'] },
+  pump: { fixed: ['is for', 'uses'], 'comes-and-goes': ['infuses', 'hangs'] },
   medication: {
     'stays-once-made': ['prescribes', 'is for', 'specifies', 'verifies', 'prepares'],
     fixed: ['contains', 'is stored in', 'lists allergies of', 'constrains', 'supervises', 'works on', 'is part of', 'delivers through'],
