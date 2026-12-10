@@ -5,7 +5,6 @@ import { useStore } from '../../state/store'
 import { type Id, type Item, type ItemOf, type Kind, kindName, type Patch } from '../../model/base/ids'
 import { generateUcaText } from '../../model/uca/ucaText'
 import { Ref } from '../common/Ref'
-import { Guides } from '../common/Guides'
 import { addItem, commit, select, useIds, useLabels, useProject } from '../common/projectHooks'
 import { ReviewDot } from '../review/Review'
 import { Icon, StatusIcon } from '../../render/Icon'
@@ -44,8 +43,6 @@ export function FlatTable<K extends Kind>(all: {
   groupAdd?: (group: Id | null, first?: ItemOf<K>) => Patch<K>
   /** Groups always shown (in this order, before any others), also when they have no items. */
   groups?: { id: Id; depth?: number }[]
-  /** draw tree guide lines for nested rows: only where nesting is real parent-child, not mere grouping (struct fields, owners) */
-  guides?: boolean
   addLabel?: string
   /** the add button first asks for the owner (set as `parent`) among these */
   addTo?: Item[]
@@ -118,16 +115,16 @@ export function FlatTable<K extends Kind>(all: {
         </div>
         {props.items.length === 0 && !props.groups?.length && <div className="empty">{query ? 'No match.' : 'Nothing here yet.'}</div>}
         {rows.map((r, i) => {
-          if ('head' in r && props.nestAsGroup) return <div key={'h' + i} className="row group" style={{ paddingLeft: 12 + r.depth * 18, position: 'relative' }}>{props.guides && <Guides depth={r.depth} step={18} left={12} next={rows[i + 1]?.depth ?? 0} />}<span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span><span className="gtitle">{r.head}</span></div>
-          if ('head' in r) return <div key={'h' + i} className="row group sub" style={{ paddingLeft: 12 + r.depth * 18 }}>{props.guides && <Guides depth={r.depth} step={18} left={12} next={rows[i + 1]?.depth ?? 0} />}<span className="muted">▸</span> <b>{r.head}</b></div>
+          if ('head' in r && props.nestAsGroup) return <div key={'h' + i} className="row group" style={{ paddingLeft: 12 + r.depth * 18, position: 'relative' }}><span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span><span className="gtitle">{r.head}</span></div>
+          if ('head' in r) return <div key={'h' + i} className="row group sub" style={{ paddingLeft: 12 + r.depth * 18 }}><span className="muted">▸</span> <b>{r.head}</b></div>
           if ('group' in r) {
             const g = r.group
-            return <div key={'g' + i + (g ?? '')} className="row group" style={r.depth ? { paddingLeft: 12 + r.depth * 18, position: 'relative' } : undefined}>{g ? <>{r.depth > 0 && <>{props.guides && <Guides depth={r.depth} step={18} left={12} next={rows[i + 1]?.depth ?? 0} />}<span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span></>}<Ref id={g} /><GroupTitle id={g} /></> : <span className="muted">No owner</span>}{props.groupAdd && <button className="add" title="Add to this group" onClick={() => addItem(props.kind, props.groupAdd!(g, r.first))}><Icon name="plus" size={12} /> {kindName(props.kind).toLowerCase()}</button>}</div>
+            return <div key={'g' + i + (g ?? '')} className="row group" style={r.depth ? { paddingLeft: 12 + r.depth * 18, position: 'relative' } : undefined}>{g ? <>{r.depth > 0 && <span className="muted" style={{ position: 'absolute', left: 12 + r.depth * 18 - 16 }}>↳</span>}<Ref id={g} /><GroupTitle id={g} /></> : <span className="muted">No owner</span>}{props.groupAdd && <button className="add" title="Add to this group" onClick={() => addItem(props.kind, props.groupAdd!(g, r.first))}><Icon name="plus" size={12} /> {kindName(props.kind).toLowerCase()}</button>}</div>
           }
           const it = r.item
           return (
           <div key={it.id} className={'row' + (selected === it.id ? ' sel cur' : '')} style={(props.groups || props.nest) && r.depth ? { paddingLeft: 10 + r.depth * 18 } : undefined} onClick={() => select(it.id)}>
-            {props.guides && <Guides depth={r.depth} step={18} left={10} next={rows[i + 1]?.depth ?? 0} />}
+            
             <span className={'lbl' + (props.kind === 'variable' || props.kind === 'relationship' || props.kind === 'operation' ? (props.kind === 'relationship' ? ' wide rel' : ' wide') : '')}><span className={'chip k-' + it.kind}><ChipLabel it={it} label={idLabels[it.id]} /></span></span>
             {props.titleEditable !== false && (
               <span className={'ttl' + (props.sub ? ' wrap' : '')}>

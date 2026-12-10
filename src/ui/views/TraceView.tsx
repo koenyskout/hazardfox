@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { hazardScope, hazardTrace } from '../../model/stpa/hazards'
 import { flatten, itemsOfKind } from '../../model/project/tree'
 import { Ref } from '../common/Ref'
-import { Guides } from '../common/Guides'
 import { byLabel } from '../../model/project/labels'
 import { useLabels, useProject } from '../common/projectHooks'
 
@@ -32,7 +31,7 @@ export function Trace() {
               const ids = (xs: { id: string }[]) => chips(xs.map((x) => x.id), labels)
               return (
                 <tr key={item.id}>
-                  <td style={{ paddingLeft: 8 + depth * 16, position: 'relative' }}><Guides depth={depth} step={16} left={8} next={rows[ri + 1]?.depth ?? 0} /><Ref id={item.id} /> {item.title}</td>
+                  <td style={{ paddingLeft: 8 + depth * 16 }}><Ref id={item.id} /> {item.title}</td>
                   <td>{chips(t.losses, labels)}</td>
                   <td className={leaf && !t.constraints.length ? 'gap' : ''}>{ids(t.constraints)}</td>
                   <td className={leaf && !t.ucas.length ? 'gap' : ''}>{ids(t.ucas)}</td>
