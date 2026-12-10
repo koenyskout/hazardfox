@@ -19,14 +19,14 @@ infix:50 " ⊑ " => Val.le
 /-- The same order on three-valued truth (`none` is unknown). -/
 def Kl.le (a b : Kl) : Prop := a = none ∨ a = b
 
-/-- `M'` is the same trace as `M` (same lanes, declared instances, entities), knowing at least what `M` knows. -/
+/-- `M'` is the same trace as `M` (same lanes, other uses of instance names, entities), knowing at least what `M` knows. -/
 structure Refines (M M' : Model) : Prop where
   state : ∀ i l, M.state i l ⊑ M'.state i l
   next : ∀ i l, M.next i l ⊑ M'.next i l
   time : ∀ i, M.time i = none ∨ M.time i = M'.time i
   since : ∀ ev i, M.since ev i = none ∨ M.since ev i = M'.since ev i
   lanes : M.lanes = M'.lanes
-  decl : M.decl = M'.decl
+  uses : M.uses = M'.uses
   ends : M.ends = M'.ends
   isA : M.isA = M'.isA
   param : ∀ p, M.param p ⊑ M'.param p
@@ -109,7 +109,7 @@ theorem count_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j) 
 
 /-- The same trace has the same instances, whatever it knows about their values. -/
 theorem Refines.known_eq {M M' : Model} (R : Refines M M') : M.known = M'.known := by
-  funext e; simp only [Model.known, R.lanes, R.decl, R.ends, R.isA]
+  funext e; simp only [Model.known, R.lanes, R.uses, R.ends, R.isA]
 
 /-- **Monotonicity.** Refining the model refines every value: a known value stays, an unknown may become known. -/
 theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) :
@@ -181,7 +181,7 @@ counterexamples make the assumption explicit. -/
 
 /-- A model that knows nothing (a base for the examples). -/
 def blank : Model :=
-  { state := fun _ _ => .unk, next := fun _ _ => .unk, lanes := [], ends := fun _ => [], decl := [],
+  { state := fun _ _ => .unk, next := fun _ _ => .unk, lanes := [], ends := fun _ => [], uses := [],
     time := fun _ => none, since := fun _ _ => none, isA := fun _ _ => false,
     param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => none }
 

@@ -398,7 +398,7 @@ describe('quantified assignments', () => {
   it('also reach instances only declared', () => {
     const { b, e, v } = setup()
     const op = b.operation('Stop all', { post: [every('x', e, eq(primed(v, 'x'), val('off')))] })
-    const t: Trace = { lanes: [], instances: { [e]: ['p9'] }, steps: [
+    const t: Trace = { lanes: [], sorts: { p9: e }, steps: [
       { t: '0', note: '', values: stateOf({}), events: [] },
       { t: '1', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] },
     ] }

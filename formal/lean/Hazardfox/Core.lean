@@ -70,7 +70,7 @@ structure Lane where
 abbrev State := Lane → Val
 
 /-- Everything an expression reads: step `i` of a trace, the state after an operation (`next`, for
-`x'`), the declared and named instances, and the rest of the model. -/
+`x'`), the instance names it uses, and the rest of the model. -/
 structure Model where
   /-- the state at step `i` (values carried forward) -/
   state : Nat → State
@@ -81,8 +81,9 @@ structure Model where
   /-- the entity at each end of variable `x` (a signal or belief has the ends of the world variable it is about):
   lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]` -/
   ends : Nat → List Nat
-  /-- instances declared for an entity: `(entity, name)` -/
-  decl : List (Nat × Inst)
+  /-- the other places the trace uses an instance name, with the entity there: `(entity, name)` for an argument
+  of an event, or a sort the trace gives the name (a lane end is already in `lanes`) -/
+  uses : List (Nat × Inst)
   time : Nat → Option Rat
   /-- seconds since event `ev` last occurred, at step `i` -/
   since : Nat → Nat → Option Rat
@@ -98,14 +99,14 @@ structure Model where
 /-- Two entities can stand for the same instance: one is the other or specialises it. -/
 def Model.related (M : Model) (a b : Nat) : Bool := M.isA a b || M.isA b a
 
-/-- The instances of entity `e` the trace is about: those declared for `e` or a specialisation of it, and those
-its lanes name at an end of `e` or of a specialisation. They are the same at every step and do not depend on
-any value (a constant domain). -/
+/-- The instances of entity `e` in the trace: every name it uses at `e` or at a specialisation of `e` (in a lane, or
+in `uses`). An instance name is a typed constant: it belongs to the entities its uses give it and to all above them.
+The set is the same at every step and does not depend on any value (a constant domain). -/
 def Model.known (M : Model) (e : Nat) : List Inst :=
-  let declared := M.decl.filterMap fun (e', n) => if M.isA e' e && n != "" then some n else none
+  let used := M.uses.filterMap fun (e', n) => if M.isA e' e && n != "" then some n else none
   let named := M.lanes.flatMap fun l =>
     (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.isA e' e && n != "" then some n else none
-  (declared ++ named).eraseDups
+  (used ++ named).eraseDups
 
 /-- The core syntax. -/
 inductive Expr where

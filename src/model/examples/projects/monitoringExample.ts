@@ -7,7 +7,6 @@ import { updateItem } from '../../project/edit'
 import { typeSpec } from '../../types/typeSpec'
 import { add, and, contains, count, eq, every, excluding, ge, gt, iff, implies, is, isNot, le, lt, ne, none, not, num, or, param, primed, size, some, sub, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
-import { syncInstances } from '../../simulation/lanes'
 import { analyzeScenario } from '../../simulation/analysis'
 import { scenarioHazards } from '../../stpa/hazards'
 import type { Expr } from '../../expr/ast'
@@ -675,7 +674,7 @@ export function monitoringExampleProject(): Project {
       if (x.kind !== 'scenario') continue
       const severity = Math.max(...scenarioHazards(q, x).map((h) => severityOf.find(([r]) => r === root(h))?.[1] ?? 0), 1)
       const likelihood = x.adversarial || ['delivery', 'environment', 'controlled-process'].includes(x.cause) ? 2 : 3
-      const drafted = { ...x, severity, likelihood, trace: syncInstances(q, draftTrace(q, x)) } as typeof x
+      const drafted = { ...x, severity, likelihood, trace: draftTrace(q, x) } as typeof x
       items[x.id] = analyzeScenario(q, drafted).some((f) => f.type === 'no-witness' || f.type === 'law') ? { ...x, severity, likelihood } : drafted
     }
     return { ...p, items } as Project

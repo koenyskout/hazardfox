@@ -6,7 +6,6 @@ import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { stateEnv, stateInstances, traceInstances, whenHolds, type Instances } from './env'
 import { settle } from './derived'
-import { syncInstances } from './lanes'
 import { traceState } from './replay'
 import { setAll, type State } from '../trace/lane'
 import { withLanes } from '../trace/steps'
@@ -99,7 +98,7 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
 export function pathTrace(p: Project, start: State, path: TraceEvent[], chosen: State[] = []): Trace {
   const step = (t: string, note: string, values: State, events: TraceEvent[]) => ({ t, note, values, events })
   const t: Trace = { lanes: [], steps: [step('t0', 'Start state.', start, []), ...path.map((e, i) => step('t' + (i + 1), operationOf(p, e.on)?.title ?? '', chosen[i] ?? new Map(), [e]))] }
-  return syncInstances(p, { ...t, lanes: [...traceState(p, t, t.steps.length - 1).keys()] })
+  return { ...t, lanes: [...traceState(p, t, t.steps.length - 1).keys()] }
 }
 
 

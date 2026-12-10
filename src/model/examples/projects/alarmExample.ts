@@ -2,8 +2,7 @@ import { SCENARIO_NOTES } from './alarmScenarioNotes'
 import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/text/sentence'
 import { draftTrace } from '../../simulation/traceDraft'
-import { syncInstances } from '../../simulation/lanes'
-import { universe } from '../../simulation/env'
+import { traceInstances } from '../../simulation/env'
 import { ownerEnds } from '../../lang/typing'
 import { projectBuilder } from '../builder/build'
 import { Lane } from '../../trace/lane'
@@ -455,7 +454,7 @@ export function alarmExampleProject(): Project {
       const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
       const cut = new Set<Lane>()
       // a lane of a variable about many instances names one: the instance the draft already has, else the entity's first (person1)
-      const nameFor = (v: Variable): string[] => ownerEnds(q, v).map((e) => (e.many ? universe(q, draft.instances, draft.lanes, e.entity)[0] ?? `${(items[e.entity] as { title: string }).title.toLowerCase().replace(/\W+/g, '')}1` : ''))
+      const nameFor = (v: Variable): string[] => ownerEnds(q, v).map((e) => (e.many ? traceInstances(q, draft)(e.entity)[0] ?? `${(items[e.entity] as { title: string }).title.toLowerCase().replace(/\W+/g, '')}1` : ''))
       if (patch) {
         const ca = items[s.scenarioType === 'uca' ? (items[s.uca] as { ca: Id }).ca : s.ca] as { from: Id }
         for (const [key, vals] of Object.entries(patch)) {
@@ -501,7 +500,7 @@ export function alarmExampleProject(): Project {
         draft.lanes.push(l)
         draft.steps.forEach((st) => { const x = st.values.get(someone); if (x !== undefined) st.values.set(l, x) })
       }
-      items[s.id] = { ...s, trace: syncInstances({ ...p, items } as Project, draft) }
+      items[s.id] = { ...s, trace: draft }
     }
     return { ...p, items } as Project
   })

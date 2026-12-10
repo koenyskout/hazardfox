@@ -22,12 +22,12 @@ export const delLane = (t: Trace, id: Lane): Trace =>
 export const setValue = (t: Trace, i: number, id: Lane, v: string): Trace =>
   setStep(t, i, (st) => { const values = new Map(st.values); if (v === '') values.delete(id); else values.set(id, v); return { values } })
 
-/** `t` declaring `names` as the instances of entity `entity` (none removes the declaration). */
-export const withInstances = (t: Trace, entity: Id, names: string[]): Trace => {
-  const { [entity]: _, ...rest } = t.instances ?? {}
-  const instances = names.length ? { ...rest, [entity]: names } : rest
-  if (Object.keys(instances).length) return { ...t, instances }
-  const { instances: _i, ...r } = t
+/** `t` saying that instance `name` is a `entity` (null: only what its uses say). */
+export const withSort = (t: Trace, name: string, entity: Id<'entity'> | null): Trace => {
+  const { [name]: _, ...rest } = t.sorts ?? {}
+  const sorts = entity ? { ...rest, [name]: entity } : rest
+  if (Object.keys(sorts).length) return { ...t, sorts }
+  const { sorts: _s, ...r } = t
   return r
 }
 

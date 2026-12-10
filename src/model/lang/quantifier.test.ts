@@ -13,8 +13,8 @@ import { diagnose } from '../simulation/diagnosis'
 import { replay } from '../simulation/replay'
 import { draftTrace } from '../simulation/traceDraft'
 import { emptyUniverses } from '../simulation/traceChecks'
-import { laneInstanceIssues, syncInstances } from '../simulation/lanes'
-import { stateEnv, universe, whenHolds } from '../simulation/env'
+import { laneInstanceIssues } from '../simulation/lanes'
+import { instanceSorts, stateEnv, whenHolds } from '../simulation/env'
 import { generateUcaText } from '../uca/ucaText'
 import { computeLabels } from '../project/labels'
 import { validate } from '../validation/validate'
@@ -217,20 +217,20 @@ describe('variable mentions in free-text conditions', () => {
 })
 
 describe('closed-world instances of a trace', () => {
-  it('declared instances count, and a quantifier over none is reported', () => {
+  it('the instances of a trace are the names it uses, and a quantifier over none is reported', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     const w = none('t1', s.train, zero(s.speed, 't1'))
     const step = (values: Record<string, string>) => ({ t: '0', note: '', values: stateOf(values), events: [] })
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [w])).toEqual([s.train])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({ [`${s.speed}@a`]: '3' })] }, [w])).toEqual([])
-    expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], instances: { [s.train]: ['a'] } }, [w])).toEqual([])
+    expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], sorts: { a: s.train } }, [w])).toEqual([])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [some('t1', s.train, zero(s.speed, 't1'))])).toEqual([])
-    // a declared instance without a value: still undecided, not true
-    const get = stateEnv(s.p, stateOf({}), { instances: (e) => universe(s.p, { [s.train]: ['a'] }, [], e) })
-    expect(whenHolds(s.p, w, get)).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5' }), { instances: (e) => universe(s.p, { [s.train]: ['a', 'b'] }, [], e) }))).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }), { instances: (e) => universe(s.p, { [s.train]: ['a', 'b'] }, [], e) }))).toBe(true)
+    // an instance without a value: still undecided, not true
+    const ab = () => ['a', 'b']
+    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({}), { instances: () => ['a'] }))).toBeNull()
+    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5' }), { instances: ab }))).toBeNull()
+    expect(whenHolds(s.p, w, stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }), { instances: ab }))).toBe(true)
 
     // one set of instances for the whole trace: b, named only in step 1, already counts in step 0
     const t = { lanes: [], steps: [step({ [`${s.speed}@a`]: '5' }), step({ [`${s.speed}@b`]: '0' })] }
@@ -285,24 +285,23 @@ describe('binder names that are also item titles', () => {
   })
 })
 
-describe('trace instance declarations', () => {
-  const trace = (lane: Lane, instances?: Record<string, string[]>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: stateOf({ [lane.key]: '5' }), events: [] }], instances })
-  it('flags a lane that names an undeclared instance and syncInstances declares it', () => {
-    const s = setup()
-    s.p = updateItem(s.p, s.train, { many: true })
-    const t = trace(Lane.variable(s.speed, ['a']))
-    expect(laneInstanceIssues(s.p, t)).toMatchObject([{ name: 'a', entity: s.train, why: 'undeclared' }])
-    const fixed = syncInstances(s.p, t)
-    expect(fixed.instances).toEqual({ [s.train]: ['a'] })
-    expect(laneInstanceIssues(s.p, fixed)).toEqual([])
-    expect(syncInstances(s.p, fixed)).toBe(fixed)
-  })
-  it('flags a name declared for another entity, and more names than ends', () => {
+describe('instance names are typed by their uses', () => {
+  const trace = (lane: Lane, sorts?: Record<string, Id<'entity'>>) => ({ lanes: [lane], steps: [{ t: '0', note: '', values: stateOf({ [lane.key]: '5' }), events: [] }], sorts })
+  it('a name is an instance of the entity it is used at; the trace may make it more specific, not unrelated', () => {
     const s = setup()
     s.p = updateItem(s.p, s.train, { many: true })
     s.p = updateItem(s.p, s.station, { many: true })
-    expect(laneInstanceIssues(s.p, trace(Lane.variable(s.speed, ['a']), { [s.station]: ['a'] }))).toMatchObject([{ why: 'other' }])
-    expect(laneInstanceIssues(s.p, trace(Lane.parse(`${s.speed}@a|b`), { [s.train]: ['a', 'b'] }))).toMatchObject([{ why: 'bad' }])
+    const ex = createItem(s.p, 'entity', { title: 'Express', parent: s.train } as never); s.p = ex.project
+    const t = trace(Lane.variable(s.speed, ['a']))
+    expect(laneInstanceIssues(s.p, t)).toEqual([])
+    expect(instanceSorts(s.p, t).get('a')).toBe(s.train)
+    expect(replay(s.p, t).step(0).env.instances(ex.id)).toEqual([])
+    const narrowed = trace(Lane.variable(s.speed, ['a']), { a: ex.id as Id<'entity'> })
+    expect(instanceSorts(s.p, narrowed).get('a')).toBe(ex.id)
+    expect(replay(s.p, narrowed).step(0).env.instances(ex.id)).toEqual(['a'])
+    expect(replay(s.p, narrowed).step(0).env.instances(s.train)).toEqual(['a'])
+    expect(laneInstanceIssues(s.p, trace(Lane.variable(s.speed, ['a']), { a: s.station as Id<'entity'> }))).toMatchObject([{ why: 'sort', name: 'a' }])
+    expect(laneInstanceIssues(s.p, trace(Lane.parse(`${s.speed}@a|b`)))).toMatchObject([{ why: 'bad' }])
   })
 })
 

@@ -1,4 +1,5 @@
 import type { EventId } from '../expr/ast'
+import type { Id } from '../base/ids'
 import type { Lane, State } from './lane'
 
 /** What happens to a control action or feedback in a trace step. `stopped` ends a continuous control action that an earlier `occurs` started (`applying`, `trace/applying.ts`). */
@@ -15,6 +16,7 @@ export interface TraceEvent { on: EventId; what: TraceEventKind; args?: Record<s
 export interface TraceStep { t: string; note: string; values: State; events: TraceEvent[] }
 
 /** A finite run σ of the system (world, signals, beliefs, internal state) that exhibits the scenario. */
-/** `instances`: entity id → instance names the trace declares up front (closed world for `all`/`none`); names in the lanes count too. */
+/** Its instances are the names it uses (in lanes and event arguments), the same in every step; quantifiers range over them. */
 /** `lanes`: the columns (see `Lane`); `steps[i].values` maps lanes to values (a list of `{lane, value}` in the file). */
-export interface Trace { lanes: Lane[]; steps: TraceStep[]; instances?: Record<string, string[]> }
+/** `sorts`: an instance name's entity where it is more specific than the places the trace uses the name say (e.g. this train is an express train). */
+export interface Trace { lanes: Lane[]; steps: TraceStep[]; sorts?: Record<string, Id<'entity'>> }

@@ -6,12 +6,14 @@ import { operationOf } from '../../model/operation/operations'
 import { contextStep } from '../../model/solver/contextStep'
 import { analyzeTrace, describe, type FindingOf } from '../../model/simulation/analysis'
 import { replay, type Replay } from '../../model/simulation/replay'
-import { instanceLaneSuggestions, syncInstances, textConditions } from '../../model/simulation/lanes'
+import { instanceLaneSuggestions, textConditions } from '../../model/simulation/lanes'
+import { instanceSorts } from '../../model/simulation/env'
+import { isA } from '../../model/domain/relations'
 import { diagnose, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
 import { ownerEnds } from '../../model/lang/typing'
 import { itemsOfKind } from '../../model/project/tree'
-import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
+import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withLanes, withSort } from '../../model/trace/steps'
 import { stepOf, valuesOf } from '../../model/types/typeSpec'
 import { parseSet, setText } from '../../model/types/sets'
 import { idOf, Lane } from '../../model/trace/lane'
@@ -36,7 +38,7 @@ import { InstTag, type LaneRow, lanesOf, Owner } from './traceParts'
 import { extendToGoal } from '../../model/simulation/reach'
 import { unansweredCommands } from '../../model/simulation/traceChecks'
 
-const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace: syncInstances(q, trace) }), key && `${s.id}:trace:${key}`)
+const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace }), key && `${s.id}:trace:${key}`)
 
 /** Checks of a trace against its scenario: does it witness the UCA, and does it point at the chosen causal factor? */
 function TraceChecks({ s }: { s: Scenario }) {
@@ -74,7 +76,13 @@ function TraceToolbar({ s }: { s: Scenario }) {
   const instPick = uca ? instanceLaneSuggestions(p, uca, t) : []
   const manyOf = (v: ItemOf<'variable'>) => ownerEnds(p, v).some((e) => e.many)
   const manyVars = itemsOfKind(p, 'variable').filter(manyOf)
-  const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
+  // each instance name has the most specific entity among its uses; the trace may say it is something more specific
+  const sorts = [...instanceSorts(p, t)]
+  const narrow = sorts.flatMap(([n, en]) => [
+    ...(en ? itemsOfKind(p, 'entity').filter((x) => x.id !== en && isA(p, x.id, en)).map((x) => ({ key: `${n}\u0000${x.id}`, text: `${n} is a ${x.title}` })) : []),
+    ...(t.sorts?.[n] ? [{ key: `${n}\u0000`, text: `${n}: only what its rows say` }] : []),
+  ])
+  const instText = sorts.map(([n, en]) => `${n} (${en ? p.items[en]?.title ?? '?' : 'conflicting kinds'})`).join(', ')
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
   const lanePick = itemsOfKind(p, 'variable').filter((v) => !manyOf(v) && !t.lanes.includes(Lane.variable(v.id)))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
@@ -85,12 +93,7 @@ function TraceToolbar({ s }: { s: Scenario }) {
     const n = prompt(`Instance name${itemsOfKind(p, 'relationship').some((r) => r.id === v.parent) ? 's (separate the ends with |)' : ''}`)?.trim()
     if (n) addLane(Lane.variable(v.id, n.split('|')))
   }
-  const declare = (id: Id | null) => {
-    const en = id ? p.items[id] : null
-    if (en?.kind !== 'entity') return
-    const n = prompt(`Instances of ${en.title} in this trace (comma separated)`, (t.instances?.[en.id] ?? []).join(', '))
-    if (n !== null) save(s, withInstances(t, en.id, n.split(',').map((x) => x.trim()).filter(Boolean)))
-  }
+  const setSort = (key: string) => { const [n, en] = key.split('\u0000'); save(s, withSort(t, n, (en || null) as Id<'entity'> | null)) }
   const draft = async () => { if (!t.steps.length || (await askConfirm('The current trace is replaced by a drafted one.', { title: 'Draft a new trace?', confirm: 'Replace' }))) save(s, draftTrace(p, s)) }
   const solveContext = async () => {
     setFound('Searching…')
@@ -118,7 +121,7 @@ function TraceToolbar({ s }: { s: Scenario }) {
           {instPick.map(({ lane, v, tag }) => <option key={lane.key} value={lane.key}>{shortName(p, v)} · {tag}</option>)}
         </Select>}
         {manyVars.length > 0 && <Picker prompt="Add a row for an instance of which variable?" options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
-        {manyEnts.length > 0 && <Picker prompt="Declare instances of which entity?" options={manyEnts} onPick={declare}><span className="muted" title="Name the instances that exist in this trace, so ‘all’ and ‘none’ conditions can be judged">{t.instances ? 'declared: ' + Object.entries(t.instances).map(([e, n]) => `${p.items[e]?.title} ${n.join(', ')}`).join('; ') : '+ declare instances…'}</span></Picker>}
+        {narrow.length > 0 && <Select value="" title={`Instances of this trace: ${instText}. Each is the most specific kind its rows use; say here when one is more specific.`} onChange={(e) => e.target.value && setSort(e.target.value)}><option value="">kind of an instance…</option>{narrow.map((o) => <option key={o.key} value={o.key}>{o.text}</option>)}</Select>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => pickLane(e, addLane)}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
       </span>
       {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value)}>

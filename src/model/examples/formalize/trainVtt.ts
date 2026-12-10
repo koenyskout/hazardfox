@@ -1,6 +1,5 @@
 import { Lane } from '../../trace/lane'
 import { ownerEnds } from '../../lang/typing'
-import { syncInstances } from '../../simulation/lanes'
 import { type Builder, projectBuilder } from '../builder/build'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
@@ -97,7 +96,9 @@ function train(p0: Project): Project {
     }))
     const step = named(itemsOfKind(b.project, 'operation'), 'Person steps into doorway')
     if (step && steps.some((x) => x.events.some((e) => e.on === opClose || (b.project.items[e.on] as ItemOf<'ca'>).operation === opClose)) && steps[1] && !steps[1].events.some((y) => y.on === step.id)) steps[1].events.push({ on: step.id, args: { door: d1 }, what: 'occurs' })
-    b.set(s.id, { trace: syncInstances(b.project, { ...t, instances: { ...t.instances, [doorE]: [d1] }, lanes: t.lanes.map(named1), steps }) })
+    // every trace is about door do1: one that names no door yet gets its doorway lane (left blank)
+    const lanes = t.lanes.map(named1), doorLane = Lane.variable(way, [d1])
+    b.set(s.id, { trace: { ...t, lanes: lanes.some((l) => l.kind === 'var' && l.at.includes(d1)) ? lanes : [...lanes, doorLane], steps } })
   }
 
   const [h1, h2, h3] = ['Doors close on a person in the doorway', 'Doors open when the train is moving or not aligned with a platform', 'Passengers or personnel are unable to exit the train during an emergency']

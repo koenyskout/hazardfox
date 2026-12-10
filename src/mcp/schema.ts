@@ -10,7 +10,6 @@ import { type Expr, isEventItem } from '../model/expr/ast'
 import { VARIABLE_TYPES, type VariableType } from '../model/types/typeSpec'
 import { normSym } from '../model/types/symbolic'
 import { Lane } from '../model/trace/lane'
-import { syncInstances } from '../model/simulation/lanes'
 import { GUIDE_WORDS } from '../model/stpa/controlStructure'
 import { CAUSES, SCENARIO_TYPES, STRIDE } from '../model/stpa/scenario'
 import { type Rule, VARIABLE_LAYERS } from '../model/domain/variable'
@@ -176,7 +175,9 @@ const trace: Convert = (v, c) => {
   const lane = (x: unknown): Lane => { if (isStr(x) && x.startsWith('text:')) return Lane.parse(x); return Lane.variable(instanceOf(c, x, 'variable')) }
   if (!t || !Array.isArray(t.steps)) throw new Error('expected {lanes, steps}')
   const lanes = Array.isArray(t.lanes) ? t.lanes.map(lane) : []
-  return syncInstances(r.p, {
+  const sorts = t.sorts && typeof t.sorts === 'object' ? Object.fromEntries(Object.entries(t.sorts as Rec).map(([n, e]) => [n, instanceOf(c, e, 'entity') as Id<'entity'>])) : undefined
+  return {
+    ...(sorts && Object.keys(sorts).length ? { sorts } : {}),
     lanes: [...new Set(lanes)],
     steps: (t.steps as Rec[]).map((st) => ({
       t: isStr(st.t) ? st.t : '',
@@ -190,7 +191,7 @@ const trace: Convert = (v, c) => {
         return { on, what: (e.what ?? 'occurs') as TraceEventKind, ...(args && Object.keys(args).length ? { args } : {}) }
       }),
     })),
-  })
+  }
 }
 
 /** Fields with a shape of their own, by name (`kind.field` where the name means different things on different kinds). */

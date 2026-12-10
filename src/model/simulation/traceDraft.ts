@@ -13,7 +13,7 @@ import { type LitCmp, type LitOp } from '../lang/litCmp'
 import { symbolAfter, symbolBefore } from '../types/symbolic'
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
-import { instanceLane, syncInstances } from './lanes'
+import { instanceLane } from './lanes'
 import { operationOfCa } from '../operation/operations'
 
 
@@ -109,7 +109,7 @@ function draftUcaTrace(p: Project, s: Scenario): Trace {
   if (stop) ctx.events = [...ctx.events, { on: ca.id, what: 'occurs' }]
   act.events = [{ on: ca.id, what: stop ? 'stopped' : u.guide === 'not-provided' ? 'absent' : 'occurs' }]
   act.note = `${mention(ca.from)} ${stop ? 'stops' : u.guide === 'not-provided' ? 'does not send' : 'sends'} ${mention(ca.id)}: ${mention(u.id)}.`
-  return syncInstances(p, { lanes: [...new Set(d.lanes)], steps: [d.init, ctx, act] })
+  return { lanes: [...new Set(d.lanes)], steps: [d.init, ctx, act] }
 }
 
 function draftCaTrace(p: Project, s: Scenario): Trace {
@@ -151,7 +151,7 @@ function draftCaTrace(p: Project, s: Scenario): Trace {
     if (s.cause === 'controlled-process' || s.cause === 'environment') result.events = [{ on: op.id, what: 'occurs' }]
     else { result.events = [{ on: op.id, what: 'absent' }]; result.note = `The command arrives but the actuator does not answer it with ${mention(op.id)}; the process does not change, yet the controller assumes it did.` }
   }
-  return syncInstances(p, { lanes, steps: [init, send, result] })
+  return { lanes, steps: [init, send, result] }
 }
 
 /** A value that satisfies the condition (or, with `negate`, one that does not). */

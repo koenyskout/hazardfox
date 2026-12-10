@@ -1,4 +1,5 @@
-import { manyEndsOf, sameInstance, worldOf } from '../domain/relations'
+import { manyEndsOf, worldOf } from '../domain/relations'
+import { instanceSorts } from './env'
 import { laneOfVar, requiredAtoms, textLanes } from '../lang/literals'
 import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
 import { aboutOf, type Variable } from '../domain/variable'
@@ -29,31 +30,17 @@ function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>
   const missing = ends.find((e) => !lane.at[e.end])
   return missing ? { unnamed: missing.entity } : out
 }
-/** Where a lane names an instance the trace does not declare for the entity at that end of the variable (`bad`: more names than the variable has instance ends, or an instance of a single-instance end; `other`: the name is declared for an unrelated entity; `unnamed`: a lane of a variable about many instances names none at some end). */
-export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'undeclared' | 'other' | 'bad' | 'unnamed' }[] {
+/** What is wrong with how a trace names instances: a lane that names none at a many end (`unnamed`), or more than its variable has instance ends (`bad`), and a name used as unrelated kinds of thing (`sort`: its uses are not on one is-a line; `entity` is one of them). */
+export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'bad' | 'unnamed' | 'sort' }[] {
   const out: ReturnType<typeof laneInstanceIssues> = []
+  const sorts = instanceSorts(p, t), flagged = new Set<string>()
   for (const lane of usedLanes(t)) {
     const ns = laneNames(p, lane)
     if (ns === 'bad') { out.push({ lane, name: (lane as VarLane).at.join('|'), entity: '', why: 'bad' }); continue }
     if ('unnamed' in ns) { out.push({ lane, name: '', entity: ns.unnamed, why: 'unnamed' }); continue }
-    for (const { name, entity } of ns) {
-      const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en)
-      if (decl.some((en) => sameInstance(p, en, entity))) continue
-      out.push({ lane, name, entity, why: decl.length ? 'other' : 'undeclared' })
-    }
+    for (const { name, entity } of ns) if (sorts.get(name) === null && !flagged.has(name)) { flagged.add(name); out.push({ lane, name, entity, why: 'sort' }) }
   }
   return out
-}
-/** `t` declaring every instance its lanes name (under the entity at that end of the variable), so the trace's universe is stated rather than inferred from lane keys. A name already declared for another entity is left to `laneInstanceIssues`. */
-export function syncInstances(p: Project, t: Trace): Trace {
-  const instances: Record<string, string[]> = { ...(t.instances ?? {}) }
-  let changed = false
-  for (const issue of laneInstanceIssues(p, t)) {
-    if (issue.why !== 'undeclared') continue
-    instances[issue.entity] = [...(instances[issue.entity] ?? []), issue.name]
-    changed = true
-  }
-  return changed ? { ...t, instances } : t
 }
 
 /** A name for an instance of `entity` when a trace has none yet: its title in lower case and 1 (`train1`). */
