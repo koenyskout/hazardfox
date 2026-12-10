@@ -110,21 +110,21 @@ Had the gate stayed up in step 2, step 3 would show $\vr{Gate}=\textsf{up}$ and 
 \end{description}
 There are deliberately \emph{no} future operators (``eventually'', ``always'', ``until'') inside conditions. Questions about the future are asked \emph{from outside}, about the whole model, as the analyses of \S\ref{sec:analyses}.
 
-\paragraph{The model says which traces are possible.} A trace is just a sequence; the \emph{model} says which sequences can really happen. As in a TLA$^+$ specification (an initial predicate, a next-state action, invariants), a HazardFox model describes the possible traces:
+\paragraph{The model says which traces are possible.} A trace is just a sequence; the \emph{model} says which sequences can really happen. As in a TLA$^+$ specification, a HazardFox model has an initial predicate and next-state actions; in addition it states \emph{assumptions} about the world. Together they delimit the possible traces. What is \emph{checked} against them is a different thing, the safety invariant.
 \begin{center}\small
-\begin{tabular}{@{}p{4.4cm} p{5.2cm} p{5.2cm}@{}}
+\begin{tabular}{@{}p{4.2cm} p{5.4cm} p{5.2cm}@{}}
 \toprule
 temporal-logic idea & in HazardFox & example\\\midrule
 initial predicate & \emph{initial condition} & the gate is up, no train inside\\
 next-state action & \emph{operation} (precondition and postcondition) & lower the gate, a train enters\\
-invariant ``always $P$'' & \emph{domain law} & a train never exceeds $50\,\mathrm{m/s}$\\
-bad state & \emph{hazard condition} & gate up while a train is inside\\
-``can the bad state occur?'' & reachability, feasibility (\S\ref{sec:analyses}) & is there a sequence of operations from the initial state to the hazard?\\
+assumption about the environment (what the spec may rely on, not prove) & \emph{domain law} (role \emph{invariant} in the tool): assumed to hold in every state; only checked for consistency with the rest of the model & a train never exceeds $50\,\mathrm{m/s}$\\
+\textbf{the invariant to establish} (safety property) & ``\emph{no hazard}'': no hazard condition is ever true & never: gate up while a train is inside\\
+``can the invariant be violated?'' & reachability, feasibility (\S\ref{sec:analyses}) & is there a sequence of operations from the initial state to a hazard?\\
 past-time operators & $\mathsf{prev}$, $\mathsf{since}$, $\mathsf{heldFor}$ & the train has been inside for 5 s\\
 \bottomrule
 \end{tabular}
 \end{center}
-A trace is \emph{possible} if it starts in the initial condition, every step is an occurrence of some operation, and every state satisfies the laws. Safety then reads: ``in no possible trace is the hazard condition true in some state''. HazardFox cannot prove that in general; it \emph{searches} for a counterexample (a way to the hazard) within bounds, and says what it found.
+A trace is \emph{possible} if it starts in the initial condition, every step is an occurrence of some operation, and every state satisfies the laws. The laws are \emph{assumed}: they follow from nothing in the model, and they are used to rule traces out. HazardFox only checks that they are consistent with the rest of the model (\S\ref{sec:analyses}), never whether the world obeys them. The property HazardFox is really after is the invariant ``no hazard'': in no possible trace is a hazard condition true in some state. Whether it holds does not follow from the laws; it depends on what the operations and the control actions can do. HazardFox cannot prove it in general; it \emph{searches} for a counterexample (a way to a hazard) within bounds, and says what it found.
 
 \paragraph{Where traces come from.} Two sources. The analyst \emph{writes} a trace as a scenario (``this is how it could go wrong''), and HazardFox \emph{replays} it: it evaluates the conditions in each step and applies the operations, and flags what contradicts the model (a false precondition, a broken law, a change nobody explains). Or HazardFox \emph{generates} a possible trace by searching over operations. In both cases a step may leave values blank: unknown is not wrong.
 
@@ -396,7 +396,7 @@ role (field) & free names & meaning\\\midrule
 hazard state (\code{hazard.when}) & none & the states in which the hazard is present; the hazard \emph{is reached} when it is true\\
 UCA context (\code{uca.when}) & none & the states in which issuing the control action is unsafe\\
 UCA arguments (\code{uca.argsWhen}) & $\$p$, the action's parameters & a Boolean over the parameters of the control action only, checked on the arguments of an occurrence\\
-domain law (\code{assumption.when}, role \emph{invariant}) & none & must hold in every state\\
+domain law (\code{assumption.when}, role \emph{invariant}) & none & \emph{assumed} to hold in every state (an assumed invariant, not one to establish)\\
 initial condition (\code{assumption.when}, role \emph{initial}) & none & holds in the first state\\
 named condition (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
 precondition (\code{operation.pre}) & the operation's parameters; old values only & when the operation is possible (\S\ref{sec:ops})\\
@@ -431,7 +431,7 @@ This is the defined value $\mathsf{if}\ \mathsf{between}(\dots)\ \mathsf{then}\ 
 (\emph{UCA refinement}, expanding a UCA over the rules of a coarse variable, is a transformation of conditions, not part of their meaning.)
 
 \paragraph{Laws must be laws.} A law, precondition, defined value or initial condition is taken as a \emph{fact} by the analyses, so it may only say what is physically or contractually true, never what the design should achieve.
-``The gate is down whenever a train is inside'' is a goal, not a law; as a law it would hide exactly the hazard we are looking for.
+``The gate is down whenever a train is inside'' is a goal, not a law; as a law it would hide exactly the hazard we are looking for. In terms of invariants: a law is an invariant you \emph{assume}; ``no hazard'' is the invariant you want to \emph{establish}. Writing the second as the first makes the question answer itself.
 
 %% ------------------------------------------------------------------
 \section{Changing the world: operations}\label{sec:ops}
@@ -538,7 +538,8 @@ The point of a precise logic is that questions about the model can be answered m
 \begin{description}[nosep,leftmargin=0pt]
 \item[Evaluation.] Does the condition hold at a step of a trace? True, false or unknown, as in the examples above. This is what the trace editor shows.
 \item[Feasibility.] Is there a state with $\mathrm{Law}(\sigma)$ in which a condition is true? \emph{Example:} can a train be inside while its $\vr{Zone}$ is \textsf{far}? No, if a law says so; the UCA context is then marked impossible.
-\item[Reachability.] The states reachable from an initial state by occurrences (precondition true, laws kept). \emph{Example:} from $\vr{Gate}=\textsf{up}$ with an approaching train, $[\mathsf{Enter}(t_1)]$ reaches $\mathsf{Dangerous}(t_1)$: nothing in the model forces the gate to be lowered. This is shown as a way to the hazard that can be appended to a trace.
+\item[Reachability.] Can the invariant ``no hazard'' be violated? The states reachable from an initial state by occurrences (precondition true, laws kept) are searched for one in which a hazard condition is true. \emph{Example:} from $\vr{Gate}=\textsf{up}$ with an approaching train, $[\mathsf{Enter}(t_1)]$ reaches $\mathsf{Dangerous}(t_1)$: nothing in the model forces the gate to be lowered. This is shown as a way to the hazard that can be appended to a trace.
+\item[Consistency of the assumptions.] The laws and the initial condition must be satisfiable together (\code{law-inconsistent}); every operation must keep each law true where it is possible (\code{law-preserved}: otherwise a precondition is missing, or the law is not a real law); and a trace state that breaks a law is impossible (\code{trace-law}). These checks test the assumptions against each other and against the model, not against the world.
 \item[Impossible UCA.] A \emph{provided} UCA whose certain context conjuncts contradict the precondition of the operation its control action realizes: the action cannot even be carried out in that context.
 \item[Diagnosis.] In a step where the action is sent (or withheld) the UCA context must hold; if not, compare the world variable, its signal and the controller's belief:
 signal $\ne$ world $\Rightarrow$ feedback problem; belief $\ne$ signal $\Rightarrow$ process model; belief $=$ world $\Rightarrow$ control algorithm.
