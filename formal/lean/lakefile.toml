@@ -1,0 +1,5 @@
+name = "hazardfox"
+defaultTargets = ["Hazardfox"]
+
+[[lean_lib]]
+name = "Hazardfox"

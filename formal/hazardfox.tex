@@ -1,0 +1,404 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools,stmaryrd}
+\usepackage{booktabs,array,enumitem}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\newtheorem{prop}{Proposition}
+\theoremstyle{remark}
+\newtheorem{rem}{Remark}
+
+\newcommand{\U}{{?}}                      % the unknown value
+\newcommand{\T}{\mathsf{t}}
+\newcommand{\F}{\mathsf{f}}
+\newcommand{\sem}[3]{\llbracket #1\rrbracket^{#2}_{#3}}
+\newcommand{\sk}{\mathbin{\sqsubseteq}}    % is-a (specialisation)
+\newcommand{\same}{\mathrel{\approx}}      % can stand for the same instance
+\newcommand{\Val}{\mathrm{Val}}
+\newcommand{\Lane}{\mathrm{Lane}}
+\newcommand{\Occ}{\mathrm{Occurs}}
+\newcommand{\code}[1]{{\ttfamily\hyphenchar\font=`\-\relax #1}}
+\setlength{\emergencystretch}{4em}
+\newcommand{\impl}[1]{\par\smallskip\noindent\raggedright{\footnotesize\textit{impl.}~#1\par}}
+
+\title{The logic of HazardFox\\\large A minimal formalization of the domain model, the expression language and operations}
+\author{kept in sync with the implementation (see \S\ref{sec:sync})}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}\noindent
+HazardFox analyses are optionally formal: a \emph{domain model} (entities, relationships, typed variables), one typed
+three-valued \emph{expression language} for every condition (hazard states, UCA contexts, domain laws, preconditions, \dots),
+and \emph{operations} with pre- and postconditions. This note defines that logic. It is \emph{minimal}: a small core is given
+meaning directly, everything else is a shorthand defined over it. A machine-checked Lean~4 version of the core and of the
+equivalence of the shorthands with their definitions is in \code{formal/lean}; the correspondence with the code is
+enforced by \code{src/model/lang/formal.test.ts}.
+\end{abstract}
+
+\tableofcontents
+
+\section{Overview and conventions}
+\paragraph{Principle.} Use as much formalism as you want: everything is optional, and an unknown value is never a
+violation. Hence the semantics is three-valued (Kleene) throughout, and an analysis reports a problem only when a condition is
+definitely false (or definitely true, for a hazard).
+
+\paragraph{Layers.} (1) The \emph{domain signature} $\Sigma$ (\S\ref{sec:domain}) says what states look like. (2) The
+\emph{expression language} (\S\ref{sec:typing}--\ref{sec:lang}) talks about states and traces. (3) \emph{Conditions}
+(\S\ref{sec:conditions}) are expressions in a role; (4) \emph{operations} (\S\ref{sec:ops}) relate states.
+(5) The \emph{analyses} (\S\ref{sec:analyses}) are defined on top.
+
+\paragraph{Core versus shorthand.} Every construct of the implementation is classified in \code{formal/coverage.json} as
+\emph{core} (primitive), \emph{derived} (defined by a shorthand, which is proved equal in Lean), or \emph{extension} (further types and
+functions that add no logical machinery, \S\ref{sec:ext}). The marker lines \code{\%\% covers:} in the \LaTeX{} source tie each
+construct to the place where it is defined.
+
+\paragraph{Notation.} $\U$ is the unknown value; $\mathbb B_3=\{\T,\F,\U\}$ the three truth values; $\Val=\mathbb Q\cup\mathrm{Sym}\cup\{\T,\F\}\cup\{\U\}$.
+Numbers are rationals in base units (every time unit is converted to seconds, other units are kept as written).
+Symbols $\mathrm{Sym}$ are strings; the states of an enumeration are symbols.
+
+%% ------------------------------------------------------------------
+\section{The domain model}\label{sec:domain}
+
+\subsection{Entities}\label{sec:entities}
+%% covers: item:entity
+A domain signature has a finite set $E$ of \emph{entities} forming a forest. A child is either a \emph{specialisation} of its parent
+(is-a) or a \emph{part} (part-of); the forest edges of the first kind generate the preorder $\sk$ ($e\sk g$: every instance of $e$
+is an instance of $g$, \code{isA}). Part-of edges and hierarchy of grouping are structure for readers and diagrams only; they have no
+logical content. Each entity carries a flag $\mathrm{many}(e)\in\{0,1\}$ (several instances exist), lifted along specialisation:
+\[
+\mathrm{many}^*(e)\iff \exists g.\ e\sk g\wedge \mathrm{many}(g).\qquad
+e\same e' \iff e\sk e'\ \vee\ e'\sk e .
+\]
+\impl{\code{domain/entity.ts}, relations.ts (\code{generalisations}, \code{isA}, \code{sameInstance}, \code{manyEntity})}
+
+\subsection{Types}\label{sec:types}
+A \emph{type} gives a variable (or parameter, or struct field) its values:
+\[
+\tau ::= \mathsf{Bool}\ \mid\ \mathsf{Num}(u)\ \mid\ \mathsf{Enum}(S,\mathit{ord})\ \mid\ \mathsf{Sym}(\sigma,\mathit{ord})
+\]
+with $\llbracket\mathsf{Bool}\rrbracket=\{\T,\F\}$, $\llbracket\mathsf{Num}(u)\rrbracket=\mathbb Q$ (optionally bounded: $\min,\max$ only produce warnings),
+$\llbracket\mathsf{Enum}(S)\rrbracket=S$ (a finite set of states; \emph{ordered} enumerations rank their states by list position) and
+$\llbracket\mathsf{Sym}(\sigma)\rrbracket=\mathrm{Sym}$ (opaque constants; $\mathit{ord}$ asserts a natural order; the further properties
+\emph{unique}, \emph{monotonic}, \emph{sequential}, \emph{time} are laws on traces, \S\ref{sec:ext}). Every $\llbracket\tau\rrbracket$ is extended with $\U$.
+Periods and sets are further types (\S\ref{sec:ext}). \emph{Named types} (range, enumeration, symbolic, struct) are names for
+a type, shared so that edits propagate; a struct-typed variable is one variable per field. Both are sugar, not part of the logic.
+\impl{types/typeSpec.ts, domain/namedTypes.ts}
+
+\subsection{Variables and relationships}\label{sec:variables}
+%% covers: item:variable
+A \emph{variable} $x$ has a type $\tau(x)$ and a list of \emph{ends} $\mathrm{ends}(x)=(e_1,m_1)\dots(e_n,m_n)$, each an entity with a flag
+$m_i$ ``ranges over several instances''. An attribute of entity $e$ is a variable with the single end $(e,\mathrm{many}^*(e))$.
+\emph{Layers} (world $x$, signal $o$, belief $\hat x$, internal $q$) say who holds the value; logically they are all variables, a
+signal or belief takes the ends of the world variable it is \code{about}. Layers matter for validation (a UCA context may only mention
+world variables and the controller's internal ones) and diagnosis, not for the semantics.
+
+\subsubsection*{Relationships are variables}
+%% covers: item:relationship
+A relationship $R$ between entities $e_1,\dots,e_n$ ($n\ge2$) is the Boolean variable
+$\mathrm{pred}(R):\ \mathsf{Bool}$ with ends $(e_i,\ \mathrm{many}^*(e_i)\vee \mathit{card}_i\in\{\ast,1..\ast\})$;
+$R(a_1,\dots,a_n)$ means that this variable is true on the lane $(\mathrm{pred}(R),a_1\dots a_n)$. The reading template, role
+names and cardinalities' labels are presentation. Cardinalities $1$ and $0..1$ at an end are used to find instances
+(\emph{derived parameters}, \S\ref{sec:ops}); they are not asserted as laws.
+\impl{domain/variable.ts, relationship.ts, relations.ts (\code{predicateOf}, \code{endsOf})}
+
+\subsection{Instances, lanes, states, traces}\label{sec:states}
+Let $\mathrm{Inst}$ be a set of instance names and $\varepsilon\notin\mathrm{Inst}$ the \emph{aggregate} name. A \emph{lane} is
+$(x,\bar\imath)$ with $\bar\imath\in(\mathrm{Inst}\cup\{\varepsilon\})^{n}$, $n=|\mathrm{ends}(x)|$ (shorter lists, in particular the empty one, address the aggregate
+lane). A \emph{state} is a partial function $\sigma$ from lanes to values (undefined $=\U$) with $\sigma(x,\bar\imath)\in\llbracket\tau(x)\rrbracket\cup\{\U\}$.
+A \emph{trace} is a finite sequence of steps $i=0..N$, each with a state $\sigma_i$, a time $t_i\in\mathbb Q\cup\{\U\}$ (numeric only when the author
+wrote times), the events that occur in it, and for every entity a finite set of \emph{known instances} $U_i(e)$: the instances declared for
+$e'\same e$ plus those named in a domain lane at an end of an entity $e'\same e$. If a state is evaluated without a trace (reachability search, the
+solver), $U$ is the set of names the state mentions. Events are items with the \emph{event} trait (control actions, feedback, other information,
+operations); a step records for each one of \code{occurs}, \code{absent}, \code{lost}, \code{interrupted}.
+\impl{trace/types.ts, trace/lane.ts, simulation/env.ts (\code{universe})}
+
+\subsection{A model}
+A \emph{model} is $\mathcal M=(\Sigma,\ \mathcal D,\ \mathcal L,\ \iota,\ \mathcal O)$: the signature, named conditions $\mathcal D$ (\S\ref{sec:defs}), the domain laws $\mathcal L$
+and the initial condition $\iota$ (\S\ref{sec:conditions}), and the operations $\mathcal O$ (\S\ref{sec:ops}).
+Everything else in a HazardFox file (losses, hazards' links, requirements, control-structure nodes, \dots) is traceability around this
+logic, with the exception of the conditions that hazards, UCAs and scenarios carry (\S\ref{sec:conditions}).
+
+%% covers: item:node item:loss item:constraint item:requirement
+%% covers: item:ca item:feedback item:information item:scenario
+
+\section{Types of expressions}\label{sec:typing}
+Typing only rules out expressions; the semantics (\S\ref{sec:lang}) is defined for every expression, ill-typed ones included, and
+yields $\U$ where no meaning exists. Typing is bidirectional with $\Gamma=(\mathrm{scope},\mathrm{params},\mathit{primes})$:
+\emph{scope} maps instance names to entities (bound by quantifiers or by the parameters of an operation), \emph{params} maps value parameters to types,
+\emph{primes} allows $x'$.
+\begin{center}\small
+\begin{tabular}{@{}p{4.6cm}p{10.6cm}@{}}
+\toprule
+constants & have no type of their own: they are checked against the type the context expects (a sibling operand, the variable)\\
+$x@n_1..n_k$ & type $\tau(x)$; each $n_i$ is in scope with an entity $g\sk e_i$, and end $i$ is \emph{many}; at most $n$ names\\
+$=,\ \neq$ & both sides of one type (enumerations: same states; symbols: same symbolic type)\\
+$<,\le,>,\ge,\ \mathsf{between}$ & numbers with compatible units (all time units are compatible), ordered symbols, ordered enumerations\\
+$+,\,-,\,\min,\,\max$ & numbers of one unit; $-$ of two points of one \emph{time} type is a number in seconds\\
+$\times,\ \div$ & numbers; the unit of the result is unknown\\
+$\mathsf{since}(\epsilon)$, $\mathsf{heldFor}(\varphi)$ & seconds; $\epsilon$ an event, $\varphi$ Boolean\\
+$\mathsf{ite}(c,a,b)$ & $c$ Boolean; $a$ and $b$ of one type\\
+$\mathsf{some}/\mathsf{all}/\mathsf{none}$, $\mathsf{count}$ & over a \emph{many} entity; the name is fresh; the body is Boolean; $\mathsf{count}$ is a number\\
+$\mathsf{match}\ e$ & $e$ an enumeration or Boolean; every state is in exactly one arm; results of one type\\
+$\mathsf{hole}$ & any type; reported as incomplete\\
+\bottomrule
+\end{tabular}
+\end{center}
+A condition is an expression of type $\mathsf{Bool}$; a variable of type Bool is a condition by itself (shorthand for $x=\T$).
+\impl{lang/typing.ts (\code{infer}, \code{check}, \code{assignable})}
+
+\section{The expression language}\label{sec:lang}
+
+\subsection{Core syntax}
+\[
+\begin{array}{rcl}
+e &::=& c\ \mid\ x@\bar n\ \mid\ x'@\bar n\ \mid\ n\ \mid\ \$p\ \mid\ e+e\ \mid\ e-e\ \mid\ e\times e\ \mid\ e\div e\ \mid\ e=e\ \mid\ e<e\\
+&\mid& \neg e\ \mid\ e\wedge e\ \mid\ \mathsf{ite}(e,e,e)\ \mid\ \exists n{:}E.\,e\ \mid\ \mathsf{count}(n{:}E.\,e)\\
+&\mid& \mathsf{prev}(e)\ \mid\ \mathsf{heldFor}(e)\ \mid\ \mathsf{since}(\epsilon)\ \mid\ \ulcorner w\urcorner\ \mid\ \mathsf{hole}
+\end{array}
+\]
+Here $c$ is a constant (number, state, symbol, $\T$, $\F$, a duration), $x@\bar n$ the value of variable $x$ at the instances named $\bar n$
+($n_i\in\{\varepsilon\}\cup\mathrm{Names}$), $x'$ its value after an operation (only in postconditions), $n$ an instance name, $\$p$ a value parameter,
+$\epsilon$ an event, $\ulcorner w\urcorner$ a condition \emph{in words} (a Boolean lane, the escape hatch that keeps text-only analyses
+possible). This is the Lean type \code{Expr}.
+%% covers: expr:const expr:var expr:name expr:param expr:text expr:hole expr:not expr:and expr:ite expr:count expr:quant expr:event expr:app expr:cmp
+%% covers: fn:+ fn:− fn:× fn:÷ fn:prev fn:since fn:heldFor
+%% covers: op:= op:< quant:some
+\impl{expr/ast.ts}
+
+\subsection{Semantics}\label{sec:sem}
+Fix a model, a trace, a step $i$ and a \emph{scope} $\beta$ binding instance names to pairs (entity, instance).
+$\sem{e}{}{i,\beta}\in\Val$ is defined by structural recursion; $\mathsf{asB}(v)=v$ for $v\in\{\T,\F\}$ and $\U$ otherwise.
+\paragraph{Kleene logic.} $\neg$, $\wedge$ and its dual $\vee$ are the strong Kleene connectives; $\bigwedge$ and $\bigvee$ over a list are their
+folds ($\bigwedge\emptyset=\T$, $\bigvee\emptyset=\F$), so $\bigwedge$ is $\F$ if some member is $\F$, else $\U$ if some is $\U$, else $\T$.
+
+\paragraph{Variables.} Let $\mathrm{nm}_\beta(n)=\beta(n)$ for a bound name, $\varepsilon$ for $\varepsilon$ and an unbound name. With
+$v=\sigma_i(x,\mathrm{nm}_\beta(\bar n))$ (after the operation: $\sigma'$):
+\[
+\sem{x@\bar n}{}{i,\beta}=\begin{cases}\sigma_i(x,\varepsilon..)&\text{if }v=\U\text{ and some }n_j\ne\varepsilon\ \ (\text{aggregate fallback})\\ v&\text{otherwise.}\end{cases}
+\]
+Booleans are $\T/\F$; a range value is converted to base units. \code{Name} and \code{param} read $\beta$ and the parameter environment.
+
+\paragraph{Operators.}
+\[
+\sem{a\circ b}{}{i,\beta}=\begin{cases}\sem a{}{i,\beta}\circ\sem b{}{i,\beta}&\text{both numbers}\\\U&\text{otherwise}\end{cases}\ (\circ\in\{+,-,\times\}),\quad
+a\div b=\U\ \text{if }b=0.
+\]
+$\sem{a=b}{}{}=\U$ if a side is $\U$, else the truth of equality; $\sem{a<b}{}{}$ is the order of numbers, of ordered symbols, or of ordered enumeration
+states (list position), and $\U$ if a side is $\U$ or the type has no order. $\sem{\neg a}{}{}=\neg\mathsf{asB}\sem a{}{}$, $\sem{a\wedge b}{}{}=\mathsf{asB}\sem a{}{}\wedge\mathsf{asB}\sem b{}{}$.
+The conditional is \emph{strict in its guard}: $\sem{\mathsf{ite}(c,a,b)}{}{}=\U$ if $\sem c{}{}=\U$, else $\sem a{}{}$ if $\T$, else $\sem b{}{}$.
+
+\paragraph{Instances and quantifiers.} For entity $E$ at step $i$ let $\mathrm{taken}_\beta(E)=\{\,j\mid (m,g,j)\in\beta,\ g\same E\,\}$ (different names of related entities denote different instances).
+\[
+\mathrm{cand}_{i,\beta}(E)=\begin{cases}
+[\varepsilon]&U_i(E)=\emptyset,\ \mathrm{taken}=\emptyset\ \ (\text{aggregate lane})\\
+\bot&U_i(E)=\emptyset,\ \mathrm{taken}\neq\emptyset\\
+U_i(E)\setminus\mathrm{taken}&\text{otherwise}
+\end{cases}
+\]
+\[
+\sem{\exists n{:}E.\,\varphi}{}{i,\beta}=\begin{cases}\U&\mathrm{cand}=\bot\\ \bigvee_{j\in\mathrm{cand}}\mathsf{asB}\sem\varphi{}{i,\beta[n\mapsto(E,j)]}&\text{otherwise.}\end{cases}
+\]
+$\sem{\mathsf{count}(n{:}E.\varphi)}{}{}$ ranges over $J=U_i(E)\setminus\mathrm{taken}$ (no aggregate stand-in): $\U$ if $J=\emptyset$ or some body is $\U$, else the number of $j\in J$ with $\varphi$ true.
+
+\paragraph{Time.} $\sem{\mathsf{prev}(a)}{}{i}=\sem a{}{i-1}$ ($\U$ at $i=0$). $\sem{\mathsf{since}(\epsilon)}{}{i}$ is the time since $\epsilon$ last occurred (a trace
+property; $\U$ if unknown). For $\mathsf{heldFor}(\varphi)$: $\U$ if $\varphi$ is $\U$, $0$ if $\F$; if $\T$ it is $t_i-t_s$, where $s\le i$ is the least
+index such that $\varphi$ is $\T$ at every step of $s..i$, and $\U$ as soon as a needed $t_j$ is $\U$. ($\varphi$ unknown at a past step ends the run, as if false.)
+Times are numeric only if the author gave numeric step times.
+$\sem{\ulcorner w\urcorner}{}{i}$ is the value of the Boolean lane named $w$ at step $i$; $\sem{\mathsf{hole}}{}{}=\U$.
+\impl{lang/eval.ts (\code{evalExpr}, \code{kleeneAnd}, \code{kleeneOr}), formal/lean/Hazardfox/Core.lean (\code{eval})}
+
+\subsection{Derived forms}\label{sec:derived}
+Each of the following is defined by the core expression on the right; \code{Derived.lean} proves that the evaluator's behaviour
+for it is the one given in the last column. Nothing else needs semantic rules.
+\begin{center}\small
+\begin{tabular}{@{}p{4.4cm} p{5cm} p{5.6cm}@{}}
+\toprule
+form & definition & meaning (three-valued)\\\midrule
+$a\vee b$ & $\neg(\neg a\wedge\neg b)$ & Kleene disjunction\\
+$a\Rightarrow b$ & $\neg a\vee b$ & $\F$ only if $a=\T,b=\F$; $\T$ if $a=\F$ or $b=\T$\\
+$a\Leftrightarrow b$ & $(a\Rightarrow b)\wedge(b\Rightarrow a)$ & $\U$ if either is $\U$, else equality\\
+$a\neq b$ & $\neg(a=b)$ & \\
+$a>b$ & $b<a$ & \\
+$a\le b$ & $\neg(b<a)$ & non-strict order (total orders)\\
+$a\ge b$ & $\neg(a<b)$ & \\
+$\mathsf{between}(e,l,h)$ & $e\ge l\wedge e\le h$ & see Remark~\ref{rem:between}\\
+$e\in\{s_1..s_k\}$ & $\bigvee_j e=s_j$ & $\F$ for $k=0$\\
+$\forall n{:}E.\varphi$ & $\neg\exists n{:}E.\neg\varphi$ & $\bigwedge$ over the candidates\\
+$\mathsf{none}\ n{:}E.\varphi$ & $\neg\exists n{:}E.\varphi$ & \\
+$\min(a,b)$ & $\mathsf{ite}(a<b,a,b)$ & \\
+$\max(a,b)$ & $\mathsf{ite}(a<b,b,a)$ & \\
+$|a|$ & $\mathsf{ite}(a<0,0-a,a)$ & \\
+$\mathsf{match}\ e\ \mathsf{with}\ \bar s_1\to a_1;\dots$ & $\mathsf{ite}(e\in\bar s_1,a_1,\mathsf{ite}(\dots,\mathsf{hole}))$ & first arm containing the state; $\U$ if $e=\U$ or no arm\\
+$\mathsf{UNCHANGED}\ x$ & $x'=x$ & (postconditions)\\
+$D(\bar a)$ (named condition) & body with parameters replaced & \S\ref{sec:defs}\\
+\bottomrule
+\end{tabular}
+\end{center}
+%% covers: expr:or expr:imp expr:iff expr:between expr:in expr:case
+%% covers: op:≠ op:≤ op:> op:≥ quant:all quant:none fn:min fn:max fn:abs
+\begin{rem}[\code{between}]\label{rem:between}
+The implementation returns $\U$ as soon as a \emph{bound} is $\U$, whereas the conjunction of the two comparisons is $\F$ when the other
+bound already decides (e.g.\ $9\in[?,3]$). The two agree whenever both bounds are known (\code{between\_agree}); the difference is
+\code{betweenImpl} in \code{Derived.lean} and is pinned by \code{formal.test.ts}. It is a deviation of the implementation, not of the design.
+\end{rem}
+\begin{rem}[reading]
+Since $\mathsf{all}$ and $\mathsf{none}$ are defined by duality, an unknown instance (a lane without a value) makes $\mathsf{all}$ unknown, not
+vacuously true; with no known instance the aggregate lane is the only candidate (and, when a related name is already bound, the result is $\U$).
+\end{rem}
+
+\subsection{Named conditions}\label{sec:defs}
+%% covers: item:definition expr:call
+A \emph{definition} $D(y_1{:}E_1,\dots,y_k{:}E_k)\ :=\ \varphi$ names a Boolean expression over instance parameters. A call $D(a_1..a_k)$ (the $a_i$ are instance
+names in scope with entity $\sk E_i$) means $\varphi[\bar y\mapsto\bar a]$, bound names renamed apart (capture-avoiding substitution).
+It adds nothing to the semantics ($\mathsf{unfold}$, nesting depth $\le12$; a recursive or empty definition is rejected by validation and a
+call that cannot be inlined stays opaque and evaluates to $\U$). A parameterless definition may be \emph{promoted} to a Boolean variable
+(computed variable, below).
+\impl{domain/definition.ts, lang/unfold.ts}
+
+\subsection{Extensions: more types and functions}\label{sec:ext}
+These add values and functions but no logical machinery; each is a total function on values with $\U$ for unknown or ill-typed arguments.
+%% covers: fn:succ fn:pred fn:period fn:start fn:end fn:contains fn:overlaps fn:before fn:after fn:size fn:including fn:excluding
+\begin{center}\small
+\begin{tabular}{@{}l p{11.2cm}@{}}
+\toprule
+symbols & ordered symbols compare by natural order (\code{t2<t10}); $\mathsf{succ}/\mathsf{pred}$ only on \emph{sequential} types (next/previous in the order).
+Properties checked on traces, not in expressions: \emph{unique} (no repeats), \emph{monotonic} (never decreases), \emph{sequential} (changes go to the successor).
+A \emph{time} type holds points in time (seconds, clock times, dates): $b-a$ of two such values is $\mathsf{Num}(s)$.\\
+periods & $\mathsf{Period}(\sigma)$: values $a..b$ of an ordered symbolic type; $\mathsf{period}(a,b)$, $\mathsf{start}$, $\mathsf{end}$; $\mathsf{contains}(P,x)$ ($x$ a point or period), $\mathsf{overlaps}$,
+$\mathsf{before}(a,b)$ ($\mathrm{end}(a)<\mathrm{start}(b)$), $\mathsf{after}$; ends inclusive.\\
+sets & $\mathsf{Set}(S)$: subsets of the states of an enumeration $S$, written $\{a,b\}$ in the order of $S$; $\mathsf{contains}(X,x)$, $\mathsf{size}(X)$, $\mathsf{including}(X,x)$,
+$\mathsf{excluding}(X,x)$; equal by $=/\neq$.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Conventions of the implementation outside the core}\label{sec:conventions}
+\begin{enumerate}[nosep]
+\item \emph{Unnamed ends.} In a comparison, $x$ without instance names stands for its aggregate lane \emph{and} (existentially, a Kleene disjunction of the comparison results) each
+instance lane that has a value. The core above reads only the lane addressed; the existential reading is the convention that lets a text-only trace mention
+``the door'' without naming one. It is not modelled in Lean.
+\item \emph{Units.} Time units are converted to seconds when read; $+,-$ and comparisons need compatible units (typing), the unit after $\times$ is unknown.
+\end{enumerate}
+
+%% ------------------------------------------------------------------
+\section{Conditions}\label{sec:conditions}
+A \emph{condition} is an expression of type $\mathsf{Bool}$. What differs between its uses is only the context it is evaluated in and what
+a result means. $\varphi\ \text{holds at }(i,\beta)$ if $\sem\varphi{}{i,\beta}=\T$, \emph{is violated} if $\F$, \emph{is open} if $\U$.
+\begin{center}\small
+\begin{tabular}{@{}p{4.2cm} p{3.6cm} p{7.4cm}@{}}
+\toprule
+role (field) & free names & meaning\\\midrule
+hazard state (\code{hazard.when}) & none & the states in which the hazard is present; a hazard \emph{is reached} when it holds\\
+UCA context (\code{uca.when}) & none & the states in which issuing the control action is unsafe; with \code{argsWhen}: also the values of its parameters\\
+UCA arguments (\code{uca.argsWhen}) & $\$p$, the action's parameters & boolean over the parameters of the control action only; checked on the arguments of an occurrence\\
+domain law (\code{assumption.when}, role \emph{invariant}) & none & must hold in every state\\
+initial condition (\code{assumption.when}, role \emph{initial}) & none & holds in the first state\\
+named condition (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
+precondition (\code{operation.pre}) & the operation's parameters; unprimed only & when the operation is possible (\S\ref{sec:ops})\\
+postcondition, interrupt (\code{operation.post}, \code{.interrupt}) & parameters; primed allowed & rows relating old and new state (\S\ref{sec:ops})\\
+defined value (\code{variable.computed}) & none & the variable's value in every state\\
+refinement rule (\code{variable.rules}) & none & see below\\
+\bottomrule
+\end{tabular}
+\end{center}
+%% covers: item:hazard item:uca item:assumption
+%% covers: cond:stpa/hazard.ts:when cond:stpa/uca.ts:when cond:stpa/uca.ts:argsWhen cond:domain/assumption.ts:when cond:domain/definition.ts:body
+%% covers: cond:domain/variable.ts:computed cond:domain/variable.ts:when cond:domain/operation.ts:pre cond:domain/operation.ts:post cond:domain/operation.ts:interrupt
+
+\paragraph{Defined values are laws.} A world variable $x$ with $\mathit{computed}=e$ is the domain law $x=e$, asserted in every state; its value is derived from other variables
+(a trace value that contradicts it is a finding, an unknown $e$ leaves the value to the trace).
+
+\paragraph{Refinement rules are defined values.} A world variable with rules $(s_1,w_1),\dots,(s_k,w_k)$ and \emph{otherwise} $o$ is the variable defined by
+$\mathsf{ite}(w_1,s_1,\mathsf{ite}(w_2,s_2,\dots\mathsf{ite}(w_k,s_k,o)))$ ($o$ is $\mathsf{hole}$ if empty): the first rule whose condition holds gives the value;
+an unknown condition gives an unknown value. Hence no separate notion of refinement is needed in the logic. (UCA \emph{refinement}, the expansion of a UCA over the rules of a coarse variable, is a
+transformation of conditions, not part of their meaning.)
+
+\paragraph{Laws must be laws.} A law, precondition, computed value or initial condition is taken as a \emph{fact} by the analyses, so it may only say what is physically or contractually true, never what the
+design should achieve (otherwise it hides exactly the findings one is looking for).
+
+%% ------------------------------------------------------------------
+\section{Operations}\label{sec:ops}
+%% covers: item:operation
+An \emph{operation} $o=(\bar p,\bar d,\mathit{pre},\mathit{post},\mathit{dur},\mathit{int},\mathit{sp})$ is something that can happen in the domain.
+\begin{itemize}[nosep]
+\item \emph{Parameters} $\bar p$: instance parameters $p:E$ (an entity or a relationship; for a relationship an occurrence names the instance of each end, ``t1$|$c1'')
+and value parameters $p:\tau$ (named $\$p$ in expressions).
+\item \emph{Derived instances} $d=\mathrm{via}(p,R)$: for an instance parameter $p$ and a relationship $R$ whose far end has cardinality $1$ or $0..1$, $d$ is the instance $j$ with $R(\mathit{args}(p),j)$ true in the old state,
+if there is exactly one; otherwise it stays unnamed. Callers never supply it; it is a shorthand for a quantifier $\exists j.\,R(p,j)$ with that unique witness.
+\item $\mathit{pre}$: a condition over the old state and the parameters. It says when the operation is \emph{possible}, never when it is safe.
+\item $\mathit{post}$: a list of \emph{rows} (below).
+\item $\mathit{dur}$, $\mathit{int}$, $\mathit{sp}$: duration, rows applied when interrupted, ``may occur without a command''.
+\end{itemize}
+
+\subsection{Postconditions are actions}
+A row is one of
+\[
+\begin{array}{ll}
+x'@\bar n=e & (\text{assign}),\qquad x'@\bar n\in\{s_1..s_k\}\ \ (\text{choice}),\\
+\forall n{:}E.\ r & (\text{for each instance; $r$ a row}),\qquad \varphi\ \ (\text{constraint}),
+\end{array}
+\]
+where $\mathsf{UNCHANGED}\ x$ is $x'=x$ and a choice is $x'\in S$ in the sense of \S\ref{sec:derived}. A row is a Boolean expression over the pair of states
+(old, new): unprimed variables read the old state, primed ones the new one. The first three kinds \emph{define} the lane they mention; a constraint only constrains.
+Let $\mathrm{fp}(o,\mathit{args})$ be the \emph{footprint}: the lanes $(x,\bar\imath)$ whose owner is an entity $E'$ with $E'\sk E$ for some instance parameter $p:E$ and
+$\imath_1\in\{\varepsilon,\mathit{args}(p)\}$, or whose owner is the relationship of a relationship parameter $p$ and whose instance names are those of $\mathit{args}(p)$ (or the aggregate lane).
+An \emph{occurrence} of $o$ with arguments $\mathit{args}$ in step $i$ is a pair $(\sigma,\sigma')$ with
+\begin{align*}
+&\mathrm{Occurs}(o,\mathit{args},\sigma,\sigma')\ :\iff\\
+&\quad(1)\ \sem{\mathit{pre}}{}{\sigma}\neq\F\ \ (\text{for the analysis ``possible'': }=\T)\\
+&\quad(2)\ \text{for every row }r\in\mathit{post}:\ \sem r{}{(\sigma,\sigma')}\ne\F\\
+&\quad(3)\ \text{if }\mathit{post}\ne[]:\ \text{every footprint lane that no row defines is unchanged: }\sigma'(l)=\sigma(l)\\
+&\quad(4)\ \text{other lanes are unconstrained (a trace may set them).}
+\end{align*}
+With no rows the operation says nothing about the state (no frame). This is \code{Occurs} in \code{Operations.lean}; \code{Row.defines} is the set of defined lanes
+(the instance quantifiers of defining rows are resolved over the known instances). Lemma \code{assign\_fixes} says that a defining row with a known right-hand side fixes the new value.
+\begin{prop}[solving order]
+Say row $r$ \emph{depends on} the variable $y$ if $r$ reads $y'$ and $y$ is defined by another row. If the dependency relation is acyclic, then for every old state there is at most one new value
+for each defined lane (rows evaluated in dependency order give it, \code{postOrder}); if some row reads $y'$ and no row defines $y$, or if the relation has a cycle, the postcondition is rejected by validation.
+\end{prop}
+So the rows are unordered for the author, and the implementation's evaluator (\code{applyPost}) is a strategy to find the unique solution of (2) and (3); constraint rows are checked afterwards.
+Unknown: a defining row whose right-hand side is $\U$ leaves the lane unknown; a choice with more than one value leaves it unknown unless the trace sets it (and flags values outside the set).
+
+\subsection{Traces, time, actuation}
+\emph{Run.} In a trace, step $i$ starts from the settled state of step $i-1$; each operation that \emph{occurs} at $i$ (a trace event on the operation, or on a control action realizing it with an \emph{ideal} actuator)
+transforms it by $\mathrm{Occurs}$, explicit values of the step override, and then the defined values (\S\ref{sec:conditions}) are settled. The analysis flags a step where the precondition is $\F$ (\code{trace-pre}),
+a row that is $\F$ (\code{trace-post}), and a change of an undeclared plain variable not explained by any occurring operation's footprint (\code{trace-unexplained}, informational, only in projects with operations).
+
+\emph{Duration.} With numeric step times and $\mathit{dur}=\delta$, an occurrence at step $i$ applies its postcondition at the first step $k$ with $t_k\ge t_i+\delta$, unless an event \code{interrupted} on the operation
+comes earlier, in which case $\mathit{int}$ is applied instead; otherwise (no duration, or non-numeric times) it applies at step $i$. While under way, its footprint is considered explained.
+
+\emph{Actuation.} A control action $a$ may \emph{realize} an operation $o$. For an \emph{ideal} actuator an occurrence of $a$ \emph{is} an occurrence of $o$. For an \emph{explicit} actuator $a$ is only the command,
+and the effect is a separate occurrence of $o$ which should follow within the action's \emph{latency}; a command without effect, a late effect, and an effect nobody commanded (unless $\mathit{sp}$) are findings
+(\code{trace-actuation}). The actuator is thus a fallible domain assumption (Problem Frames).
+\impl{operation/precondition.ts, postcondition.ts, operations.ts, simulation/schedule.ts, formal/lean/Hazardfox/Operations.lean}
+
+%% ------------------------------------------------------------------
+\section{Analyses}\label{sec:analyses}
+Fix a model $\mathcal M$ and bounds on the universe (number of instances per entity, trace length); $\mathrm{Law}(\sigma)$ means that every law of $\mathcal L$ is not $\F$ in $\sigma$.
+\begin{description}[nosep,leftmargin=0pt]
+\item[Feasible$(\varphi)$] a state $\sigma$ with $\mathrm{Law}(\sigma)$ and $\sem\varphi{}{\sigma}=\T$. A UCA context or a hazard with no such state is \emph{unreachable by laws} (the context-feasibility check).
+\item[Reach$_k$] the states reachable in $\le k$ steps from a state with $\sem\iota{}{}=\T$ by occurrences: $\sigma\to\sigma'$ iff $\mathrm{Occurs}(o,\mathit{args},\sigma,\sigma')$ with $\sem{\mathit{pre}}{}{\sigma}=\T$ and $\mathrm{Law}(\sigma')$.
+\item[Hazard path] a hazard $H$ is \emph{reachable} iff $\sem{H.\mathit{when}}{}{\sigma}=\T$ for some $\sigma\in\mathrm{Reach}_k$ (witnessed by an operation sequence, appended to a trace as ``a way to the hazard'').
+\item[Impossible UCA] a \emph{provided} UCA whose context conjuncts that are certain contradict the \emph{pre} of the operation that its control action realizes.
+\item[Diagnosis] in a trace step where the action is sent (or withheld) the UCA context must hold (\code{witness}); a mismatch is classified by comparing the world variable, its signal and the controller's belief:
+signal $\neq$ world $\Rightarrow$ feedback; belief $\neq$ signal $\Rightarrow$ process model; belief $=$ world $\Rightarrow$ control algorithm.
+\end{description}
+The solver lowers conditions to SMT over a bounded universe; its answers are sound for that bound and not complete. \impl{solver/, simulation/reach.ts, simulation/diagnosis.ts, uca/ucaImpossible.ts}
+
+%% ------------------------------------------------------------------
+\section{Keeping the formalization in sync}\label{sec:sync}
+\begin{itemize}[nosep]
+\item \code{formal/coverage.json} lists every construct of the implementation (expression kinds, functions, comparison operators, quantifiers, item kinds, every field that holds an \code{Expr}) with its class and its Lean name.
+\item \code{src/model/lang/formal.test.ts} (in \code{npm test}) fails when the implementation and \code{coverage.json} list different constructs, when a construct is not marked here by a \code{\%\% covers:} line,
+when a Lean name is missing, when a Lean file contains \code{sorry}, and when a derived form of the language stops agreeing, over all three-valued inputs, with its definition from \S\ref{sec:derived}.
+\item \code{cd formal \&\& make} builds the Lean library and this document.
+\end{itemize}
+A change to the logic is therefore made in four places: the implementation, \code{coverage.json}, this document, and \code{formal/lean} (with proofs).
+
+\end{document}
