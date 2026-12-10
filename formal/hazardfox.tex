@@ -127,7 +127,7 @@ For this the checker looks at what a row can do to a Boolean variable: the liter
 (the literal $\T$), \emph{break} (the literal $\F$), \emph{nothing} (the variable's own old value, i.e.\ $\mathsf{UNCHANGED}$) or \emph{either} (any other expression: a parameter, another variable, a computation; this silences findings, because the checker cannot know).
 It warns when an operation breaks a \textsf{stays-once-made} relationship or changes a \textsf{fixed} one (\code{rel-lifetime}), says so when a relationship can be made but never ended or the other way
 round (\code{rel-never-ended}, \code{rel-never-made}), and nudges when conditions rely on a relationship that nothing changes and nobody said it is fixed
-(\code{rel-lifetime-undecided}); an \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once an operation touches it, and is never nagged otherwise.
+(\code{rel-lifetime-undecided}); an \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once an operation touches it, and is never nagged otherwise. None of these checks run in a project in which no operation has a postcondition: operations described only in words are never asked what makes or ends a relationship (the principle of optional formalism).
 \begin{example}
 If every row that assigns $\vr{IsOn}$ in an operation assigns the literal $\T$ or keeps the old value ($\vr{IsOn}'=\vr{IsOn}$), that operation can never \emph{break} $\vr{IsOn}$; an operation with only $\mathsf{UNCHANGED}$ rows does not count as changing it at all. This is the direction of soundness the
 Lean file proves (\code{make\_only\_not\_broken}): if a row $x'=e$ holds and its literal values are all $\T$ or the old value, the step is not a \emph{broken} one.
@@ -353,6 +353,7 @@ dependency order, whatever the order written. A new value that is read but defin
 \item $\mathsf{GateFault}$: row $\vr{Gate}'\in\{\textsf{up},\textsf{down}\}$: a nondeterministic outcome; the trace has to say which.
 \item $\mathsf{Reset}$: row $\forall t{:}\vr{Train}.\ \vr{Zone}@t'=\textsf{far}$: every known train.
 \item A constraint row such as $\vr{Speed}@t'\le 50$ is not applied but checked.
+\item The editor offers, for a relationship that nothing makes or ends, a ready-made operation: one parameter per end, precondition $\vr{IsOn}=\F$ (to end it: $\T$) and the single row $\vr{IsOn}'=\T$ (to end it: $\F$), marked \emph{spontaneous}, since a hand-over, expiry or withdrawal is usually not commanded by anyone. Its row has exactly the shape the lifetime check classifies as \emph{make} (\emph{break}).
 \end{itemize}
 \end{example}
 
