@@ -117,7 +117,7 @@ There are deliberately \emph{no} future operators (``eventually'', ``always'', `
 temporal-logic idea & in HazardFox & example\\\midrule
 initial predicate & \emph{initial condition} & the gate is up, no train inside\\
 next-state action & \emph{operation} (precondition and postcondition) & lower the gate, a train enters\\
-assumption about the environment (what the spec may rely on, not prove) & \emph{domain law} (role \emph{invariant} in the tool): assumed to hold in every state; only checked for consistency with the rest of the model & a train never exceeds $50\,\mathrm{m/s}$\\
+assumption about the environment (what the spec may rely on, not prove) & \emph{domain law} (stored as role \code{invariant}): assumed to hold in every state; only checked for consistency with the rest of the model & a train never exceeds $50\,\mathrm{m/s}$\\
 \textbf{the invariant to establish} (safety property) & ``\emph{no hazard}'': no hazard condition is ever true & never: gate up while a train is inside\\
 ``can the invariant be violated?'' & reachability, feasibility (\S\ref{sec:analyses}) & is there a sequence of operations from the initial state to a hazard?\\
 past-time operators & $\mathsf{prev}$, $\mathsf{since}$, $\mathsf{heldFor}$ & the train has been inside for 5 s\\
