@@ -189,7 +189,6 @@ export function exampleProject(): Project {
   b.belief(ctrl, vAlarm, { definition: 'Whether an alarm is currently raised.' })
   b.belief(nurse, vFor, { definition: 'Whether the nurse believes the pump holds the therapy of the patient it is attached to; taken for granted when the pump is moved to the next patient.' })
   b.belief(nurse, vAir, { definition: 'Whether the nurse believes the line is air-free; inferred from priming and from the air alarm.' })
-  b.belief(ctrl, vIsFor, { definition: 'Which orders are for the patient; the pump knows only the order it was sent or programmed from.' })
   b.belief(nurse, vIsFor, { definition: 'Which orders are for the patient; read from the order sheet and the wristband.' })
   b.belief(ctrl, vRx, { definition: 'The rate of the order the pump was last sent; inferred from the order message.' })
   b.belief(ctrl, vSrc, { definition: 'Whether the last therapy change came from an authenticated, authorised party; inferred from message checks.' })
@@ -214,7 +213,7 @@ export function exampleProject(): Project {
     if (refsOf(w).includes(vAir)) { uAir = id as Id<'uca'>; b.set(id, { hazards: [h14], constraint: 'Controller must stop the motor when air is detected' }) }
   }
   const uNone = b.uca(caDrive, 'not-provided', { hazards: [h12], when: and(is(vRun, 'running'), is(vLine, 'usable'), gt(variable(vVol), num(0))), constraint: 'Controller must keep driving the motor while infusion is running and nothing prevents delivery' })
-  const uFast = b.uca(caDrive, 'provided', { hazards: [h11], when: anyOrder((o) => gt(variable(vCmd), variable(vRx, o))), context: 'at a rate above the prescribed rate', constraint: 'Controller must never drive the motor faster than the prescribed rate' })
+  const uFast = b.uca(caDrive, 'provided', { hazards: [h11], when: some('o', order, gt(variable(vCmd), variable(vRx, 'o'))), context: 'at a rate above the prescribed rate of the order it holds', constraint: 'Controller must never drive the motor faster than the prescribed rate' })
   const uSoon = b.uca(caDrive, 'stopped-too-soon', { hazards: [h12], when: and(is(vRun, 'running'), gt(variable(vVol), num(0))), context: 'stopped (e.g. by a watchdog reset) before the volume to be infused is delivered', constraint: 'Controller must not stop the motor before the prescribed volume is delivered, other than through an alarm' })
   const uLong = b.uca(caDrive, 'stopped-too-soon', { hazards: [h14], when: and(eq(variable(vVol), num(0))), context: 'applied too long: the container is empty', constraint: 'Controller must stop the motor when the container is empty' })
   const uLate = b.uca(caDrive, 'too-early-late', { hazards: [h12], when: and(is(vRun, 'running'), is(vAlarm, 'none')), context: 'started too late after the start command (priming or self-test takes too long)', constraint: 'Controller must start delivery within 5 s of a start command' })
