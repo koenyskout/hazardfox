@@ -36,11 +36,15 @@
 
 \begin{abstract}\noindent
 HazardFox analyses can be as informal or as formal as you like. At the formal end sit a \emph{domain model} (what exists in the
-world and which values describe it), one typed three-valued \emph{expression language} for every condition (hazard states, unsafe contexts, physical laws,
-preconditions), and \emph{operations} that change the world. This note introduces that logic step by step, on one running
-example, and then gives the precise definitions. The logic is \emph{minimal}: a small core has a meaning of its own, and everything else is a
-shorthand defined over it. A machine-checked Lean~4 version of the core and of the shorthands is in \code{formal/lean}; a test keeps this text, the Lean files and the code in line.
+world and which values describe it), one typed \emph{expression language} for every condition (hazard states, unsafe contexts, physical laws,
+preconditions), and \emph{operations} that change the world. This note explains that logic step by step on one running
+example, for an engineer who knows systems and safety analysis but not formal logic. Part~I is the tutorial; Part~II gives the precise
+definitions for readers who want them. The logic is \emph{minimal}: a small core has a meaning of its own, and everything else is a
+shorthand defined over it. A machine-checked Lean~4 version of the core, the shorthands and several theorems is in \code{formal/lean}; a test keeps this text, the Lean files and the code in line.
 \end{abstract}
+
+\paragraph{How to read this note.} Part~I needs no background in logic: every notion is introduced with an example before it is used, and all examples refer to one small level crossing.
+Skip Part~II on a first reading; it repeats the same definitions in mathematical notation, and states what has been proved about them. Boxes marked \emph{Implementation} say where in the code (or Lean files) a notion lives.
 
 \tableofcontents
 
@@ -50,8 +54,8 @@ shorthand defined over it. A machine-checked Lean~4 version of the core and of t
 
 \section{What the logic is for}\label{sec:intro}
 STPA asks: in which \emph{states of the world} is a control action unsafe, and how can the system get into such a state? Written in prose
-(``the gate is up while a train is in the crossing'') this is a good start, but it cannot be checked. The formal layers let you say the same thing
-precisely, and then HazardFox can type-check it, evaluate it on a scenario trace, ask a solver whether it can happen at all, and search for a
+(``the gate is up while a train is in the crossing'') this is a good start, but nobody can check it. The formal layers let you say the same thing
+precisely, and then HazardFox can \emph{type-check} it (does it make sense?), \emph{evaluate} it on a scenario (does it hold at this moment?), ask a \emph{solver} whether it can happen at all, and \emph{search} for a
 sequence of operations that reaches it.
 
 Two design principles shape everything below.
@@ -59,32 +63,48 @@ Two design principles shape everything below.
 \item[Use as much formalism as you want.] A project may stay entirely in prose; a condition may mix a formal part with a sentence in words; a model may
 describe only some variables. Nothing formal is ever required, and a formal part never hides the text.
 \item[Unknown is not wrong.] Whenever a value is not given, a condition depending on it is \emph{unknown} ($\U$), and an unknown condition is never
-reported as a violation. Hence the logic is \emph{three-valued}: true $\T$, false $\F$, unknown $\U$.
+reported as a violation. Hence the logic is \emph{three-valued}: true $\T$, false $\F$, unknown $\U$. (Think of a sensor that has not reported yet: ``the valve is open'' is neither true nor false for the analysis, and the tool must not pretend otherwise.)
 \end{description}
 
-\paragraph{The running example.} We model a small level crossing. There are trains (many), a gate (one) and track sections (many). A train is
-\textsf{far}, \textsf{approaching} or \textsf{inside} the crossing. The hazard is: \emph{a train is inside while the gate is up}. We meet each concept
-in this example before its definition is stated precisely in Part~\ref{part:ref}.
+\paragraph{The running example.} We model a small level crossing. There are trains (many of them), one gate and track sections (many). A train is
+\textsf{far}, \textsf{approaching} or \textsf{inside} the crossing. The hazard is: \emph{a train is inside while the gate is up}. Each concept is introduced on this example first; the precise definitions follow in Part~\ref{part:ref}.
+
+\paragraph{Notation used throughout.}
+\begin{center}\small
+\begin{tabular}{@{}l p{11cm}@{}}
+\toprule
+$\T,\ \F,\ \U$ & true, false, unknown\\
+$\vr{Gate}$, $\vr{Zone}$ & names of the model (variables, entities, operations), in sans-serif\\
+$\vr{Zone}@t_1$ & the variable $\vr{Zone}$ \emph{of the train $t_1$} (``@'' reads ``of'' or ``at'')\\
+$x'$ & the \emph{new} value of $x$, after an operation; plain $x$ is the old value (only in postconditions)\\
+$\$p$ & the value of a parameter named $p$ (of a control action or of an operation)\\
+$\exists$, $\forall$ & ``there is'', ``for all''; in the tool's text form they are written \texttt{some} and \texttt{all}\\
+$\ulcorner\text{words}\urcorner$ & a condition written as a sentence instead of formally\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 %% ------------------------------------------------------------------
 \section{Describing the world: the domain model}\label{sec:domain}
+The \emph{domain model} says what exists in the world and which values describe it. It has three ingredients: \emph{entities} (kinds of things), \emph{variables} (what can be said about them) and \emph{relationships} (how things are connected). A fourth notion, the \emph{trace}, records the values over time.
 
 \subsection{Entities and instances}\label{sec:entities}
 %% covers: item:entity enum:domain/entity.ts:relation
 An \emph{entity} is a kind of thing: $\vr{Train}$, $\vr{Gate}$, $\vr{Section}$. An entity is either a \emph{single} thing (there is one gate) or
-\emph{many} (there are several trains); for the many ones the model talks about particular \emph{instances} by name: $t_1$, $t_2$.
+\emph{many} (there are several trains). For the many ones the model talks about particular members by name: $t_1$, $t_2$. Such a member is called an \emph{instance} of the entity. (In logic one says \emph{element}.)
+
 Entities form a hierarchy. A child is either a \emph{specialisation} of its parent (an $\vr{ExpressTrain}$ \emph{is a} $\vr{Train}$: it has all the
 attributes of a train, and an instance of it can be named wherever a train is expected), or a \emph{part} (a $\vr{Gate}$ is part of the crossing: purely structural, no consequence for the logic).
 If an entity specialises a ``many'' entity it is many too.
 
 \begin{example}\label{ex:entities}
 $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\vr{Gate}$ (single). Two entities \emph{can stand for the same instance}
-($\same$) if one specialises the other: $\vr{ExpressTrain}\same\vr{Train}$ but $\vr{Train}\not\same\vr{Section}$.
+($\same$) if one specialises the other: $\vr{ExpressTrain}\same\vr{Train}$ but $\vr{Train}\not\same\vr{Section}$. So an express train $e_1$ is also a train, and when we ask ``is there a train inside?'' it counts.
 \end{example}
 
 \subsection{Variables and their types}\label{sec:variables}
 %% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
-What can be said about an entity is expressed by its \emph{variables} (attributes). A variable has a \emph{type}:
+What can be said about an entity is expressed by its \emph{variables} (attributes). A variable has a \emph{type}, which says what values it can take:
 \begin{center}\small
 \begin{tabular}{@{}ll@{}}
 \toprule
@@ -97,24 +117,34 @@ symbolic & opaque constants such as a message id \textsf{id7}; can be ordered\\
 \end{tabular}
 \end{center}
 (Further types, sets of states and periods, are in \S\ref{sec:ext}.) A variable belongs to an owner: its \emph{ends}. The speed of a train has
-one end, $\vr{Train}$; since that is a many entity, the variable has one value \emph{per train}, written $\vr{Speed}@t_1$.
-Variables also come in \emph{layers} that say who holds the value: the true state of the world, a \emph{signal} carried by feedback, a controller's
+one end, $\vr{Train}$; since that is a many entity, the variable has one value \emph{per train}, written $\vr{Speed}@t_1$, $\vr{Speed}@t_2$. The position of the gate has an end $\vr{Gate}$ that is single, so there is just one value, $\vr{Position}$.
+
+Variables also come in \emph{layers} that say who holds the value: the true state of the world (\emph{world}), a \emph{signal} carried by feedback, a controller's
 \emph{belief} about the world, or a controller's \emph{internal} state. Logically all are just variables; the layer matters for validation (a UCA context
-may only mention world variables and the issuing controller's internal ones) and for diagnosing why a controller acted wrongly.
+may only mention world variables and the issuing controller's internal ones) and for diagnosing why a controller acted wrongly (\S\ref{sec:analyses}).
 
 \subsection{Relationships are Boolean variables}\label{sec:rel}
 %% covers: item:relationship
 A \emph{relationship} such as ``$\vr{Train}$ is on $\vr{Section}$'' is the Boolean variable $\vr{IsOn}$ with two ends, one per entity: its value on $(t_1,s_3)$ says whether train
-$t_1$ is on section $s_3$ right now. There is no separate notion: a relationship is a time-varying predicate, and everything one can do with a
+$t_1$ is on section $s_3$ right now. There is no separate notion: a relationship is a time-varying predicate (a yes/no fact that can change), and everything one can do with a
 Boolean variable (compare it, use it in a condition, assign it in an operation) one can do with it. The reading template (``\emph{train} is on \emph{section}'') and the role
 names are presentation. The cardinality of an end (``each train is on exactly one section'': the $\vr{Section}$ end has cardinality $1$) is only used for finding related instances
 (\S\ref{sec:ops}); it is not asserted as a law.
 
 \subsubsection*{How a relationship behaves over time}\label{sec:lifetime}
 %% covers: enum:domain/relationship.ts:lifetime
-A relationship can declare its \emph{lifetime}: \textsf{comes-and-goes} (``can start and end''), \textsf{stays-once-made} (``once it holds it keeps holding'', e.g.\ a record that a
-message was sent), \textsf{fixed} (``never changes'', e.g.\ which section is next to which), or \textsf{undecided} (not said yet). For one change of one
-lane from $v$ to $v'$, write $\mathrm{made}(v,v')$ if $v=\F\wedge v'=\T$ and $\mathrm{broken}(v,v')$ if $v=\T\wedge v'=\F$. The declaration allows
+Some relationships come and go (a train is on a section only for a while); others, once true, stay true (a record that a message was sent); others never change (which section is next to which). A relationship can declare this as its \emph{lifetime}:
+\begin{center}\small
+\begin{tabular}{@{}l p{9.5cm}@{}}
+\toprule
+\textsf{comes-and-goes} & ``can start and end'': every change is allowed\\
+\textsf{stays-once-made} & ``once it holds it keeps holding'', e.g.\ a record that a message was sent\\
+\textsf{fixed} & ``never changes'', e.g.\ which section is next to which\\
+\textsf{undecided} & not said yet (treated like \textsf{comes-and-goes}, see below)\\
+\bottomrule
+\end{tabular}
+\end{center}
+For one change of one lane (a variable on particular instances, \S\ref{sec:states}) from $v$ to $v'$, write $\mathrm{made}(v,v')$ if $v=\F\wedge v'=\T$ and $\mathrm{broken}(v,v')$ if $v=\T\wedge v'=\F$. The declaration allows
 \[
 \begin{array}{ll}
 \textsf{comes-and-goes},\ \textsf{undecided}: & \text{every change};\\
@@ -123,7 +153,7 @@ lane from $v$ to $v'$, write $\mathrm{made}(v,v')$ if $v=\F\wedge v'=\T$ and $\m
 \end{array}
 \]
 A lifetime is a \emph{declared property, not a law}: no analysis assumes it. It is \emph{checked} against the operations of the model (\S\ref{sec:ops}).
-For this the checker looks at what a row can do to a Boolean variable: the literal values $\mathrm{leaves}(e)$ the right-hand side $e$ can take, looking through conditionals, are \emph{make}
+For this the checker looks at what a row of an operation (an equation such as $\vr{IsOn}'=\T$) can do to a Boolean variable: the literal values $\mathrm{leaves}(e)$ that the right-hand side $e$ can take, looking through conditionals, are \emph{make}
 (the literal $\T$), \emph{break} (the literal $\F$), \emph{nothing} (the variable's own old value, i.e.\ $\mathsf{UNCHANGED}$) or \emph{either} (any other expression: a parameter, another variable, a computation; this silences findings, because the checker cannot know).
 It warns when an operation breaks a \textsf{stays-once-made} relationship or changes a \textsf{fixed} one (\code{rel-lifetime}), says so when a relationship can be made but never ended or the other way
 round (\code{rel-never-ended}, \code{rel-never-made}), and nudges when conditions rely on a relationship that nothing changes and nobody said it is fixed
@@ -135,19 +165,20 @@ Lean file proves (\code{make\_only\_not\_broken}): if a row $x'=e$ holds and its
 \impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}}
 
 \subsection{States, lanes and traces}\label{sec:states}
-To say \emph{what holds}, we need the values. Four notions, each built on the previous, keep apart what the model talks about, what a condition talks about, and what a quantifier ranges over:
+So far we described the \emph{kinds} of things. To say \emph{what holds} at a moment, we need values. Four notions, each built on the previous, keep apart what the model talks about, what a condition talks about, and what a quantifier ranges over:
 \begin{description}[nosep]
 \item[Instance.] A name for one member of a many entity: $t_1$, $t_2$. Instances are not declared in advance; they appear in lanes (or may be declared for an entity).
-\item[Lane.] A variable \emph{at particular instances}: $\vr{Speed}@t_1$ is one lane, $\vr{Speed}@t_2$ another, $\vr{IsOn}@(t_1,s_3)$ a lane of the relationship. The \emph{aggregate lane} $\vr{Speed}$ (no instance named) stands for ``the trains in general''.
-\item[State.] A value for some lanes; a lane without a value is \emph{unknown}. (In Lean a state is a total function from lanes to values, and ``no value'' is the value $\U$.)
-\item[Known instances.] The instances of an entity \emph{known in a state}: those declared for it, and those named in a lane that has a value in that state. This is the finite set the quantifiers range over (\S\ref{sec:quantifiers}); a state that gives a value to $\vr{Zone}@t_2$ makes $t_2$ known.
+\item[Lane.] A variable \emph{at particular instances}: $\vr{Speed}@t_1$ is one lane, $\vr{Speed}@t_2$ another, $\vr{IsOn}@(t_1,s_3)$ a lane of the relationship. A variable of a single entity has just one lane. The \emph{aggregate lane} $\vr{Speed}$ (no instance named) stands for ``the trains in general''; it is what a model without named instances talks about.
+\item[State.] A value for some lanes at one moment; a lane without a value is \emph{unknown}. (In Lean a state is a total function from lanes to values, and ``no value'' is the value $\U$.)
+\item[Known instances.] The instances of an entity \emph{known in a state}: those declared for it, and those named in a lane that has a value in that state. This is the finite set the quantifiers range over (\S\ref{sec:quantifiers}): ``every train'' means every \emph{known} train. A state that gives a value to $\vr{Zone}@t_2$ makes $t_2$ known.
 \end{description}
-A fifth notion lives in the \emph{condition}, not in the model: the \emph{bindings} map the instance \emph{names} that quantifiers and operation parameters bind (the $t$ in $\vr{Zone}@t$) to the instance each currently stands for. A name in a condition is not an instance; it denotes one. (As in first-order logic: instances are the domain, known instances are the domain of the current state, the bindings are the variable assignment.)
-A \emph{trace} is a sequence of states, optionally with a time for each, together with the
-events (a control action sent, a feedback lost, an operation occurring) that happen in each step; values carry forward from step to step until a step sets them anew.
+A fifth notion lives in the \emph{condition}, not in the model: the \emph{bindings} map the instance \emph{names} that quantifiers and operation parameters introduce (the $t$ in $\vr{Zone}@t$) to the instance each currently stands for. A name in a condition is not an instance; it \emph{denotes} one, and a quantifier lets it denote each known instance in turn. For readers who know logic: instances are the elements, the known instances are the active domain of the current state, the bindings are the variable assignment, and a lane is a state variable applied to elements.
+
+A \emph{trace} is a sequence of states (the \emph{steps}), optionally with a time for each, together with the
+events (a control action sent, a feedback lost, an operation occurring) that happen in each step. Values carry forward from step to step until a step sets them anew; a scenario in HazardFox carries a trace. A trace is how an analyst writes down ``this is how things could go wrong''.
 
 \begin{example}[a trace]\label{ex:trace}
-Blank means no value. Times are in seconds.
+Each column of the table below is a lane (the gate has a single lane), each row a step. Blank means no value. Times are in seconds.
 \begin{center}\small
 \begin{tabular}{@{}c c c c c l@{}}
 \toprule
@@ -172,8 +203,9 @@ presentation around this logic. Control actions, feedback and other information 
 
 %% ------------------------------------------------------------------
 \section{Writing conditions: the expression language}\label{sec:lang}
-Every condition in HazardFox is an expression of one language, written the same way wherever it is used: in a hazard, a UCA context, a law, an operation's precondition.
-We build it up in small steps.
+Every condition in HazardFox is an expression of one language, written the same way wherever it is used: in a hazard, a UCA context (the situation in which an unsafe control action is unsafe), a law, an operation's precondition.
+An expression is \emph{evaluated} at one step of a trace and gives a value; a \emph{condition} is an expression whose value is true, false or unknown.
+We build the language up in small steps.
 
 \subsection{Atoms and comparisons}
 %% covers: expr:const expr:var expr:name expr:param expr:text expr:hole expr:app expr:cmp expr:event
@@ -186,7 +218,7 @@ $\vr{Gate}=\textsf{up}$, $\vr{Speed}@t_1<20\ \mathrm{m/s}$, $\vr{Speed}@t_1+\vr{
 keeps working inside a formal one;
 \item a \emph{hole}: an unfinished slot, reported as ``incomplete'' and unknown.
 \end{itemize}
-In a UCA, the parameters of the control action are written $\$p$; instance names bound by a quantifier (below) are just names. Events (a control action, a feedback, an operation) appear only as the argument of $\mathsf{since}$.
+In a UCA, the parameters of the control action are written $\$p$; instance names bound by a quantifier (\S\ref{sec:quantifiers}) are just names. Events (a control action, a feedback, an operation) appear only as the argument of $\mathsf{since}$ (\S\ref{sec:time}).
 
 \begin{example}\label{ex:atoms}
 On the trace of Example~\ref{ex:trace}: $\vr{Gate}=\textsf{up}$ is $\T$ in step 0, $\F$ in step 2 and \emph{unknown} in step 4. $\vr{Zone}@t_1=\textsf{inside}$ is $\T$ from step 2 on.
@@ -194,8 +226,8 @@ On the trace of Example~\ref{ex:trace}: $\vr{Gate}=\textsf{up}$ is $\T$ in step 
 
 \subsection{Combining conditions}
 %% covers: expr:not expr:and expr:or expr:imp expr:iff
-Conditions combine with \emph{not}, \emph{and}, \emph{or}, \emph{if \dots then} and \emph{iff} (``exactly when''). Their behaviour with unknowns is Kleene's strong logic: a result is
-decided as soon as the known part decides it.
+Conditions combine with \emph{not}, \emph{and}, \emph{or}, \emph{if \dots then} and \emph{iff} (``exactly when''). Their behaviour with unknowns follows one rule: a result is
+\emph{decided as soon as the known part decides it} (this is Kleene's strong three-valued logic). The tables show it (rows: $a$, columns: $b$):
 \begin{center}\small
 \begin{tabular}{@{}c|ccc@{\qquad}c|ccc@{\qquad}c|ccc@{}}
 $a\wedge b$ & $\T$ & $\F$ & $\U$ & $a\vee b$ & $\T$ & $\F$ & $\U$ & $a\Rightarrow b$ & $\T$ & $\F$ & $\U$\\\hline
@@ -204,10 +236,10 @@ $\F$ & $\F$ & $\F$ & $\F$ & $\F$ & $\T$ & $\F$ & $\U$ & $\F$ & $\T$ & $\T$ & $\T
 $\U$ & $\U$ & $\F$ & $\U$ & $\U$ & $\T$ & $\U$ & $\U$ & $\U$ & $\T$ & $\U$ & $\U$\\
 \end{tabular}
 \end{center}
-(rows: $a$, columns: $b$.) So ``false and unknown'' is false, and ``true or unknown'' is true, but ``true and unknown'' stays unknown. $a\Leftrightarrow b$ is unknown as soon as either side is.
+So ``false and unknown'' is false (one false conjunct is enough), and ``true or unknown'' is true, but ``true and unknown'' stays unknown. Negation swaps $\T$ and $\F$ and leaves $\U$. $a\Rightarrow b$ (``if $a$ then $b$'') is false only when $a$ is true and $b$ false, and is true as soon as $a$ is false or $b$ is true. $a\Leftrightarrow b$ is unknown as soon as either side is.
 
 \begin{example}\label{ex:hazard}
-The hazard \emph{gate up while some train is inside}: $H\ :=\ \vr{Gate}=\textsf{up}\ \wedge\ \exists t{:}\vr{Train}.\ \vr{Zone}@t=\textsf{inside}$ (the quantifier is introduced below).
+The hazard \emph{gate up while some train is inside}: $H\ :=\ \vr{Gate}=\textsf{up}\ \wedge\ \exists t{:}\vr{Train}.\ \vr{Zone}@t=\textsf{inside}$ (the quantifier is explained below).
 On the trace: step 3 is $\T$ (gate up, both trains inside): the hazard is \emph{reached}. Step 2 is $\F$ (the gate is down; $\F\wedge\T=\F$). In step 4 the gate is unknown while trains are inside: $\U\wedge\T=\U$, so the hazard
 is \emph{open}: not violated, not excluded. A warning only comes from conditions that are definitely false (or, for a hazard, definitely true).
 \end{example}
@@ -215,12 +247,12 @@ is \emph{open}: not violated, not excluded. A warning only comes from conditions
 \subsection{Ranges and sets of values}
 %% covers: expr:between expr:in op:≠ op:≤ op:> op:≥ fn:min fn:max fn:abs
 $\ne,\le,>,\ge$ are available, as are $\mathsf{between}(x,l,h)$ (``$l\le x\le h$''), $x\in\{a,b,c\}$ (``$x=a$ or $x=b$ or $x=c$'') and $\min,\max,|\cdot|$. They need no semantic rules of their own: each is
-a shorthand (\S\ref{sec:derived}), e.g.\ $\mathsf{between}(x,l,h)=(x\ge l\wedge x\le h)$. Hence $\mathsf{between}(9,\U,3)$ is false (since $9\le 3$ is false whatever the lower bound is), not unknown.
+a \emph{shorthand} for something built from the primitive constructs (\S\ref{sec:coreshort}, \S\ref{sec:derived}), e.g.\ $\mathsf{between}(x,l,h)=(x\ge l\wedge x\le h)$. Hence $\mathsf{between}(9,\U,3)$ is false (since $9\le 3$ is false whatever the lower bound is), not unknown.
 Ordering needs an order: $\vr{Zone}@t<\textsf{inside}$ is only meaningful if $\vr{Zone}$ is an \emph{ordered} enumeration (states ranked by their list position); otherwise HazardFox rejects it.
 
 \subsection{Instances: quantifiers and counting}\label{sec:quantifiers}
 %% covers: expr:quant expr:count quant:some quant:all quant:none
-A variable of a many entity is about \emph{some} train unless a train is named. Instance names are introduced by quantifiers:
+A variable of a many entity is about \emph{some} train unless a train is named. To talk about trains in general, a condition introduces an instance name with a \emph{quantifier}:
 \[
 \begin{array}{ll}
 \exists t{:}\vr{Train}.\ \varphi & (\text{``some train $t$ is such that \dots''}),\\
@@ -228,11 +260,11 @@ A variable of a many entity is about \emph{some} train unless a train is named. 
 \mathsf{none}\ t{:}\vr{Train}.\ \varphi & (\text{``no train \dots''}),
 \end{array}
 \]
-and $\mathsf{count}(t{:}\vr{Train}.\ \varphi)$ is the number of instances that satisfy $\varphi$. They range over the instances \emph{known in the step}. In the text form they read as sentences, e.g.\
+and $\mathsf{count}(t{:}\vr{Train}.\ \varphi)$ is the number of trains that satisfy $\varphi$. Inside $\varphi$ the name $t$ stands for one train at a time, so $\vr{Zone}@t$ is the zone of that train. Quantifiers range over the instances \emph{known in the step} (\S\ref{sec:states}). In the text form they read as sentences, e.g.\
 \texttt{some t in Train: Zone@t = inside}.
 \begin{itemize}[nosep]
-\item \emph{Different names are different instances.} In $\exists t{:}\vr{Train}.\ \exists u{:}\vr{Train}.\ \dots$ the names $t,u$ denote two \emph{different} trains (the same holds for related entities, e.g.\ a train and an express train).
-\item \emph{Unknown lanes keep the result open.} $\forall t.\ \varphi$ is unknown if some known instance has an unknown value and no other instance is a counterexample. $\forall$ and $\mathsf{none}$ are \emph{defined} from $\exists$ and not:
+\item \emph{Different names are different instances.} In $\exists t{:}\vr{Train}.\ \exists u{:}\vr{Train}.\ \dots$ the names $t,u$ denote two \emph{different} trains (the same holds for related entities, e.g.\ a train and an express train). This is what makes ``two trains are inside'' expressible.
+\item \emph{Unknown lanes keep the result open.} $\exists t.\ \varphi$ is true if some known instance satisfies $\varphi$, false if none can, unknown otherwise; $\forall t.\ \varphi$ is unknown if some known instance has an unknown value and no other instance is a counterexample. $\forall$ and $\mathsf{none}$ are \emph{defined} from $\exists$ and not:
 $\forall t.\varphi=\neg\exists t.\neg\varphi$ and $\mathsf{none}\,t.\varphi=\neg\exists t.\varphi$.
 \item \emph{If no instance is known}, the quantifier ranges over a single stand-in for ``the trains in general'' (the aggregate lane), which lets a model without named instances still be read. If a related name is
 already bound and no instance is known, the result is unknown. $\mathsf{count}$ has no stand-in: it is unknown with no instance or if any body is unknown.
@@ -244,13 +276,13 @@ Two trains inside at once: $\exists t,u{:}\vr{Train}.\ \vr{Zone}@t=\textsf{insid
 
 \subsection{Choosing: if, match}
 %% covers: expr:ite expr:case
-$\mathsf{if}\ c\ \mathsf{then}\ a\ \mathsf{else}\ b$ gives a value (not only a truth value): $a$ if $c$ holds, $b$ if not, \emph{unknown} if $c$ is unknown (even if $a=b$). $\mathsf{match}\ x\ \mathsf{with}\ \textsf{far}\to a;\ \textsf{approaching},\textsf{inside}\to b$ picks the arm containing the value of $x$
+$\mathsf{if}\ c\ \mathsf{then}\ a\ \mathsf{else}\ b$ (written $\mathsf{ite}(c,a,b)$ in the reference) gives a \emph{value}, not only a truth value: $a$ if $c$ holds, $b$ if not, \emph{unknown} if $c$ is unknown (even if $a=b$). $\mathsf{match}\ x\ \mathsf{with}\ \textsf{far}\to a;\ \textsf{approaching},\textsf{inside}\to b$ picks the arm containing the value of $x$
 (each state must be in exactly one arm; an unknown $x$ gives an unknown result). It is a chain of $\mathsf{if}$s ending in an unfinished slot.
 \begin{example}
 $\mathsf{if}\ \vr{Zone}@t_1=\textsf{inside}\ \mathsf{then}\ 0\ \mathsf{else}\ \vr{Speed}@t_1$ is $0$ in step 2 and the speed of $t_1$ before.
 \end{example}
 
-\subsection{Time}
+\subsection{Time}\label{sec:time}
 %% covers: fn:prev fn:since fn:heldFor
 Three functions look at the \emph{history} of the trace. $\mathsf{prev}(e)$ is the value of $e$ in the previous step (unknown in step 0). $\mathsf{since}(\epsilon)$ is the time since event $\epsilon$ last occurred.
 $\mathsf{heldFor}(\varphi)$ is how long $\varphi$ has been true continuously ($0$ if it is false now); the last two are only known when the steps have numeric times.
@@ -279,12 +311,13 @@ Not every expression makes sense, and the editor does not offer the ones that do
 Ill-typed expressions are kept and flagged, never deleted. The precise rules are in \S\ref{sec:typing}. For the meaning below it is enough that the semantics is defined for \emph{every} expression, giving $\U$ where there is no meaning.
 
 \subsection{Core and shorthand}\label{sec:coreshort}
-The language looks large, but only a handful of constructs are primitive: constants, variables, names, parameters, $+,-,\times,\div$, $=$, $<$, $\neg$, $\wedge$, $\mathsf{if}$, $\exists$, $\mathsf{count}$, $\mathsf{prev}$, $\mathsf{heldFor}$,
-$\mathsf{since}$, words and holes. All others are shorthands, listed in \S\ref{sec:derived}. In the Lean files each shorthand is a definition over the core, and a theorem says the evaluator gives it the intended meaning.
+The language looks large, but only a handful of constructs are primitive (the \emph{core}): constants, variables, names, parameters, $+,-,\times,\div$, $=$, $<$, $\neg$, $\wedge$, $\mathsf{if}$, $\exists$, $\mathsf{count}$, $\mathsf{prev}$, $\mathsf{heldFor}$,
+$\mathsf{since}$, words and holes. All others (or, implication, $\le$, between, $\forall$, \dots) are \emph{shorthands}, listed in \S\ref{sec:derived}: each is defined by an expression of the core, so it needs no meaning of its own. Keeping the core small is what makes the logic easy to state and to prove things about.
+In the Lean files each shorthand is a definition over the core, and a theorem says the evaluator gives it the intended meaning.
 
 %% ------------------------------------------------------------------
 \section{Where conditions are used}\label{sec:conditions}
-A \emph{condition} is an expression that is true, false or unknown at a step. What differs between its uses is only the context and what the result means.
+A \emph{condition} is an expression that is true, false or unknown at a step. What differs between its uses is only the context (which names it may mention) and what the result means.
 \begin{center}\small
 \begin{tabular}{@{}p{4.2cm} p{3.4cm} p{7.6cm}@{}}
 \toprule
@@ -333,14 +366,14 @@ This is the defined value $\mathsf{if}\ \mathsf{between}(\dots)\ \mathsf{then}\ 
 \section{Changing the world: operations}\label{sec:ops}
 %% covers: item:operation enum:stpa/controlStructure.ts:actuation
 An \emph{operation} is something that can happen in the domain: the gate is lowered, a train enters the crossing. Operations are optional; with them the model can be \emph{executed} (a trace shows their effect) and \emph{searched}
-(is there a sequence of operations reaching the hazard?). An operation has \emph{parameters}, a \emph{precondition} (when it is possible, never when it is safe), and a \emph{postcondition} (what changes).
+(is there a sequence of operations reaching the hazard?). An operation has \emph{parameters}, a \emph{precondition} (when it is possible, never when it is safe), and a \emph{postcondition} (what changes). This is the style of TLA$^+$ actions: the postcondition relates the old state to the new one.
 
 \subsection{Parameters}
 Parameters are instances ($t{:}\vr{Train}$, which names the train) or values ($\$\mathit{rate}$, a number). A \emph{derived instance} is found, not supplied: ``the section the train is on'' follows the relationship $\vr{IsOn}$ from $t$ to
 the one section $s$ with $\vr{IsOn}(t,s)$ true in the old state (only if the far end has cardinality $1$ or $0..1$ and exactly one such section exists; otherwise it stays unnamed).
 
 \subsection{Postconditions are actions}
-The postcondition is a list of \emph{rows} over the old state ($x$) and the new state ($x'$), as in TLA$^+$. Each row is one of
+The postcondition is a list of \emph{rows} over the old state ($x$) and the new state ($x'$). Each row is one of
 \[
 \begin{array}{ll}
 x'@\bar n=e & (\text{assign}),\qquad x'@\bar n\in\{s_1..s_k\}\ \ (\text{choice}),\\
@@ -363,19 +396,20 @@ dependency order, whatever the order written. A new value that is read but defin
 \end{itemize}
 \end{example}
 
-\paragraph{What does not change.} The rows say what changes; to avoid writing ``everything else is unchanged'' there is a \emph{frame} rule. The \emph{footprint} of an occurrence is the set of lanes of the instances its parameters name: for $\mathsf{Enter}(t_1)$
+\paragraph{What does not change.} The rows say what changes; to avoid writing ``everything else is unchanged'' (the classic \emph{frame problem}) there is a \emph{frame} rule. The \emph{footprint} of an occurrence is the set of lanes of the instances its parameters name: for $\mathsf{Enter}(t_1)$
 all variables of $t_1$ ($\vr{Speed}$, $\vr{Moving}$, \dots); for an operation with no instance parameter (like $\mathsf{LowerGate}$), nothing. If the postcondition has at least one row, every footprint lane that no row defines \emph{stays the same}; lanes outside the footprint are not constrained (a
 trace may set them, e.g.\ for a spontaneous event). With no rows, the operation says nothing about the state. In $\mathsf{Enter}(t_1)$, $\vr{Speed}@t_1$ is unchanged because $t_1$ is in the footprint but no row defines it.
 
 \subsection{An occurrence, precisely}\label{sec:occurs}
 Writing $\sigma$ for the old state and $\sigma'$ for the new one, an operation $o$ with arguments $\mathit{args}$ \emph{occurs} from $\sigma$ to $\sigma'$ when
 \begin{enumerate}[nosep,label=(\arabic*)]
-\item the precondition holds in $\sigma$ (it is not false; for the analysis ``possible'', true);
+\item the precondition is true in $\sigma$ (the operation is \emph{possible});
 \item no row is false in $(\sigma,\sigma')$;
 \item (if there are rows) each footprint lane that no row defines is unchanged: $\sigma'(l)=\sigma(l)$;
 \item other lanes are unconstrained.
 \end{enumerate}
-This is \code{Occurs} in \code{Operations.lean}. \emph{Solving} is a strategy to find $\sigma'$: if the dependency relation between rows (a row reading $y'$ depends on the row defining $y'$) is acyclic, each defined lane has at most one value for a given $\sigma$, and evaluating
+This is \code{Occurs} in \code{Operations.lean}. (When a \emph{trace} says an operation occurs, the checker is more lenient than (1): it flags the event only if the precondition is \emph{false}, never if it is merely unknown, in keeping with ``unknown is not wrong''. The search for a way to a hazard requires (1) as stated, since it must not invent steps.)
+\emph{Solving} is a strategy to find $\sigma'$: if the dependency relation between rows (a row reading $y'$ depends on the row defining $y'$) is acyclic, each defined lane has at most one value for a given $\sigma$, and evaluating
 in dependency order finds it (\code{postOrder}, \code{applyPost}). A defining row whose right-hand side is unknown leaves the lane unknown; a choice with several values leaves it unknown unless the trace sets one (and a value outside the set is flagged).
 
 \subsection{Time and actuation}
@@ -392,24 +426,51 @@ The checker flags a step where a precondition is false, a row is false, and a ch
 
 %% ------------------------------------------------------------------
 \section{What can be asked}\label{sec:analyses}
-Fix a model and bounds on the number of instances and trace length. $\mathrm{Law}(\sigma)$ means that no domain law is false in $\sigma$.
+The point of a precise logic is that questions about the model can be answered mechanically. Fix a model and bounds on the number of instances and trace length. $\mathrm{Law}(\sigma)$ means that no domain law is false in $\sigma$.
 \begin{description}[nosep,leftmargin=0pt]
+\item[Evaluation.] Does the condition hold at a step of a trace? True, false or unknown, as in the examples above. This is what the trace editor shows.
 \item[Feasibility.] Is there a state with $\mathrm{Law}(\sigma)$ in which a condition is true? \emph{Example:} can a train be inside while its $\vr{Zone}$ is \textsf{far}? No, if a law says so; the UCA context is then marked impossible.
 \item[Reachability.] The states reachable from an initial state by occurrences (precondition true, laws kept). \emph{Example:} from $\vr{Gate}=\textsf{up}$ with an approaching train, $[\mathsf{Enter}(t_1)]$ reaches $\mathsf{Dangerous}(t_1)$: nothing in the model forces the gate to be lowered. This is shown as a way to the hazard that can be appended to a trace.
-\item[Impossible UCA.] A \emph{provided} UCA whose certain context conjuncts contradict the precondition of the operation its control action realizes.
+\item[Impossible UCA.] A \emph{provided} UCA whose certain context conjuncts contradict the precondition of the operation its control action realizes: the action cannot even be carried out in that context.
 \item[Diagnosis.] In a step where the action is sent (or withheld) the UCA context must hold; if not, compare the world variable, its signal and the controller's belief:
 signal $\ne$ world $\Rightarrow$ feedback problem; belief $\ne$ signal $\Rightarrow$ process model; belief $=$ world $\Rightarrow$ control algorithm.
 \end{description}
-The solver lowers conditions to SMT over a bounded universe; its answers are sound for that bound and not complete. In SMT there is no unknown: the solver asks whether a state \emph{exists}.
+The solver lowers conditions to SMT over a bounded universe of instances; its answers are \emph{sound} for that bound (what it finds is real) and not \emph{complete} (it may miss something outside the bound). In SMT there is no unknown: the solver asks whether a state \emph{exists}.
 \impl{\code{solver/}, \code{simulation/reach.ts}, \code{simulation/diagnosis.ts}, \code{uca/ucaImpossible.ts}}
+
+%% ------------------------------------------------------------------
+\section{Glossary}\label{sec:glossary}
+The words of this note, in the order a reader meets them, with the corresponding term of mathematical logic where there is one.
+\begin{center}\small
+\begin{tabular}{@{}p{3.0cm} p{6.8cm} p{5.4cm}@{}}
+\toprule
+term & meaning in HazardFox & in logic\\\midrule
+entity & a kind of thing (train, gate); single or many & sort, predicate\\
+instance & a named member of a many entity ($t_1$) & element\\
+variable & a quantity or attribute of an entity or relationship & function / predicate symbol\\
+lane & a variable at particular instances ($\vr{Zone}@t_1$) & state variable applied to elements\\
+aggregate lane & the variable without naming any instance: ``in general'' & (no equivalent; a convention)\\
+state & values of lanes at one moment; missing = unknown & partial valuation, structure\\
+known instances & the instances that exist in a state: declared or named in a lane that has a value & domain (active domain)\\
+name (in a condition) & a quantifier's or parameter's placeholder for an instance ($t$) & bound variable\\
+bindings & which instance each name currently denotes & variable assignment, environment\\
+trace, step & a sequence of states over time; one element of it & run, behaviour\\
+condition & an expression that is true, false or unknown at a step & formula\\
+operation & something that changes the world, with pre- and postcondition & action (TLA$^+$)\\
+footprint & the lanes an occurrence is allowed to change & frame\\
+core, shorthand & primitive construct, and one defined by the core & primitive, derived form\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 %% ==================================================================
 \part{Reference}\label{part:ref}
 %% ==================================================================
-The rest of this note defines the logic precisely. Numbers are rationals in base units (every time unit is converted to seconds). $\mathrm{Sym}$ is the set of strings; the states of an enumeration are symbols.
-$\mathbb B_3=\{\T,\F,\U\}$ and $\Val=\mathbb Q\cup\mathrm{Sym}\cup\{\T,\F\}\cup\{\U\}$.
+The rest of this note defines the logic precisely, in the same order as Part~I. Numbers are rationals in base units (every time unit is converted to seconds). $\mathrm{Sym}$ is the set of strings; the states of an enumeration are symbols.
+$\mathbb B_3=\{\T,\F,\U\}$ and $\Val=\mathbb Q\cup\mathrm{Sym}\cup\{\T,\F\}\cup\{\U\}$ (every value, including the unknown one).
 
 \section{Domain signature}\label{sec:signature}
+The \emph{signature} is the vocabulary of a model: its entities, types and variables. It does not say what holds.
 \paragraph{Entities.} A finite set $E$ forming a forest. Edges of kind \emph{specialisation} generate the preorder $\sk$; part-of edges and grouping have no logical content. Each entity has a flag $\mathrm{many}(e)$, lifted along specialisation:
 \[
 \mathrm{many}^*(e)\iff \exists g.\ e\sk g\wedge \mathrm{many}(g),\qquad
@@ -429,7 +490,7 @@ variable $\mathrm{pred}(R)$ with ends $(e_i,\ \mathrm{many}^*(e_i)\vee\mathit{ca
 \paragraph{States.} Let $\mathrm{Inst}$ be instance names and $\varepsilon\notin\mathrm{Inst}$ the aggregate name. A \emph{lane} is $(x,\bar\imath)$ with $\bar\imath\in(\mathrm{Inst}\cup\{\varepsilon\})^n$ (shorter lists address the aggregate lane; \code{Lane}). A \emph{state} is a partial function $\sigma$ from lanes to values, undefined $=\U$, with
 $\sigma(x,\bar\imath)\in\llbracket\tau(x)\rrbracket\cup\{\U\}$ (\code{State}, total with $\U$). A \emph{trace} is a finite set of lanes $\mathcal L$ and a sequence of steps $i=0..N$, each with a state $\sigma_i$, a time $t_i\in\mathbb Q\cup\{\U\}$, events, and for every entity $e$ the finite set of \emph{known instances}
 \begin{multline*}U_i(e)=\{\,n \mid (e',n)\text{ declared},\ e'\same e\,\}\ \cup\\ \{\,\imath_k \mid (x,\bar\imath)\in\mathcal L,\ \sigma_i(x,\bar\imath)\ne\U,\ \imath_k\ne\varepsilon,\ \text{end } k \text{ of } x \text{ is an } e'\same e\,\}\end{multline*}
-(\code{Model.known}). Because $U_i$ is read off $\sigma_i$, giving a value to a lane can enlarge it. The \emph{bindings} $\beta$ are the part that is not in the model: it binds the instance names of a condition to pairs (entity, instance) (\code{Bindings}).
+(\code{Model.known}). Because $U_i$ is read off $\sigma_i$, giving a value to a lane can enlarge it. The \emph{bindings} $\beta$ are the part that is not in the model: they bind the instance names of a condition to pairs (entity, instance) (\code{Bindings}).
 A state evaluated without a trace (reachability, the solver) uses the names it mentions. A \emph{model} is $\mathcal M=(\Sigma,\mathcal D,\mathcal L,\iota,\mathcal O)$: signature, named conditions, laws, initial condition, operations.
 
 \section{Typing}\label{sec:typing}
@@ -438,7 +499,7 @@ Typing only rules out expressions. Context $\Gamma=(\mathrm{bindings},\mathrm{pa
 \begin{tabular}{@{}p{4.6cm}p{10.6cm}@{}}
 \toprule
 constants & have no type of their own: they are checked against the type the context expects (a sibling operand, the variable)\\
-$x@n_1..n_k$ & type $\tau(x)$; each $n_i$ is in scope with an entity $g\sk e_i$, and end $i$ is \emph{many}; at most $n$ names\\
+$x@n_1..n_k$ & type $\tau(x)$; each $n_i$ is bound to an entity $g\sk e_i$, and end $i$ is \emph{many}; at most $n$ names\\
 $=,\ \neq$ & both sides of one type (enumerations: same states; symbols: same symbolic type)\\
 $<,\le,>,\ge,\ \mathsf{between}$ & numbers with compatible units (all time units are compatible), ordered symbols, ordered enumerations\\
 $+,\,-,\,\min,\,\max$ & numbers of one unit; $-$ of two points of one \emph{time} type is a number in seconds\\
@@ -462,18 +523,19 @@ e &::=& c\ \mid\ x@\bar n\ \mid\ x'@\bar n\ \mid\ n\ \mid\ \$p\ \mid\ e+e\ \mid\
 &\mid& \mathsf{prev}(e)\ \mid\ \mathsf{heldFor}(e)\ \mid\ \mathsf{since}(\epsilon)\ \mid\ \ulcorner w\urcorner\ \mid\ \mathsf{hole}
 \end{array}
 \]
-This is the Lean type \code{Expr}. \impl{\code{expr/ast.ts}}
+Here $c$ is a constant, $x@\bar n$ a variable on the instance names $\bar n$, $n$ an instance name, $\$p$ a parameter, $\epsilon$ an event and $w$ a text. This is the Lean type \code{Expr}. \impl{\code{expr/ast.ts}}
 
 \subsection{Semantics}
-Fix a model, a trace, a step $i$ and \emph{bindings} $\beta$ binding instance names to pairs (entity, instance). $\sem{e}{}{i,\beta}\in\Val$ by structural recursion; $\mathsf{asB}(v)=v$ for $v\in\{\T,\F\}$ and $\U$ otherwise.
+Fix a model, a trace, a step $i$ and \emph{bindings} $\beta$ binding instance names to pairs (entity, instance). The value $\sem{e}{}{i,\beta}\in\Val$ of an expression is defined by structural recursion; $\mathsf{asB}(v)=v$ for $v\in\{\T,\F\}$ and $\U$ otherwise (a non-Boolean used as a condition is unknown).
 \paragraph{Kleene logic.} $\neg$, $\wedge$ and its dual $\vee$ are the strong Kleene connectives (tables in \S\ref{sec:lang}); $\bigwedge$, $\bigvee$ over a list are their folds ($\bigwedge\emptyset=\T$, $\bigvee\emptyset=\F$).
 \paragraph{Variables.} Let $\mathrm{nm}_\beta(n)=\beta(n)$ for a bound name, $\varepsilon$ for $\varepsilon$ and an unbound name, and $v=\sigma_i(x,\mathrm{nm}_\beta(\bar n))$ (after an operation: $\sigma'$):
 \[
 \sem{x@\bar n}{}{i,\beta}=\begin{cases}\sigma_i(x,\varepsilon..)&\text{if }v=\U\text{ and some }n_j\ne\varepsilon\ \ (\text{aggregate fallback})\\ v&\text{otherwise.}\end{cases}
 \]
+In words: a lane that has no value falls back to the aggregate lane of the same variable.
 \paragraph{Operators.} $\sem{a\circ b}{}{}=\sem a{}{}\circ\sem b{}{}$ for two numbers ($\circ\in\{+,-,\times\}$), $\U$ otherwise; $a\div b=\U$ if $b=0$. $\sem{a=b}{}{}=\U$ if a side is $\U$, else the truth of equality; $\sem{a<b}{}{}$ is the order of numbers, ordered symbols or ordered enumeration states, and $\U$ if a side is $\U$ or there is no order.
 $\sem{\neg a}{}{}=\neg\mathsf{asB}\sem a{}{}$, $\sem{a\wedge b}{}{}=\mathsf{asB}\sem a{}{}\wedge\mathsf{asB}\sem b{}{}$. The conditional is strict in its guard: $\sem{\mathsf{ite}(c,a,b)}{}{}=\U$ if $\sem c{}{}=\U$, else $\sem a{}{}$ if $\T$, else $\sem b{}{}$.
-\paragraph{Instances.} With $\mathrm{taken}_\beta(E)=\{\,j\mid (m,g,j)\in\beta,\ g\same E\,\}$:
+\paragraph{Instances.} The instances already used by names in $\beta$ for entities that can stand for $E$ are \emph{taken}: $\mathrm{taken}_\beta(E)=\{\,j\mid (m,g,j)\in\beta,\ g\same E\,\}$. The \emph{candidates} a quantifier over $E$ ranges over are the known instances that are not taken (this is why different names denote different instances), with the aggregate lane as stand-in when none is known:
 \[
 \mathrm{cand}_{i,\beta}(E)=\begin{cases}
 [\varepsilon]&U_i(E)=\emptyset,\ \mathrm{taken}=\emptyset\ \ (\text{aggregate lane})\\
@@ -533,6 +595,7 @@ sets & $\mathsf{Set}(S)$: subsets of the states of an enumeration $S$, written $
 \end{center}
 
 \subsection{Conventions of the implementation outside the core}\label{sec:conventions}
+Two conventions of the implementation are not part of the core semantics above.
 \begin{enumerate}[nosep]
 \item \emph{Unnamed ends.} In a comparison, a variable of a many entity without instance names stands for its aggregate lane \emph{and} (a Kleene disjunction of the comparison results) each instance lane that has a value. The core reads only the lane addressed; this convention lets a text-only trace mention
 ``the door'' without naming one. Not modelled in Lean.
@@ -540,13 +603,14 @@ sets & $\mathsf{Set}(S)$: subsets of the states of an enumeration $S$, written $
 \end{enumerate}
 
 \section{Operations, precisely}\label{sec:opsref}
-An operation is $o=(\bar p,\bar d,\mathit{pre},\mathit{post},\mathit{dur},\mathit{int},\mathit{sp})$. A derived instance $d=\mathrm{via}(p,R)$ is the unique $j$ with $R(\mathit{args}(p),j)$ true in the old state (else unnamed): a shorthand for the quantifier $\exists j.\,R(p,j)$ with a unique witness.
+An operation is $o=(\bar p,\bar d,\mathit{pre},\mathit{post},\mathit{dur},\mathit{int},\mathit{sp})$: parameters, derived instances, precondition, postcondition rows, duration, interrupt rows and the spontaneous flag. A derived instance $d=\mathrm{via}(p,R)$ is the unique $j$ with $R(\mathit{args}(p),j)$ true in the old state (else unnamed): a shorthand for the quantifier $\exists j.\,R(p,j)$ with a unique witness.
 Rows: $\mathsf{Row}::=\mathsf{assign}(x,\bar n,e)\mid\mathsf{choice}(x,\bar n,S)\mid\forall n{:}E.\,\mathsf{Row}\mid\mathsf{constraint}(\varphi)$, read as the Boolean expressions $x'@\bar n=e$, $x'@\bar n\in S$, $\forall n{:}E.\,r$ and $\varphi$ over the pair of states (old, new).
 The footprint $\mathrm{fp}(o,\mathit{args})$ is the set of lanes $(x,\bar\imath)$ whose owner is an entity $E'$ with $E'\sk E$ for some instance parameter $p{:}E$ and $\imath_1\in\{\varepsilon,\mathit{args}(p)\}$, or whose owner is the relationship of a relationship parameter $p$ and whose instance names are those of $\mathit{args}(p)$ (or the aggregate lane).
 \begin{align*}
-\mathrm{Occurs}(o,\mathit{args},\sigma,\sigma')\ :\iff\ &(1)\ \sem{\mathit{pre}}{}{\sigma}\neq\F\ \wedge\ (2)\ \forall r\in\mathit{post}.\ \sem r{}{(\sigma,\sigma')}\ne\F\\
+\mathrm{Occurs}(o,\mathit{args},\sigma,\sigma')\ :\iff\ &(1)\ \sem{\mathit{pre}}{}{\sigma}=\T\ \wedge\ (2)\ \forall r\in\mathit{post}.\ \sem r{}{(\sigma,\sigma')}\ne\F\\
 &\wedge\ (3)\ \mathit{post}\ne[]\Rightarrow\forall l\in\mathrm{fp}\setminus\mathrm{defined}(\mathit{post}).\ \sigma'(l)=\sigma(l).
 \end{align*}
+(An operation without a precondition satisfies (1).)
 \begin{prop}[solving order]
 If the dependency relation between rows is acyclic, then for every old state there is at most one new value for each defined lane. If some row reads $y'$ and no row defines $y$, or the relation has a cycle, validation rejects the postcondition.
 \end{prop}
@@ -554,24 +618,24 @@ If the dependency relation between rows is acyclic, then for every old state the
 
 \section{Theorems}\label{sec:theorems}
 The Lean files prove the following about the model above. Each is a statement about the \emph{model}; that the
-implementation behaves like it is what the tests of Section~\ref{sec:sync} (and, for the solver, its own tests) are for.
+implementation behaves like it is what the tests of Section~\ref{sec:sync} (and, for the solver, its own tests) are for. Each item starts with the result in plain words.
 
 \begin{description}
-\item[Unknown is never a violation (\code{eval\_mono}, \code{known\_stays}).] If a model $M'$ knows at least what $M$ knows (every lane unknown or equal) and has the same known instances (\code{Refines.known}), then for every expression $e$ without instance names and without \code{heldFor}: $\sem{e}{}{M}\sk\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. Three conventions are \emph{not} monotone, and Lean proves the counterexamples:
+\item[Unknown is never a violation (\code{eval\_mono}, \code{known\_stays}).] \emph{In words: if you learn more values, a condition that already had a value keeps it.} Precisely: if a model $M'$ knows at least what $M$ knows (every lane unknown or equal) and has the same known instances (\code{Refines.known}), then for every expression $e$ without instance names and without \code{heldFor}: $\sem{e}{}{M}\sk\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. Three conventions are \emph{not} monotone, and Lean proves the counterexamples:
  \begin{itemize}
  \item \code{universe\_not\_monotone}: giving a value to a lane that names a new instance makes that instance known, which can turn a true $\mathsf{all}$ false, since quantifiers range over the known instances. The monotonicity statement therefore fixes the known instances.
  \item \code{fallback\_not\_monotone}: a named lane without a value falls back to the aggregate lane, so giving it a value can change the result.
  \item \code{heldFor\_not\_monotone}: the run stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
  \end{itemize}
  So ``never reported on unknown'' holds for conditions without history and instance names; elsewhere a finding that depends on partial information can change when it is completed.
-\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
-\item[Operations with disjoint footprints commute (\code{commute}).] If operation $A$ changes only lanes of $F_A$ and neither reads nor writes $F_B$, and symmetrically for $B$, with $F_A\cap F_B=\emptyset$, then $A;B$ and $B;A$ relate the same states. A search over operation sequences (\code{reach}) may therefore explore one order of such a pair. \code{eval\_congr} gives the syntactic side for flat expressions: only the variables an expression mentions can influence it.
-\item[A postcondition determines the new state (\code{rows\_unique}).] Defining rows $x'=e$ given in dependency order (each right-hand side reads new values only of earlier rows) have at most one solution on the variables they define; any two new states that satisfy them agree there. \code{row\_val}: a defining row that holds fixes the new value to the value of $e$, which must be known.
-\item[Lifetime (\code{make\_only\_not\_broken}).] A row whose literal values are all $\T$ or the variable's old value never makes a step in which the relationship ends. The check is sound for this reading and cannot be complete: ``either'' (a parameter, another variable, a computation) deliberately silences it, and operations that do not mention the relationship are not examined (outside the footprint nothing is constrained).
-\item[\code{uca-impossible} is sound (\code{impossible\_sound}).] If a certain conjunct of the context requires a variable to be $c$ and a certain conjunct of the precondition requires a different known value $d$, no state satisfies both. It is incomplete: only certain conjuncts of single-valued variables are collected, and no solver is involved.
-\item[Laws can only hide findings (\code{reach\_mono\_laws}, \code{reach\_anti}).] With more laws fewer states are reachable; a hazard reachable under the laws is reachable without them. A law that is too strong therefore makes findings disappear, never appear, which is why laws state only what the domain guarantees.
-\item[Type soundness (\code{eval\_ok}).] A well-typed expression of sort $t$ ($\mathrm{bool}$, $\mathrm{num}$, $\mathrm{sym}$) evaluates to a value of sort $t$ or to unknown, in every model whose lanes, parameters and words fit the typing. (Units and enumeration membership refine this and are not modelled.)
-\item[Refinement rules (\code{chain\_eq\_iff}).] A variable defined by rules, the first matching one winning, equals a known state $s$ exactly when some rule for $s$ holds and every earlier rule is false (or none holds and the default is $s$). This is the expansion \code{refineUca} substitutes into a UCA; \emph{false}, not merely ``not true'', is what the earlier rules need.
+\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] \emph{In words: using a named condition means the same as writing out its body.} Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
+\item[Operations with disjoint footprints commute (\code{commute}).] \emph{In words: two operations that touch different things can be done in either order.} If operation $A$ changes only lanes of $F_A$ and neither reads nor writes $F_B$, and symmetrically for $B$, with $F_A\cap F_B=\emptyset$, then $A;B$ and $B;A$ relate the same states. A search over operation sequences (\code{reach}) may therefore explore one order of such a pair. \code{eval\_congr} gives the syntactic side for flat expressions: only the variables an expression mentions can influence it.
+\item[A postcondition determines the new state (\code{rows\_unique}).] \emph{In words: the rows leave no choice for the variables they define.} Defining rows $x'=e$ given in dependency order (each right-hand side reads new values only of earlier rows) have at most one solution on the variables they define; any two new states that satisfy them agree there. \code{row\_val}: a defining row that holds fixes the new value to the value of $e$, which must be known.
+\item[Lifetime (\code{make\_only\_not\_broken}).] \emph{In words: if the rows only ever set a relationship to true or leave it alone, the check is right that they never end it.} A row whose literal values are all $\T$ or the variable's old value never makes a step in which the relationship ends. The check is sound for this reading and cannot be complete: ``either'' (a parameter, another variable, a computation) deliberately silences it, and operations that do not mention the relationship are not examined (outside the footprint nothing is constrained).
+\item[\code{uca-impossible} is sound (\code{impossible\_sound}).] \emph{In words: when the tool says a UCA cannot occur, that is true.} If a certain conjunct of the context requires a variable to be $c$ and a certain conjunct of the precondition requires a different known value $d$, no state satisfies both. It is incomplete: only certain conjuncts of single-valued variables are collected, and no solver is involved.
+\item[Laws can only hide findings (\code{reach\_mono\_laws}, \code{reach\_anti}).] \emph{In words: adding a law can remove hazards from view but never create one.} With more laws fewer states are reachable; a hazard reachable under the laws is reachable without them. A law that is too strong therefore makes findings disappear, never appear, which is why laws state only what the domain guarantees.
+\item[Type soundness (\code{eval\_ok}).] \emph{In words: a well-typed expression never produces a value of the wrong kind.} A well-typed expression of sort $t$ ($\mathrm{bool}$, $\mathrm{num}$, $\mathrm{sym}$) evaluates to a value of sort $t$ or to unknown, in every model whose lanes, parameters and words fit the typing. (Units and enumeration membership refine this and are not modelled.)
+\item[Refinement rules (\code{chain\_eq\_iff}).] \emph{In words: a variable defined by ordered rules has a given value exactly when its rule fires and no earlier rule does.} A variable defined by rules, the first matching one winning, equals a known state $s$ exactly when some rule for $s$ holds and every earlier rule is false (or none holds and the default is $s$). This is the expansion \code{refineUca} substitutes into a UCA; \emph{false}, not merely ``not true'', is what the earlier rules need.
 \end{description}
 
 \paragraph{What is not proved.} Reachability (\code{reach}) is sound relative to the occurrence relation by construction (a path is a chain of steps each of which is an \code{Occurs}), so there is no separate statement; it is not complete (bounded depth, instances taken from the start state). The soundness of the SMT lowering is checked by tests, not proved.
@@ -580,7 +644,7 @@ implementation behaves like it is what the tests of Section~\ref{sec:sync} (and,
 \begin{itemize}[nosep]
 \item \code{formal/coverage.json} lists every construct of the implementation (expression kinds, functions, comparison operators, quantifiers, item kinds, every field that holds an \code{Expr}, every enumerated field of an item kind) with its class (core, derived, extension, presentation) and its Lean name.
 \item \code{src/model/lang/formal.test.ts} (in \code{npm test}) fails when the implementation and \code{coverage.json} list different constructs, when a construct is not marked in this document by a \code{\%\% covers:} line,
-when a Lean name is missing, when a Lean file contains \code{sorry}, and when a derived form of the language stops agreeing, over all three-valued inputs, with its definition from \S\ref{sec:derived}.
+when a Lean name is missing, when a Lean file contains \code{sorry}, when a theorem named in Section~\ref{sec:theorems} is not proved in Lean, and when a derived form of the language stops agreeing, over all three-valued inputs, with its definition from \S\ref{sec:derived}.
 \item \code{cd formal \&\& make} builds the Lean library and this document.
 \end{itemize}
 A change to the logic is made in four places: the implementation, \code{coverage.json}, this document (tutorial example and reference), and \code{formal/lean} (with proofs).
