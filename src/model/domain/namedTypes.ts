@@ -137,7 +137,7 @@ function syncStructs(p: Project): Project {
     const want = structLeaves(q, type)
     const have = new Map(vars.map((v) => [structOf(v)!.path, v]))
     for (const { path, f } of want) {
-      const patch: Patch<'variable'> = { title: `${name}.${path}`, type: f.type, states: [...f.states], ordered: f.type === 'enum' && !!f.ordered, min: f.min, max: f.max, unit: f.unit, rangeType: f.type === 'range' && q.rangeTypes?.[f.rangeType] ? f.rangeType : '', enumType: f.type === 'enum' && q.enumTypes?.[f.enumType] ? f.enumType : '' }
+      const patch: Patch<'variable'> = { title: `${name}.${path}`, type: f.type, states: [...f.states], ordered: f.type === 'enum' && !!f.ordered, min: f.min, max: f.max, unit: f.unit, rangeType: f.type === 'range' && q.rangeTypes?.[f.rangeType] ? f.rangeType : '', enumType: (f.type === 'enum' || f.type === 'set') && q.enumTypes?.[f.enumType] ? f.enumType : '', symbolicType: (f.type === 'symbolic' || f.type === 'period') && q.symbolicTypes?.[f.symbolicType] ? f.symbolicType : '' }
       const v = have.get(path)
       if (v) q = updateItem(q, v.id, patch)
       else q = createItem(q, 'variable', { ...patch, layer: 'domain', parent: vars[0].parent, struct: { id, type, name, path } }).project

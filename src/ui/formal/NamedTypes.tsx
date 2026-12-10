@@ -213,12 +213,12 @@ function StructFields({ self, fields, onChange }: { self: string; fields: Struct
         <tr key={i}>
           <td><input value={f.name} placeholder="Field" onChange={(e) => set(i, { name: e.target.value })} /></td>
           <td>
-            <DataTypeSelect x={f} own="only for this field" noSymbolic structs={nestableStructs(p, self)}
+            <DataTypeSelect x={f} own="only for this field" structs={nestableStructs(p, self)}
               onChange={(patch) => {
                 const en = patch.enumType ? p.enumTypes?.[patch.enumType] : null, r = patch.rangeType ? p.rangeTypes?.[patch.rangeType] : null
                 set(i, { ...patch, ...(r ?? {}), ...(en ? { states: [...en.states], ordered: en.ordered } : {}) } as Partial<StructField>)
               }} />
-            {!f.structType && f.type === 'enum' && !f.enumType && <><StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" /><label className="check" style={{ gap: 6 }} title="The list order is the ranking (first = lowest)"><input type="checkbox" checked={!!f.ordered} onChange={(e) => set(i, { ordered: e.target.checked })} /> ordered</label></>}
+            {!f.structType && (f.type === 'enum' || f.type === 'set') && !f.enumType && <><StringList value={f.states} onChange={(v) => set(i, { states: v })} placeholder="State" addLabel="Add state" /><label className="check" style={{ gap: 6 }} title="The list order is the ranking (first = lowest)"><input type="checkbox" checked={!!f.ordered} onChange={(e) => set(i, { ordered: e.target.checked })} /> ordered</label></>}
           </td>
           <td><button className="icon-btn danger" aria-label="Remove field" title="Remove field" onClick={() => onChange(fields.filter((_, j) => j !== i))}><Icon name="x" size={12} /></button></td>
         </tr>

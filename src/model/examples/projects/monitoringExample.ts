@@ -1,10 +1,10 @@
 import { projectBuilder } from '../builder/build'
 import { predicateOf } from '../../domain/relations'
-import { defineType } from '../../domain/namedTypes'
+import { applyStructType, defineType } from '../../domain/namedTypes'
 import { itemsOfKind } from '../../project/tree'
 import { varsOf } from '../../lang/literals'
 import { typeSpec } from '../../types/typeSpec'
-import { add, and, count, eq, every, ge, gt, iff, implies, is, isNot, le, lt, ne, none, not, num, or, param, primed, some, val, variable } from '../../expr/build'
+import { add, and, contains, count, eq, every, excluding, ge, gt, iff, implies, is, isNot, le, lt, ne, none, not, num, or, param, primed, size, some, sub, val, variable } from '../../expr/build'
 import { draftTrace } from '../../simulation/traceDraft'
 import { syncInstances } from '../../simulation/lanes'
 import { analyzeScenario } from '../../simulation/analysis'
@@ -63,7 +63,7 @@ export function monitoringExampleProject(): Project {
   const H4 = b.hazard('A patient\'s health data is accessible outside the authorised scope', [L2, L5], { security: true, description: 'Outside the authorised scope: to someone who does not treat the patient, after consent ended, beyond a role, to a third party without agreement, or through an untrustworthy device.' })
   const H41 = b.hazard('Data is accessible through an account that should no longer exist: a clinician who left the care team, or a closed patient account', [], { parent: H4, security: true })
   const H42 = b.hazard('A clinician has seen data of a patient they do not treat', [], { parent: H4, security: true })
-  const H43 = b.hazard('A clinician has seen more detail than their role permits', [], { parent: H4, security: true })
+  const H43 = b.hazard('A clinician has been offered more of a patient\'s data than their role permits', [], { parent: H4, security: true })
   const H44 = b.hazard('A clinician has seen data of a patient who is not (or no longer) authorised for monitoring', [], { parent: H4, security: true })
   const H45 = b.hazard('A patient\'s readings are displayed on a phone that is locked or in someone else\'s hands', [], { parent: H4, security: true })
   const H46 = b.hazard('A third party holds a patient\'s data without the patient\'s agreement (vendor cloud, backup, analytics)', [], { parent: H4, security: true })
@@ -108,15 +108,22 @@ export function monitoringExampleProject(): Project {
   const bounds = b.entity('Bounds', { many: true, description: 'The lower and upper bound a doctor sets for a patient in the portal. A measurement outside them (below or above, the difference does not matter here) flags the patient for follow-up.' })
   const party = b.entity('Third party', { many: true, description: 'An organisation outside the care relationship that can receive data: the watch vendor\'s cloud, a phone backup service, an analytics or crash-reporting provider, a push-notification service.' })
   b.update((p) => defineType(p, 'range', 'Heart rate', { min: 0, max: 250, unit: 'bpm' }))
-  b.update((p) => defineType(p, 'range', 'Seconds', { min: 0, max: 604800, unit: 'sec' }))
+  b.update((p) => defineType(p, 'range', 'Seconds', { min: 0, max: 604800, unit: 's' }))
   b.update((p) => defineType(p, 'range', 'Hours', { min: 0, max: 2000, unit: 'hours' }))
   b.update((p) => defineType(p, 'enum', 'Watch state', { states: ['worn and working', 'not worn', 'battery empty', 'faulty'] }))
   b.update((p) => defineType(p, 'enum', 'Quality', { states: ['good', 'poor'] }))
   b.update((p) => defineType(p, 'enum', 'Activity', { states: ['rest', 'exercise'] }))
   b.update((p) => defineType(p, 'enum', 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost', 'deleted'] }))
   b.update((p) => defineType(p, 'enum', 'Integrity', { states: ['intact', 'compromised'] }))
+  const VIEWS = ['summary', 'raw values', 'contact details', 'export']
+  b.update((p) => defineType(p, 'enum', 'View', { states: VIEWS }))
+  // one reading, held three times: as measured, as the app holds it, as the platform records it
+  b.update((p) => defineType(p, 'struct', 'Reading', { fields: [
+    { name: 'value', ...typeSpec({ type: 'range', unit: 'bpm', min: 0, max: 250, rangeType: 'Heart rate' }) },
+    { name: 'time', ...typeSpec({ type: 'symbolic', symbolicType: 'Timestamp' }) },
+    { name: 'quality', ...typeSpec({ states: ['good', 'poor'], enumType: 'Quality' }) }] }))
   const bpm = { type: 'range' as const, unit: 'bpm', min: 0, max: 250, rangeType: 'Heart rate' }
-  const sec = { type: 'range' as const, unit: 'sec', min: 0, max: 604800, rangeType: 'Seconds' }
+  const sec = { type: 'range' as const, unit: 's', min: 0, max: 604800, rangeType: 'Seconds' }
   const hours = { type: 'range' as const, unit: 'hours', min: 0, max: 2000, rangeType: 'Hours' }
   const stamp = { type: 'symbolic' as const, symbolicType: 'Timestamp' }
   const rel = (title: string, from: Id<'entity'>, to: Id<'entity'>, fc: string, tc: string, reading: string, description = '') =>
@@ -147,8 +154,9 @@ export function monitoringExampleProject(): Project {
   const pCharge = b.variable(patient, 'Charging routine', { ...hours, definition: 'How often the patient actually charges the watch.' })
   const cMember = b.boolean(clinician, 'Member of the care team', { definition: 'The person still works in the care team.' })
   const cActive = b.boolean(clinician, 'Account active', { definition: 'The dashboard account can be used.' })
-  const cPermitted = b.variable(clinician, 'Permitted detail', { states: ['summary', 'full'], ordered: true, definition: 'The level of detail the clinician\'s role permits.' })
-  const cDetail = b.variable(clinician, 'Detail shown', { states: ['summary', 'full'], ordered: true, definition: 'The level of detail the dashboard shows the clinician.' })
+  const cPermitted = b.variable(clinician, 'Permitted views', { type: 'set', definition: 'What the clinician\'s role permits them to see or do with a patient\'s data (summary, raw values, contact details, export).' })
+  const cDetail = b.variable(clinician, 'Views offered', { type: 'set', definition: 'What the dashboard actually shows or offers the clinician.' })
+  for (const v of [cPermitted, cDetail]) b.set(v, { enumType: 'View' })
   const cCap = b.variable(clinician, 'Review capacity', { type: 'range', min: 0, max: 500, definition: 'The number of patients needing attention the clinician can review in one round.' })
   const wState = b.variable(watch, 'State', { states: ['worn and working', 'not worn', 'battery empty', 'faulty'], enumType: 'Watch state' })
   const wInterval = b.variable(watch, 'Sampling interval', { ...sec, definition: 'The time between two measurements the watch takes (it lowers the rate in battery-saving modes).' })
@@ -158,30 +166,37 @@ export function monitoringExampleProject(): Project {
   const fLocked = b.boolean(phone, 'Locked', { definition: 'The phone is locked.' })
   const fOther = b.boolean(phone, 'In someone else\'s hands', { definition: 'Someone other than the person whose account is logged in uses the phone.' })
   const fShows = b.boolean(phone, 'Shows latest value', { definition: 'The app displays the latest value (on screen, in a widget or a notification).' })
+  const fNow = b.variable(phone, 'Current time', { ...stamp, definition: 'The time on the phone\'s clock; the app reads it to tell how old a measurement is.' })
   const fIntegrity = b.variable(phone, 'Integrity', { states: ['intact', 'compromised'], enumType: 'Integrity', definition: 'Whether the phone and the app on it can be trusted: compromised when rooted, infected or running a repackaged app.' })
-  const mValue = b.variable(measurement, 'Value', { ...bpm, definition: 'The heart rate measured.' })
-  const mTaken = b.variable(measurement, 'Taken at', { ...stamp, definition: 'When the measurement was taken (watch clock).' })
-  const mQuality = b.variable(measurement, 'Quality', { states: ['good', 'poor'], enumType: 'Quality', definition: 'The actual quality: poor with a loose strap, movement or signal loss.' })
+  const reading = (name: string, definition: string[]) => {
+    b.update((p) => applyStructType(p, 'Reading', name, measurement))
+    return (['value', 'time', 'quality'] as const).map((path, i) => {
+      const id = b.find('variable', (v) => v.parent === measurement && v.title === `${name}.${path}`) as Id<'variable'>
+      b.set(id, { definition: definition[i] })
+      return id
+    })
+  }
+  const [mValue, mTaken, mQuality] = reading('measured', ['The heart rate measured.', 'When the measurement was taken (watch clock).', 'The actual quality: poor with a loose strap, movement or signal loss.'])
   const mActivity = b.variable(measurement, 'Activity', { states: ['rest', 'exercise'], enumType: 'Activity', definition: 'What the patient was doing.' })
   const mWhere = b.variable(measurement, 'Whereabouts', { states: ['on watch', 'on phone', 'on platform', 'lost', 'deleted'], enumType: 'Whereabouts', definition: 'Where the measurement is: lost = discarded before it reached the platform; deleted = removed from the platform.' })
-  const mDelay = b.variable(measurement, 'Delay', { ...sec, definition: 'The time since it was taken, until it reaches the platform (then fixed).' })
-  const mPhoneValue = b.variable(measurement, 'Value on phone', { ...bpm, definition: 'The app\'s copy of the value.' })
-  const mPhoneTime = b.variable(measurement, 'Time on phone', { ...stamp, definition: 'The time the app attaches to it.' })
-  const mPhoneQuality = b.variable(measurement, 'Quality on phone', { states: ['good', 'poor'], enumType: 'Quality', definition: 'The quality indication the app holds.' })
-  const mRecValue = b.variable(measurement, 'Recorded value', { ...bpm })
-  const mRecTime = b.variable(measurement, 'Recorded time', { ...stamp })
-  const mRecQuality = b.variable(measurement, 'Recorded quality', { states: ['good', 'poor'], enumType: 'Quality' })
+  const mArrived = b.variable(measurement, 'Arrived at', { ...stamp, definition: 'When the platform received it; the delay is the time from measured.time to this.' })
+  const [mPhoneValue, mPhoneTime, mPhoneQuality] = reading('on phone', ['The app\'s copy of the value.', 'The time the app attaches to it.', 'The quality indication the app holds.'])
+  const [mRecValue, mRecTime, mRecQuality] = reading('on platform', ['The value the platform records.', 'The time the platform records.', 'The quality the platform records.'])
   const tSet = b.variable(bounds, 'Upper bound set', { ...bpm, definition: 'What the doctor entered.' })
   const tSetLo = b.variable(bounds, 'Lower bound set', { ...bpm, definition: 'What the doctor entered.' })
   const tApplied = b.variable(bounds, 'Upper bound applied', { ...bpm, definition: 'What the platform uses to flag.' })
   const tAppliedLo = b.variable(bounds, 'Lower bound applied', { ...bpm, definition: 'What the platform uses to flag.' })
   const tFor = b.variable(bounds, 'Meant for', { states: ['rest', 'exercise'], enumType: 'Activity', definition: 'The activity the doctor set the bounds for.' })
-  for (const v of [mTaken, mPhoneTime, mRecTime]) b.set(v, { symbolicType: 'Timestamp' })
+  for (const v of [mArrived, fNow]) b.set(v, { symbolicType: 'Timestamp' })
 
   /* ---- named conditions: the domain notions behind the top-level hazards */
   const R = (v: Id<'variable'>, ...at: string[]) => is(v, 'true', ...at)
   const N = (v: Id<'variable'>, ...at: string[]) => is(v, 'false', ...at)
   const V = variable
+  /** The dashboard offers clinician c something c's role does not permit. */
+  const beyond = (c: string) => or(...VIEWS.map((x) => and(contains(V(cDetail, c), val(x)), not(contains(V(cPermitted, c), val(x))))))
+  const delay = (m: string) => sub(V(mArrived, m), V(mTaken, m))
+  const age = (m: string, f: string) => sub(V(fNow, f), V(mTaken, m))
   const where = (m: string, w: string) => is(mWhere, w, m)
   const pending = (t: string) => or(ne(V(tApplied, t), V(tSet, t)), ne(V(tAppliedLo, t), V(tSetLo, t)))
   const def = (title: string, description: string, params: [string, Id<'entity'>][], body: Expr) => {
@@ -207,10 +222,10 @@ export function monitoringExampleProject(): Project {
     none('m', measurement, some('f', phone, and(R(vFrom, 'm', 'p'), where('m', 'on phone'), R(vHeld, 'm', 'f'), N(fOnline, 'f')))))))
   const available = def('has its data available to the care team', 'No measurement of patient p is lost or deleted, those on the platform arrived within the maximum delay, and an authorised p has an active care-team member with access.', [['p', patient]], and(
     none('m', measurement, and(R(vFrom, 'm', 'p'), or(where('m', 'lost'), where('m', 'deleted')))),
-    every('m', measurement, implies(and(R(vFrom, 'm', 'p'), where('m', 'on platform')), le(V(mDelay, 'm'), V(pMaxDelay, 'p')))),
+    every('m', measurement, implies(and(R(vFrom, 'm', 'p'), where('m', 'on platform')), le(delay('m'), V(pMaxDelay, 'p')))),
     implies(R(pAuth, 'p'), some('c', clinician, and(R(vAccess, 'c', 'p'), R(cActive, 'c'), R(cMember, 'c'))))))
   const mayAccess = def('may see the data of', 'Clinician c is in the care team, treats patient p, p is authorised, and c is shown no more detail than the role permits.', [['c', clinician], ['p', patient]],
-    and(R(cMember, 'c'), R(vTreats, 'c', 'p'), R(pAuth, 'p'), le(V(cDetail, 'c'), V(cPermitted, 'c'))))
+    and(R(cMember, 'c'), R(vTreats, 'c', 'p'), R(pAuth, 'p'), not(beyond('c'))))
   const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see patient p\'s data have seen it; p\'s readings are displayed only on an unlocked phone in p\'s hands with an active account; p\'s sessions are on intact phones; and only third parties p agreed to hold p\'s data.', [['p', patient]], and(
     every('c', clinician, implies(R(vSeen, 'c', 'p'), mayAccess('c', 'p'))),
     every('f', phone, implies(R(vLogged, 'f', 'p'), and(
@@ -238,13 +253,13 @@ export function monitoringExampleProject(): Project {
     [H25, some('m', measurement, some('p', patient, some('f', phone, and(R(vFrom, 'm', 'p'), where('m', 'on phone'), R(vHeld, 'm', 'f'), N(fOnline, 'f'), N(pNotice, 'p')))))],
     [H3, some('p', patient, not(available('p')))],
     [H31, some('m', measurement, some('p', patient, and(R(vFrom, 'm', 'p'), where('m', 'lost'))))],
-    [H33, some('m', measurement, some('p', patient, and(R(vFrom, 'm', 'p'), where('m', 'on platform'), gt(V(mDelay, 'm'), V(pMaxDelay, 'p')))))],
+    [H33, some('m', measurement, some('p', patient, and(R(vFrom, 'm', 'p'), where('m', 'on platform'), gt(delay('m'), V(pMaxDelay, 'p')))))],
     [H34, some('m', measurement, some('p', patient, and(R(vFrom, 'm', 'p'), where('m', 'deleted'))))],
     [H35, some('p', patient, and(R(pAuth, 'p'), none('c', clinician, and(R(vAccess, 'c', 'p'), R(cActive, 'c'), R(cMember, 'c')))))],
     [H4, some('p', patient, not(protectedData('p')))],
     [H41, some('p', patient, or(some('c', clinician, and(R(vSeen, 'c', 'p'), N(cMember, 'c'))), some('f', phone, and(R(vLogged, 'f', 'p'), R(fShows, 'f'), N(pAcct, 'p')))))],
     [H42, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), N(vTreats, 'c', 'p'))))],
-    [H43, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), gt(V(cDetail, 'c'), V(cPermitted, 'c')))))],
+    [H43, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), beyond('c'))))],
     [H44, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), N(pAuth, 'p'))))],
     [H45, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(fShows, 'f'), or(R(fLocked, 'f'), R(fOther, 'f')))))],
     [H46, some('x', party, some('p', patient, and(R(vHolds, 'x', 'p'), N(vAgreed, 'p', 'x'))))],
@@ -272,7 +287,7 @@ export function monitoringExampleProject(): Project {
   const caDeact = b.ca('Deactivate clinician account', coord, ecare, { actuator: 'Admin portal', duration: 'instantaneous' })
   const caEnd = b.ca('End monitoring', coord, ecare, { actuator: 'Admin portal', duration: 'instantaneous' })
   const caThr = b.ca('Set bounds', doctor, ecare, { actuator: 'Portal', duration: 'instantaneous', description: 'Lower and upper bound per patient, for an activity.' })
-  const caShow = b.ca('Show patient data', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Measurements, trend, flag and notices of a patient, at a level of detail.' })
+  const caShow = b.ca('Show patient data', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Measurements, trend, flag and notices of a patient, in the views the dashboard offers the clinician (summary, raw values, contact details, export).' })
   const caFlag = b.ca('Flag patient for follow-up', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous' })
   const caNotice = b.ca('Show data notice', ecare, doctor, { actuator: 'Dashboard', duration: 'instantaneous', description: 'Data incomplete, sparse, of poor quality, judged against other conditions, or not current.' })
   const caEndSession = b.ca('End app session', ecare, app, { actuator: 'Token revocation', duration: 'instantaneous' })
@@ -311,7 +326,7 @@ export function monitoringExampleProject(): Project {
   const pP = { name: P, entity: patient }, cP = { name: C, entity: clinician }, wP = { name: W, entity: watch }, fP = { name: F, entity: phone }, mP = { name: M, entity: measurement }, tP = { name: T, entity: bounds }, xP = { name: X, entity: party }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const hrP = (name: string) => valP(name, bpm)
-  const timeP = valP('time', stamp)
+  const timeP = valP('time', { ...stamp, ordered: true, time: true })
   const T_ = (v: Id<'variable'>, ...at: string[]) => eq(primed(v, ...at), val('true'))
   const F_ = (v: Id<'variable'>, ...at: string[]) => eq(primed(v, ...at), val('false'))
   const set = (v: Id<'variable'>, at: string, e: Expr) => eq(primed(v, at), e)
@@ -329,7 +344,7 @@ export function monitoringExampleProject(): Project {
   const opFetch = op('Fetch', [mP, wP, fP], and(R(vTakenBy, M, W), R(vBonded, W, F), where(M, 'on watch'), none('g', phone, R(vHeld, M, 'g'))), [
     set(mWhere, M, val('on phone')), T_(vHeld, M, F), set(mPhoneValue, M, V(mValue, M)), set(mPhoneTime, M, V(mTaken, M)), set(mPhoneQuality, M, V(mQuality, M))])
   const opUpload = op('Record', [mP, fP, pP], and(where(M, 'on phone'), R(vHeld, M, F), R(vLogged, F, P), R(fOnline, F), R(pEnrolled, P), none('x', patient, R(vRecFor, M, 'x'))), [
-    T_(vRecFor, M, P), set(mRecValue, M, V(mPhoneValue, M)), set(mRecTime, M, V(mPhoneTime, M)), set(mRecQuality, M, V(mPhoneQuality, M)), set(mWhere, M, val('on platform'))])
+    T_(vRecFor, M, P), set(mRecValue, M, V(mPhoneValue, M)), set(mRecTime, M, V(mPhoneTime, M)), set(mRecQuality, M, V(mPhoneQuality, M)), set(mArrived, M, V(fNow, F)), set(mWhere, M, val('on platform'))])
   const opLatest = op('Display latest value', [fP, pP], R(vLogged, F, P), [T_(fShows, F)])
   const opShare = op('Share', [xP, pP], null, [T_(vHolds, X, P)])
   const opLogin = op('Log in', [fP, pP], and(R(pAcct, P), N(fLocked, F), none('x', patient, R(vLogged, F, 'x'))), [T_(vLogged, F, P)])
@@ -353,7 +368,8 @@ export function monitoringExampleProject(): Project {
   op('Battery runs out', [wP], is(wState, 'worn and working', W), [set(wState, W, val('battery empty'))], true)
   op('Watch overwrites an unfetched measurement', [mP, wP], and(R(vTakenBy, M, W), where(M, 'on watch')), [set(mWhere, M, val('lost'))], true)
   op('App discards an unsent measurement', [mP], where(M, 'on phone'), [set(mWhere, M, val('lost'))], true)
-  op('Time passes before upload', [mP, valP('age', sec)], isNot(mWhere, 'on platform', M), [set(mDelay, M, param('age'))], true)
+  op('Time passes', [fP, timeP], gt(param('time'), V(fNow, F)), [set(fNow, F, param('time'))], true)
+  op('Role is reduced', [cP, valP('view', { states: VIEWS, enumType: 'View' })], contains(V(cPermitted, C), param('view')), [set(cPermitted, C, excluding(V(cPermitted, C), param('view')))], true)
   op('App copy is changed', [mP, hrP('changed'), timeP], where(M, 'on phone'), [set(mPhoneValue, M, param('changed')), set(mPhoneTime, M, param('time'))], true)
   op('Quality indication is lost', [mP], where(M, 'on phone'), [set(mPhoneQuality, M, val('good'))], true)
   op('Platform deletes a measurement', [mP], where(M, 'on platform'), [set(mWhere, M, val('deleted'))], true)
@@ -395,7 +411,7 @@ export function monitoringExampleProject(): Project {
   const uS1 = u(caShow, 'provided', 'The dashboard shows a patient\'s data to a clinician who does not treat them', [H42], some('c', clinician, some('p', patient, N(vTreats, 'c', 'p'))), 'The dashboard must show data only to clinicians who treat the patient')
   const uS2 = u(caShow, 'provided', 'The dashboard shows data to the account of someone who left the care team', [H41], some('c', clinician, N(cMember, 'c')), 'The dashboard must refuse accounts of people who left')
   const uS3 = u(caShow, 'provided', 'The dashboard shows data of a patient who is no longer authorised', [H44], some('p', patient, N(pAuth, 'p')), 'The dashboard must not show data of a patient without authorisation')
-  const uS4 = u(caShow, 'provided', 'The dashboard shows more detail than the clinician\'s role permits', [H43], some('c', clinician, gt(V(cDetail, 'c'), V(cPermitted, 'c'))), 'The level of detail must be enforced on the server')
+  const uS4 = u(caShow, 'provided', 'The dashboard shows more detail than the clinician\'s role permits', [H43], some('c', clinician, beyond('c')), 'What a role permits must be enforced on the server, and follow role changes')
   const uS5 = u(caShow, 'provided', 'The dashboard shows a measurement under a patient it was not taken from', [H11], some('m', measurement, some('p', patient, and(R(vRecFor, 'm', 'p'), N(vFrom, 'm', 'p')))), 'The dashboard must show the provenance (watch, phone, wearer confirmation) of each measurement')
   const uF1 = u(caFlag, 'not-provided', 'The dashboard does not flag a patient with a measurement outside their bounds', [H15], some('p', patient, and(hasCause('p'), N(pFlag, 'p'))), 'Every measurement outside the bounds must flag the patient')
   const uF2 = u(caFlag, 'provided', 'The dashboard flags a patient who has no measurement outside their bounds', [H15, H6], some('p', patient, not(hasCause('p'))), 'Only a measurement outside the bounds may flag a patient')
@@ -421,12 +437,12 @@ export function monitoringExampleProject(): Project {
   const uG3 = u(caFetch, 'provided', 'The app fetches measurements to a phone without connection and nothing tells the care team they are waiting', [H25], some('m', measurement, some('w', watch, some('f', phone, some('p', patient, and(R(vTakenBy, 'm', 'w'), R(vBonded, 'w', 'f'), R(vFrom, 'm', 'p'), where('m', 'on watch'), N(fOnline, 'f'), N(pNotice, 'p')))))), 'Data waiting on the phone must be reported as soon as there is connection, and its absence noticed by the platform')
   const sameCopy = (m: string) => and(eq(V(mPhoneValue, m), V(mValue, m)), eq(V(mPhoneTime, m), V(mTaken, m)), eq(V(mPhoneQuality, m), V(mQuality, m)))
   const onPhoneOf = (m: string, f: string, p: string) => and(where(m, 'on phone'), R(vHeld, m, f), R(vLogged, f, p))
-  const uU1 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of the logged-in patient while it can', [H31, H33], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), R(vFrom, 'm', 'p'), R(fOnline, 'f'), R(pAuth, 'p'), R(pEnrolled, 'p'), is(fIntegrity, 'intact', 'f'), le(V(mDelay, 'm'), V(pMaxDelay, 'p')), sameCopy('m'))))), 'The app must upload until the platform confirms receipt, and only then discard')
+  const uU1 = u(caUpload, 'not-provided', 'The app does not upload a correct measurement of the logged-in patient while it can', [H31, H33], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), R(vFrom, 'm', 'p'), R(fOnline, 'f'), R(pAuth, 'p'), R(pEnrolled, 'p'), is(fIntegrity, 'intact', 'f'), le(age('m', 'f'), V(pMaxDelay, 'p')), sameCopy('m'))))), 'The app must upload until the platform confirms receipt, and only then discard')
   const uU2 = u(caUpload, 'provided', 'The app uploads a measurement under the logged-in patient although it was taken from someone else', [H11], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), N(vFrom, 'm', 'p'))))), 'The app must confirm who wore the watch when that is uncertain, and mark measurements it cannot attribute')
   const uU3 = u(caUpload, 'provided', 'The app uploads a measurement with another value or time than the watch measured', [H12, H13], some('m', measurement, and(where('m', 'on phone'), or(ne(V(mPhoneValue, 'm'), V(mValue, 'm')), ne(V(mPhoneTime, 'm'), V(mTaken, 'm'))))), 'The app must upload the watch\'s value and time unchanged, with an integrity check from the watch')
   const uU4 = u(caUpload, 'provided', 'The app uploads measurements of a patient who is no longer authorised', [H44], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), N(pAuth, 'p'))))), 'The app must stop uploading when consent or the care plan ends')
   const uU5 = u(caUpload, 'provided', 'The app uploads a poor measurement as good', [H23], some('m', measurement, and(where('m', 'on phone'), is(mQuality, 'poor', 'm'), is(mPhoneQuality, 'good', 'm'))), 'The app must upload the quality indication, and "unknown" where the watch gives none')
-  const uU6 = u(caUpload, 'provided', 'The app uploads a measurement that is already older than the care plan allows, without saying it is late', [H33], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), gt(V(mDelay, 'm'), V(pMaxDelay, 'p')))))), 'Late measurements must be marked as late')
+  const uU6 = u(caUpload, 'provided', 'The app uploads a measurement that is already older than the care plan allows, without saying it is late', [H33], some('m', measurement, some('f', phone, some('p', patient, and(onPhoneOf('m', 'f', 'p'), gt(age('m', 'f'), V(pMaxDelay, 'p')))))), 'Late measurements must be marked as late')
   const uU7 = u(caUpload, 'provided', 'The app uploads from a compromised phone', [H13, H47], some('m', measurement, some('f', phone, and(where('m', 'on phone'), R(vHeld, 'm', 'f'), is(fIntegrity, 'compromised', 'f')))), 'Uploads from an app or phone that fails integrity checks must be refused or marked')
   const uL1 = u(caLatest, 'provided', 'The app displays the latest value on a locked phone or one in someone else\'s hands', [H45], some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), or(R(fLocked, 'f'), R(fOther, 'f'))))), 'No readings on the lock screen, in notifications or widgets; re-authenticate after a while')
   const uL2 = u(caLatest, 'provided', 'The app displays the latest value after the patient\'s account was closed', [H41], some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), N(pAcct, 'p')))), 'The app must clear its data when the account or session ends')
@@ -482,7 +498,8 @@ export function monitoringExampleProject(): Project {
     S2: sc(uS2, 'A former employee\'s account is still active (no offboarding) and still works from home', 'process-model', ecare, ['Spoofing', 'Elevation of privilege']),
     S2b: sc(uS2, 'An attacker phishes a clinician\'s password; the dashboard has no second factor and is reachable from the internet (assumption 2.5)', 'process-model', ecare, ['Spoofing', 'Information disclosure']),
     S3: sc(uS3, 'The withdrawal of consent reaches e-Care late or not at all, so the dashboard keeps the patient active', 'process-model', ecare),
-    S4: sc(uS4, 'The level of detail is filtered in the browser; the API returns everything to every role', 'control-algorithm', ecare, ['Information disclosure', 'Elevation of privilege']),
+    S4: sc(uS4, 'What a role may see is filtered in the browser; the API returns everything to every role', 'control-algorithm', ecare, ['Information disclosure', 'Elevation of privilege']),
+    S4b: sc(uS4, 'A clinician\'s role is reduced (no more exports), but the dashboard keeps the permissions it cached at login and still offers the export', 'process-model', ecare, ['Elevation of privilege']),
     S5: sc(uS5, 'The platform takes the patient identity from the upload and shows measurements uploaded under the wrong account as that patient\'s, with no sign of who wore the watch', 'process-model', ecare),
     F1: sc(uF1, 'The platform flags on an hourly average; a short excursion outside the bounds is averaged away', 'control-algorithm', ecare),
     F1b: sc(uF1, 'The bounds were set for another patient (B2); the measurement is outside the doctor\'s intended bounds but inside the ones applied', 'process-model', ecare),
@@ -568,7 +585,7 @@ export function monitoringExampleProject(): Project {
   rq('Show the patient\'s name, date of birth and photo while setting bounds, and read the bounds in force back after every save', s.B2, s.B3, c.thr)
   rq('Bounds state the activity they are for; measurements carry the activity, and those of other activities are judged against their own bounds or marked', s.B4, s.W4)
   rq('Re-evaluate the measurements already on the platform, and update flags, whenever bounds change', s.B6, s.F2b)
-  rq('Check the care relationship on every request on the server; enforce the level of detail on the server', s.S1, s.S4)
+  rq('Check the care relationship on every request on the server; enforce what each role permits on the server and re-read it on every request', s.S1, s.S4, s.S4b)
   rq('Show the provenance of each measurement (watch, phone, wearer confirmed or not)', s.S5)
   rq('Evaluate every measurement, in order of the time it was taken, against the patient\'s bounds; never on averages only', s.F1, s.F1b, s.F3)
   rq('Do not flag on a measurement of poor or unknown quality without a confirming measurement', s.F2)
@@ -624,7 +641,7 @@ export function monitoringExampleProject(): Project {
   b.assumption('Start: nobody is enrolled, paired, logged in, flagged or has seen data; phones are intact; what is copied equals what was measured', { role: 'initial', about: [patient, clinician, watch, phone, measurement, bounds, party], when: and(
     ...noRelations(),
     every('p', patient, and(N(pAuth, 'p'), N(pEnrolled, 'p'), N(pAcct, 'p'), N(pFlag, 'p'), N(pNotice, 'p'))),
-    every('c', clinician, and(is(cDetail, 'summary', 'c'), R(cMember, 'c'))),
+    every('c', clinician, and(eq(size(V(cDetail, 'c')), num(0)), R(cMember, 'c'))),
     every('w', watch, is(wState, 'not worn', 'w')),
     every('f', phone, and(N(fShows, 'f'), N(fOther, 'f'), is(fIntegrity, 'intact', 'f'))),
     every('t', bounds, and(eq(V(tApplied, 't'), V(tSet, 't')), eq(V(tAppliedLo, 't'), V(tSetLo, 't')))),
