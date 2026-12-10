@@ -154,7 +154,7 @@ $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\
 \emph{Scope: several trains at one crossing.} Make $\vr{Train}$ \textsf{many}, as in the running example. Now $\vr{Zone}@t_1$ and $\vr{Zone}@t_2$ are different lanes, and the hazard needs a quantifier: $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{inside}$. In return you can state conditions such as ``a second train enters while one is already inside''.\\
 \emph{Scope: a whole line with several crossings.} Now $\vr{Crossing}$ becomes \textsf{many} as well, and $\vr{Gate}$ is a variable of $\vr{Crossing}$: one gate position per crossing, $\vr{Gate}@c_1$, $\vr{Gate}@c_2$. The relationship ``train is at crossing'' ties them together.
 \end{example}
-Making an entity many costs something: lanes and quantifiers, more to write in traces and more to analyse. Making it single keeps things small, but anything that depends on telling instances apart disappears from the model. If the analysis shows you need to distinguish instances, change the entity to many and add the names; nothing else about the model has to change.
+Making an entity many costs something: lanes and quantifiers, more to write in traces and more to analyse. Making it single keeps things small, but anything that depends on telling instances apart disappears from the model. If the analysis shows you need to distinguish instances, change the entity to many; the conditions that mention its variables then need an instance name or a quantifier, and traces need instance names.
 
 \subsection{Variables and their types}\label{sec:variables}
 %% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
