@@ -88,7 +88,7 @@ $\ulcorner\text{words}\urcorner$ & a condition written as a sentence instead of 
 \section{The big picture: states, conditions and steps}\label{sec:picture}
 Before the details, here is the one idea everything else is built on. It will be familiar if you have seen TLA$^+$ or temporal logic; if not, no matter, it is only a few sentences.
 
-\paragraph{A system over time is a sequence of states.} A \emph{state} says what is true of the world at one moment: the gate is up, a train is approaching. A \emph{trace} is a sequence of states, one per \emph{step}. (Temporal logic calls this a \emph{behaviour}; in HazardFox and in this note it is always a \emph{trace}.) Here is a tiny one, with a single train for now:
+\paragraph{A system over time is a sequence of states.} A \emph{state} says what is true of the world at one moment: the gate is up, a train is approaching. A \emph{trace} is a sequence of states, one per \emph{step}. (TLA$^+$ calls an \emph{infinite} such sequence a \emph{behaviour}; ours is finite, a prefix of one, and also records events, so we call it a \emph{trace}, as the tool does.) Here is a tiny one, with a single train for now:
 \begin{center}\small
 \begin{tabular}{@{}c l l l@{}}
 \toprule
@@ -600,7 +600,7 @@ known instances & the instances that exist in a state: declared or named in a la
 name (in a condition) & a quantifier's or parameter's placeholder for an instance ($t$) & bound variable\\
 bindings & which instance each name currently denotes & variable assignment, environment\\
 signal, belief & variables about a world variable: what a sensor reports on feedback, and what a controller believes & (no equivalent; the process model of STPA)\\
-trace, step & a sequence of states over time; one element of it & behaviour (TLA$^+$), run\\
+trace, step & a sequence of states over time; one element of it & finite prefix of a behaviour (TLA$^+$); run\\
 condition & an expression that is true, false or unknown at a step & formula\\
 operation & something that changes the world, with pre- and postcondition & action (TLA$^+$)\\
 footprint & the lanes an occurrence is allowed to change & frame\\
