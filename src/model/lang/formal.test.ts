@@ -108,13 +108,16 @@ describe('derived forms agree with their core definition', () => {
       expect(holds(ctx, caseOf(variable(s.g), arms), env)).toBe(holds(ctx, chain, env))
     }
   })
-  it('between is the conjunction of its bounds when both bounds are known; an unknown bound makes it unknown (a known deviation, Derived.lean betweenImpl)', () => {
+  it('between is the conjunction of its bounds, also when a bound is unknown', () => {
     const X = variable(s.x)
     const env = (n?: string) => bareEnv((l) => (l.kind === 'var' ? n : undefined))
     for (const n of ['1', '5', '9', undefined]) expect(holds(ctx, between(X, num(2), num(8)), env(n))).toBe(holds(ctx, and(not(lt(X, num(2))), not(lt(num(8), X))), env(n)))
-    // x = 9 > hi = ? is false for the conjunction of Kleene, unknown for `between`
-    const hi = variable(s.g)
-    expect(holds({ p: s.p }, between(num(9), num(2), hi), bareEnv(() => undefined))).toBeNull()
+    // 9 ≤ 3 is false whatever the lower bound is
+    const lo = variable(s.x)
+    const e = bareEnv(() => undefined)
+    expect(holds(ctx, between(num(9), lo, num(3)), e)).toBe(false)
+    expect(holds(ctx, between(num(1), num(5), variable(s.x)), e)).toBe(false)
+    expect(holds(ctx, between(num(4), num(2), variable(s.x)), e)).toBeNull()
   })
   it('quantifiers: all = not some not, none = not some', () => {
     const body = (n: string) => and(inWords(n))

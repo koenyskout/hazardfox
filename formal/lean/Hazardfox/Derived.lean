@@ -104,30 +104,12 @@ theorem eval_gt_num (x y : Rat) :
     eval M β (Expr.gt (Expr.const (.num x)) (Expr.const (.num y))) i = .bool (decide (y < x)) := by
   simp [Expr.gt, eval, ltV, Kl.val]
 
-/-- `between` as a shorthand: Kleene conjunction of the two bounds. -/
+/-- `between` is the Kleene conjunction of its two bounds: false as soon as one bound decides, unknown only if no bound decides. -/
 theorem eval_between (e lo hi : Expr) :
     eval M β (Expr.between e lo hi) i =
       (Kl.and (Kl.not (ltV M.ord (eval M β e i) (eval M β lo i)))
               (Kl.not (ltV M.ord (eval M β hi i) (eval M β e i)))).val := by
   simp [Expr.between, Expr.ge, Expr.le, eval]
-
-/-- The implementation's `between` is unknown as soon as a bound is unknown. -/
-def betweenImpl (x lo hi : Val) : Kl :=
-  match lo, hi with
-  | .unk, _ => none
-  | _, .unk => none
-  | _, _ => Kl.and (Kl.not (ltV M.ord x lo)) (Kl.not (ltV M.ord hi x))
-
-/-- The two agree when both bounds are known. -/
-theorem between_agree (x lo hi : Val) (hl : lo ≠ .unk) (hh : hi ≠ .unk) :
-    betweenImpl M x lo hi = Kl.and (Kl.not (ltV M.ord x lo)) (Kl.not (ltV M.ord hi x)) := by
-  cases lo <;> cases hi <;> simp_all [betweenImpl]
-
-/-- …and differ otherwise: with an unknown lower bound and `x > hi` the shorthand is false, the implementation unknown. -/
-example : ∃ M : Model, ∃ x hi : Val, betweenImpl M x .unk hi = none ∧
-    Kl.and (Kl.not (ltV M.ord x .unk)) (Kl.not (ltV M.ord hi x)) = some false := by
-  refine ⟨⟨fun _ _ _ => .unk, fun _ _ _ => .unk, fun _ => none, fun _ _ => none, fun _ _ => [], fun _ _ => false,
-    fun _ => .unk, fun _ _ => .unk, fun _ _ => false⟩, .num 5, .num 3, ?_, ?_⟩ <;> decide
 
 /-! ### Sets -/
 theorem eval_orN (xs : List Expr) :

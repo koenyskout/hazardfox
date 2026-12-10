@@ -227,7 +227,7 @@ $a\neq b$ & $\neg(a=b)$ & \\
 $a>b$ & $b<a$ & \\
 $a\le b$ & $\neg(b<a)$ & non-strict order (total orders)\\
 $a\ge b$ & $\neg(a<b)$ & \\
-$\mathsf{between}(e,l,h)$ & $e\ge l\wedge e\le h$ & see Remark~\ref{rem:between}\\
+$\mathsf{between}(e,l,h)$ & $e\ge l\wedge e\le h$ & Kleene conjunction of the bounds\\
 $e\in\{s_1..s_k\}$ & $\bigvee_j e=s_j$ & $\F$ for $k=0$\\
 $\forall n{:}E.\varphi$ & $\neg\exists n{:}E.\neg\varphi$ & $\bigwedge$ over the candidates\\
 $\mathsf{none}\ n{:}E.\varphi$ & $\neg\exists n{:}E.\varphi$ & \\
@@ -242,11 +242,6 @@ $D(\bar a)$ (named condition) & body with parameters replaced & \S\ref{sec:defs}
 \end{center}
 %% covers: expr:or expr:imp expr:iff expr:between expr:in expr:case
 %% covers: op:≠ op:≤ op:> op:≥ quant:all quant:none fn:min fn:max fn:abs
-\begin{rem}[\code{between}]\label{rem:between}
-The implementation returns $\U$ as soon as a \emph{bound} is $\U$, whereas the conjunction of the two comparisons is $\F$ when the other
-bound already decides (e.g.\ $9\in[?,3]$). The two agree whenever both bounds are known (\code{between\_agree}); the difference is
-\code{betweenImpl} in \code{Derived.lean} and is pinned by \code{formal.test.ts}. It is a deviation of the implementation, not of the design.
-\end{rem}
 \begin{rem}[reading]
 Since $\mathsf{all}$ and $\mathsf{none}$ are defined by duality, an unknown instance (a lane without a value) makes $\mathsf{all}$ unknown, not
 vacuously true; with no known instance the aggregate lane is the only candidate (and, when a related name is already bound, the result is $\U$).

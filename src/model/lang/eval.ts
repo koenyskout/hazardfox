@@ -130,8 +130,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'between': {
       const u = tyUnit(ctx, e.e)
       const lo = ev(e.lo, u), hi = ev(e.hi, u)
-      if (lo === null || hi === null) return null
-      return some_(alts(ctx, e.e, env, bind, u).map((x) => (x === null ? null : kleeneAnd([compare(ctx, '≥', x, lo, e.e, e.lo), compare(ctx, '≤', x, hi, e.e, e.hi)]))))
+      return some_(alts(ctx, e.e, env, bind, u).map((x) => (x === null ? null : kleeneAnd([lo === null ? null : compare(ctx, '≥', x, lo, e.e, e.lo), hi === null ? null : compare(ctx, '≤', x, hi, e.e, e.hi)]))))
     }
     case 'in': {
       const u = tyUnit(ctx, e.e)
