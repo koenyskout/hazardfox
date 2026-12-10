@@ -29,7 +29,7 @@ row skips the instances bound to other names, e.g. the operation's parameters). 
 def Row.defines (M : Model) (i : Nat) : Bindings → Row → List (Nat × List Inst)
   | β, .assign x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .choice x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
-  | β, .forAll n e r => (candidates M i e β).flatMap fun j => r.defines M i ((n, e, j) :: β)
+  | β, .forAll n e r => (candidates M e β).flatMap fun j => r.defines M i ((n, e, j) :: β)
   | _, .constraint _ => []
 
 structure Op where

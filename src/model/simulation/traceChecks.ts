@@ -105,7 +105,7 @@ export function emptyUniverses(p: Project, t: Trace, conds: (Expr | null)[], r: 
   const ents = new Set<Id<'entity'>>()
   for (const c of conds) if (c) walk(c, (x) => { if (x.k === 'quant' && x.q !== 'some' && p.items[x.entity]?.kind === 'entity') ents.add(x.entity) })
   if (!ents.size || !t.steps.length) return []
-  return [...ents].filter((en) => t.steps.every((_, i) => !r.step(i).env.instances(en).length))
+  return [...ents].filter((en) => !r.step(0).env.instances(en).length)
 }
 
 /** Commands at step `i` of control actions with explicit actuation whose operation does not occur (or is recorded as absent) at that step or later: what the trace should still say. */

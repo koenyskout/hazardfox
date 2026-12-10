@@ -7,8 +7,9 @@ Refining a model (an unknown value becomes known) never changes a condition that
 if it was true or false it stays so. So a finding made on partial information (a condition true or false)
 survives completing it; an unknown condition is not a finding at all.
 
-It holds for a *fixed* set of known instances and for conditions without `heldFor`; the two exceptions are
-`universe_not_monotone` and `heldFor_not_monotone`.
+It holds for conditions without `heldFor` (`heldFor_not_monotone`). The instances quantifiers range over are
+those of the trace, the same whatever the values, so learning values never changes them; a trace that names
+*another* instance asks a different question (`universe_not_monotone`).
 -/
 namespace Hazardfox
 
@@ -18,13 +19,15 @@ infix:50 " ⊑ " => Val.le
 /-- The same order on three-valued truth (`none` is unknown). -/
 def Kl.le (a b : Kl) : Prop := a = none ∨ a = b
 
-/-- `M'` knows at least what `M` knows, about the same instances. -/
+/-- `M'` is the same trace as `M` (same lanes, declared instances, entities), knowing at least what `M` knows. -/
 structure Refines (M M' : Model) : Prop where
   state : ∀ i l, M.state i l ⊑ M'.state i l
   next : ∀ i l, M.next i l ⊑ M'.next i l
   time : ∀ i, M.time i = none ∨ M.time i = M'.time i
   since : ∀ ev i, M.since ev i = none ∨ M.since ev i = M'.since ev i
-  known : M.known = M'.known
+  lanes : M.lanes = M'.lanes
+  decl : M.decl = M'.decl
+  ends : M.ends = M'.ends
   isA : M.isA = M'.isA
   param : ∀ p, M.param p ⊑ M'.param p
   text : ∀ i w, M.text i w ⊑ M'.text i w
@@ -104,6 +107,10 @@ theorem count_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j) 
     have hm : js.map g = js.map f := List.map_congr_left hall
     simp only [hm]
 
+/-- The same trace has the same instances, whatever it knows about their values. -/
+theorem Refines.known_eq {M M' : Model} (R : Refines M M') : M.known = M'.known := by
+  funext e; simp only [Model.known, R.lanes, R.decl, R.ends, R.isA]
+
 /-- **Monotonicity.** Refining the model refines every value: a known value stays, an unknown may become known. -/
 theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) :
     ∀ (β : Bindings) (i : Nat), eval M β e i ⊑ eval M' β e i := by
@@ -145,12 +152,12 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
                   · exact iha hp.1.2 β i
   | some n e body ih =>
     intro β i
-    have : candidates M i e β = candidates M' i e β := by unfold candidates taken Model.related; rw [R.known, R.isA]
+    have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
     simp only [eval, this]
     exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih hp _ i))
   | count n e body ih =>
     intro β i
-    have : candidates M i e β = candidates M' i e β := by unfold candidates taken Model.related; rw [R.known, R.isA]
+    have : candidates M e β = candidates M' e β := by unfold candidates taken Model.related; rw [R.known_eq, R.isA]
     simp only [eval, this]
     exact count_mono _ _ _ fun j => asB_mono (ih hp _ i)
   | prev a ih =>
@@ -178,15 +185,15 @@ def blank : Model :=
     time := fun _ => none, since := fun _ _ => none, isA := fun _ _ => false,
     param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => none }
 
-/-- Learning a new instance can change `all` from true to false: quantifiers range over the *known* instances,
-and a state that gives a value to a lane naming a new instance makes it known. Monotonicity therefore fixes
-the known instances (`Refines.known`). -/
+/-- A trace that names one more instance can change `all` from true to false: quantifiers range over the
+instances of the trace. This is not a refinement (the lanes differ): adding an instance is a new question,
+not more knowledge about the old one. -/
 theorem universe_not_monotone :
     let φ := Expr.all "n" 1 (Expr.eq (Expr.var 0 ["n"] false) (Expr.const (.bool true)))
-    let M : Model := { blank with lanes := [⟨0, ["a"]⟩, ⟨0, ["b"]⟩], ends := fun _ => [1], isA := fun _ _ => true,
-                                  state := fun _ l => if l.ns = ["a"] then .bool true else .unk }
-    let M' : Model := { M with state := fun _ l => if l.ns = ["a"] then .bool true else .bool false }
-    M.known 0 1 = ["a"] ∧ M'.known 0 1 = ["a", "b"] ∧
+    let M : Model := { blank with lanes := [⟨0, ["a"]⟩], ends := fun _ => [1], isA := fun _ _ => true,
+                                  state := fun _ l => if l.ns = ["a"] then .bool true else .bool false }
+    let M' : Model := { M with lanes := [⟨0, ["a"]⟩, ⟨0, ["b"]⟩] }
+    M.known 1 = ["a"] ∧ M'.known 1 = ["a", "b"] ∧
     eval M [] φ 0 = .bool true ∧ eval M' [] φ 0 = .bool false := by decide
 
 /-- `heldFor` stops at an earlier step whose truth is unknown, as if it were false; learning that step was true
@@ -200,7 +207,7 @@ theorem heldFor_not_monotone :
     Refines M M' ∧ eval M [] φ 1 = .num 0 ∧ eval M' [] φ 1 = .num 5 := by
   intro φ M M'
   have hR : Refines M M' := by
-    refine ⟨?_, ?_, ?_, ?_, rfl, rfl, ?_, ?_, rfl⟩
+    refine ⟨?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, ?_, ?_, rfl⟩
     · intro i l; by_cases h : i = 0 <;> simp [M, M', h, Val.le]
     · intro i l; simp [M, M', blank, Val.le]
     · intro i; by_cases h : i = 0 <;> simp [M, M', h]

@@ -1,10 +1,10 @@
-import { isA, manyEntity } from '../domain/relations'
+import { manyEntity } from '../domain/relations'
 import { applyPost } from '../operation/postcondition'
 import { operationOf } from '../operation/operations'
 import { preHolds } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
-import { stateEnv, whenHolds } from './env'
+import { stateEnv, stateInstances, traceInstances, whenHolds, type Instances } from './env'
 import { settle } from './derived'
 import { syncInstances } from './lanes'
 import { traceState } from './replay'
@@ -14,21 +14,19 @@ import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import type { Trace, TraceEvent } from '../trace/types'
 
-interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number }
+interface ReachOptions { depth?: number; maxStates?: number; maxChoices?: number; /** the instances to range over (default: those the start state's lanes name) */ instances?: Instances }
 /** `chosen`: per occurrence, the values taken for choice rows. */
 interface ReachResult { found: boolean; path: TraceEvent[]; chosen: State[]; explored: number; truncated: boolean }
 
-/** Instance names of an entity (or relationship tuples) that the lanes of a state talk about; [''] for the undistinguished instance of a non-many entity. */
-function instancesOf(p: Project, state: State, entity: Id): string[] {
+/** Arguments for a parameter of an entity (its instances; [''] for a single entity) or of a relationship (the tuples its lanes in the state name). */
+function instancesOf(p: Project, state: State, inst: Instances, entity: Id): string[] {
+  if (p.items[entity]?.kind !== 'relationship') return manyEntity(p, entity) ? inst(entity) : ['']
   const out = new Set<string>()
-  const rel = p.items[entity]?.kind === 'relationship'
   for (const lane of state.keys()) {
-    if (lane.kind !== 'var') continue
-    const names = lane.at, v = p.items[lane.id]
-    if (v?.kind !== 'variable' || !names.length) continue
-    if (rel ? v.parent === entity : v.parent && p.items[v.parent]?.kind === 'entity' && isA(p, entity, v.parent)) out.add(rel ? names.join('|') : names[0])
+    const v = lane.kind === 'var' ? p.items[lane.id] : undefined
+    if (lane.kind === 'var' && v?.kind === 'variable' && v.parent === entity && lane.at.length) out.add(lane.at.join('|'))
   }
-  return out.size ? [...out] : rel || manyEntity(p, entity) ? [] : ['']
+  return [...out]
 }
 
 /** Value parameters take the states of an enum / boolean, or the ends of a range. */
@@ -41,8 +39,8 @@ function valueChoices(d: { type: string; states: string[]; min: number | null; m
 const keyOf = (s: State) => JSON.stringify([...s].map(([l, v]) => [l.key, v]).sort(([a], [b]) => (a < b ? -1 : 1)))
 
 /** Every way an operation can occur in the (settled) state `st`: one event per combination of instances / values for its parameters. */
-function occurrences(p: Project, st: State, op: ItemOf<'operation'>): TraceEvent[] {
-  const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x.data) : instancesOf(p, st, x.entity)).map((v) => [x.name, v] as const))
+function occurrences(p: Project, st: State, inst: Instances, op: ItemOf<'operation'>): TraceEvent[] {
+  const lists = op.params.filter((x) => !x.via).map((x) => (x.data ? valueChoices(x.data) : instancesOf(p, st, inst, x.entity)).map((v) => [x.name, v] as const))
   if (lists.some((l) => !l.length)) return []
   let combos: (readonly [string, string])[][] = [[]]
   for (const l of lists) combos = combos.flatMap((c) => l.map((x) => [...c, x]))
@@ -50,8 +48,8 @@ function occurrences(p: Project, st: State, op: ItemOf<'operation'>): TraceEvent
 }
 
 /** The states reached when `e` occurs in `s` (settled: `st`): none when its precondition fails or its rows cannot be applied; one per allowed value of a choice row (at most `maxChoices`). */
-function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e: TraceEvent, maxChoices: number): { ns: State; pick: State }[] {
-  const env = stateEnv(p, st)
+function successors(p: Project, s: State, st: State, inst: Instances, op: ItemOf<'operation'>, e: TraceEvent, maxChoices: number): { ns: State; pick: State }[] {
+  const env = stateEnv(p, st, { instances: inst })
   const pre = preHolds(p, e, env)
   if (pre === false || (op.pre && pre === null)) return []
   const r = applyPost(p, e, env, (l) => st.get(l))
@@ -62,14 +60,16 @@ function successors(p: Project, s: State, st: State, op: ItemOf<'operation'>, e:
   return outs.map(({ a, pick }) => { const ns = setAll(new Map(s), [...a].filter(([, v]) => v !== '')); for (const [l, v] of a) if (v === '') ns.delete(l); return { ns, pick } })
 }
 
-/** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (those named in the state's lanes); a choice row branches over its values. Every state on the path keeps the domain laws (none of them is false). What it finds is a real run of the model; finding nothing proves nothing beyond the depth and state limits. */
+/** Bounded breadth-first search over operation occurrences from a start state (lane → value) for a state where `target` holds. Every operation with a postcondition whose precondition holds is tried for every instance of its parameters (`o.instances`, by default those the start state's lanes name; the same in every state of the search); a choice row branches over its values. Every state on the path keeps the domain laws (none of them is false). What it finds is a real run of the model; finding nothing proves nothing beyond the depth and state limits. */
 export function reach(p: Project, start: State, target: Expr, o: ReachOptions = {}): ReachResult {
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
   const ops = itemsOfKind(p, 'operation').filter((x) => x.post.length)
-  const holds = (s: State) => whenHolds(p, target, stateEnv(p, settle(p, s))) === true
+  const startInst = stateInstances(p, start), inst: Instances = o.instances ?? ((e) => startInst(e))
+  const env = (s: State) => stateEnv(p, settle(p, s, inst), { instances: inst })
+  const holds = (s: State) => whenHolds(p, target, env(s)) === true
   // states that break a domain law are not possible
   const laws = itemsOfKind(p, 'assumption').filter((x) => x.role === 'law' && x.when)
-  const lawful = (s: State) => { const env = stateEnv(p, settle(p, s)); return laws.every((l) => whenHolds(p, l.when, env) !== false) }
+  const lawful = (s: State) => { const en = env(s); return laws.every((l) => whenHolds(p, l.when, en) !== false) }
   const seen = new Set([keyOf(start)])
   let layer: { s: State; path: TraceEvent[]; chosen: State[] }[] = [{ s: start, path: [], chosen: [] }]
   let explored = 1, truncated = false
@@ -77,8 +77,8 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
   for (let d = 0; d < depth && layer.length; d++) {
     const next: typeof layer = []
     for (const { s, path, chosen } of layer) {
-      const st = settle(p, s)
-      for (const op of ops) for (const e of occurrences(p, st, op)) for (const { ns, pick } of successors(p, s, st, op, e, maxChoices)) {
+      const st = settle(p, s, inst)
+      for (const op of ops) for (const e of occurrences(p, st, inst, op)) for (const { ns, pick } of successors(p, s, st, inst, op, e, maxChoices)) {
         const k = keyOf(ns)
         if (seen.has(k)) continue
         seen.add(k); explored++
@@ -107,7 +107,7 @@ export function pathTrace(p: Project, start: State, path: TraceEvent[], chosen: 
 export function extendToGoal(p: Project, t: Trace, goal: Expr): { trace: Trace; note: string } {
   if (!t.steps.length) return { trace: t, note: 'Add a start state first: the search starts from the last step.' }
   const start = new Map([...traceState(p, t, t.steps.length - 1)].filter(([, v]) => v !== ''))
-  const r = reach(p, start, goal)
+  const r = reach(p, start, goal, { instances: traceInstances(p, t) })
   if (!r.found) return { trace: t, note: `No way found within 6 operations (${r.explored} states tried${r.truncated ? ', search cut off' : ''}).` }
   if (!r.path.length) return { trace: t, note: 'The hazard condition already holds.' }
   const add = pathTrace(p, start, r.path, r.chosen)

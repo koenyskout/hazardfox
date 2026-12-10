@@ -141,17 +141,17 @@ theorem eval_inSet (e : Expr) (set : List Expr) :
 
 /-! ### Quantifiers -/
 theorem eval_all (n : Name) (e : Nat) (b : Expr) :
-    eval M β (Expr.all n e b) i = (Kl.andList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) b i).asB)).val := by
+    eval M β (Expr.all n e b) i = (Kl.andList ((candidates M e β).map fun j => (eval M ((n, e, j) :: β) b i).asB)).val := by
   simp only [Expr.all, eval, asB_val, List.map_map, Function.comp_def]
   rw [Kl.andList_def]
   simp [List.map_map, Function.comp_def]
 
 theorem eval_noneOf (n : Name) (e : Nat) (b : Expr) :
-    eval M β (Expr.noneOf n e b) i = (Kl.not (Kl.orList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) b i).asB))).val := by
+    eval M β (Expr.noneOf n e b) i = (Kl.not (Kl.orList ((candidates M e β).map fun j => (eval M ((n, e, j) :: β) b i).asB))).val := by
   simp [Expr.noneOf, eval, asB_val]
 
 /-- Over no candidate, `some` is false and `all` true (the standard empty domain). -/
-theorem eval_some_empty (n : Name) (e : Nat) (b : Expr) (h : candidates M i e β = []) :
+theorem eval_some_empty (n : Name) (e : Nat) (b : Expr) (h : candidates M e β = []) :
     eval M β (Expr.some n e b) i = .bool false ∧ eval M β (Expr.all n e b) i = .bool true := by
   simp [eval_all, eval, h, Kl.orList, Kl.andList, Kl.val]
 

@@ -135,13 +135,13 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
       ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
   | some n en body ih =>
     intro β
-    have hc : candidates M i en β = candidates M' i en β := by unfold candidates taken Model.related; rw [hI, hR]
+    have hc : candidates M en β = candidates M' en β := by unfold candidates taken Model.related; rw [hI, hR]
     simp only [eval, hc]
     congr 2
     exact List.map_congr_left fun j _ => by rw [ih hf hl hn _]
   | count n en body ih =>
     intro β
-    have hc : candidates M i en β = candidates M' i en β := by unfold candidates taken Model.related; rw [hI, hR]
+    have hc : candidates M en β = candidates M' en β := by unfold candidates taken Model.related; rw [hI, hR]
     simp only [eval, hc]
     have hm : ∀ js : List Inst, js.map (fun j => (eval M ((n, en, j) :: β) body i).asB) = js.map (fun j => (eval M' ((n, en, j) :: β) body i).asB) :=
       fun js => List.map_congr_left fun j _ => by rw [ih hf hl hn _]

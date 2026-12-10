@@ -5,7 +5,7 @@ import { rawOf } from '../operation/postcondition'
 import { itemsOfKind } from '../project/tree'
 import { Lane, type State, type VarLane } from '../trace/lane'
 import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/variable'
-import { universe } from './env'
+import { stateInstances, type Instances } from './env'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
@@ -39,14 +39,14 @@ function lanesOf(p: Project, v: Variable, inst: (e: Id) => string[]): VarLane[] 
   return ats.map((at) => Lane.variable(v.id, Array.from({ length: Math.max(0, ...ends.map((s) => s.end + 1)) }, (_, i) => at[i] ?? '')))
 }
 
-/** Raw values with the computed ones filled in, per instance: world variables with a defined value (`computed`) or refinement rules, and a controller's beliefs about refined variables (from its beliefs about the parts). */
-export function settle(p: Project, raw: State): State {
+/** Raw values with the computed ones filled in, per instance (of `instances`, by default those the lanes name): world variables with a defined value (`computed`) or refinement rules, and a controller's beliefs about refined variables (from its beliefs about the parts). */
+export function settle(p: Project, raw: State, instances?: Instances): State {
   const out: State = new Map(raw)
   const vars = itemsOfKind(p, 'variable')
   const defined = (v: Variable) => !!(rulesOf(v).length || computedOf(v))
   if (!vars.some(defined)) return out
   const lanes = [...raw.keys()]
-  const inst = (e: Id) => universe(p, undefined, lanes, e)
+  const inst = instances ?? stateInstances(p, raw)
   const busy = new Set<Lane>()
   const derive = (l: VarLane, get: Get, own: string | undefined): string | undefined => {
     const v = p.items[l.id]

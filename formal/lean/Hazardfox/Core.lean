@@ -78,8 +78,8 @@ structure Model where
   next : Nat → State
   /-- the lanes the trace carries -/
   lanes : List Lane
-  /-- the entity at each end of world variable `x`: lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]`
-  (signals and beliefs have none: what a controller believes does not make an instance known) -/
+  /-- the entity at each end of variable `x` (a signal or belief has the ends of the world variable it is about):
+  lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]` -/
   ends : Nat → List Nat
   /-- instances declared for an entity: `(entity, name)` -/
   decl : List (Nat × Inst)
@@ -98,14 +98,13 @@ structure Model where
 /-- Two entities can stand for the same instance: one is the other or specialises it. -/
 def Model.related (M : Model) (a b : Nat) : Bool := M.isA a b || M.isA b a
 
-/-- The instances of entity `e` *known* at step `i`: those declared for `e` or a specialisation of it, and those
-named in a world lane that has a value in the state, at an end of `e` or of a specialisation. A state that
-names a new instance therefore adds it. -/
-def Model.known (M : Model) (i e : Nat) : List Inst :=
+/-- The instances of entity `e` the trace is about: those declared for `e` or a specialisation of it, and those
+its lanes name at an end of `e` or of a specialisation. They are the same at every step and do not depend on
+any value (a constant domain). -/
+def Model.known (M : Model) (e : Nat) : List Inst :=
   let declared := M.decl.filterMap fun (e', n) => if M.isA e' e && n != "" then some n else none
   let named := M.lanes.flatMap fun l =>
-    if M.state i l = .unk then []
-    else (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.isA e' e && n != "" then some n else none
+    (l.ns.zip (M.ends l.var)).filterMap fun (n, e') => if M.isA e' e && n != "" then some n else none
   (declared ++ named).eraseDups
 
 /-- The core syntax. -/
@@ -152,7 +151,7 @@ def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Bindings) (primed : 
 def taken (M : Model) (e : Nat) (β : Bindings) : List Inst := (β.filter fun b => M.related e b.2.1).map (·.2.2)
 
 /-- The instances a quantifier ranges over: those known, minus the taken ones. With none, `some` is false. -/
-def candidates (M : Model) (i e : Nat) (β : Bindings) : List Inst := (M.known i e).filter (· ∉ taken M e β)
+def candidates (M : Model) (e : Nat) (β : Bindings) : List Inst := (M.known e).filter (· ∉ taken M e β)
 
 /-- Time the condition has held, scanning back from step `j` (exclusive) while it keeps holding. -/
 def back (ev : Nat → Kl) (t : Nat → Option Rat) (cur : Rat) : Nat → Option Rat
@@ -177,9 +176,9 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
       | none => .unk
       | some true => eval M β a i
       | some false => eval M β b i
-  | β, .some n e body, i => (Kl.orList ((candidates M i e β).map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
+  | β, .some n e body, i => (Kl.orList ((candidates M e β).map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
   | β, .count n e body, i =>
-      let rs := (candidates M i e β).map fun j => (eval M ((n, e, j) :: β) body i).asB
+      let rs := (candidates M e β).map fun j => (eval M ((n, e, j) :: β) body i).asB
       if rs.any (· = none) then .unk else .num ((rs.filter (· = some true)).length)
   | β, .prev a, i => match i with | 0 => .unk | j + 1 => eval M β a j
   | β, .heldFor a, i =>

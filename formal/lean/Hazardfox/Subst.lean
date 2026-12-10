@@ -157,7 +157,7 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | some n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
-    have hc : candidates M i en β = candidates M i en β' := by unfold candidates; rw [hA.2 en]
+    have hc : candidates M en β = candidates M en β' := by unfold candidates; rw [hA.2 en]
     simp only [Expr.rename, eval, hc]
     congr 2
     apply List.map_congr_left
@@ -166,10 +166,10 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | count n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
-    have hc : candidates M i en β = candidates M i en β' := by unfold candidates; rw [hA.2 en]
+    have hc : candidates M en β = candidates M en β' := by unfold candidates; rw [hA.2 en]
     simp only [Expr.rename, eval, hc]
-    have hm : (candidates M i en β').map (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
-        (candidates M i en β').map (fun j => (eval M ((n, en, j) :: β') body i).asB) :=
+    have hm : (candidates M en β').map (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
+        (candidates M en β').map (fun j => (eval M ((n, en, j) :: β') body i).asB) :=
       List.map_congr_left fun j _ => by
         rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (hA.mono (by intro m hm; simp_all [Expr.fv])))]
     simp only [hm]

@@ -1,4 +1,4 @@
-import { stateEnv, whenHolds } from './env'
+import { stateEnv, traceInstances, whenHolds, type Instances } from './env'
 import { settle } from './derived'
 import { type Phase, allTimed, schedule, sinceEvent, stepTimes } from './schedule'
 import { applyPost } from '../operation/postcondition'
@@ -78,7 +78,9 @@ export class Replay {
   private readonly values: State = new Map()
   private readonly done: Step[] = []
   private empty?: Step
+  private readonly inst: Instances
   constructor(readonly p: Project, readonly t: Trace) {
+    this.inst = traceInstances(p, t)
     this.sch = schedule(p, t)
     this.times = stepTimes(t)
   }
@@ -86,7 +88,7 @@ export class Replay {
   /** Step i (the last one when i is past the end; an empty one for a trace without steps). */
   step(i: number): Step {
     const { p, t, done } = this
-    if (!t.steps.length) return (this.empty ??= new Step(this, 0, { t: '', note: '', values: new Map(), events: [] }, settle(p, new Map()), new Map(), { applied: [], running: [], preFailed: [], mid: new Map() }))
+    if (!t.steps.length) return (this.empty ??= new Step(this, 0, { t: '', note: '', values: new Map(), events: [] }, settle(p, new Map(), this.inst), new Map(), { applied: [], running: [], preFailed: [], mid: new Map() }))
     const last = Math.min(i, t.steps.length - 1)
     while (done.length <= last) done.push(this.advance(done.length))
     return done[last]
@@ -94,16 +96,16 @@ export class Replay {
   /** Plays step `k` on the state the earlier steps left: first the effects that fall due (`applied`), then the values the step sets. */
   private advance(k: number): Step {
     const { p, t, raw, values } = this
-    const before = k > 0 ? this.done[k - 1].state : settle(p, new Map())
+    const before = k > 0 ? this.done[k - 1].state : settle(p, new Map(), this.inst)
     const preFailed = this.failedPreconditions(k, before)
     const applied = this.sch[k].apply.flatMap(({ e, phase }) => this.applyOccurrence(e, phase))
     const mid = new Map(raw)
-    const running = this.sch[k].running.flatMap((e) => { const op = operationOf(p, e.on); return op ? [{ e, op, args: resolveArgs(p, op, e.args, this.envOver(settle(p, mid))) }] : [] })
+    const running = this.sch[k].running.flatMap((e) => { const op = operationOf(p, e.on); return op ? [{ e, op, args: resolveArgs(p, op, e.args, this.envOver(settle(p, mid, this.inst))) }] : [] })
     setAll(raw, t.steps[k].values)
     setAll(values, t.steps[k].values)
-    return new Step(this, k, t.steps[k], settle(p, raw), new Map(values), { applied, running, preFailed, mid })
+    return new Step(this, k, t.steps[k], settle(p, raw, this.inst), new Map(values), { applied, running, preFailed, mid })
   }
-  private envOver(state: State): Env { return stateEnv(this.p, state, { declared: this.t.instances }) }
+  private envOver(state: State): Env { return stateEnv(this.p, state, { instances: this.inst }) }
   /** The `occurs` events of step `k` whose operation's precondition is false in `before`. */
   private failedPreconditions(k: number, before: State): StepLog['preFailed'] {
     const env = this.envOver(before)
@@ -112,7 +114,7 @@ export class Replay {
   /** Applies one occurrence to the working state (the effects of the occurrences before it are already in). */
   private applyOccurrence(e: TraceEvent, phase: Phase): Applied[] {
     const { p, raw } = this
-    const st = settle(p, raw), env = this.envOver(st)
+    const st = settle(p, raw, this.inst), env = this.envOver(st)
     const r = applyPost(p, e, env, (l) => st.get(l), phase)
     setAll(raw, r.assigned)
     const op = operationOf(p, e.on)
@@ -126,7 +128,7 @@ export class Replay {
   envOf(s: Step): Env {
     const { p, t, times } = this
     return stateEnv(p, s.state, {
-      declared: t.instances,
+      instances: this.inst,
       before: () => (s.i > 0 ? this.step(s.i - 1).env : null),
       time: allTimed(times.slice(0, s.i + 1)) ? times[s.i] : null,
       since: (on) => sinceEvent(p, t, times, s.i, on),

@@ -14,7 +14,7 @@ import { replay } from '../simulation/replay'
 import { draftTrace } from '../simulation/traceDraft'
 import { emptyUniverses } from '../simulation/traceChecks'
 import { laneInstanceIssues, syncInstances } from '../simulation/lanes'
-import { stateEnv, whenHolds } from '../simulation/env'
+import { stateEnv, universe, whenHolds } from '../simulation/env'
 import { generateUcaText } from '../uca/ucaText'
 import { computeLabels } from '../project/labels'
 import { validate } from '../validation/validate'
@@ -227,10 +227,17 @@ describe('closed-world instances of a trace', () => {
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})], instances: { [s.train]: ['a'] } }, [w])).toEqual([])
     expect(emptyUniverses(s.p, { lanes: [], steps: [step({})] }, [some('t1', s.train, zero(s.speed, 't1'))])).toEqual([])
     // a declared instance without a value: still undecided, not true
-    const get = stateEnv(s.p, stateOf({}), { declared: { [s.train]: ['a'] } })
+    const get = stateEnv(s.p, stateOf({}), { instances: (e) => universe(s.p, { [s.train]: ['a'] }, [], e) })
     expect(whenHolds(s.p, w, get)).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5' }), { declared: { [s.train]: ['a', 'b'] } }))).toBeNull()
-    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }), { declared: { [s.train]: ['a', 'b'] } }))).toBe(true)
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5' }), { instances: (e) => universe(s.p, { [s.train]: ['a', 'b'] }, [], e) }))).toBeNull()
+    expect(whenHolds(s.p, none('t1', s.train, zero(s.speed, 't1')), stateEnv(s.p, stateOf({ [`${s.speed}@a`]: '5', [`${s.speed}@b`]: '6' }), { instances: (e) => universe(s.p, { [s.train]: ['a', 'b'] }, [], e) }))).toBe(true)
+
+    // one set of instances for the whole trace: b, named only in step 1, already counts in step 0
+    const t = { lanes: [], steps: [step({ [`${s.speed}@a`]: '5' }), step({ [`${s.speed}@b`]: '0' })] }
+    const r = replay(s.p, t)
+    expect(r.step(0).env.instances(s.train).sort()).toEqual(['a', 'b'])
+    expect(r.step(0).holds(w)).toBeNull()
+    expect(r.step(1).holds(w)).toBe(false)
   })
 })
 
