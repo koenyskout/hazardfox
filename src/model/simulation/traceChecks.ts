@@ -1,6 +1,6 @@
 import { applying } from '../trace/applying'
 import type { Project } from '../project/item'
-import type { Trace } from '../trace/types'
+import { UNKNOWN, type Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
 import { idOf, type Lane } from '../trace/lane'
 import { replay, type Replay } from './replay'
@@ -50,6 +50,7 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
     const choices = new Map(acting.flatMap((a) => [...a.choices]))
     for (const a of acting) for (const k of a.failed) add(a.op, `${opName(a.op)}: ${a.phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold`)
     for (const [lane, v] of s.values) {
+      if (v === UNKNOWN) continue
       const owner = acting.find((x) => x.choices.has(lane))?.op
       const allowed = choices.get(lane)
       if (allowed && allowed.every((x) => x !== '') && !allowed.includes(v)) add(owner, `${varName(lane)} is ${v}, but ${owner ? opName(owner) : 'the operation'} allows only ${allowed.join(', ')}`)
@@ -74,7 +75,7 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
     t.steps.forEach((_, i) => {
       const x = r.step(i).carried.get(lane)
       const prev = seen[seen.length - 1]
-      if (x === undefined || x === prev) return
+      if (x === undefined || x === UNKNOWN || x === prev) return
       if (prev !== undefined) {
         if (v.unique && seen.includes(x)) out.push({ step: i, id, property: 'unique', value: x, previous: prev })
         if (v.monotonic && compareSymbols(x, prev) < 0) out.push({ step: i, id, property: 'monotonic', value: x, previous: prev })
@@ -179,7 +180,7 @@ export function unexplained(p: Project, t: Trace, r: Replay = replay(p, t)): { s
     for (const [lane, v] of s.values) {
       const w = p.items[idOf(lane)]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
-      if (mid.get(lane) !== undefined && mid.get(lane) !== v && !defined.has(lane)) out.push({ step: i, lane })
+      if (v !== UNKNOWN && mid.get(lane) !== undefined && mid.get(lane) !== '' && mid.get(lane) !== v && !defined.has(lane)) out.push({ step: i, lane })
     }
   })
   return out

@@ -67,7 +67,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     if (f === 'rules') info.type = `{state: string (a value of this variable), when: ${WHEN} over lower-level world variables}[] (refinement of a world variable: the first rule whose condition holds gives its value, else otherwise)`
     if (f === 'min' || f === 'max') info.type = 'number | null'
     if (f === 'stride') info.type = 'string[]'
-    if (f === 'trace') info.type = '{lanes: ref[] (variables, or "text:<text>" for a condition in words), steps: {t: string, note: string, values: {<variable ref>: value}, events: {on: ref (ca | feedback | operation), what: occurs | absent | lost, args?: {<parameter name>: instance or value} (of the operation, and on a control action also its own parameters, e.g. {dose: "8"}; the UCA argsWhen is checked against them)}[]}[]} (values carry forward to later steps)'
+    if (f === 'trace') info.type = '{lanes: ref[] (variables, or "text:<text>" for a condition in words), steps: {t: string, note: string, values: {<variable ref>: value, or "?" = unknown from this step on}, events: {on: ref (ca | feedback | operation), what: occurs | absent | lost, args?: {<parameter name>: instance or value} (of the operation, and on a control action also its own parameters, e.g. {dose: "8"}; the UCA argsWhen is checked against them)}[]}[]} (values carry forward to later steps; events are complete: an event not listed did not happen, "absent" marks a deliberate non-occurrence)'
     if (f === 'severity' || f === 'likelihood') info.type = 'integer 0..5 (0 = unrated)'
     if (f === 'tags') info.type = 'string[]'
     if (f === 'status') info.values = STATUSES

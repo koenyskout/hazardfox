@@ -17,6 +17,8 @@ export interface TraceStep { t: string; note: string; values: State; events: Tra
 
 /** A finite run σ of the system (world, signals, beliefs, internal state) that exhibits the scenario. */
 /** Its instances are the names it uses (in lanes and event arguments), the same in every step; quantifiers range over them. */
+/** A step value that says the lane is unknown from this step on (the value no longer carries forward). */
+export const UNKNOWN = '?'
 /** `lanes`: the columns (see `Lane`); `steps[i].values` maps lanes to values (a list of `{lane, value}` in the file). */
 /** `sorts`: an instance name's entity where it is more specific than the places the trace uses the name say (e.g. this train is an express train). */
 export interface Trace { lanes: Lane[]; steps: TraceStep[]; sorts?: Record<string, Id<'entity'>> }

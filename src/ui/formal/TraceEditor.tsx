@@ -14,7 +14,7 @@ import { draftTrace } from '../../model/simulation/traceDraft'
 import { ownerEnds } from '../../model/lang/typing'
 import { itemsOfKind } from '../../model/project/tree'
 import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withLanes, withSort } from '../../model/trace/steps'
-import { stepOf, valuesOf } from '../../model/types/typeSpec'
+import { valuesOf } from '../../model/types/typeSpec'
 import { parseSet, setText } from '../../model/types/sets'
 import { idOf, Lane } from '../../model/trace/lane'
 import { renderText } from '../../model/project/labels'
@@ -24,7 +24,7 @@ import { type Variable, VARIABLE_LAYERS } from '../../model/domain/variable'
 import { CAUSE_LABELS, type Scenario } from '../../model/stpa/scenario'
 import { paramSummary } from '../../model/stpa/actionParams'
 import type { Project } from '../../model/project/item'
-import { type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
+import { type Trace, UNKNOWN, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
 import type { Id, ItemOf } from '../../model/base/ids'
 import { Ref } from '../common/Ref'
 import { RichText } from '../common/Fields'
@@ -290,6 +290,7 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
     <Select value={value} display={value === '' ? (carried !== undefined ? `↳ ${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
       <option value="">{carried !== undefined ? `use previous (${carried})` : 'use previous'}</option>
       {vals.map((x) => <option key={x}>{x}</option>)}
+      <option value={UNKNOWN}>? (unknown from here)</option>
     </Select>
   )
   if (v.type === 'set') {
@@ -299,12 +300,13 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
     return (
       <span className={'set-input' + (value === '' ? ' carried' : '')} title={value === '' && carried !== undefined ? `↳ ${carried} (from an earlier step)` : 'Click a state to add or remove it'}>
         {v.states.map((x) => <button type="button" key={x} className={'chip' + (has.has(x) ? ' on' : '')} onClick={() => flip(x)}>{x}</button>)}
+        <button type="button" className={'chip' + (value === UNKNOWN ? ' on' : '')} title="Unknown from this step on" onClick={() => onChange(value === UNKNOWN ? '' : UNKNOWN)}>?</button>
         {value !== '' && <button type="button" className="icon-btn" aria-label="Use previous" title="Use the previous value" onClick={() => onChange('')}>×</button>}
       </span>
     )
   }
-  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} onChange={(e) => onChange(e.target.value)} />
-  return <input type="number" value={value} step={stepOf(v)} min={v.min ?? undefined} max={v.max ?? undefined} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} onChange={(e) => onChange(e.target.value)} />
+  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
+  return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
 }
 
 let lastTab: 'play' | 'edit' = 'play'

@@ -10,7 +10,7 @@ import type { Env } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import type { Trace, TraceEvent, TraceStep } from '../trace/types'
+import { UNKNOWN, type Trace, type TraceEvent, type TraceStep } from '../trace/types'
 
 /** An operation occurrence that took effect at a step. */
 export interface Applied { e: TraceEvent; op: Op; phase: Phase; /** the arguments with `via` parameters resolved */ args: Record<string, string>; assigned: State; failed: number[]; choices: Map<Lane, string[]> }
@@ -50,7 +50,7 @@ export class Step {
   holds(e: Expr | null): boolean | null | undefined { return whenHolds(this.replay.p, e, this.env) }
   /** Values this step sets that contradict the rules or definition of a computed variable: the lane, the value set and the computed one. */
   ruleConflicts(): { lane: Lane; value: string; expected: string }[] {
-    return [...this.data.values].flatMap(([lane, value]) => { const expected = this.state.get(lane); return expected !== undefined && expected !== value ? [{ lane, value, expected }] : [] })
+    return [...this.data.values].flatMap(([lane, value]) => { const expected = this.state.get(lane); return expected !== undefined && value !== UNKNOWN && expected !== value ? [{ lane, value, expected }] : [] })
   }
   /** Signals and beliefs whose value differs from the world variable they are about. */
   mismatches(): Mismatch[] {
@@ -101,7 +101,7 @@ export class Replay {
     const applied = this.sch[k].apply.flatMap(({ e, phase }) => this.applyOccurrence(e, phase))
     const mid = new Map(raw)
     const running = this.sch[k].running.flatMap((e) => { const op = operationOf(p, e.on); return op ? [{ e, op, args: resolveArgs(p, op, e.args, this.envOver(settle(p, mid, this.inst))) }] : [] })
-    setAll(raw, t.steps[k].values)
+    setAll(raw, [...t.steps[k].values].map(([l, v]): [Lane, string] => [l, v === UNKNOWN ? '' : v]))
     setAll(values, t.steps[k].values)
     return new Step(this, k, t.steps[k], settle(p, raw, this.inst), new Map(values), { applied, running, preFailed, mid })
   }
