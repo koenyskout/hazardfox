@@ -130,6 +130,13 @@ function autohold(p: Project): Project {
   b.operation('Driver releases accelerator', { pre: is(accel, 'applied'), post: [eqE(primed(accel), val('released'))], spontaneous: true })
   b.operation('Driver applies brake pedal', { pre: is(brakePedal, 'released'), post: [eqE(primed(brakePedal), val('applied'))], spontaneous: true })
   b.operation('Driver releases brake pedal', { pre: is(brakePedal, 'applied'), post: [eqE(primed(brakePedal), val('released'))], spontaneous: true })
+  // changes of the surroundings nobody commands: objects come near or move away, the vehicle enters or leaves a region
+  const nearV = b.predicate(near), inRegionV = b.predicate(locatedIn)
+  const oP = [{ name: 'object', entity: object }], rP = [{ name: 'region', entity: area }]
+  b.operation('Object comes near the vehicle', { params: oP, pre: is(nearV, 'false', '', 'object'), post: [eqE(primed(nearV, '', 'object'), val('true'))], spontaneous: true })
+  b.operation('Object moves away from the vehicle', { params: oP, pre: is(nearV, 'true', '', 'object'), post: [eqE(primed(nearV, '', 'object'), val('false'))], spontaneous: true })
+  b.operation('Vehicle enters a region', { params: rP, pre: and(gt(variable(wheelSpeed), num(0)), is(inRegionV, 'false', '', 'region')), post: [eqE(primed(inRegionV, '', 'region'), val('true'))], spontaneous: true })
+  b.operation('Vehicle leaves a region', { params: rP, pre: and(gt(variable(wheelSpeed), num(0)), is(inRegionV, 'true', '', 'region')), post: [eqE(primed(inRegionV, '', 'region'), val('false'))], spontaneous: true })
 
   // --- signals, beliefs, effects of control actions ---------------------------------------------------------
   const fb = (title: string) => b.find('feedback', title)
@@ -206,6 +213,11 @@ function htv(p: Project): Project {
   b.set(timeDrift, { computed: ite(is(mode, 'free drift'), since(opDrift), num(0)) })
   b.operation('HTV retreats', { pre: is(mode, 'abort'), post: [eqE(primed(mode), val('retreat'))], spontaneous: true })
   b.operation('Emergency arises', { pre: is(emergency, 'false'), post: [eqE(primed(emergency), val('true'))], spontaneous: true })
+  const inBoxV = b.predicate(inBox), inPathV = b.predicate(inPath)
+  b.operation('HTV enters the capture box', { pre: and(is(mode, 'approach'), is(inBoxV, 'false')), post: [eqE(primed(inBoxV), val('true'))], spontaneous: true })
+  b.operation('HTV leaves the capture box', { pre: is(inBoxV, 'true'), post: [eqE(primed(inBoxV), val('false'))], spontaneous: true })
+  b.operation('Abort path crosses the ISS', { pre: is(inPathV, 'false'), post: [eqE(primed(inPathV), val('true'))], spontaneous: true })
+  b.operation('Abort path clears the ISS', { pre: is(inPathV, 'true'), post: [eqE(primed(inPathV), val('false'))], spontaneous: true })
 
   // --- signals and beliefs ----------------------------------------------------------------------------------
   const fb = b.find('feedback', 'HTV Mode, HTV Fault Status, Position (visual), Speed (visual)')

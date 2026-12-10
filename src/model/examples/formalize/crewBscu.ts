@@ -70,6 +70,12 @@ export function formalizeCrewBscu(id: 'hb-crew' | 'hb-bscu', p: Project): Projec
   b.operation('Touch down', { pre: is(phase, 'approach'), post: [eq(primed(phase), val('landing roll')), eq(primed(location), val('runway'))], spontaneous: true })
   b.operation('Reach V1', { pre: is(v1, 'false'), post: [eq(primed(v1), val('true'))], spontaneous: true })
   b.operation('Reach safe taxi speed', { pre: is(taxiSpeed, 'false'), post: [eq(primed(taxiSpeed), val('true'))], spontaneous: true })
+  // changes of the surroundings nobody commands: the aircraft moves toward or away from an object, an object gets into or out of its way
+  const oP = [{ name: 'o', entity: object }], moving = cmp('>', variable(speed), num(0))
+  b.operation('Aircraft closes in on an object', { params: oP, pre: and(moving, is(closeV, 'false', '', 'o')), post: [eq(primed(closeV, '', 'o'), val('true'))], spontaneous: true })
+  b.operation('Aircraft moves clear of an object', { params: oP, pre: is(closeV, 'true', '', 'o'), post: [eq(primed(closeV, '', 'o'), val('false'))], spontaneous: true })
+  b.operation('Object gets in the aircraft\'s way', { params: oP, pre: and(moving, is(collideV, 'false', '', 'o')), post: [eq(primed(collideV, '', 'o'), val('true'))], spontaneous: true })
+  b.operation('Object clears the aircraft\'s way', { params: oP, pre: is(collideV, 'true', '', 'o'), post: [eq(primed(collideV, '', 'o'), val('false'))], spontaneous: true })
 
   // ---- conditions ---------------------------------------------------------------------------------------------------
   const decel = ['landing roll', 'rejected takeoff', 'taxi']
