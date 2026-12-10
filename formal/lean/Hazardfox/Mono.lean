@@ -15,6 +15,7 @@ namespace Hazardfox
 /-- Information order on values: `a ⊑ b` when `a` is unknown or equal to `b`. -/
 def Val.le (a b : Val) : Prop := a = .unk ∨ a = b
 infix:50 " ⊑ " => Val.le
+/-- The same order on three-valued truth (`none` is unknown). -/
 def Kl.le (a b : Kl) : Prop := a = none ∨ a = b
 
 /-- `M'` knows at least what `M` knows, about the same instances. -/
@@ -39,6 +40,13 @@ def Expr.plain : Expr → Bool
   | .ite c a b => c.plain && a.plain && b.plain
   | .some _ _ b | .count _ _ b => b.plain
   | _ => true
+
+/-- A list of instance names that are all `""` (the aggregate lane) has no real name: `readLane` has no fallback. -/
+theorem any_noNames {ns : List Name} (h : ns.all (· == "") = true) : ns.any (· != "") = false := by
+  rw [Bool.eq_false_iff]; intro h'
+  obtain ⟨a, ha, hne⟩ := List.any_eq_true.1 h'
+  have := List.all_eq_true.1 h a ha
+  simp_all
 
 theorem Kl.and_mono {a a' b b' : Kl} (ha : Kl.le a a') (hb : Kl.le b b') : Kl.le (Kl.and a b) (Kl.and a' b') := by
   unfold Kl.le at *
@@ -89,7 +97,6 @@ theorem arith_mono (f : Rat → Rat → Option Rat) {a a' b b' : Val} (ha : a �
   · cases a <;> simp [arith, Val.le]
   · exact Or.inr rfl
 
-
 /-- The value of `count`: unknown without instances or with an unknown body, else the number of true bodies. -/
 def countV (js : List Inst) (f : Inst → Kl) : Val :=
   if js.isEmpty ∨ (js.map f).any (· = none) then .unk else .num (((js.map f).filter (· = some true)).length : Nat)
@@ -114,30 +121,14 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = t
   | const v => intro β i; exact Or.inr rfl
   | var x ns p =>
     intro β i
-    have hns : ns.all (· == "") = true := hp
-    have hany : ns.any (· != "") = false := by
-      rw [Bool.eq_false_iff]; intro h
-      rw [List.any_eq_true] at h
-      obtain ⟨a, ha, hne⟩ := h
-      rw [List.all_eq_true] at hns
-      have := hns a ha
-      simp_all
+    have hany := any_noNames (show ns.all (· == "") = true from hp)
     simp only [eval, readLane, hany, Bool.and_false, and_false, if_false]
     cases p
     · simpa using R.lane i x _
     · simpa using R.next i x _
   | name n => intro β i; exact Or.inr rfl
   | param p => intro β i; simpa [eval] using R.param p
-  | add a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
-  | sub a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
-  | mul a b iha ihb =>
-    intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
-    exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
-  | div a b iha ihb =>
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
     intro β i; simp only [Expr.plain, Bool.and_eq_true] at hp
     exact arith_mono _ (iha hp.1 β i) (ihb hp.2 β i)
   | eq a b iha ihb =>

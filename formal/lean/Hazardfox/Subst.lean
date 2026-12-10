@@ -58,6 +58,9 @@ def Agree (M : Model) (σ : Name → Name) (fv : List Name) (β β' : Scope) : P
   (∀ m ∈ fv, β'.lookup m = β.lookup (σ m)) ∧
   ∀ en, (β'.filter fun b => M.rel en b.2.1).map (·.2.2) = (β.filter fun b => M.rel en b.2.1).map (·.2.2)
 
+theorem Agree.mono {M : Model} {σ : Name → Name} {fv fv' : List Name} {β β' : Scope}
+    (h : Agree M σ fv β β') (sub : ∀ m ∈ fv', m ∈ fv) : Agree M σ fv' β β' := ⟨fun m hm => h.1 m (sub m hm), h.2⟩
+
 theorem Agree.cons {M : Model} {σ : Name → Name} {n : Name} {b : Expr} {β β' : Scope}
     (hn : ∀ m ∈ b.fv, m ≠ n → σ m ≠ n) (e : Nat) (j : Inst)
     (h : Agree M σ (b.fv.filter (· != n)) β β') :
@@ -126,48 +129,11 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | hole => intros; rfl
   | since ev => intros; rfl
   | text w => intros; rfl
-  | add a b iha ihb =>
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb
+  | eq a b iha ihb | lt a b iha ihb | and a b iha ihb =>
     intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | sub a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | mul a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | div a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | eq a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | lt a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
-  | and a b iha ihb =>
-    intro σ β β' i hσ hs hA
-    obtain ⟨hsa, hsb⟩ := hs
-    have hA1 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    simp only [Expr.rename, eval, iha σ β β' i hσ hsa hA1, ihb σ β β' i hσ hsb hA2]
+    simp only [Expr.rename, eval, iha σ β β' i hσ hs.1 (hA.mono (by intro m hm; simp_all [Expr.fv])),
+      ihb σ β β' i hσ hs.2 (hA.mono (by intro m hm; simp_all [Expr.fv]))]
   | not a ih =>
     intro σ β β' i hσ hs hA
     simp only [Expr.rename, eval, ih σ β β' i hσ hs hA]
@@ -185,9 +151,9 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
   | ite c a b ihc iha ihb =>
     intro σ β β' i hσ hs hA
     obtain ⟨hsc, hsa, hsb⟩ := hs
-    have hA1 : Agree M σ c.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA2 : Agree M σ a.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
-    have hA3 : Agree M σ b.fv β β' := ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩
+    have hA1 : Agree M σ c.fv β β' := (hA.mono (by intro m hm; simp_all [Expr.fv]))
+    have hA2 : Agree M σ a.fv β β' := (hA.mono (by intro m hm; simp_all [Expr.fv]))
+    have hA3 : Agree M σ b.fv β β' := (hA.mono (by intro m hm; simp_all [Expr.fv]))
     simp only [Expr.rename, eval, ihc σ β β' i hσ hsc hA1, iha σ β β' i hσ hsa hA2, ihb σ β β' i hσ hsb hA3]
   | some n en body ih =>
     intro σ β β' i hσ hs hA
@@ -201,7 +167,7 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
       congr 2
       apply List.map_congr_left
       intro j _
-      rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (by exact ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩))]
+      rw [ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (by exact (hA.mono (by intro m hm; simp_all [Expr.fv]))))]
   | count n en body ih =>
     intro σ β β' i hσ hs hA
     obtain ⟨hn0, hn, hsb⟩ := hs
@@ -210,7 +176,7 @@ theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : 
     have : ∀ j ∈ (M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2)),
         (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i) = eval M ((n, en, j) :: β') body i := by
       intro j _
-      exact ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j ⟨fun m hm => hA.1 m (by simp [Expr.fv, hm]), hA.2⟩)
+      exact ih _ ((n, en, j) :: β) ((n, en, j) :: β') i (hσ_upd hn0 hσ) hsb (Agree.cons hn en j (hA.mono (by intro m hm; simp_all [Expr.fv])))
     have hm : ((M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map
           (fun j => (eval M ((n, en, j) :: β) (body.rename fun m => if m = n then n else σ m) i).asB) =
         ((M.inst i en).filter (· ∉ (β'.filter fun b => M.rel en b.2.1).map (·.2.2))).map

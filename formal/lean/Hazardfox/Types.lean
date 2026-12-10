@@ -76,15 +76,8 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
     intro β i; simp only [eval]
     cases (β.lookup n) <;> simp [Val.ok]
   | param p => intros; exact hM.param p
-  | add _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
-  | sub _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
-  | mul _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
-  | div _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
-  | eq _ _ _ _ => intros; simp only [eval]; exact kl_ok _
-  | lt_num _ _ _ _ => intros; simp only [eval]; exact kl_ok _
-  | lt_sym _ _ _ _ => intros; simp only [eval]; exact kl_ok _
-  | not _ _ => intros; simp only [eval]; exact kl_ok _
-  | and _ _ _ _ => intros; simp only [eval]; exact kl_ok _
+  | add _ _ _ _ | sub _ _ _ _ | mul _ _ _ _ | div _ _ _ _ => intros; simp only [eval]; exact arith_ok _ _ _
+  | eq _ _ _ _ | lt_num _ _ _ _ | lt_sym _ _ _ _ | not _ _ | and _ _ _ _ => intros; simp only [eval]; exact kl_ok _
   | ite hc ha hb _ iha ihb =>
     intro β i; simp only [eval]
     cases (eval M β _ i).asB with

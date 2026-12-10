@@ -122,40 +122,11 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
   | since ev => simp [Expr.flat] at hf
   | prev a _ => simp [Expr.flat] at hf
   | heldFor a _ => simp [Expr.flat] at hf
-  | add a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | sub a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | mul a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | div a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | eq a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | lt a b iha ihb =>
+  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb
+  | eq a b iha ihb | lt a b iha ihb | and a b iha ihb =>
     simp only [Expr.flat, Bool.and_eq_true] at hf
     intro β
     simp only [eval, hO, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
-      ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
-  | and a b iha ihb =>
-    simp only [Expr.flat, Bool.and_eq_true] at hf
-    intro β
-    simp only [eval, iha hf.1 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β,
       ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
   | not a ih =>
     intro β
