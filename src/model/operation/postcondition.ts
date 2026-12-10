@@ -97,7 +97,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
     if (qa) {
       const [q, ...rest] = qa.qs
       const body = rest.length ? rest.reduceRight((b, x) => ({ ...x, body: b }), qa.inner) : qa.inner
-      const c2 = { ...ctx, scope: { ...ctx.scope, [q.name]: q.entity } }
+      const c2 = { ...ctx, bindings: { ...ctx.bindings, [q.name]: q.entity } }
       for (const i of env2.instances(q.entity)) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
       return
     }

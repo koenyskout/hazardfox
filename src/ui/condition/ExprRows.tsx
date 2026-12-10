@@ -12,7 +12,7 @@ import { isA, isPredicate, manyEntity } from '../../model/domain/relations'
 import { RichText, TextInput } from '../common/Fields'
 import { type Id, kindsWith } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
-import { type Candidate, fills, opsForType, scopeAt, slotType } from '../../model/lang/slots'
+import { type Candidate, fills, opsForType, bindingsAt, slotType } from '../../model/lang/slots'
 import { ANY, BOOL, check, type Ty, typeOf } from '../../model/lang/typing'
 import { Cascade, type CGroup, type COpt } from '../common/Cascade'
 import { readRel, type Relationship } from '../../model/domain/relationship'
@@ -164,7 +164,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
     if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as EventId }] }, r: num('', 's') })
     const x = p.items[v]
-    if (x?.kind === 'definition') { const sc = scopeAt(env.ctx, env.root, path).scope ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
+    if (x?.kind === 'definition') { const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
     if (x?.kind !== 'variable') return
     ensureNames(env, path, mkVar(x.id), (e) => edit(path, x.type === 'boolean' ? e : eq(e, HOLE)))
   }
@@ -184,7 +184,7 @@ type V = Extract<Expr, { k: 'var' }>
 const mkVar = (id: Id<'variable'>): V => ({ k: 'var', id })
 
 function ensureNames(env: Env, path: number[], v: V, done: (e: Expr) => void): void {
-  const cand = fills(scopeAt(env.ctx, env.root, path), ANY).find((c): c is Extract<Candidate, { k: 'var' }> => c.k === 'var' && c.id === v.id)
+  const cand = fills(bindingsAt(env.ctx, env.root, path), ANY).find((c): c is Extract<Candidate, { k: 'var' }> => c.k === 'var' && c.id === v.id)
   const ends = cand?.ends ?? []
   const at: string[] = []
   let wrapped: Q | null = null
@@ -219,7 +219,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
   )
   if (x.k === 'call') {
     const d = env.p.items[x.def]
-    const sc = scopeAt(env.ctx, env.root, path).scope ?? {}
+    const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}
     return (
       <div className="cond xr">
         <Select value={x.def} onChange={(ev) => edit(path, { k: 'call', def: ev.target.value, args: [] })}>
@@ -238,7 +238,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
   }
   const l = x.k === 'cmp' || x.k === 'between' || x.k === 'in' ? (x.k === 'cmp' ? x.l : x.e) : x
   const lpath = [...path, 0]
-  const sc = scopeAt(env.ctx, env.root, path)
+  const sc = bindingsAt(env.ctx, env.root, path)
   const lt = x.k === 'var' || x.k === 'name' || x.k === 'const' ? BOOL : typeOf(sc, l)
   const ops = opsForType(lt)
   // a yes/no variable: "holds" / "does not hold" instead of "= true"
@@ -274,7 +274,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
 /** Type problems of the condition at path, if any (the editor does not create them, but text and old data can). */
 function Problems({ env, path }: { env: Env; path: number[] }) {
   const x = at(env.root, path)
-  const sc = scopeAt(env.ctx, env.root, path)
+  const sc = bindingsAt(env.ctx, env.root, path)
   const d = x ? check(sc, x).filter((m) => m.level === 'error' && !m.msg.startsWith('incomplete')) : []
   return d.length ? <div className="cond-err">{d[0].msg}</div> : null
 }
@@ -347,7 +347,7 @@ function VarOperand({ env, x, path, cands, choose }: OperandProps & { x: VarX; c
     const v = p.items[x.id]
     const rel = v?.kind === 'variable' && isPredicate(p, v) ? (p.items[v.parent!] as Relationship) : null
     /** instances reachable from an instance in scope through a relationship whose far end is single: "the House that has opening" */
-    const navs = (target: Id<'entity'>) => Object.entries(env.ctx.scope ?? {}).flatMap(([name, ent]) => itemsOfKind(p, 'relationship').flatMap((r) => {
+    const navs = (target: Id<'entity'>) => Object.entries(env.ctx.bindings ?? {}).flatMap(([name, ent]) => itemsOfKind(p, 'relationship').flatMap((r) => {
       const fi = r.ends.findIndex((m) => isA(p, ent, m.entity)), ti = r.ends.findIndex((m, i) => i !== fi && isA(p, target, m.entity))
       if (fi < 0 || ti < 0 || !['1', '0..1'].includes(r.ends[ti].card)) return []
       return [{ key: `${name}|${r.id}`, text: `${p.items[target]?.title.trim() || 'instance'} of ${name}` }]
@@ -400,7 +400,7 @@ function IteOperand({ env, x, path }: OperandProps & { x: IteX }) {
 type CaseX = Extract<Expr, { k: 'case' }>
 
 /** match … with: one line per case. */
-function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: ReturnType<typeof scopeAt> }) {
+function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: ReturnType<typeof bindingsAt> }) {
   const { edit } = env
     const ts = typeOf(sc, x.on)
     const states = ts.t === 'enum' ? ts.states : ts.t === 'bool' ? ['true', 'false'] : []
@@ -431,7 +431,7 @@ function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: Return
 function OperandBase({ env, x, path, ty }: OperandProps) {
   const { p, edit, vars } = env
   const labels = useLabels()
-  const sc = scopeAt(env.ctx, env.root, path)
+  const sc = bindingsAt(env.ctx, env.root, path)
   const cands = fills(sc, ty).filter((c) => c.k !== 'var' || vars.some((v) => v.id === c.id))
   const here = (e: Expr) => edit(path, e)
   const unit = ty.t === 'num' ? ty.unit : null

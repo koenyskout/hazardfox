@@ -69,7 +69,7 @@ describe('typed expression language', () => {
     expect(checkError(c, inWords(' '))).toMatch(/empty/)
   })
 
-  it('scopes instance names to their quantifier', () => {
+  it('binds instance names within their quantifier', () => {
     const s = setup()
     const c: TypeCtx = { p: s.p }
     expect(checkError(c, some('t1', s.train, is(s.door, 'open', 't1')))).toBeNull()
@@ -219,7 +219,7 @@ describe('typed expression language', () => {
 
   it('offers only well-typed choices', () => {
     const s = setup()
-    const c: TypeCtx = { p: s.p, scope: { t1: s.train } }
+    const c: TypeCtx = { p: s.p, bindings: { t1: s.train } }
     expect(opsForType(typeOf(c, variable(s.door)))).toEqual(['=', '≠', 'in'])
     expect(opsForType(typeOf(c, variable(s.speed)))).toContain('between')
     expect(opsForType(typeOf(c, variable(s.n)))).toContain('<')
@@ -275,7 +275,7 @@ describe('named conditions (definitions)', () => {
   }
   const call = (d: Id<'definition'>, ...args: string[]): Expr => ({ k: 'call', def: d, args })
   it('type checks arguments and evaluates like its body', () => {
-    const s = mkDef(), c: TypeCtx = { p: s.p, scope: { x: s.train } }
+    const s = mkDef(), c: TypeCtx = { p: s.p, bindings: { x: s.train } }
     expect(checkError(c, call(s.d, 'x'))).toBeNull()
     expect(checkError(c, call(s.d, 'y'))).toMatch(/not introduced/)
     expect(checkError(c, call(s.d))).toMatch(/takes 1/)

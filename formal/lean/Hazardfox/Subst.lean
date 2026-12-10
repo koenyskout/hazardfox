@@ -4,7 +4,7 @@ import Hazardfox.Derived
 # Inlining named conditions: renaming preserves meaning
 
 `unfold` replaces a call `Def(a, b)` by the definition's body with the parameters renamed to the argument
-instance names (bound names renamed apart). The inlined body is evaluated in the caller's scope; the
+instance names (bound names renamed apart). The inlined body is evaluated in the caller's bindings; the
 definition itself is evaluated with its parameters bound. This file proves the two agree, i.e. that a call
 means its body, provided the renaming does not capture (`Safe`, which `unfold`'s renaming apart guarantees).
 -/
@@ -48,29 +48,29 @@ def Expr.safe (σ : Name → Name) : Expr → Prop
       n ≠ "" ∧ (∀ m ∈ b.fv, m ≠ n → σ m ≠ n) ∧ b.safe (fun m => if m = n then n else σ m)
   | _ => True
 
-theorem Scope.lookup_cons (n : Name) (e : Nat) (j : Inst) (β : Scope) (m : Name) :
-    Scope.lookup ((n, e, j) :: β) m = if n = m then some j else Scope.lookup β m := by
-  unfold Scope.lookup
+theorem Bindings.lookup_cons (n : Name) (e : Nat) (j : Inst) (β : Bindings) (m : Name) :
+    Bindings.lookup ((n, e, j) :: β) m = if n = m then some j else Bindings.lookup β m := by
+  unfold Bindings.lookup
   by_cases h : n = m <;> simp [List.find?_cons, h]
 
-/-- The scopes see the same instances under the renaming, and bind the same entities. -/
-def Agree (M : Model) (σ : Name → Name) (fv : List Name) (β β' : Scope) : Prop :=
+/-- The bindings see the same instances under the renaming, and bind the same entities. -/
+def Agree (M : Model) (σ : Name → Name) (fv : List Name) (β β' : Bindings) : Prop :=
   (∀ m ∈ fv, β'.lookup m = β.lookup (σ m)) ∧
   ∀ en, (β'.filter fun b => M.rel en b.2.1).map (·.2.2) = (β.filter fun b => M.rel en b.2.1).map (·.2.2)
 
-theorem Agree.mono {M : Model} {σ : Name → Name} {fv fv' : List Name} {β β' : Scope}
+theorem Agree.mono {M : Model} {σ : Name → Name} {fv fv' : List Name} {β β' : Bindings}
     (h : Agree M σ fv β β') (sub : ∀ m ∈ fv', m ∈ fv) : Agree M σ fv' β β' := ⟨fun m hm => h.1 m (sub m hm), h.2⟩
 
-theorem Agree.cons {M : Model} {σ : Name → Name} {n : Name} {b : Expr} {β β' : Scope}
+theorem Agree.cons {M : Model} {σ : Name → Name} {n : Name} {b : Expr} {β β' : Bindings}
     (hn : ∀ m ∈ b.fv, m ≠ n → σ m ≠ n) (e : Nat) (j : Inst)
     (h : Agree M σ (b.fv.filter (· != n)) β β') :
     Agree M (fun m => if m = n then n else σ m) b.fv ((n, e, j) :: β) ((n, e, j) :: β') := by
   refine ⟨?_, ?_⟩
   · intro m hm
     by_cases hmn : m = n
-    · subst hmn; simp [Scope.lookup_cons]
+    · subst hmn; simp [Bindings.lookup_cons]
     · have := h.1 m (by simp [List.mem_filter, hm, hmn])
-      simp only [Scope.lookup_cons, hmn, if_false, ne_eq, not_false_eq_true]
+      simp only [Bindings.lookup_cons, hmn, if_false, ne_eq, not_false_eq_true]
       have hs := hn m hm hmn
       rw [if_neg (Ne.symm hs), if_neg (Ne.symm hmn)]
       exact this
@@ -83,7 +83,7 @@ theorem hσ_upd {σ : Name → Name} {n : Name} (hn : n ≠ "") (h : ∀ m, m �
     ∀ m, m ≠ "" → (fun m => if m = n then n else σ m) m ≠ "" := by
   intro m hm; by_cases h' : m = n <;> simp [h', hn, h m hm]
 
-theorem lookup_getD_map {M : Model} {σ : Name → Name} {ns : List Name} {β β' : Scope}
+theorem lookup_getD_map {M : Model} {σ : Name → Name} {ns : List Name} {β β' : Bindings}
     (hσ : ∀ m, m ≠ "" → σ m ≠ "") (h : ∀ m ∈ ns.filter (· != ""), β'.lookup m = β.lookup (σ m)) :
     (ns.map fun n => if n == "" then "" else (β'.lookup n).getD "") =
     ((ns.map fun n => if n == "" then "" else σ n).map fun n => if n == "" then "" else (β.lookup n).getD "") := by
@@ -110,9 +110,9 @@ theorem any_map_rename {σ : Name → Name} (hσ : ∀ m, m ≠ "" → σ m ≠ 
       have h3 : (n != "") = true := by simpa using h0
       simp [h0, h2, h3]
 
-/-- **Renaming lemma.** Evaluating the renamed body in the caller's scope equals evaluating the body in a
-scope that binds its parameters to what the arguments denote. -/
-theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : Scope) (i : Nat),
+/-- **Renaming lemma.** Evaluating the renamed body in the caller's bindings equals evaluating the body in a
+bindings that bind its parameters to what the arguments denote. -/
+theorem eval_rename (M : Model) : ∀ (e : Expr) (σ : Name → Name) (β β' : Bindings) (i : Nat),
     (∀ m, m ≠ "" → σ m ≠ "") → e.safe σ → Agree M σ e.fv β β' →
     eval M β (e.rename σ) i = eval M β' e i := by
   intro e

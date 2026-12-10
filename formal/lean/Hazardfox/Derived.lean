@@ -44,7 +44,7 @@ def unchanged (x : Nat) (ns : List Name) : Expr := Expr.eq (Expr.var x ns true) 
 
 end Expr
 
-variable (M : Model) (β : Scope) (i : Nat)
+variable (M : Model) (β : Bindings) (i : Nat)
 
 /-! ### Kleene identities -/
 theorem Kl.or_def : ∀ x y : Kl, Kl.not (Kl.and (Kl.not x) (Kl.not y)) = Kl.or x y := by

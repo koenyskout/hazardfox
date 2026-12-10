@@ -24,8 +24,8 @@ defineCheck(({ p, add, nm }) => {
     const reach = (id: Id, seen: Id[]): boolean => { const b = (p.items[id] as { body?: Expr | null }).body; return !!b && refsOf2(b).some((c) => c === d.id || (!seen.includes(c) && p.items[c]?.kind === 'definition' && reach(c, [...seen, c]))) }
     if (reach(d.id, [d.id])) add('error', d, 'def-cycle', `${nm(d)}: calls itself`)
     else if (d.body) {
-      const scope = Object.fromEntries(d.params.filter((x) => x.name.trim() && p.items[x.entity]?.kind === 'entity').map((x) => [x.name.trim(), x.entity]))
-      for (const m of check({ p, scope }, d.body)) add(m.level, d, 'def-body', `${nm(d)}: ${m.msg}`)
+      const bindings = Object.fromEntries(d.params.filter((x) => x.name.trim() && p.items[x.entity]?.kind === 'entity').map((x) => [x.name.trim(), x.entity]))
+      for (const m of check({ p, bindings }, d.body)) add(m.level, d, 'def-body', `${nm(d)}: ${m.msg}`)
     }
   }
   for (const v of itemsOfKind(p, 'variable')) {

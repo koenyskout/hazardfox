@@ -25,7 +25,7 @@ def Row.toExpr : Row → Expr
   | .constraint e => e
 
 /-- The lanes a row defines at step `i` (instance names of the quantifiers resolved). -/
-def Row.defines (M : Model) (i : Nat) : Scope → Row → List (Nat × List Inst)
+def Row.defines (M : Model) (i : Nat) : Bindings → Row → List (Nat × List Inst)
   | β, .assign x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .choice x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .forAll n e r => (M.known i e).flatMap fun j => if j == "" then [] else r.defines M i ((n, e, j) :: β)
@@ -35,7 +35,7 @@ structure Op where
   pre : Option Expr
   post : List Row
 
-variable (M : Model) (fp : Nat → List Inst → Bool) (β : Scope) (i : Nat)
+variable (M : Model) (fp : Nat → List Inst → Bool) (β : Bindings) (i : Nat)
 
 /-- The operation can occur at step `i` with parameters bound by `β`, leading to the state `M.next`.
 `fp` is its footprint: the lanes of the instances its parameters name. -/
@@ -103,7 +103,7 @@ def leaves (x : Nat) : Expr → List Effect
   | _ => [.either]
 
 /-- With only `make` leaves the value is true, unknown, or (a copy) the variable's old value. -/
-theorem eval_make_or_same (M : Model) (β : Scope) (i x : Nat) (e : Expr)
+theorem eval_make_or_same (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
     (h : ∀ f ∈ leaves x e, f = Effect.make) :
     eval M β e i = .bool true ∨ eval M β e i = .unk ∨ eval M β e i = M.state i ⟨x, []⟩ := by
   induction e generalizing β with
@@ -132,7 +132,7 @@ theorem eval_make_or_same (M : Model) (β : Scope) (i x : Nat) (e : Expr)
 
 /-- A row `x' = e` whose literal values are all `true` or the variable's own old value never ends the
 relationship: if the row holds, the new value is not an ended one (`broken` needs old `true`, new `false`). -/
-theorem make_only_not_broken (M : Model) (β : Scope) (i x : Nat) (e : Expr)
+theorem make_only_not_broken (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
     (h : ∀ f ∈ leaves x e, f = Effect.make)
     (hrow : eval M β (Row.assign x [] e).toExpr i = .bool true) :
     ¬ broken (M.state i ⟨x, []⟩) (M.next i ⟨x, []⟩) := by

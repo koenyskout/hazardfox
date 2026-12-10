@@ -136,7 +136,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
       const u = tyUnit(ctx, e.e)
       return some_(alts(ctx, e.e, env, bind, u).flatMap((x) => e.set.map((s) => { const y = ev(s, u); return x === null || y === null ? null : compare(ctx, '=', x, y, e.e, s) })))
     }
-    case 'call': { const u = unfold(p, e, Object.keys(ctx.scope ?? {})); return u.k === 'call' ? null : ev(u, wantUnit) }
+    case 'call': { const u = unfold(p, e, Object.keys(ctx.bindings ?? {})); return u.k === 'call' ? null : ev(u, wantUnit) }
     case 'ite': { const c = evb(e.c); return c === null ? null : ev(c ? e.a : e.b, wantUnit) }
     case 'case': { const x = ev(e.on); if (x === null) return null; const a = e.arms.find((m) => m.vs.includes(String(x))); return a ? ev(a.e, wantUnit) : null }
     case 'not': { const b = evb(e.e); return b === null ? null : !b }
@@ -146,21 +146,21 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'or': return kleeneOr(e.of.map(evb))
     case 'quant': {
       // different names of one entity stand for different instances
-      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
+      const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
       const all = env.instances(e.entity)
       const pin = ctx.pins?.[e.name]
       const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
       if (!all.length && taken.length) return null
-      const rs = (all.length ? inst : ['']).map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
+      const rs = (all.length ? inst : ['']).map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       if (e.q === 'all') return kleeneAnd(rs)
       const any = kleeneOr(rs)
       return e.q === 'some' ? any : any === null ? null : !any
     }
     case 'count': {
-      const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
+      const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
       const inst = (env.instances(e.entity)).filter((x) => !taken.includes(x))
       if (!inst.length) return null
-      const rs = inst.map((i) => asBool(evalExpr({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
+      const rs = inst.map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       return rs.includes(null) ? null : rs.filter(Boolean).length
     }
   }

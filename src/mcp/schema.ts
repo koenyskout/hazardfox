@@ -221,7 +221,7 @@ const NAMED: Record<string, Convert> = {
     const { r } = c
     const ps = Array.isArray(c.fields.params) ? (c.fields.params as Rec[]).map((x) => [String(x.name ?? '').trim(), r.resolve(x.entity)] as const) : c.current?.kind === 'definition' ? c.current.params.map((x) => [x.name, x.entity] as const) : []
     const e = parseExpr(r.p, r.internalText(String(v)), undefined, Object.fromEntries(ps))
-    const bad = checkError({ p: r.p, scope: Object.fromEntries(ps) }, e)
+    const bad = checkError({ p: r.p, bindings: Object.fromEntries(ps) }, e)
     if (bad) throw new Error(bad)
     return e
   },

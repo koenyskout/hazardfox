@@ -116,7 +116,7 @@ theorem countV_mono (js : List Inst) (f g : Inst → Kl) (h : ∀ j, Kl.le (f j)
 
 /-- **Monotonicity.** Refining the model refines every value: a known value stays, an unknown may become known. -/
 theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) :
-    ∀ (β : Scope) (i : Nat), eval M β e i ⊑ eval M' β e i := by
+    ∀ (β : Bindings) (i : Nat), eval M β e i ⊑ eval M' β e i := by
   induction e with
   | const v => intro β i; exact Or.inr rfl
   | var x ns p =>
@@ -251,7 +251,7 @@ theorem heldFor_not_monotone :
     grind
 
 /-- Consequence of `eval_mono`: a value found on partial information is the value on complete information. -/
-theorem known_stays {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) (β : Scope) (i : Nat)
+theorem known_stays {M M' : Model} (R : Refines M M') (e : Expr) (hp : e.plain = true) (β : Bindings) (i : Nat)
     (b : Bool) (h : eval M β e i = .bool b) : eval M' β e i = .bool b := by
   rcases eval_mono R e hp β i with h1 | h1 <;> simp_all
 

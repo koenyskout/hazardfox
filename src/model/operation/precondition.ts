@@ -11,14 +11,14 @@ import { allParams, type Op, operationOf } from './operations'
 export const bindOf = (o: Op, args: Record<string, string> | undefined): Record<string, string> => Object.fromEntries(allParams(o).filter((x) => x.entity && !x.data && x.name).map((x) => [x.name, args?.[x.name] ?? '']))
 /** What a postcondition may mention: the parameters (an instance of an entity or relationship is an instance name, a value parameter a `param`); primed variables are allowed. */
 export function opCtx(p: Project, o: Op): TypeCtx {
-  const scope: Record<string, Id<'entity'>> = {}, rels: Record<string, Id> = {}, params: Record<string, ReturnType<typeof tyOfSpec>> = {}
+  const bindings: Record<string, Id<'entity'>> = {}, rels: Record<string, Id> = {}, params: Record<string, ReturnType<typeof tyOfSpec>> = {}
   for (const x of allParams(o)) {
     if (!x.name) continue
     if (x.data) params[x.name] = tyOfSpec(x.data)
-    else if (p.items[x.entity]?.kind === 'entity') scope[x.name] = x.entity as Id<'entity'>
+    else if (p.items[x.entity]?.kind === 'entity') bindings[x.name] = x.entity as Id<'entity'>
     else if (p.items[x.entity]?.kind === 'relationship') rels[x.name] = x.entity
   }
-  return { p, scope, rels, params, primes: true }
+  return { p, bindings, rels, params, primes: true }
 }
 /** What a precondition may mention: the same as a postcondition, but only old values (no primes). */
 export const preCtx = (p: Project, o: Op): TypeCtx => ({ ...opCtx(p, o), primes: false })

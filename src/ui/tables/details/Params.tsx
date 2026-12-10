@@ -145,7 +145,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
 
 export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
-  const ctx = useMemo<TypeCtx>(() => ({ p, scope: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
+  const ctx = useMemo<TypeCtx>(() => ({ p, bindings: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
   const vars = useMemo(() => worldVariables(p), [p])
   return <ConditionPopup title={`Condition of ${it.title || 'definition'}`} e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
 }
@@ -168,7 +168,7 @@ export function PostSummary({ it, set, field = 'post' }: { it: ItemOf<'operation
   const labels = useLabels()
   const what = field === 'post' ? 'Postcondition' : 'Interrupted outcome'
   return (
-    <EditPopup title={`${what} of ${it.title || 'operation'}`} lines={it[field].map((r) => renderText(labels, printExpr(elideAt(p, r, opCtx(p, it).scope), mention)))} empty={`No ${what.toLowerCase()}`} button={`Edit ${what.toLowerCase()}…`} check={<OperationCheck op={it} rows={it[field]} />}>
+    <EditPopup title={`${what} of ${it.title || 'operation'}`} lines={it[field].map((r) => renderText(labels, printExpr(elideAt(p, r, opCtx(p, it).bindings), mention)))} empty={`No ${what.toLowerCase()}`} button={`Edit ${what.toLowerCase()}…`} check={<OperationCheck op={it} rows={it[field]} />}>
       <PostEditor op={it} rows={it[field]} onChange={(rows) => set({ [field]: rows })} bare />
     </EditPopup>
   )

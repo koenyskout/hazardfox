@@ -86,7 +86,7 @@ export function ConditionEditor({ e, onChange, vars, head, ctx: given, bar, navi
 export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx: TypeCtx; onChange: (e: Expr) => void; brief?: boolean; onInvalid?: (bad: boolean) => void }) {
   const { p } = ctx
   const name = (id: Id) => { const it = p.items[id]; return it?.kind === 'variable' ? variableName(p, it) : it?.title ?? '' }
-  const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.scope), name, bracketReader(p))
+  const canonical = e.k === 'hole' ? '' : formatExpr(elideAt(p, e, ctx.bindings), name, bracketReader(p))
   const [draft, setDraft] = useState(canonical)
   const [focus, setFocus] = useState(false)
   const [caret, setCaret] = useState(0)
@@ -99,7 +99,7 @@ export function TextEdit({ e, ctx, onChange, brief, onInvalid }: { e: Expr; ctx:
   useLayoutEffect(() => { if (nextCaret.current !== null && area.current) { area.current.setSelectionRange(nextCaret.current, nextCaret.current); setCaret(nextCaret.current); nextCaret.current = null } })
   let parsed: Expr | null = null
   let error: string | null = null
-  if (draft.trim()) { try { parsed = parseExpr(p, draft, namesOf(p), ctx.scope); error = checkError(ctx, parsed) } catch (x) { error = (x as Error).message } }
+  if (draft.trim()) { try { parsed = parseExpr(p, draft, namesOf(p), ctx.bindings); error = checkError(ctx, parsed) } catch (x) { error = (x as Error).message } }
   const commit = () => { setFocus(false); setKept(!!error); if (!draft.trim()) onChange(HOLE); else if (parsed && !error) onChange(parsed) }
   useEffect(() => { onInvalid?.(!!error) }, [error]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onInvalid?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps

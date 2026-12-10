@@ -142,7 +142,7 @@ To say \emph{what holds}, we need the values. Four notions, each built on the pr
 \item[State.] A value for some lanes; a lane without a value is \emph{unknown}. (In Lean a state is a total function from lanes to values, and ``no value'' is the value $\U$.)
 \item[Known instances.] The instances of an entity \emph{known in a state}: those declared for it, and those named in a lane that has a value in that state. This is the finite set the quantifiers range over (\S\ref{sec:quantifiers}); a state that gives a value to $\vr{Zone}@t_2$ makes $t_2$ known.
 \end{description}
-A fifth notion lives in the \emph{condition}, not in the model: a \emph{scope} maps the instance \emph{names} that quantifiers and operation parameters bind (the $t$ in $\vr{Zone}@t$) to the instance each currently stands for. A name in a condition is not an instance; it denotes one. (As in first-order logic: instances are the domain, known instances are the domain of the current state, the scope is the variable assignment.)
+A fifth notion lives in the \emph{condition}, not in the model: the \emph{bindings} map the instance \emph{names} that quantifiers and operation parameters bind (the $t$ in $\vr{Zone}@t$) to the instance each currently stands for. A name in a condition is not an instance; it denotes one. (As in first-order logic: instances are the domain, known instances are the domain of the current state, the bindings are the variable assignment.)
 A \emph{trace} is a sequence of states, optionally with a time for each, together with the
 events (a control action sent, a feedback lost, an operation occurring) that happen in each step; values carry forward from step to step until a step sets them anew.
 
@@ -163,7 +163,7 @@ step & time & $\vr{Gate}$ & $\vr{Zone}@t_1$ & $\vr{Zone}@t_2$ & events\\\midrule
 In step 0 only $t_1$ is known; in step 1 the lane $\vr{Zone}@t_2$ has a value, so $t_2$ is known too. In step 4 the gate has no value: it is \emph{unknown} whether it is up.
 We evaluate conditions on this trace throughout.
 \end{example}
-\impl{\code{trace/types.ts}, \code{trace/lane.ts}, \code{simulation/env.ts} (\code{universe}). Lean (\code{Core.lean}): \code{Lane}, \code{State}, \code{Model.known}, \code{Scope}.}
+\impl{\code{trace/types.ts}, \code{trace/lane.ts}, \code{simulation/env.ts} (\code{universe}). Lean (\code{Core.lean}): \code{Lane}, \code{State}, \code{Model.known}, \code{Bindings}.}
 
 %% covers: item:node item:loss item:constraint item:requirement
 %% covers: item:ca item:feedback item:information item:scenario
@@ -429,11 +429,11 @@ variable $\mathrm{pred}(R)$ with ends $(e_i,\ \mathrm{many}^*(e_i)\vee\mathit{ca
 \paragraph{States.} Let $\mathrm{Inst}$ be instance names and $\varepsilon\notin\mathrm{Inst}$ the aggregate name. A \emph{lane} is $(x,\bar\imath)$ with $\bar\imath\in(\mathrm{Inst}\cup\{\varepsilon\})^n$ (shorter lists address the aggregate lane; \code{Lane}). A \emph{state} is a partial function $\sigma$ from lanes to values, undefined $=\U$, with
 $\sigma(x,\bar\imath)\in\llbracket\tau(x)\rrbracket\cup\{\U\}$ (\code{State}, total with $\U$). A \emph{trace} is a finite set of lanes $\mathcal L$ and a sequence of steps $i=0..N$, each with a state $\sigma_i$, a time $t_i\in\mathbb Q\cup\{\U\}$, events, and for every entity $e$ the finite set of \emph{known instances}
 \begin{multline*}U_i(e)=\{\,n \mid (e',n)\text{ declared},\ e'\same e\,\}\ \cup\\ \{\,\imath_k \mid (x,\bar\imath)\in\mathcal L,\ \sigma_i(x,\bar\imath)\ne\U,\ \imath_k\ne\varepsilon,\ \text{end } k \text{ of } x \text{ is an } e'\same e\,\}\end{multline*}
-(\code{Model.known}). Because $U_i$ is read off $\sigma_i$, giving a value to a lane can enlarge it. A \emph{scope} $\beta$ is the part that is not in the model: it binds the instance names of a condition to pairs (entity, instance) (\code{Scope}).
+(\code{Model.known}). Because $U_i$ is read off $\sigma_i$, giving a value to a lane can enlarge it. The \emph{bindings} $\beta$ are the part that is not in the model: it binds the instance names of a condition to pairs (entity, instance) (\code{Bindings}).
 A state evaluated without a trace (reachability, the solver) uses the names it mentions. A \emph{model} is $\mathcal M=(\Sigma,\mathcal D,\mathcal L,\iota,\mathcal O)$: signature, named conditions, laws, initial condition, operations.
 
 \section{Typing}\label{sec:typing}
-Typing only rules out expressions. Context $\Gamma=(\mathrm{scope},\mathrm{params},\mathit{primes})$: \emph{scope} maps instance names to entities (bound by quantifiers or operation parameters), \emph{params} maps value parameters to types, \emph{primes} allows $x'$.
+Typing only rules out expressions. Context $\Gamma=(\mathrm{bindings},\mathrm{params},\mathit{primes})$: \emph{bindings} map instance names to entities (bound by quantifiers or operation parameters), \emph{params} maps value parameters to types, \emph{primes} allows $x'$.
 \begin{center}\small
 \begin{tabular}{@{}p{4.6cm}p{10.6cm}@{}}
 \toprule
@@ -465,7 +465,7 @@ e &::=& c\ \mid\ x@\bar n\ \mid\ x'@\bar n\ \mid\ n\ \mid\ \$p\ \mid\ e+e\ \mid\
 This is the Lean type \code{Expr}. \impl{\code{expr/ast.ts}}
 
 \subsection{Semantics}
-Fix a model, a trace, a step $i$ and a \emph{scope} $\beta$ binding instance names to pairs (entity, instance). $\sem{e}{}{i,\beta}\in\Val$ by structural recursion; $\mathsf{asB}(v)=v$ for $v\in\{\T,\F\}$ and $\U$ otherwise.
+Fix a model, a trace, a step $i$ and \emph{bindings} $\beta$ binding instance names to pairs (entity, instance). $\sem{e}{}{i,\beta}\in\Val$ by structural recursion; $\mathsf{asB}(v)=v$ for $v\in\{\T,\F\}$ and $\U$ otherwise.
 \paragraph{Kleene logic.} $\neg$, $\wedge$ and its dual $\vee$ are the strong Kleene connectives (tables in \S\ref{sec:lang}); $\bigwedge$, $\bigvee$ over a list are their folds ($\bigwedge\emptyset=\T$, $\bigvee\emptyset=\F$).
 \paragraph{Variables.} Let $\mathrm{nm}_\beta(n)=\beta(n)$ for a bound name, $\varepsilon$ for $\varepsilon$ and an unbound name, and $v=\sigma_i(x,\mathrm{nm}_\beta(\bar n))$ (after an operation: $\sigma'$):
 \[
@@ -564,7 +564,7 @@ implementation behaves like it is what the tests of Section~\ref{sec:sync} (and,
  \item \code{heldFor\_not\_monotone}: the run stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
  \end{itemize}
  So ``never reported on unknown'' holds for conditions without history and instance names; elsewhere a finding that depends on partial information can change when it is completed.
-\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] Evaluating the body with its parameters renamed to the argument instance names, in the caller's scope, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
+\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
 \item[Operations with disjoint footprints commute (\code{commute}).] If operation $A$ changes only lanes of $F_A$ and neither reads nor writes $F_B$, and symmetrically for $B$, with $F_A\cap F_B=\emptyset$, then $A;B$ and $B;A$ relate the same states. A search over operation sequences (\code{reach}) may therefore explore one order of such a pair. \code{eval\_congr} gives the syntactic side for flat expressions: only the variables an expression mentions can influence it.
 \item[A postcondition determines the new state (\code{rows\_unique}).] Defining rows $x'=e$ given in dependency order (each right-hand side reads new values only of earlier rows) have at most one solution on the variables they define; any two new states that satisfy them agree there. \code{row\_val}: a defining row that holds fixes the new value to the value of $e$, which must be known.
 \item[Lifetime (\code{make\_only\_not\_broken}).] A row whose literal values are all $\T$ or the variable's old value never makes a step in which the relationship ends. The check is sound for this reading and cannot be complete: ``either'' (a parameter, another variable, a computation) deliberately silences it, and operations that do not mention the relationship are not examined (outside the footprint nothing is constrained).

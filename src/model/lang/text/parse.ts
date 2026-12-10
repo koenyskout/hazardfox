@@ -45,7 +45,7 @@ function tokens(src: string, names: NameEntry[]): Tok[] {
 
 class Parser {
   i = 0
-  scope = new Set<string>()
+  bindings = new Set<string>()
   constructor(readonly p: Project, readonly ts: Tok[]) {}
   bound = -1
   peek = () => { const t = this.ts[this.i]; return (t && t.bol && t.col <= this.bound ? undefined : t) as Tok }
@@ -110,10 +110,10 @@ class Parser {
     }
     if (w === 'no' && bs.length > 1) throw new Error('"no" takes a single instance')
     this.eat(':')
-    const had = bs.map((b) => this.scope.has(b.name))
-    bs.forEach((b) => this.scope.add(b.name))
+    const had = bs.map((b) => this.bindings.has(b.name))
+    bs.forEach((b) => this.bindings.add(b.name))
     const body = this.or()
-    bs.forEach((b, k) => { if (!had[k]) this.scope.delete(b.name) })
+    bs.forEach((b, k) => { if (!had[k]) this.bindings.delete(b.name) })
     const q = w === 'some' ? 'some' : w === 'all' ? 'all' : 'none'
     return bs.reduceRight<Expr>((e, b) => ({ k: 'quant', q, name: b.name, entity: b.entity, body: e }), body)
   }
@@ -162,7 +162,7 @@ class Parser {
       for (let k = 0; k < parts.length; k++) {
         if (k % 2) {
           const t = this.ts[i++]
-          if (t?.t === 'inst') names[+parts[k]] = !this.scope.has(t.v) && [rel.ends[+parts[k]] && world.endName(this.p, rel.ends[+parts[k]]), this.p.items[rel.ends[+parts[k]]?.entity]?.title.trim()].includes(t.v) ? '' : t.v
+          if (t?.t === 'inst') names[+parts[k]] = !this.bindings.has(t.v) && [rel.ends[+parts[k]] && world.endName(this.p, rel.ends[+parts[k]]), this.p.items[rel.ends[+parts[k]]?.entity]?.title.trim()].includes(t.v) ? '' : t.v
           else if (t?.t === 'word') names[+parts[k]] = t.v
           else if (t?.t === 'ref' && this.p.items[t.v]?.kind === 'entity') names[+parts[k]] = ''
           else { i = -1; break }
@@ -257,10 +257,10 @@ class Parser {
         const ent = et?.t === 'ref' ? this.p.items[et.v] : undefined
         if (ent?.kind !== 'entity') throw new Error('count needs an entity')
         this.eat(':')
-        const had = this.scope.has(name)
-        this.scope.add(name)
+        const had = this.bindings.has(name)
+        this.bindings.add(name)
         const body = this.or()
-        if (!had) this.scope.delete(name)
+        if (!had) this.bindings.delete(name)
         this.eat(')')
         return { k: 'count', name, entity: ent.id, body }
       }
@@ -274,7 +274,7 @@ class Parser {
         if (args.length !== ARITY[fn]) throw new Error(`${fn} takes ${ARITY[fn]} argument${ARITY[fn] > 1 ? 's' : ''}`)
         return { k: 'app', fn, args }
       }
-      if (this.scope.has(t.v)) return { k: 'name', name: t.v }
+      if (this.bindings.has(t.v)) return { k: 'name', name: t.v }
       return { k: 'const', v: t.v }
     }
     if (t.v === '(') { const e = this.or(); this.eat(')'); return e }
@@ -302,16 +302,16 @@ function binderWords(p: Project, ts: Tok[]): void {
 }
 
 /** Read a condition from text (`@[id]` references or names as written); throws an Error with a readable message. Not type checked: use `check`. */
-export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(p), scope: TypeCtx['scope'] = {}): Expr {
+export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(p), bindings: TypeCtx['bindings'] = {}): Expr {
   const ts = tokens(src, names)
   if (!ts.length) throw new Error('empty')
   binderWords(p, ts)
   const ps = new Parser(p, ts)
-  ps.scope = new Set(Object.keys(scope ?? {}))
+  ps.bindings = new Set(Object.keys(bindings ?? {}))
   try {
     const e = ps.or()
     if (ps.peek()) throw new Error(`unexpected "${ps.peek().v}"`)
-    return inferAt(p, e, scope)
+    return inferAt(p, e, bindings)
   } catch (x) {
     const before = ts.slice(Math.max(0, ps.i - 3), ps.i).map((t) => t.v).join(' ')
     throw new Error((x as Error).message + (before ? ` (after “${before}”)` : ' (at the start)'))

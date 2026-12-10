@@ -65,10 +65,10 @@ def Kl.val : Kl → Val
 abbrev Name := String
 abbrev Inst := String
 
-/-- A scope binds instance names to (entity, instance) pairs, innermost first. -/
-abbrev Scope := List (Name × Nat × Inst)
+/-- Bindings bind instance names to (entity, instance) pairs, innermost first. -/
+abbrev Bindings := List (Name × Nat × Inst)
 
-def Scope.lookup (β : Scope) (n : Name) : Option Inst := (β.find? (·.1 == n)).map (·.2.2)
+def Bindings.lookup (β : Bindings) (n : Name) : Option Inst := (β.find? (·.1 == n)).map (·.2.2)
 
 /-- A *lane*: a variable at particular instances (`Speed@t1`). `ns = []` is the aggregate lane, "the
 instances in general"; a `""` entry leaves that end aggregate. -/
@@ -154,7 +154,7 @@ def arith (f : Rat → Rat → Option Rat) : Val → Val → Val
 
 /-- The lane a variable reads: named ends take the bound instance, an unbound name is `""`;
 a named lane without a value falls back to the aggregate lane. -/
-def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Scope) (primed : Bool) : Val :=
+def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Bindings) (primed : Bool) : Val :=
   let get := fun ns => if primed then M.next i ⟨x, ns⟩ else M.state i ⟨x, ns⟩
   let v := get (ns.map fun n => if n == "" then "" else (β.lookup n).getD "")
   if v = .unk ∧ ns.any (· != "") then get [] else v
@@ -162,7 +162,7 @@ def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Scope) (primed : Boo
 /-- The instances a quantifier ranges over: those known, minus the ones bound to a related entity
 (different names stand for different instances); with none known the aggregate lane (`""`) stands
 for them, unless a related name is bound (then unknown). -/
-def candidates (M : Model) (i e : Nat) (β : Scope) : Option (List Inst) :=
+def candidates (M : Model) (i e : Nat) (β : Bindings) : Option (List Inst) :=
   let taken := (β.filter fun b => M.rel e b.2.1).map (·.2.2)
   let all := M.known i e
   if all.isEmpty then (if taken.isEmpty then some [""] else none) else some (all.filter (· ∉ taken))
@@ -172,8 +172,8 @@ def back (ev : Nat → Kl) (t : Nat → Option Rat) (cur : Rat) : Nat → Option
   | 0 => some cur
   | j + 1 => if ev j = some true then (match t j with | none => none | some tj => back ev t tj j) else some cur
 
-/-- Value of an expression at step `i` under scope `β` (unknown = `Val.unk`). -/
-def eval (M : Model) : Scope → Expr → Nat → Val
+/-- Value of an expression at step `i` under the bindings `β` (unknown = `Val.unk`). -/
+def eval (M : Model) : Bindings → Expr → Nat → Val
   | _, .const v, _ => v
   | β, .var x ns p, i => readLane M i x ns β p
   | β, .name n, _ => ((β.lookup n).map Val.sym).getD .unk

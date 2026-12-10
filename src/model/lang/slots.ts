@@ -9,16 +9,16 @@ import { ANY, assignable, BOOL, ownerEnds, type Ty, tyOfSpec, type TypeCtx, type
 /** Type-directed editing: what may go where. Drives the condition editor, so ill-typed choices are never offered. */
 
 
-/** Scope at a path: the names the quantifiers on the way down introduce. */
-export function scopeAt(ctx: TypeCtx, root: Expr, path: number[]): TypeCtx {
-  let scope = { ...ctx.scope }
+/** Bindings at a path: the names the quantifiers on the way down introduce. */
+export function bindingsAt(ctx: TypeCtx, root: Expr, path: number[]): TypeCtx {
+  let bindings = { ...ctx.bindings }
   let x: Expr | undefined = root
   for (const i of path) {
     if (!x) break
-    if (x.k === 'quant' || x.k === 'count') scope = { ...scope, [x.name]: x.entity }
+    if (x.k === 'quant' || x.k === 'count') bindings = { ...bindings, [x.name]: x.entity }
     x = children(x)[i]
   }
-  return { ...ctx, scope }
+  return { ...ctx, bindings }
 }
 /** The type the slot at `path` expects (any when anything may go there, e.g. the left side of a comparison). */
 export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
@@ -26,7 +26,7 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
   const parent = at(root, path.slice(0, -1))
   const i = path[path.length - 1]
   if (!parent) return ANY
-  const c = scopeAt(ctx, root, path.slice(0, -1))
+  const c = bindingsAt(ctx, root, path.slice(0, -1))
   switch (parent.k) {
     case 'not': case 'and': case 'or': case 'imp': case 'iff': case 'quant': case 'count': return BOOL
     case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
@@ -71,14 +71,14 @@ export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
   const out: Candidate[] = []
   for (const v of itemsOfKind(p, 'variable')) {
     if (!assignable(p, tyOfSpec(v), ty)) continue
-    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity, many: e.many, names: e.many ? Object.entries(ctx.scope ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity)).map(([n]) => n) : [] }))
+    const ends = ownerEnds(p, v).map((e, end) => ({ end, entity: e.entity, many: e.many, names: e.many ? Object.entries(ctx.bindings ?? {}).filter(([, ent]) => world.isA(p, ent, e.entity)).map(([n]) => n) : [] }))
     out.push({ k: 'var', id: v.id, ends })
   }
   if (ty.t === 'bool') out.push({ k: 'const', v: 'true' }, { k: 'const', v: 'false' })
   if (ty.t === 'enum') ty.states.forEach((v) => out.push({ k: 'const', v }))
   if (ty.t === 'num') { out.push({ k: 'number', min: ty.min ?? null, max: ty.max ?? null, unit: ty.unit }); if (isTimeUnit(ty.unit) || ty.unit === null) out.push({ k: 'duration' }) }
   if (ty.t === 'sym') out.push({ k: 'symbol' })
-  if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.scope ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
+  if (ty.t === 'any' || ty.t === 'inst') for (const [name, entity] of Object.entries(ctx.bindings ?? {})) if (assignable(p, { t: 'inst', entity }, ty)) out.push({ k: 'name', name })
   for (const [name, t] of Object.entries(ctx.params ?? {})) if (assignable(p, t, ty)) out.push({ k: 'param', name })
   const fnResult: [Fn, boolean][] = [['+', ty.t === 'num'], ['−', ty.t === 'num'], ['×', ty.t === 'num'], ['÷', ty.t === 'num'], ['min', ty.t === 'num'], ['max', ty.t === 'num'], ['abs', ty.t === 'num'], ['prev', true], ['succ', ty.t === 'sym' && ty.sequential], ['pred', ty.t === 'sym' && ty.sequential], ['since', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['heldFor', ty.t === 'num' && (isTimeUnit(ty.unit) || ty.unit === null)], ['period', ty.t === 'period'], ['start', ty.t === 'sym' && ty.ordered], ['end', ty.t === 'sym' && ty.ordered], ['contains', ty.t === 'bool'], ['overlaps', ty.t === 'bool'], ['before', ty.t === 'bool'], ['after', ty.t === 'bool'], ['size', ty.t === 'num'], ['including', ty.t === 'set'], ['excluding', ty.t === 'set']]
   for (const [fn, ok] of fnResult) if (ok || ty.t === 'any') out.push({ k: 'fn', fn, args: ARITY[fn] })

@@ -30,9 +30,9 @@ function bindNames(p: Project, e: Expr, ctx: SmtPart['ctx'], witness: Wit, n: nu
   const out: Record<string, string> = {}, used = new Set<string>(), forbidden: Forbidden[] = []
   const holds = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>) => { try { return evalExpr(c, x, env, bind) === true } catch { return false } }
   const go = (x: Expr, c: SmtPart['ctx'], bind: Record<string, string>): void => {
-    const u = unfold(p, x, Object.keys(c.scope ?? {}))
+    const u = unfold(p, x, Object.keys(c.bindings ?? {}))
     if (u.k === 'quant' && u.q === 'some') {
-      const inner = { ...c, scope: { ...c.scope, [u.name]: u.entity } }
+      const inner = { ...c, bindings: { ...c.bindings, [u.name]: u.entity } }
       for (let i = 0; i < n; i++) {
         const inst = instanceName(p, u.entity, i)
         if (used.has(inst) || Object.values(bind).includes(inst)) continue

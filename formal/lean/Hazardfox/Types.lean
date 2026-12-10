@@ -113,13 +113,13 @@ def chain : List (Val × Expr) → Val → Expr
   | (s, w) :: rest, d => .ite w (.const s) (chain rest d)
 
 /-- Some rule for `s` holds and every earlier rule is false (or all are false and the default is `s`). -/
-def Expands (M : Model) (β : Scope) (i : Nat) (s : Val) : List (Val × Expr) → Val → Prop
+def Expands (M : Model) (β : Bindings) (i : Nat) (s : Val) : List (Val × Expr) → Val → Prop
   | [], d => d = s
   | (t, w) :: rest, d => ((eval M β w i).asB = some true ∧ t = s) ∨ ((eval M β w i).asB = some false ∧ Expands M β i s rest d)
 
 /-- The expansion `refineUca` substitutes for `v = s`: a disjunction over the rules for `s`, each with all
 earlier rules negated. Equivalent to the variable's `ite`-chain definition (for a known `s`). -/
-theorem chain_eq_iff (M : Model) (β : Scope) (i : Nat) (s : Val) (hs : s ≠ .unk) :
+theorem chain_eq_iff (M : Model) (β : Bindings) (i : Nat) (s : Val) (hs : s ≠ .unk) :
     ∀ (rules : List (Val × Expr)) (d : Val), eval M β (chain rules d) i = s ↔ Expands M β i s rules d := by
   intro rules d
   induction rules with

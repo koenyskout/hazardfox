@@ -65,7 +65,7 @@ function tyName(t: Ty): string {
 
 /** What is in scope for typing: instance names bound by quantifiers (name → entity) and control-action parameters. */
 export interface TypeCtx {
-  p: Project; scope?: Record<string, Id<'entity'>>; params?: Record<string, Ty>
+  p: Project; bindings?: Record<string, Id<'entity'>>; params?: Record<string, Ty>
   /** primed variables (x') are allowed: postconditions only */
   primes?: boolean
   /** names that stand for an instance of a relationship (an operation's relationship parameter) and may be the single instance name of its predicate */
@@ -134,14 +134,14 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
         const end = ends[i]
         if (!end) return err(`${world.variableName(p, v)} has no end ${i + 1} to name`)
         if (!end.many) return err(`end ${i + 1} of ${world.variableName(p, v)} has a single instance and cannot be named`)
-        const ent = ctx.scope?.[n]
+        const ent = ctx.bindings?.[n]
         if (!ent) return err(`${n} is not introduced by a quantifier`)
         if (!world.isA(p, ent, end.entity)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
       })
       if ((e.at?.length ?? 0) > ends.length) err('more instance names than ends')
       return tyOfSpec(v)
     }
-    case 'name': { const ent = ctx.scope?.[e.name]; if (!ent) { err(`${e.name} is not introduced by a quantifier`); return ANY } return { t: 'inst', entity: ent } }
+    case 'name': { const ent = ctx.bindings?.[e.name]; if (!ent) { err(`${e.name} is not introduced by a quantifier`); return ANY } return { t: 'inst', entity: ent } }
     case 'param': { const t = ctx.params?.[e.name]; if (!t) { err(`no parameter ${e.name}`); return ANY } return t }
     case 'app': {
       if (e.args.length !== ARITY[e.fn]) { err(`${e.fn} takes ${ARITY[e.fn]} argument${ARITY[e.fn] > 1 ? 's' : ''}`); return ANY }
@@ -278,8 +278,8 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       if (ent?.kind !== 'entity') err('a quantifier needs an entity')
       else if (!world.manyEntity(p, ent.id)) err(`${ent.title || 'the entity'} has a single instance`)
       if (!e.name.trim()) err('a quantifier needs a name')
-      else if (ctx.scope?.[e.name]) err(`${e.name} is already introduced`)
-      infer({ ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }, e.body, [...path, 0], d, BOOL)
+      else if (ctx.bindings?.[e.name]) err(`${e.name} is already introduced`)
+      infer({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, [...path, 0], d, BOOL)
         .t !== 'bool' && d.push({ path: [...path, 0], msg: 'the body must be true / false', level: 'error' })
       return e.k === 'count' ? { t: 'num', unit: null } : BOOL
     }
@@ -288,7 +288,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       if (d0?.kind !== 'definition') { err('a definition no longer exists'); return BOOL }
       if (e.args.length !== d0.params.length) err(`${d0.title || 'the definition'} takes ${d0.params.length} argument${d0.params.length === 1 ? '' : 's'}`)
       else d0.params.forEach((q, i) => {
-        const ent = ctx.scope?.[e.args[i]]
+        const ent = ctx.bindings?.[e.args[i]]
         if (!ent) err(`${e.args[i] || '?'} is not introduced by a quantifier`)
         else if (!world.isA(p, ent, q.entity)) err(`${e.args[i]} is not a ${p.items[q.entity]?.title || 'matching entity'}`)
       })

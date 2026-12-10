@@ -188,7 +188,7 @@ class Lowering {
       case 'and': return e.of.length === 0 ? 'true' : `(and ${e.of.map((x) => lo(x)).join(' ')})`
       case 'or': return e.of.length === 0 ? 'false' : `(or ${e.of.map((x) => lo(x)).join(' ')})`
       case 'quant': case 'count': return this.lowQuant(ctx, bind, e)
-      case 'call': { const u = unfold(this.p, e, Object.keys(ctx.scope ?? {})); if (u.k === 'call') throw new Unsupported('a named condition that cannot be unfolded'); return lo(u, want) }
+      case 'call': { const u = unfold(this.p, e, Object.keys(ctx.bindings ?? {})); if (u.k === 'call') throw new Unsupported('a named condition that cannot be unfolded'); return lo(u, want) }
       case 'name': throw new Unsupported('instance name outside a comparison')
       case 'event': throw new Unsupported('events are not supported')
       case 'hole': throw new Unsupported('incomplete condition')
@@ -315,9 +315,9 @@ class Lowering {
   }
 
   private lowQuant(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'quant' | 'count' }>): string {
-    const inner: TypeCtx = { ...ctx, scope: { ...ctx.scope, [e.name]: e.entity } }
+    const inner: TypeCtx = { ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }
     // names of the same entity already bound stand for other instances
-    const taken = Object.entries(ctx.scope ?? {}).filter(([n, en]) => n in bind && (isA(this.p, en, e.entity) || isA(this.p, e.entity, en))).map(([n]) => bind[n])
+    const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && (isA(this.p, en, e.entity) || isA(this.p, e.entity, en))).map(([n]) => bind[n])
     const bs = this.universe(e.entity).filter((i) => !taken.includes(i)).map((i) => this.low(inner, { ...bind, [e.name]: i }, e.body))
     if (e.k === 'count') return `(to_real ${sum(bs.map((b) => `(ite ${b} 1 0)`))})`
     if (e.q === 'all') return bs.length === 0 ? 'true' : `(and ${bs.join(' ')})`
@@ -331,10 +331,10 @@ class Lowering {
   assertParts(parts: SmtPart[]) {
     for (const part of parts) {
       // bound outside: instance names stand for themselves
-      const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.scope ?? {}).map((n) => [n, n])), ...part.bind }
+      const bind: Bind = { ...Object.fromEntries(Object.keys(part.ctx.bindings ?? {}).map((n) => [n, n])), ...part.bind }
       // an operation's instance parameters are members of the universe (so hazards quantifying over the entity can speak about them)
       const fr = this.frames.find((f) => f.step === (part.step ?? 0))
-      if (fr && !part.after) for (const [n, i] of Object.entries(this.paramInst(fr.op))) if (n in (part.ctx.scope ?? {}) && !part.bind?.[n]) bind[n] = i
+      if (fr && !part.after) for (const [n, i] of Object.entries(this.paramInst(fr.op))) if (n in (part.ctx.bindings ?? {}) && !part.bind?.[n]) bind[n] = i
       this.asserts.push(this.atStep(part.step ?? (part.after ? 1 : 0), () => this.low(part.ctx, bind, part.expr, { t: 'bool' })))
     }
   }

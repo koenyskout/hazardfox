@@ -12,7 +12,7 @@ namespace Hazardfox
 /-! ## A postcondition determines the new state -/
 
 /-- A defining row `x' = e` that holds fixes the new value to the (known) value of `e`. -/
-theorem row_val (M : Model) (β : Scope) (i x : Nat) (e : Expr)
+theorem row_val (M : Model) (β : Bindings) (i x : Nat) (e : Expr)
     (h : eval M β (Row.assign x [] e).toExpr i = .bool true) :
     M.next i ⟨x, []⟩ = eval M β e i ∧ eval M β e i ≠ .unk := by
   have h' : (eqV (readLane M i x [] β true) (eval M β e i)).val = .bool true := h
@@ -33,7 +33,7 @@ def Ordered : List Nat → List (Nat × Expr) → Prop
 agree on every defined variable. (This is why `applyPost` can compute the new state row by row.) -/
 theorem rows_unique {M M' : Model} (hlane : M.state = M'.state)
     (hr : M.known = M'.known ∧ M.rel = M'.rel ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
-    (β : Scope) (i : Nat) :
+    (β : Bindings) (i : Nat) :
     ∀ (rows : List (Nat × Expr)) (done : List Nat), Ordered done rows →
       (∀ y ∈ done, M.next i ⟨y, []⟩ = M'.next i ⟨y, []⟩) →
       (∀ r ∈ rows, eval M β (Row.assign r.1 [] r.2).toExpr i = .bool true) →
@@ -72,7 +72,7 @@ inductive Conj : Expr → Expr → Prop
   | left {l r a} : Conj l a → Conj (.and l r) a
   | right {l r a} : Conj r a → Conj (.and l r) a
 
-theorem and_true_both {M : Model} {β : Scope} {i : Nat} {l r : Expr}
+theorem and_true_both {M : Model} {β : Bindings} {i : Nat} {l r : Expr}
     (h : eval M β (.and l r) i = .bool true) : eval M β l i = .bool true ∧ eval M β r i = .bool true := by
   simp only [eval] at h
   have key : ∀ v : Val, v.asB = some true → v = .bool true := by
@@ -81,7 +81,7 @@ theorem and_true_both {M : Model} {β : Scope} {i : Nat} {l r : Expr}
   generalize (eval M β r i) = b at *
   rcases a with _ | ⟨_ | _⟩ | _ | _ <;> rcases b with _ | ⟨_ | _⟩ | _ | _ <;> simp_all [Val.asB, Kl.and, Kl.val]
 
-theorem Conj.holds {M : Model} {β : Scope} {i : Nat} {e a : Expr} (h : Conj e a)
+theorem Conj.holds {M : Model} {β : Bindings} {i : Nat} {e a : Expr} (h : Conj e a)
     (he : eval M β e i = .bool true) : eval M β a i = .bool true := by
   induction h with
   | refl => exact he
@@ -92,7 +92,7 @@ theorem Conj.holds {M : Model} {β : Scope} {i : Nat} {e a : Expr} (h : Conj e a
 conjunct of the precondition requires it to be a different known value `d`, no state satisfies both: the
 UCA provides an action whose operation cannot occur. (Incomplete by design: only certain conjuncts of
 single-valued variables are collected, and no solver is called.) -/
-theorem impossible_sound (M : Model) (β : Scope) (i x : Nat) (ctx pre : Expr) (c d : Val)
+theorem impossible_sound (M : Model) (β : Bindings) (i x : Nat) (ctx pre : Expr) (c d : Val)
     (hc : Conj ctx (.eq (.var x [] false) (.const c))) (hd : Conj pre (.eq (.var x [] false) (.const d)))
     (hcd : c ≠ d) (hc0 : c ≠ .unk) (hd0 : d ≠ .unk) :
     ¬ (eval M β ctx i = .bool true ∧ eval M β pre i = .bool true) := by
