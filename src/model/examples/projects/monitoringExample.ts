@@ -68,6 +68,7 @@ export function monitoringExampleProject(): Project {
   const H45 = b.hazard('A patient\'s readings are displayed on a phone that is locked or in someone else\'s hands', [], { parent: H4, security: true })
   const H46 = b.hazard('A third party holds a patient\'s data without the patient\'s agreement (vendor cloud, backup, analytics)', [], { parent: H4, security: true })
   const H47 = b.hazard('A patient\'s session is active on a compromised phone (rooted, malware, repackaged app)', [], { parent: H4, security: true })
+  const H48 = b.hazard('A patient\'s measurements are held by an app logged in to another patient\'s account', [], { parent: H4, security: true })
   const H5 = b.hazard('A patient who is to be followed up is not being measured', [L1, L3], { description: 'Worst case: the care team believes the patient is monitored while nothing is collected.' })
   const H51 = b.hazard('An authorised patient has no working set-up (no watch bonded to a phone logged in to their account)', [], { parent: H5 })
   const H52 = b.hazard('The watch a patient wears runs out of battery before the patient\'s charging routine comes round', [], { parent: H5 })
@@ -98,6 +99,7 @@ export function monitoringExampleProject(): Project {
   b.constraint('Every authorised patient must be able to get a working set-up without help, or get help', H51)
   b.constraint('The watch\'s battery must outlast the patient\'s charging routine', H52)
   b.constraint('The patients needing attention must stay within what the care team can review', H6)
+  b.constraint('An app must hold only measurements of the patient whose account is logged in', H48)
 
   /* ---- domain model */
   const patient = b.entity('Patient', { many: true, description: 'A person followed up remotely by the hospital.' })
@@ -226,11 +228,12 @@ export function monitoringExampleProject(): Project {
     implies(R(pAuth, 'p'), some('c', clinician, and(R(vAccess, 'c', 'p'), R(cActive, 'c'), R(cMember, 'c'))))))
   const mayAccess = def('may see the data of', 'Clinician c is in the care team, treats patient p, p is authorised, and c is shown no more detail than the role permits.', [['c', clinician], ['p', patient]],
     and(R(cMember, 'c'), R(vTreats, 'c', 'p'), R(pAuth, 'p'), not(beyond('c'))))
-  const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see patient p\'s data have seen it; p\'s readings are displayed only on an unlocked phone in p\'s hands with an active account; p\'s sessions are on intact phones; and only third parties p agreed to hold p\'s data.', [['p', patient]], and(
+  const protectedData = def('has its data kept to those who may see it', 'Only clinicians who may see patient p\'s data have seen it; p\'s readings are displayed only on an unlocked phone in p\'s hands with an active account; p\'s sessions are on intact phones; no app logged in to another patient holds p\'s measurements; and only third parties p agreed to hold p\'s data.', [['p', patient]], and(
     every('c', clinician, implies(R(vSeen, 'c', 'p'), mayAccess('c', 'p'))),
     every('f', phone, implies(R(vLogged, 'f', 'p'), and(
       implies(R(fShows, 'f'), and(N(fLocked, 'f'), N(fOther, 'f'), R(pAcct, 'p'))),
       is(fIntegrity, 'intact', 'f')))),
+    every('m', measurement, every('f', phone, implies(and(R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f')), none('q', patient, R(vLogged, 'f', 'q'))))),
     every('x', party, implies(R(vHolds, 'x', 'p'), R(vAgreed, 'p', 'x')))))
   const attention = (c: string) => count('q', patient, and(R(vAccess, c, 'q'), or(R(pFlag, 'q'), R(pNotice, 'q'))))
   const beingMeasured = def('is being measured', 'An authorised patient p has a working set-up, and the watch p wears outlasts p\'s charging routine.', [['p', patient]], and(
@@ -263,6 +266,7 @@ export function monitoringExampleProject(): Project {
     [H44, some('c', clinician, some('p', patient, and(R(vSeen, 'c', 'p'), N(pAuth, 'p'))))],
     [H45, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(fShows, 'f'), or(R(fLocked, 'f'), R(fOther, 'f')))))],
     [H46, some('x', party, some('p', patient, and(R(vHolds, 'x', 'p'), N(vAgreed, 'p', 'x'))))],
+    [H48, some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(R(vFrom, 'm', 'p'), R(vHeld, 'm', 'f'), R(vLogged, 'f', 'q'))))))],
     [H47, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), is(fIntegrity, 'compromised', 'f'))))],
     [H5, some('p', patient, not(beingMeasured('p')))],
     [H51, some('p', patient, and(R(pAuth, 'p'), none('w', watch, some('f', phone, and(R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'))))))],
@@ -374,6 +378,7 @@ export function monitoringExampleProject(): Project {
   op('Quality indication is lost', [mP], where(M, 'on phone'), [set(mPhoneQuality, M, val('good'))], true)
   op('Platform deletes a measurement', [mP], where(M, 'on platform'), [set(mWhere, M, val('deleted'))], true)
   op('Platform applies other bounds than entered', [tP, hrP('upper'), hrP('lower')], some('x', patient, R(vApplies, T, 'x')), [set(tApplied, T, param('upper')), set(tAppliedLo, T, param('lower'))], true)
+  op('Pairing is removed (watch reset or unpaired on the phone)', [wP, fP], R(vBonded, W, F), [F_(vBonded, W, F)], true)
   op('Phone loses connection', [fP], R(fOnline, F), [F_(fOnline, F)], true)
   op('Phone regains connection', [fP], N(fOnline, F), [T_(fOnline, F)], true)
   op('Phone is locked', [fP], N(fLocked, F), [T_(fLocked, F)], true)
@@ -432,8 +437,9 @@ export function monitoringExampleProject(): Project {
   const uX3 = u(caEndSession, 'not-provided', 'The platform does not end a session on a phone that is now in someone else\'s hands', [H45, H11], some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(fOther, 'f')))), 'Sessions must expire and require the patient to re-authenticate')
   const uX4 = u(caEndSession, 'provided', 'The platform ends the session of an enrolled patient on their own intact phone without telling them', [H31, H51], some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), R(pAcct, 'p'), R(pEnrolled, 'p'), is(fIntegrity, 'intact', 'f'), N(fOther, 'f')))), 'An ended session must be explained to the patient, with a way back in')
   // app
-  const uG1 = u(caFetch, 'not-provided', 'The app does not fetch a measurement waiting on the bonded watch while the phone is online', [H31], some('m', measurement, some('w', watch, some('f', phone, and(R(vTakenBy, 'm', 'w'), R(vBonded, 'w', 'f'), where('m', 'on watch'), R(fOnline, 'f'))))), 'The app must fetch in the background, also when it is not opened')
+  const uG1 = u(caFetch, 'not-provided', 'The app does not fetch a measurement of the logged-in patient waiting on the bonded watch while the phone is online', [H31], some('m', measurement, some('w', watch, some('f', phone, some('p', patient, and(R(vTakenBy, 'm', 'w'), R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'), R(vFrom, 'm', 'p'), where('m', 'on watch'), R(fOnline, 'f')))))), 'The app must fetch in the background, also when it is not opened')
   const uG2 = u(caFetch, 'too-early-late', 'The app fetches only after the watch has filled its buffer and overwritten measurements', [H31], some('w', watch, some('m', measurement, and(R(vTakenBy, 'm', 'w'), where('m', 'on watch'), ge(count('n', measurement, and(R(vTakenBy, 'n', 'w'), where('n', 'on watch'))), V(wCap, 'w'))))), 'The app must fetch well before the watch buffer is full')
+  const uG4 = u(caFetch, 'provided', 'The app fetches into the logged-in patient\'s account a measurement the watch took from someone else (its previous wearer, or a new wearer while the watch is still paired with this phone)', [H11, H48], some('m', measurement, some('w', watch, some('f', phone, some('p', patient, and(R(vTakenBy, 'm', 'w'), R(vBonded, 'w', 'f'), R(vLogged, 'f', 'p'), where('m', 'on watch'), N(vFrom, 'm', 'p')))))), 'The app must fetch only what the watch measured on this patient: after the pairing, and never measurements already in the watch\'s memory at pairing')
   const uG3 = u(caFetch, 'provided', 'The app fetches measurements to a phone without connection and nothing tells the care team they are waiting', [H25], some('m', measurement, some('w', watch, some('f', phone, some('p', patient, and(R(vTakenBy, 'm', 'w'), R(vBonded, 'w', 'f'), R(vFrom, 'm', 'p'), where('m', 'on watch'), N(fOnline, 'f'), N(pNotice, 'p')))))), 'Data waiting on the phone must be reported as soon as there is connection, and its absence noticed by the platform')
   const sameCopy = (m: string) => and(eq(V(mPhoneValue, m), V(mValue, m)), eq(V(mPhoneTime, m), V(mTaken, m)), eq(V(mPhoneQuality, m), V(mQuality, m)))
   const onPhoneOf = (m: string, f: string, p: string) => and(where(m, 'on phone'), R(vHeld, m, f), R(vLogged, f, p))
@@ -451,6 +457,7 @@ export function monitoringExampleProject(): Project {
   // patient
   const uI1 = u(caLogin, 'provided', 'The patient logs in on a phone that someone else uses', [H45, H11], some('f', phone, some('p', patient, and(R(pAcct, 'p'), R(fOther, 'f')))), 'The app must ask who is using it when that is unclear and support only personal phones with a screen lock')
   const uI2 = u(caLogin, 'provided', 'The patient logs in on a compromised phone', [H47], some('f', phone, is(fIntegrity, 'compromised', 'f')), 'The app must check phone and app integrity before it accepts a login')
+  const uI4 = u(caLogin, 'provided', 'A patient logs in on a phone whose app still holds another patient\'s measurements', [H48], some('m', measurement, some('f', phone, some('p', patient, some('q', patient, and(R(vHeld, 'm', 'f'), R(vFrom, 'm', 'q'), R(pAcct, 'p')))))), 'The app must erase all data of an account when its session ends, before another account can log in')
   const uI3 = u(caLogin, 'not-provided', 'An enrolled patient does not log in on their own phone', [H51], some('f', phone, some('p', patient, and(R(pAcct, 'p'), R(pEnrolled, 'p'), R(pAuth, 'p'), none('g', phone, R(vLogged, 'g', 'p')), is(fIntegrity, 'intact', 'f'), N(fOther, 'f')))), 'Logging in must be possible without help, with a recovery path')
   const uP1 = u(caBond, 'provided', 'The patient pairs to their phone a watch that someone else is wearing', [H11], some('w', watch, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), N(vWorn, 'w', 'p'), is(wState, 'worn and working', 'w'))))), 'Pairing must check that the patient wears the watch (e.g. by a code shown on the watch)')
   const uP2 = u(caBond, 'provided', 'The patient pairs a watch that measures less often than their care plan requires', [H22], some('w', watch, some('f', phone, some('p', patient, and(R(vLogged, 'f', 'p'), gt(V(wInterval, 'w'), V(pReq, 'p')))))), 'Pairing must set and check the sampling the care plan requires')
@@ -518,6 +525,8 @@ export function monitoringExampleProject(): Project {
     X4: sc(uX4, 'A password reset at the identity provider ends all sessions; the app stops uploading silently and the patient does not know they must log in again', 'feedback', ecare),
     G1: sc(uG1, 'The phone OS suspends the app in the background (battery optimisation) and Bluetooth sync only runs when the app is opened', 'controller-failure', app),
     G2: sc(uG2, 'The watch keeps about a day of detailed data; the patient opens the app every few days', 'process-model', app),
+    G4: sc(uG4, 'A returned watch is handed to the next patient without a reset; its memory still holds the previous patient\'s last unsynced measurements, and the new patient\'s app fetches them as the new patient\'s', 'process-model', app, ['Information disclosure']),
+    G4b: sc(uG4, 'A watch handed to a new patient stays paired with the previous patient\'s phone; whenever that phone is in range (the previous patient returns for a check-up, or watches are swapped within a family) the old app fetches the new wearer\'s measurements into the previous account', 'process-model', app, ['Information disclosure']),
     G3: sc(uG3, 'The app fetches whenever the watch is in range, also without connection, and the platform has no way to know data is waiting', 'control-algorithm', app),
     U1: sc(uU1, 'An upload times out but the app marks the batch as sent; the measurements are purged from the phone later', 'process-model', app),
     U2: sc(uU2, 'A relative wears the watch for a day while the patient is in hospital; the watch cannot tell, and the app uploads under the logged-in patient', 'process-model', app),
@@ -536,6 +545,7 @@ export function monitoringExampleProject(): Project {
     I1: sc(uI1, 'The patient logs in on a family tablet because their own phone is too old to run the app', 'process-model', pat),
     I1b: sc(uI1, 'A phishing message asks the patient to "log in again"; the attacker uses the credentials on their own phone', 'process-model', pat, ['Spoofing', 'Information disclosure']),
     I2: sc(uI2, 'The patient\'s phone runs an outdated, unpatched OS or is rooted; nothing tells the patient it is unsafe', 'feedback', pat),
+    I4: sc(uI4, 'The app ends a session but keeps its local database; the next account that logs in on the phone (a family member, or a phone handed in and given out again) sees the previous patient\'s readings', 'process-model', pat, ['Information disclosure']),
     I3: sc(uI3, 'The login needs a browser redirect and an e-mail address the patient does not use; the patient gives up and nobody notices', 'feedback', pat),
     P1: sc(uP1, 'Two patients get watches the same day and the boxes are swapped; each pairs the other\'s watch', 'process-model', pat),
     P2: sc(uP2, 'The watch model in stock samples every ten minutes outside activities by default; nobody checks it against the care plan', 'process-model', pat),
@@ -601,6 +611,9 @@ export function monitoringExampleProject(): Project {
   rq('Tell the patient clearly when they are logged out, and how to log in again; tell the care team when a patient stops uploading', s.X4, s.I3, c.login)
   rq('Background sync that survives battery optimisation; fetch well before the watch buffer is full and check that all of it arrived', s.G1, s.G2, c.fetch2)
   rq('Upload until the platform confirms receipt; keep measurements until then', s.U1)
+  rq('Erase the app\'s local data of an account when its session ends, and before another account logs in', s.I4)
+  rq('Before a watch is handed out again, fetch and upload what it still holds, then factory-reset it (pairings and memory) and record the reset with its serial number', s.G4, s.G4b)
+  rq('The app fetches only measurements taken after the watch was paired to this phone; the platform rejects measurements from a watch not assigned to the patient at the time they were taken', s.G4, s.G4b)
   rq('Ask the patient to confirm they wore the watch when it was off the wrist or after a long gap; mark unconfirmed measurements', s.U2, c.wear)
   rq('Use the watch\'s time for every measurement, with the clock offset recorded at sync; mark late measurements', s.U3, s.U6)
   rq('Integrity check on stored measurements in the app (checksum from the watch to the platform)', s.U3b)
@@ -659,7 +672,7 @@ export function monitoringExampleProject(): Project {
       const severity = Math.max(...scenarioHazards(q, x).map((h) => severityOf.find(([r]) => r === root(h))?.[1] ?? 0), 1)
       const likelihood = x.adversarial || ['delivery', 'environment', 'controlled-process'].includes(x.cause) ? 2 : 3
       const drafted = { ...x, severity, likelihood, trace: syncInstances(q, draftTrace(q, x)) } as typeof x
-      items[x.id] = analyzeScenario(q, drafted).some((f) => f.type === 'no-witness') ? { ...x, severity, likelihood } : drafted
+      items[x.id] = analyzeScenario(q, drafted).some((f) => f.type === 'no-witness' || f.type === 'law') ? { ...x, severity, likelihood } : drafted
     }
     return { ...p, items } as Project
   })
