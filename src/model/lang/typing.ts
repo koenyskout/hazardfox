@@ -1,5 +1,7 @@
 import { isTimeUnit } from '../expr/time'
-import { ARITY } from '../expr/walk'
+import { ARITY, children } from '../expr/walk'
+import { litOf } from './literals'
+import { satisfies } from './litCmp'
 import { type Expr, isEventItem } from '../expr/ast'
 import type { Id, ItemOf } from '../base/ids'
 import type { TypeSpec } from '../types/typeSpec'
@@ -306,7 +308,26 @@ export function check(ctx: TypeCtx, e: Expr): Diag[] {
   const d: Diag[] = []
   const t = infer(ctx, e, [], d, BOOL)
   if (!assignable(ctx.p, t, BOOL)) d.push({ path: [], msg: `a condition must be true / false, found ${tyName(t)}`, level: 'error' })
+  zeroDivisors(ctx.p, e, [], d)
   return d
+}
+
+/** Divisions by 0 have no value (the result is unknown, like a missing value, which would hide the mistake), so they are reported: a constant divisor 0 is an error; a variable divisor whose range admits 0 a warning, unless an enclosing guard keeps it away from 0 (`if d ≠ 0 then … ÷ d else …`, `d > 0 and … ÷ d …`, `if d > 0 then …`). */
+function zeroDivisors(p: Project, e: Expr, guards: Expr[], out: Diag[]) {
+  if (e.k === 'app' && e.fn === '÷') {
+    const b = e.args[1]
+    if (b?.k === 'const' && Number(b.v) === 0 && b.v.trim() !== '') out.push({ path: [], msg: 'division by 0', level: 'error' })
+    else if (b?.k === 'var') {
+      const v = p.items[b.id]
+      const admitsZero = v?.kind === 'variable' && v.type === 'range' && (v.min == null || v.min <= 0) && (v.max == null || v.max >= 0)
+      const guarded = guards.some((g) => { const l = litOf(g).lit; return l?.kind === 'value' && l.id === b.id && (l.at ?? []).join('|') === (b.at ?? []).join('|') && v?.kind === 'variable' && satisfies(v, l.c, '0') === false })
+      if (admitsZero && !guarded) out.push({ path: [], msg: `the divisor ${v.title || 'variable'} can be 0, where the division has no value; guard it (if ${v.title || 'it'} ≠ 0 then … else …)`, level: 'warning' })
+    }
+  }
+  if (e.k === 'ite') { zeroDivisors(p, e.c, guards, out); zeroDivisors(p, e.a, [...guards, e.c], out); zeroDivisors(p, e.b, [...guards, { k: 'not', e: e.c }], out); return }
+  if (e.k === 'imp') { zeroDivisors(p, e.a, guards, out); zeroDivisors(p, e.b, [...guards, e.a], out); return }
+  if (e.k === 'and') { e.of.forEach((x, i) => zeroDivisors(p, x, [...guards, ...e.of.filter((_, j) => j !== i)], out)); return }
+  for (const c of children(e)) zeroDivisors(p, c, guards, out)
 }
 /** The first error message, or null when the condition is well typed and complete enough. */
 export const checkError = (ctx: TypeCtx, e: Expr): string | null => check(ctx, e).find((x) => x.level === 'error')?.msg ?? null
