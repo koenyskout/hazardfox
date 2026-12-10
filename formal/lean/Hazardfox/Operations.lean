@@ -36,18 +36,32 @@ structure Op where
   pre : Option Expr
   post : List Row
 
-variable (M : Model) (fp : Nat → List Inst → Bool) (β : Bindings) (i : Nat)
+variable (M : Model) (β : Bindings) (i : Nat)
 
 /-- The operation can occur at step `i` with parameters bound by `β`, leading to the state `M.next`.
-`fp` is its footprint: the lanes of the instances its parameters name. -/
+Frame: with at least one row, every lane no row defines keeps its value (as in TLA+); without rows the
+operation is unspecified and may change anything. -/
 def Occurs (o : Op) : Prop :=
   -- possible: the precondition holds in the old state
   (match o.pre with | none => True | some p => eval M β p i = .bool true) ∧
   -- no row is false in (old, new)
   (∀ r ∈ o.post, eval M β r.toExpr i ≠ .bool false) ∧
-  -- frame: with at least one row, a footprint lane no row defines is unchanged
-  (o.post ≠ [] → ∀ x ns, fp x ns = true → (x, ns) ∉ o.post.flatMap (·.defines M i β) →
+  -- frame
+  (o.post ≠ [] → ∀ x ns, (x, ns) ∉ o.post.flatMap (·.defines M i β) →
       M.next i ⟨x, ns⟩ = M.state i ⟨x, ns⟩)
+
+/-- A step in which several operations occur together (each with its bindings): each is possible and
+none of its rows is false, and, unless one of them has no rows, a lane that none of them defines keeps its
+value. The frame belongs to the step, not to each operation. -/
+def StepOccurs (os : List (Op × Bindings)) : Prop :=
+  (∀ ob ∈ os, (match ob.1.pre with | none => True | some p => eval M ob.2 p i = .bool true) ∧
+      ∀ r ∈ ob.1.post, eval M ob.2 r.toExpr i ≠ .bool false) ∧
+  ((∀ ob ∈ os, ob.1.post ≠ []) → ∀ x ns, (x, ns) ∉ os.flatMap (fun ob => ob.1.post.flatMap (·.defines M i ob.2)) →
+      M.next i ⟨x, ns⟩ = M.state i ⟨x, ns⟩)
+
+/-- A step with one occurrence is that occurrence. -/
+theorem stepOccurs_single (o : Op) : StepOccurs M i [(o, β)] ↔ Occurs M β i o := by
+  simp [StepOccurs, Occurs, and_assoc]
 
 /-- A defining row `x' = e` that holds fixes the new value to the value of `e`, which is known.
 (`UNCHANGED x` is the row `assign x ns (var x ns false)`, whose formula is `Expr.unchanged x ns`.) -/

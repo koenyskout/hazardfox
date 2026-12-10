@@ -105,7 +105,7 @@ describe('postconditions', () => {
     expect(st[level + '@p1']).toBe('10')
     expect(st[mode + '@p1']).toBe('full')
   })
-  it('leave other instances and entities alone, and unassigned footprint variables unchanged', () => {
+  it('leave other instances and entities alone, and unassigned variables unchanged', () => {
     const { b, e, level, mode, temp } = pump()
     const op = b.operation('Run', { params: [{ name: 'p', entity: e }], post: [eq(primed(mode, 'p'), val('run'))] })
     const st = run(b, op, { [level + '@p1']: '3', [level + '@p2']: '4', [mode + '@p2']: 'idle', [temp]: '20' }, { p: 'p1' })
@@ -260,6 +260,20 @@ describe('unexplained changes', () => {
     const withOp: Trace = { lanes: [], steps: [...steps([]).steps, { t: '2', note: '', values: stateOf({ [l]: 'on' }), events: [] }, { t: '3', note: '', values: stateOf({}), events: [{ on: op, what: 'occurs' }] }] }
     expect(unexplained(b.project, withOp).map((x) => x.step)).toEqual([1, 2])
     expect(validate(b.project).some((i) => i.rule === 'trace-unexplained')).toBe(false)
+  })
+  it('a step changes only what its operations set; one without rows may change anything', () => {
+    const { b, e, v, op } = setup()
+    const sp = b.variable(e, 'speed', { layer: 'domain', type: 'range', min: 0, max: 10, unit: '' })
+    const free = b.operation('Fiddle', { params: [{ name: 'pump', entity: e }], spontaneous: true })
+    const at = (x: string, n: string) => `${x}@${n}`
+    const t = (events: Trace['steps'][number]['events']): Trace => ({ lanes: [], steps: [
+      { t: '0', note: '', values: stateOf({ [at(v, 'p1')]: 'on', [at(v, 'p2')]: 'on', [at(sp, 'p1')]: '3' }), events: [] },
+      { t: '1', note: '', values: stateOf({ [at(v, 'p1')]: 'off', [at(v, 'p2')]: 'off', [at(sp, 'p1')]: '0' }), events },
+    ] })
+    const stop = { on: op, what: 'occurs' as const, args: { pump: 'p1' } }
+    expect(unexplained(b.project, t([stop])).map((x) => x.lane.key).sort()).toEqual([at(sp, 'p1'), at(v, 'p2')].sort())
+    expect(postIssues(b.project, t([stop]))).toEqual([])
+    expect(unexplained(b.project, t([stop, { on: free, what: 'occurs', args: { pump: 'p2' } }]))).toEqual([])
   })
   it('operations are not spontaneous by default', () => {
     const { b, op } = setup()

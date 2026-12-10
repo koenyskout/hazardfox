@@ -5,7 +5,7 @@ import type { Id, ItemOf } from '../base/ids'
 import { idOf, type Lane } from '../trace/lane'
 import { replay, type Replay } from './replay'
 import { allTimed, stepTimes } from './schedule'
-import { inFootprint } from '../operation/postcondition'
+import { applyPost } from '../operation/postcondition'
 import { isOccurrence, type Op, operationOf, operationOfCa } from '../operation/operations'
 import { compareSymbols, symbolAfter } from '../types/symbolic'
 import { itemsOfKind } from '../project/tree'
@@ -42,19 +42,17 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
   const opName = (op: Op) => op.title || 'operation'
   const varName = (lane: Lane) => p.items[idOf(lane)]?.title || 'a variable'
   t.steps.forEach((s, step) => {
-    const { applied, preFailed, mid } = r.step(step).log
+    const { applied, preFailed } = r.step(step).log
     const add = (op: Op | undefined, msg: string, pre?: boolean) => out.push({ step, op: op?.id ?? (''), msg, ...(pre ? { pre } : {}) })
     for (const { op } of preFailed) add(op, `${opName(op)}: precondition does not hold, it cannot happen in this state`, true)
     // the occurrences whose rows apply, and what those rows assign or allow
     const acting = applied.filter((a) => (a.phase === 'post' ? a.op.post : a.op.interrupt).length)
-    const assigned = new Set(acting.flatMap((a) => [...a.assigned.keys()]))
     const choices = new Map(acting.flatMap((a) => [...a.choices]))
     for (const a of acting) for (const k of a.failed) add(a.op, `${opName(a.op)}: ${a.phase === 'post' ? 'postcondition' : 'interrupt'} row ${k + 1} does not hold`)
     for (const [lane, v] of s.values) {
-      const owner = acting.find((x) => inFootprint(p, x.op, x.args, lane))?.op
+      const owner = acting.find((x) => x.choices.has(lane))?.op
       const allowed = choices.get(lane)
-      if (allowed && allowed.every((x) => x !== '') && !allowed.includes(v)) add(acting[0]?.op, `${varName(lane)} is ${v}, but ${owner ? opName(owner) : 'the operation'} allows only ${allowed.join(', ')}`)
-      if (owner && !assigned.has(lane) && mid.get(lane) !== undefined && mid.get(lane) !== v) add(owner, `${varName(lane)} changes although ${opName(owner)} does not assign it`)
+      if (allowed && allowed.every((x) => x !== '') && !allowed.includes(v)) add(owner, `${varName(lane)} is ${v}, but ${owner ? opName(owner) : 'the operation'} allows only ${allowed.join(', ')}`)
       const by = acting.find((x) => x.assigned.has(lane) && !x.choices.has(lane)), want = by?.assigned.get(lane)
       if (by && want && want !== v) add(by.op, `${varName(lane)} is ${v}, but ${opName(by.op)} sets it to ${want}`)
     }
@@ -168,20 +166,20 @@ export function stopIssues(p: Project, t: Trace): { step: number; on: Id; kind: 
   return out
 }
 
-/** Changes in a trace that no operation explains: a world variable (not computed) takes a new value at a step where no occurring operation's postcondition covers its instance. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */
+/** Changes in a trace that no operation explains. The frame of a step: a lane changes only where an occurring operation defines it (a row, a choice, or a quantified row over it; an operation under way defines what its rows will), and an operation without rows is unspecified (it may change anything). A world variable (not computed) that the trace changes otherwise is reported. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */
 export function unexplained(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; lane: Lane }[] {
   const out: { step: number; lane: Lane }[] = []
   if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return out
   if (!t.steps.some((s) => s.events.some((e) => e.what === 'occurs' && operationOf(p, e.on)))) return out
   t.steps.forEach((s, i) => {
-    const { applied, running, mid } = r.step(i).log
-    // an operation under way explains changes in its footprint as well
-    const ops = [...applied, ...running.filter((x) => !applied.some((a) => a.op === x.op))]
-    const done = new Set<Lane>(applied.flatMap((a) => [...a.assigned.keys()]))
+    const st = r.step(i), { applied, running, mid } = st.log
+    if (applied.some((a) => !(a.phase === 'post' ? a.op.post : a.op.interrupt).length) || running.some((x) => !x.op.post.length)) return
+    const defined = new Set<Lane>(applied.flatMap((a) => [...a.assigned.keys(), ...a.choices.keys()]))
+    for (const x of running) { const d = applyPost(p, x.e, st.env, (l) => mid.get(l)); for (const l of [...d.assigned.keys(), ...d.choices.keys()]) defined.add(l) }
     for (const [lane, v] of s.values) {
       const w = p.items[idOf(lane)]
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
-      if (mid.get(lane) !== undefined && mid.get(lane) !== v && !done.has(lane) && !ops.some((x) => x.op.post.length && inFootprint(p, x.op, x.args, lane))) out.push({ step: i, lane })
+      if (mid.get(lane) !== undefined && mid.get(lane) !== v && !defined.has(lane)) out.push({ step: i, lane })
     }
   })
   return out

@@ -4,16 +4,15 @@ import { type Env, evalExpr, laneFor } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { Lane, type State } from '../trace/lane'
-import { isA } from '../domain/relations'
 import type { Variable } from '../domain/variable'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import type { TraceEvent } from '../trace/types'
 
-import { allParams, type Op, operationOf } from './operations'
+import { type Op, operationOf } from './operations'
 import { bindOf, opCtx, resolveArgs } from './precondition'
 
-/** Postconditions: rows `x' = e`, their order, footprint and effect. */
+/** Postconditions: rows `x' = e`, their order and effect (frame: a lane no row defines keeps its value). */
 export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
 /** A row `x' in {a, b}`: the variable may take any of the values (nondeterministic outcome). */
 export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[] } | null => (row.k === 'in' && row.e.k === 'var' && row.e.next ? { l: row.e, set: row.set } : null)
@@ -62,17 +61,6 @@ export function postDiags(p: Project, o: Op, rows: Expr[] = o.post): PostDiag[] 
   for (const i of postOrder(rows).cyclic) out.push({ row: i, msg: 'its new value depends circularly on other rows that define new values', level: 'error' })
   return out
 }
-/** Whether a variable lane belongs to an instance the operation's parameters name at this occurrence (its frame: unassigned ones stay unchanged, others are not constrained). */
-export function inFootprint(p: Project, o: Op, args: Record<string, string> | undefined, lane: Lane): boolean {
-  const names = lane.kind === 'var' ? lane.at : []
-  const v = p.items[lane.kind === 'var' ? lane.id : ''] as Variable | undefined
-  if (v?.kind !== 'variable' || !v.parent) return false
-  return allParams(o).some((x) => {
-    if (!x.entity || x.data) return false
-    if (p.items[x.entity]?.kind === 'relationship') return x.entity === v.parent && (!names.length || names.join('|') === (args?.[x.name] ?? names.join('|')))
-    return isA(p, x.entity as Id<'entity'>, v.parent as Id<'entity'>) && (!names[0] || names[0] === (args?.[x.name] ?? names[0]))
-  })
-}
 /** The instance names an occurrence binds (parameter name → instance, from the event's args). */
 
 /** The raw value text of an evaluated expression for variable `v` (range values come back in seconds for time units). */
@@ -89,7 +77,7 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
   const ctx = opCtx(p, o)
   const args = resolveArgs(p, o, e.args, env)
   const bind = bindOf(o, args)
-  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : inFootprint(p, o, args, l) ? old(l) : undefined) }
+  const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : old(l)) }
   /** What `x` gives for variable `v`, as the raw value a lane holds. */
   const valueOf = (v: Variable, x: Expr, bind: Record<string, string>, ctx: TypeCtx) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null))
   const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: TypeCtx) => {
