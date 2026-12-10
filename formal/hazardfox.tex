@@ -244,6 +244,30 @@ $\mathsf{Move}(t,s)$ has the rows $\vr{IsOn}(t,s)'=\T$ (make) and $\vr{IsOn}(t,\
 For readers who want it exactly: for one change of one lane (a variable on particular instances, \S\ref{sec:states}) from $v$ to $v'$, $\mathrm{made}$ means $v=\F\wedge v'=\T$ and $\mathrm{broken}$ means $v=\T\wedge v'=\F$. \textsf{stays-once-made} allows every change except $\mathrm{broken}$; \textsf{fixed} allows neither $\mathrm{made}$ nor $\mathrm{broken}$; the other two allow every change.
 \impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}}
 
+\subsection{Entity, attribute or relationship?}\label{sec:whatkind}
+It is tempting to model the world as it is built: every thing an entity, every connection between things a relationship. For an analysis this is usually too much. The domain model only has to be rich enough to state the hazards, UCA contexts, laws and operations precisely, and every entity and relationship has a price: instance names and quantifiers in conditions, a lane per instance (or per pair of instances) in traces, and for a relationship the lifetime checks and the operations that make and end it. An attribute costs one lane. So the default is an attribute, and an entity or relationship has to earn its place.
+
+\paragraph{Attribute or entity?}
+\begin{itemize}[nosep]
+\item Make something an \emph{attribute} when it is a value that describes one thing and you never ask ``which one?''. A fixed set of possibilities is an enumeration, a quantity a range with a unit, a group of values a struct type. The position of the gate is $\vr{Gate}\in\{\textsf{up},\textsf{down}\}$, not an entity ``position''; the zone of a train is an enumeration $\{\textsf{far},\textsf{approaching},\textsf{inside}\}$, not an entity ``zone''. A ``status'' or ``type'' entity is almost always an enumeration.
+\item Make it an \emph{entity} only if it has a description of its own (more than one variable, or variables that change separately), and either a hazard needs its instances told apart (\S\ref{sec:entities}) or operations act on it as a parameter. A thing described only by its name is a value. An entity with a single variable is a sign that it should be that variable.
+\end{itemize}
+
+\paragraph{Attribute or relationship?} A relationship pays off when both ends are entities you need anyway and the connection itself varies: which train is on which section, which order is for which patient (the connection a mix-up hazard is about). Use an attribute instead when
+\begin{itemize}[nosep]
+\item one end is a single entity: ``the train is at the crossing'', with one crossing, is a yes/no attribute of the train;
+\item one end has cardinality $1$ and the entity there has nothing else of interest: $\vr{Section}$ of a train as an enumeration $\{s_1,s_2,s_3\}$ (you give up quantifying over sections, so do this only if no hazard needs it);
+\item it never changes and is only used to look something up: it is often structure the analysis does not need at all.
+\end{itemize}
+
+\paragraph{Relationships you can imagine between any two entities.} Between any two entities some connection can be imagined, so ``could there be a relationship?'' is the wrong question. Ask instead: \emph{which condition, operation or scenario needs to say it?} Model a relationship only when one does, and only between the entities it mentions. Two kinds of extra relationship deserve a separate answer.
+\begin{description}[nosep]
+\item[Derived relationships.] A relationship that follows from others (two trains are on the same track if they are on sections of that track) should not be stored next to them: a trace could then give it a value that contradicts its source, and someone has to keep it up to date. Write it as a \emph{named condition} with instance parameters instead (\S\ref{sec:defs}): $\mathsf{SameTrack}(t,u):=\exists s.\ \vr{IsOn}(t,s)\wedge\vr{IsOn}(u,s)$. It has no lane, no lifetime and nothing to keep consistent, and every use means its definition. Only if a controller must hold a belief about it, or a trace should show it as a row, make it a relationship whose value is \emph{defined} from the others (\S\ref{sec:conditions}; its ends are $\mathit{this}_1,\mathit{this}_2$): then it is derived after every step and a trace value that contradicts it is flagged.
+\item[Consistency constraints.] ``A train is on exactly one section'', or ``a section is free exactly when no train is on it'', are constraints between variables. First ask whether one of them is derived; then it is a named condition or a defined value, as above, and the constraint disappears. ``Free'', for instance, is $\neg\exists t.\ \vr{IsOn}(t,s)$. A constraint that remains is either a fact of the domain, which may become a \emph{law} (\S\ref{sec:conditions}), or something the system has to achieve, which is not a law but a requirement or, if its violation is dangerous, a hazard. A mix-up (the order is for one patient, the infusion runs into another) is exactly a consistency constraint that the system can break. Stating it as a law would assume the hazard away. Cardinalities of a relationship are not asserted as laws for this reason (\S\ref{sec:rel}).
+\end{description}
+
+\paragraph{Promote, do not anticipate.} Start with attributes and enumerations. Promote a value to an entity when you need a second variable of it or need to tell its instances apart, and add a relationship when a condition cannot be said without one. A named condition becomes a variable the first time a belief, a signal or a trace row should be about it (\S\ref{sec:defs}). The validation helps: a relationship that nothing makes or ends, or that no condition uses, is reported, and is often one that need not be there.
+
 \subsection{States, lanes and traces}\label{sec:states}
 So far we described the \emph{kinds} of things. To say \emph{what holds} at a moment, we need values. Four notions, each built on the previous, keep apart what the model talks about, what a condition talks about, and what a quantifier ranges over:
 \begin{description}[nosep]
@@ -613,6 +637,7 @@ Expecting $\exists t.\exists u.$ to allow $t=u$ & different names denote differe
 Writing one row in a postcondition and expecting other variables to be free & with at least one row, the footprint variables that no row defines stay \emph{unchanged} & add a row (or a choice) for each variable that may change\\
 Expecting ``every train'' to be unknown when the trace names no train & over no instance $\forall$ is true and $\exists$ false & give the trace a lane for each train it is about (one is often enough)\\
 Using $\mathsf{heldFor}$ or $\mathsf{since}$ without step times & both need numeric times, otherwise they are unknown & give times to the steps that need them\\
+Modelling every thing as an entity and every connection as a relationship & each one adds instance names, quantifiers, lanes and checks; a derived relationship can contradict its source & attributes by default; named conditions for derived relationships; laws only for facts of the domain (\S\ref{sec:whatkind})\\
 Making every entity \emph{many} ``to be realistic'' & each many entity adds lanes and quantifiers, making conditions and traces harder to write and to read & decide by the two questions of \S\ref{sec:entities}: which system, and does a hazard depend on telling instances apart\\
 Modelling operations because it looks complete & operations are optional; a half-written model produces \emph{more} findings (a relationship never made, a change nobody explains) & add operations when you want execution or search, and give them postconditions\\
 \bottomrule
