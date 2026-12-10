@@ -16,6 +16,7 @@ const rules = defineRules({
   'trace-instance': { title: 'Trace row names an instance that is not declared for its entity', why: 'A row about one instance needs a name declared in the trace for the right entity.', fix: 'Declare the instance for the right entity in the trace, or rename the row.' },
   'trace-unexplained': { title: 'Change in a trace that no operation explains', why: 'In a trace with operations, a world variable should change only through an operation that occurs. Otherwise the change has no cause in the model.', fix: 'Add the operation (spontaneous for events outside the controller\'s control) at that step, or cover the variable in an existing postcondition.' },
   'trace-symbol-property': { title: 'Trace breaks a property of a symbolic type', why: 'Unique values must not repeat, monotonic ones must not decrease and sequential ones must advance one step at a time. A violation is either a mistake in the trace or exactly the scenario to analyse (replay, stale data, lost message).', fix: 'Correct the value in the trace, or keep it if the violation is what the scenario describes.' },
+  'trace-stop': { title: 'Trace stops a control action that is not being applied', why: 'A continuous control action is applied from the step where it is sent until a step where it is stopped. Stopping an instantaneous action, something that is no control action, or one that is not being applied has no meaning.', fix: 'Send the action in an earlier step, remove the stop, or mark the control action continuous.' },
   'trace-event-arg': { title: 'Trace event argument does not fit', why: 'An argument of a trace event must be a parameter of that control action (or its operation) and have a value that fits the parameter\'s type; otherwise it is ignored or contradicts the model.', fix: 'Correct the argument name or value in the event, or declare the parameter.' },
   'trace-no-witness': { title: 'Trace does not exhibit the UCA', why: 'A scenario trace should show the unsafe control action: the UCA context holds at the step where the action is sent (or not sent).', fix: 'Adjust the values at the action step, or add / fix the control action event.' },
   'trace-cause-mismatch': { title: 'Trace points at a different causal factor', why: 'Comparing world, signal and belief at the action step suggests another cause than the one chosen: signal ≠ world → feedback; signal = world but belief ≠ signal → process model; belief = world → control algorithm.', fix: 'Change the causal factor, or adjust the trace.' },
@@ -31,6 +32,7 @@ function ruleOf(f: TraceFinding): [Severity, RuleId] {
     case 'instance': return ['warning', 'trace-instance']
     case 'unexplained': return ['info', 'trace-unexplained']
     case 'actuation': return ['info', 'trace-actuation']
+    case 'stop': return ['warning', 'trace-stop']
     case 'event-arg': return ['warning', 'trace-event-arg']
     case 'law': return ['warning', 'trace-law']
     case 'symbol': return ['warning', 'trace-symbol-property']

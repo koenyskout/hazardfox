@@ -110,7 +110,7 @@ export const TRACE_PATCH: [string, Record<string, string>][] = [
   ['The firmware starts the entry delay', { 'int:Mode': 'armed_away entry_delay -' }],
   ['The entry delay is counted from the moment of arming', { 'int:Mode': 'armed_away entry_delay -' }],
   ['The entry delay is too short', { 'int:Mode': 'armed_away entry_delay -' }],
-  ['The intruder cuts mains power', { 'int:Mode': 'armed_away alarm -', 'wor:Loud warning sound': 'false true false', events: '-; -; Sound siren:lost' }],
+  ['The intruder cuts mains power', { 'int:Mode': 'armed_away alarm -', 'wor:Loud warning sound': 'false true false', events: '-; -; Sound siren:stopped, Loud warning sound stops:occurs' }],
   ['The firmware cancels the pending alarm', { 'int:Mode': 'armed_away entry_delay -', 'wor:Person is inside House': 'false true true', 'bel:Person is inside House': 'false true true' }],
   ['The unit leaves service mode when the maintenance session', { 'int:Mode': 'service service -', 'wor:Person is inside House': 'true true true', 'bel:Person is inside House': 'true true true' }],
   ['The unit infers the siren state', { 'wor:Loud warning sound': 'true true true', 'bel:Loud warning sound': 'true false false', 'wor:Person is inside House': 'false true true', 'bel:Person is inside House': 'false true true' }],

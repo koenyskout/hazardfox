@@ -28,7 +28,8 @@ export function schedule(p: Project, t: Trace): Scheduled[] {
   return t.steps.map((s, i) => {
     const out: { e: TraceEvent; phase: Phase }[] = []
     for (const e of s.events) {
-      if (e.what !== 'interrupted') continue
+      // a command that stops ends the effect it causes (ideal actuation), like an `interrupted` event on the operation
+      if (e.what !== 'interrupted' && !(e.what === 'stopped' && p.items[e.on]?.kind === 'ca')) continue
       const k = pend.findIndex((x) => operationOf(p, e.on) === operationOf(p, x.e.on) && sameArgs(x.e.args, e.args))
       if (k >= 0) { out.push({ e: pend[k].e, phase: 'interrupt' }); pend.splice(k, 1) }
     }

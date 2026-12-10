@@ -130,6 +130,15 @@ function EventOverlay({ d, events, prog }: { d: Drawn; events: TraceEvent[]; pro
         </g>
       )
     }
+    if (e.what === 'stopped') {
+      const m = pointAt(r.points, 0.5)
+      return (
+        <g key={k} opacity={ph > 0 ? 1 : 0.15}>
+          <path d={pth} fill="none" stroke={col} strokeWidth={4} strokeDasharray="2 6" opacity={0.6} />
+          <text x={m.x + 14} y={m.y + 4} fill={col} fontSize={12} fontWeight={700}>stopped</text>
+        </g>
+      )
+    }
     const at = pointAt(r.points, ph * (e.what === 'lost' ? 0.55 : 1))
     return (
       <g key={k}>

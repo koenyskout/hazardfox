@@ -1,5 +1,5 @@
 import { diagnose, witness } from './diagnosis'
-import { actuationIssues, argIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
+import { actuationIssues, argIssues, stopIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
 import { laneInstanceIssues } from './lanes'
 import { replay } from './replay'
 import { operationOf } from '../operation/operations'
@@ -27,6 +27,8 @@ export type TraceFinding =
   | ({ type: 'unexplained' } & Of<typeof unexplained>)
   /** The actuator assumption (command, then effect) fails. */
   | ({ type: 'actuation' } & Of<typeof actuationIssues>)
+  /** A `stopped` event on something that is not a continuous control action that is being applied. */
+  | ({ type: 'stop' } & Of<typeof stopIssues>)
   /** An event argument that is no parameter of its action or operation, or a value that does not fit it. */
   | ({ type: 'event-arg' } & Of<typeof argIssues>)
   | ({ type: 'law' } & Of<typeof lawIssues>)
@@ -51,6 +53,7 @@ export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): Tr
     ...laneInstanceIssues(p, t).map((x): TraceFinding => ({ type: 'instance', ...x })),
     ...unexplained(p, t, r).map((x): TraceFinding => ({ type: 'unexplained', ...x })),
     ...actuationIssues(p, t).map((x): TraceFinding => ({ type: 'actuation', ...x })),
+    ...stopIssues(p, t).map((x): TraceFinding => ({ type: 'stop', ...x })),
     ...argIssues(p, t).map((x): TraceFinding => ({ type: 'event-arg', ...x })),
     ...lawIssues(p, t, r).map((x): TraceFinding => ({ type: 'law', ...x })),
     ...symbolViolations(p, t, r).map((x): TraceFinding => ({ type: 'symbol', ...x })),
@@ -79,6 +82,7 @@ export function describe(p: Project, f: TraceFinding, L: Labels): { text: string
     case 'instance': return { text: f.why === 'bad' ? `${lane(f.lane)} names ${f.name}, but it has no such instance end` : `${f.name} (a row of ${lane(f.lane)}) is ${f.why === 'other' ? 'declared as an instance of another entity, not' : 'not declared as an instance of'} ${title(f.entity, 'its entity')}`, items: [idOf(f.lane)] }
     case 'unexplained': return { step: f.step, text: `${lane(f.lane)} changes, but no operation that occurs explains it`, items: [idOf(f.lane)] }
     case 'actuation': return { step: f.step, text: f.kind === 'uncommanded' ? `${title(f.op, 'the operation')} occurs without a command` : `${L[f.ca!]} is ${f.kind === 'late' ? 'answered by' : 'not answered by'} ${title(f.op, 'the operation')}${f.kind === 'late' ? ' only after its latency' : ''}`, items: [f.op] }
+    case 'stop': return { step: f.step, text: f.kind === 'not-action' ? `${title(f.on, 'an item')} is stopped, but only a control action can be` : f.kind === 'instantaneous' ? `${L[f.on]} is stopped, but it is instantaneous: only a continuous control action is applied for a while` : `${L[f.on]} is stopped, but it is not being applied (no earlier step sends it)`, items: [f.on] }
     case 'event-arg': return { step: f.step, text: f.msg, items: [f.on] }
     case 'law': return { step: f.step, text: `breaks the law "${title(f.law, '')}"`, items: [f.law] }
     case 'symbol': return { step: f.step, text: `${title(f.id, L[f.id])} goes from ${f.previous} to ${f.value}, which breaks "${f.property}"`, items: [f.id] }

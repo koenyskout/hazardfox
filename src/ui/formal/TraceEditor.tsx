@@ -184,7 +184,7 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
           <Ref id={e.on} />
           {eventParams(p, e.on).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setEventArg(t, i, k, q.name, x.target.value), `${i}:${k}:${q.name}`)} />)}
           <Select value={e.what} onChange={(x) => save(s, setEvent(t, i, k, { what: x.target.value as TraceEventKind }))}>
-            {TRACE_EVENTS.map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
+            {TRACE_EVENTS.filter((w) => w !== 'stopped' || p.items[e.on]?.kind === 'ca').map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
           </Select>
           <button className="x" title="Remove" onClick={() => save(s, delEvent(t, i, k))}><Icon name="x" size={12} /></button>
         </div>

@@ -48,7 +48,7 @@ A guide word that cannot be unsafe needs no UCA; set notApplicable on the contro
 - scenarioType "ca": why a control action is not executed properly (cause: actuator | controlled-process | delivery | receiver |
   environment); needs ca and own hazards.
 - trace (optional): a finite run that exhibits the scenario: lanes (variables shown), steps with values set at that step (carried forward) and events
-  on control actions / feedback / information. The UCA context must hold at the step where the action is (not) sent. Diagnosis: signal ≠ world → feedback;
+  on control actions / feedback / information. The UCA context must hold at the step where the action is (not) sent. Event "what": occurs (sent), absent, lost, interrupted (an operation under way), stopped (ends a continuous control action that an earlier "occurs" started: it is applied from the step it occurs until it is stopped; a "stopped too soon / applied too long" UCA is shown where it is stopped or still applied). Diagnosis: signal ≠ world → feedback;
   signal = world but belief ≠ signal → process-model; belief = world and still unsafe → control-algorithm.
 - Write a scenario as a story (factors combined), not a list of single faults. Optional element = control structure node of the cause.
 - STPA-Sec: adversarial=true, stride (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of

@@ -104,8 +104,11 @@ function draftUcaTrace(p: Project, s: Scenario): Trace {
   ctx.note = s.cause === 'feedback' ? 'The world changes into the UCA context, but the feedback or information does not report it.'
     : s.cause === 'process-model' ? 'The world changes and the feedback reports it, but the process model is not updated.'
     : 'The world changes into the UCA context; the controller observes it.'
-  act.events = [{ on: ca.id, what: u.guide === 'not-provided' ? 'absent' : 'occurs' }]
-  act.note = `${mention(ca.from)} ${u.guide === 'not-provided' ? 'does not send' : 'sends'} ${mention(ca.id)}: ${mention(u.id)}.`
+  // a continuous action that is applied from the context step and stopped at the action step
+  const stop = u.guide === 'stopped-too-soon' && ca.duration === 'continuous'
+  if (stop) ctx.events = [...ctx.events, { on: ca.id, what: 'occurs' }]
+  act.events = [{ on: ca.id, what: stop ? 'stopped' : u.guide === 'not-provided' ? 'absent' : 'occurs' }]
+  act.note = `${mention(ca.from)} ${stop ? 'stops' : u.guide === 'not-provided' ? 'does not send' : 'sends'} ${mention(ca.id)}: ${mention(u.id)}.`
   return syncInstances(p, { lanes: [...new Set(d.lanes)], steps: [d.init, ctx, act] })
 }
 

@@ -4,10 +4,12 @@ import type { Uca } from '../stpa/uca'
 import { Lane, type State } from '../trace/lane'
 import { whenHolds } from './env'
 import type { Env } from '../lang/eval'
-import { replay } from './replay'
+import { replay, type Replay } from './replay'
+import { applying } from '../trace/applying'
 import type { Trace } from '../trace/types'
 import { beliefsAbout, feedbackInto, signalsOf } from '../stpa/processModel'
 import type { Id, ItemOf } from '../base/ids'
+import type { EventId } from '../expr/ast'
 import type { Expr } from '../expr/ast'
 import { unfold } from '../lang/unfold'
 import { walk } from '../expr/walk'
@@ -27,20 +29,33 @@ export function contextHolds(p: Project, u: Uca, env: Env): boolean | null {
   return h === undefined ? true : h
 }
 
-/** Does the trace witness the UCA: its context holds where the action is (not) sent, with the right kind of event? */
+/** Does the trace witness the UCA: its context holds where the action is (not) sent, with the right kind of event? For "stopped too soon / applied too long" (a continuous action): where it is stopped or being applied. */
 export function witness(p: Project, s: Scenario): { step: number; ok: boolean | null; why: string } | null {
   const u = s.scenarioType === 'uca' && s.uca ? p.items[s.uca] : null
   if (u?.kind !== 'uca' || !s.trace.steps.length) return null
-  const step = actionStep(s.trace, u.ca)
-  if (step < 0) return { step, ok: false, why: 'no step shows the control action (sent or not sent)' }
-  const ev = s.trace.steps[step].events.find((e) => e.on === u.ca)!
-  if ((u.guide === 'not-provided') !== (ev.what === 'absent')) return { step, ok: false, why: u.guide === 'not-provided' ? 'the UCA is about not providing the action, but the trace sends it' : 'the UCA is about providing the action, but the trace does not send it' }
-  const world = contextHolds(p, u, replay(p, s.trace).step(step).env)
-  const args = ev.what === 'absent' ? true : argsHold(p, u, ev.args)
+  const r = replay(p, s.trace)
+  const long = u.guide === 'stopped-too-soon'
+  const step = ucaStep(p, u, s.trace, r)
+  if (step < 0) return { step, ok: false, why: long ? 'no step shows the control action being applied or stopped' : 'no step shows the control action (sent or not sent)' }
+  const ev = s.trace.steps[step].events.find((e) => e.on === u.ca)
+  if (!long && (u.guide === 'not-provided') !== (ev!.what === 'absent')) return { step, ok: false, why: u.guide === 'not-provided' ? 'the UCA is about not providing the action, but the trace sends it' : 'the UCA is about providing the action, but the trace does not send it' }
+  const world = contextHolds(p, u, r.step(step).env)
+  const args = !ev || ev.what === 'absent' || ev.what === 'stopped' ? true : argsHold(p, u, ev.args)
   const ctx = kleeneAnd([world, args])
   const failed = world === false ? 'the UCA context does not hold at that step' : 'the values given for the control action\'s parameters do not satisfy the UCA\'s condition on them'
   const missing = world === null ? 'some context conditions have no value at that step' : 'a parameter the UCA\'s condition mentions has no value in the event'
-  return { step, ok: ctx, why: ctx === false ? failed : ctx === null ? missing : 'the UCA context holds when the action is ' + (ev.what === 'absent' ? 'withheld' : 'sent') }
+  const what = ev?.what === 'absent' ? 'withheld' : ev?.what === 'stopped' ? 'stopped' : long && ev?.what !== 'occurs' ? 'being applied' : 'sent'
+  return { step, ok: ctx, why: ctx === false ? failed : ctx === null ? missing : 'the UCA context holds when the action is ' + what }
+}
+
+/** The step a UCA's witness and diagnosis look at: where the action is (not) sent; for "stopped too soon / applied too long", where it is stopped or being applied (the first such step at which the context holds, else the first where it is undecided, else the first). */
+function ucaStep(p: Project, u: Uca, t: Trace, r: Replay): number {
+  if (u.guide !== 'stopped-too-soon') return actionStep(t, u.ca)
+  if (!u.ca) return -1
+  const on = applying(t, u.ca as EventId)
+  const cand = t.steps.flatMap((s, i) => (on[i] || s.events.some((e) => e.on === u.ca && e.what === 'stopped') ? [i] : []))
+  const h = cand.map((i) => contextHolds(p, u, r.step(i).env))
+  return cand.length ? cand[Math.max(0, h.indexOf(true) >= 0 ? h.indexOf(true) : h.indexOf(null))] : -1
 }
 
 /** The instance each quantifier name of the UCA's context ranges over in a state where the context holds (first witness), so lanes are found by binding, not by the trace reusing the context's names. Null when no combination makes it hold. */
@@ -87,9 +102,9 @@ export function diagnose(p: Project, s: Scenario): Found | null {
   const u = ucaItem(p, s)
   const ca = u ? p.items[u.ca] : null
   if (!u || ca?.kind !== 'ca') return null
-  const step = actionStep(s.trace, ca.id)
-  if (step < 0) return null
   const r = replay(p, s.trace)
+  const step = ucaStep(p, u, s.trace, r)
+  if (step < 0) return null
   const bind = bindings(p, u.when, r.step(step).env) ?? {}
   let anyBelief = false
   for (const a of requiredAtoms(u.when, {}, p)) {

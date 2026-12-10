@@ -1,3 +1,4 @@
+import { applying } from '../trace/applying'
 import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
@@ -138,6 +139,23 @@ export function actuationIssues(p: Project, t: Trace): { step: number; ca: Id | 
     for (const c of pend) if (c.due !== null ? times[end]! > c.due : c.step < end) out.push({ step: c.step, ca: c.ca, op: o.id, kind: 'none' })
   }
   return out.sort((a, b) => a.step - b.step)
+}
+
+/** `stopped` events that make no sense: on something that is no control action, on an instantaneous one (only a continuous action is applied for a while), or on one that is not being applied at that step. */
+export function stopIssues(p: Project, t: Trace): { step: number; on: Id; kind: 'not-action' | 'instantaneous' | 'not-applied' }[] {
+  const out: ReturnType<typeof stopIssues> = []
+  const on = new Map<Id, boolean[]>()
+  t.steps.forEach((s, i) => {
+    for (const e of s.events) {
+      if (e.what !== 'stopped') continue
+      const c = p.items[e.on]
+      if (c?.kind !== 'ca') { out.push({ step: i, on: e.on, kind: 'not-action' }); continue }
+      if (c.duration === 'instantaneous') { out.push({ step: i, on: e.on, kind: 'instantaneous' }); continue }
+      if (!on.has(e.on)) on.set(e.on, applying(t, e.on))
+      if (!(i > 0 && on.get(e.on)![i - 1])) out.push({ step: i, on: e.on, kind: 'not-applied' })
+    }
+  })
+  return out
 }
 
 /** Changes in a trace that no operation explains: a world variable (not computed) takes a new value at a step where no occurring operation's postcondition covers its instance. Only for projects with operations that have postconditions and traces in which an operation occurs; otherwise nothing is checked. */
