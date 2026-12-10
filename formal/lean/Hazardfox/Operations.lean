@@ -93,19 +93,33 @@ inductive Effect where
   | make | brk | either
   deriving DecidableEq
 
-/-- The literal values a right-hand side can take, through conditionals (`case` is a chain of them). -/
-def leaves : Expr → List Effect
+/-- The literal values a right-hand side for variable `x` can take, through conditionals (`case` is a
+chain of them). The variable's own old value (`UNCHANGED x`) changes nothing and contributes no effect. -/
+def leaves (x : Nat) : Expr → List Effect
   | .const (.bool true) => [.make]
   | .const (.bool false) => [.brk]
-  | .ite _ a b => leaves a ++ leaves b
+  | .ite _ a b => leaves x a ++ leaves x b
+  | .var y [] false => if y = x then [] else [.either]
   | _ => [.either]
 
-theorem eval_make_only (M : Model) (β : Scope) (i : Nat) (e : Expr)
-    (h : ∀ f ∈ leaves e, f = Effect.make) : eval M β e i = .bool true ∨ eval M β e i = .unk := by
+/-- With only `make` leaves the value is true, unknown, or (a copy) the variable's old value. -/
+theorem eval_make_or_same (M : Model) (β : Scope) (i x : Nat) (e : Expr)
+    (h : ∀ f ∈ leaves x e, f = Effect.make) :
+    eval M β e i = .bool true ∨ eval M β e i = .unk ∨ eval M β e i = M.lane i x [] := by
   induction e generalizing β with
   | const v => cases v with
     | bool b => cases b <;> simp_all [leaves, eval]
     | _ => simp_all [leaves, eval]
+  | var y ns p =>
+    cases ns with
+    | nil =>
+      cases p with
+      | true => simp [leaves] at h
+      | false =>
+        by_cases hy : y = x
+        · subst hy; right; right; simp [eval, readLane]
+        · simp [leaves, hy] at h
+    | cons n ns => simp [leaves] at h
   | ite c a b _ iha ihb =>
     simp only [leaves, List.mem_append] at h
     have ha := iha β (fun f hf => h f (Or.inl hf))
@@ -116,19 +130,23 @@ theorem eval_make_only (M : Model) (β : Scope) (i : Nat) (e : Expr)
     | some b => cases b <;> simp [ha, hb]
   | _ => simp [leaves] at h
 
-/-- A row `x' = e` all of whose literal values are `true` never makes the variable false: if the row holds
-the new value is true, so no operation made only of such rows can end the relationship. -/
+/-- A row `x' = e` whose literal values are all `true` or the variable's own old value never ends the
+relationship: if the row holds, the new value is not an ended one (`broken` needs old `true`, new `false`). -/
 theorem make_only_not_broken (M : Model) (β : Scope) (i x : Nat) (e : Expr)
-    (h : ∀ f ∈ leaves e, f = Effect.make)
+    (h : ∀ f ∈ leaves x e, f = Effect.make)
     (hrow : eval M β (Row.assign x [] e).toExpr i = .bool true) :
-    M.next i x [] = .bool true ∧ ∀ old, ¬ broken old (M.next i x []) := by
-  have hn : M.next i x [] = .bool true := by
-    rcases eval_make_only M β i e h with he | he
-    · exact assign_fixes M β i x e (.bool true) (by simp) he hrow
-    · simp [Row.toExpr, eval, he, eqV, Kl.val] at hrow
+    ¬ broken (M.lane i x []) (M.next i x []) := by
+  rcases eval_make_or_same M β i x e h with he | he | he
+  · have := assign_fixes M β i x e (.bool true) (by simp) he hrow
+    simp [broken, this]
+  · simp [Row.toExpr, eval, he, eqV, Kl.val] at hrow
+    cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
+  · by_cases hu : M.lane i x [] = .unk
+    · simp [Row.toExpr, eval, he, hu, eqV, Kl.val] at hrow
       cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
-  refine ⟨hn, fun old hb => ?_⟩
-  rw [hn] at hb
-  simp [broken] at hb
+    · have := assign_fixes M β i x e (M.lane i x []) hu he hrow
+      simp [broken, this]
+      intro h1 h2
+      simp_all
 
 end Hazardfox

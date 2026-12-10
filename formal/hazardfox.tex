@@ -124,13 +124,13 @@ lane from $v$ to $v'$, write $\mathrm{made}(v,v')$ if $v=\F\wedge v'=\T$ and $\m
 \]
 A lifetime is a \emph{declared property, not a law}: no analysis assumes it. It is \emph{checked} against the operations of the model (\S\ref{sec:ops}).
 For this the checker looks at what a row can do to a Boolean variable: the literal values $\mathrm{leaves}(e)$ the right-hand side $e$ can take, looking through conditionals, are \emph{make}
-(the literal $\T$), \emph{break} (the literal $\F$) or \emph{either} (any other expression: a parameter, the old value, a computation; this also silences findings, because the checker cannot know).
+(the literal $\T$), \emph{break} (the literal $\F$), \emph{nothing} (the variable's own old value, i.e.\ $\mathsf{UNCHANGED}$) or \emph{either} (any other expression: a parameter, another variable, a computation; this silences findings, because the checker cannot know).
 It warns when an operation breaks a \textsf{stays-once-made} relationship or changes a \textsf{fixed} one (\code{rel-lifetime}), says so when a relationship can be made but never ended or the other way
 round (\code{rel-never-ended}, \code{rel-never-made}), and nudges when conditions rely on a relationship that nothing changes and nobody said it is fixed
 (\code{rel-lifetime-undecided}); an \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once an operation touches it, and is never nagged otherwise.
 \begin{example}
-If every row that assigns $\vr{IsOn}$ in an operation assigns the literal $\T$, that operation can never \emph{break} $\vr{IsOn}$. This is the direction of soundness the
-Lean file proves (\code{make\_only\_not\_broken}): a row $x'=e$ all of whose literal values are $\T$, if it holds, leaves the new value true.
+If every row that assigns $\vr{IsOn}$ in an operation assigns the literal $\T$ or keeps the old value ($\vr{IsOn}'=\vr{IsOn}$), that operation can never \emph{break} $\vr{IsOn}$; an operation with only $\mathsf{UNCHANGED}$ rows does not count as changing it at all. This is the direction of soundness the
+Lean file proves (\code{make\_only\_not\_broken}): if a row $x'=e$ holds and its literal values are all $\T$ or the old value, the step is not a \emph{broken} one.
 \end{example}
 \impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}}
 
