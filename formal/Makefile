@@ -1,4 +1,5 @@
 # Lean library (proofs) and the PDF
+.PHONY: all lean pdf clean
 all: lean pdf
 lean:
 	cd lean && lake build

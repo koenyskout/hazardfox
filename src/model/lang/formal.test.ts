@@ -56,6 +56,14 @@ describe('formalization covers the implementation', () => {
       }
     expect(missing).toEqual([])
   })
+  it('every theorem the tex names in its Theorems section is proved in formal/lean', () => {
+    const tex = read('hazardfox.tex')
+    const sec = tex.slice(tex.indexOf('\\section{Theorems}'), tex.indexOf('\\section{Keeping the formalization in sync}'))
+    const names = [...sec.matchAll(/\\code\{([A-Za-z_\\]+)\}/g)].map((m) => m[1].replace(/\\_/g, '_')).filter((n) => !n.includes('-') && !n.includes('.'))
+    expect(names.length).toBeGreaterThan(10)
+    const missing = names.filter((n) => !new RegExp(`(theorem|def|lemma|structure|inductive)\\s+${n}\\b`).test(lean) && !['reach', 'unfold', 'refineUca', 'Expr', 'heldFor'].includes(n))
+    expect(missing).toEqual([])
+  })
   it('the Lean files contain no sorry', () => { expect(lean).not.toMatch(/\bsorry\b/) })
 })
 

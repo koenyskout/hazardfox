@@ -544,6 +544,30 @@ If the dependency relation between rows is acyclic, then for every old state the
 \end{prop}
 \code{Row.defines} in \code{Operations.lean} is the set of defined lanes (quantifiers of defining rows resolved over the known instances); \code{assign\_fixes} says a defining row with a known right-hand side fixes the new value.
 
+\section{Theorems}\label{sec:theorems}
+The Lean files prove the following about the model above. Each is a statement about the \emph{model}; that the
+implementation behaves like it is what the tests of Section~\ref{sec:sync} (and, for the solver, its own tests) are for.
+
+\begin{description}
+\item[Unknown is never a violation (\code{eval\_mono}, \code{known\_stays}).] If a model $M'$ knows at least what $M$ knows (every lane unknown or equal), then for every expression $e$ without instance names and without \code{heldFor}: $\sem{e}{}{M}\sk\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. Three conventions are \emph{not} monotone, and Lean proves the counterexamples:
+ \begin{itemize}
+ \item \code{universe\_not\_monotone}: learning a new instance can turn a true $\mathsf{all}$ false, since quantifiers range over the known instances. The monotonicity statement therefore fixes the instances.
+ \item \code{fallback\_not\_monotone}: a named lane without a value falls back to the aggregate lane, so giving it a value can change the result.
+ \item \code{heldFor\_not\_monotone}: the run stops at an earlier step of unknown truth, so learning that step shortens or lengthens the measured duration.
+ \end{itemize}
+ So ``never reported on unknown'' holds for conditions without history and instance names; elsewhere a finding that depends on partial information can change when it is completed.
+\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] Evaluating the body with its parameters renamed to the argument instance names, in the caller's scope, equals evaluating the body with the parameters bound. The condition is that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees.
+\item[Operations with disjoint footprints commute (\code{commute}).] If operation $A$ changes only lanes of $F_A$ and neither reads nor writes $F_B$, and symmetrically for $B$, with $F_A\cap F_B=\emptyset$, then $A;B$ and $B;A$ relate the same states. A search over operation sequences (\code{reach}) may therefore explore one order of such a pair. \code{eval\_congr} gives the syntactic side for flat expressions: only the variables an expression mentions can influence it.
+\item[A postcondition determines the new state (\code{rows\_unique}).] Defining rows $x'=e$ given in dependency order (each right-hand side reads new values only of earlier rows) have at most one solution on the variables they define; any two new states that satisfy them agree there. \code{row\_val}: a defining row that holds fixes the new value to the value of $e$, which must be known.
+\item[Lifetime (\code{make\_only\_not\_broken}).] A row whose literal values are all $\T$ or the variable's old value never makes a step in which the relationship ends. The check is sound for this reading and cannot be complete: ``either'' (a parameter, another variable, a computation) deliberately silences it, and operations that do not mention the relationship are not examined (outside the footprint nothing is constrained).
+\item[\code{uca-impossible} is sound (\code{impossible\_sound}).] If a certain conjunct of the context requires a variable to be $c$ and a certain conjunct of the precondition requires a different known value $d$, no state satisfies both. It is incomplete: only certain conjuncts of single-valued variables are collected, and no solver is involved.
+\item[Laws can only hide findings (\code{reach\_mono\_laws}, \code{reach\_anti}).] With more laws fewer states are reachable; a hazard reachable under the laws is reachable without them. A law that is too strong therefore makes findings disappear, never appear, which is why laws state only what the domain guarantees.
+\item[Type soundness (\code{eval\_ok}).] A well-typed expression of sort $t$ ($\mathrm{bool}$, $\mathrm{num}$, $\mathrm{sym}$) evaluates to a value of sort $t$ or to unknown, in every model whose lanes, parameters and words fit the typing. (Units and enumeration membership refine this and are not modelled.)
+\item[Refinement rules (\code{chain\_eq\_iff}).] A variable defined by rules, the first matching one winning, equals a known state $s$ exactly when some rule for $s$ holds and every earlier rule is false (or none holds and the default is $s$). This is the expansion \code{refineUca} substitutes into a UCA; \emph{false}, not merely ``not true'', is what the earlier rules need.
+\end{description}
+
+\paragraph{What is not proved.} Reachability (\code{reach}) is sound relative to the occurrence relation by construction (a path is a chain of steps each of which is an \code{Occurs}), so there is no separate statement; it is not complete (bounded depth, instances taken from the start state). The soundness of the SMT lowering is checked by tests, not proved.
+
 \section{Keeping the formalization in sync}\label{sec:sync}
 \begin{itemize}[nosep]
 \item \code{formal/coverage.json} lists every construct of the implementation (expression kinds, functions, comparison operators, quantifiers, item kinds, every field that holds an \code{Expr}, every enumerated field of an item kind) with its class (core, derived, extension, presentation) and its Lean name.

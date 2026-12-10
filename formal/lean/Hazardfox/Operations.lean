@@ -64,10 +64,6 @@ theorem assign_fixes (x : Nat) (e : Expr) (v : Val) (hv : v ≠ .unk)
   · simp [hu, eqV] at h
     cases hn : M.next i x [] <;> cases v <;> simp_all [eqV, Kl.val]
 
-/-- The one-click operations that make / end a relationship have exactly the row shapes the lifetime check classifies. -/
-example (x : Nat) : leaves x (Expr.const (.bool true)) = [.make] := rfl
-example (x : Nat) : leaves x (Expr.const (.bool false)) = [.brk] := rfl
-
 end Hazardfox
 
 namespace Hazardfox
@@ -152,6 +148,10 @@ theorem make_only_not_broken (M : Model) (β : Scope) (i x : Nat) (e : Expr)
       simp [broken, this]
       intro h1 h2
       simp_all
+
+/-- The one-click operations that make / end a relationship have exactly the row shapes the lifetime check classifies. -/
+example (x : Nat) : leaves x (Expr.const (.bool true)) = [.make] := rfl
+example (x : Nat) : leaves x (Expr.const (.bool false)) = [.brk] := rfl
 
 /-- The one-click operations that make / end a relationship have exactly the row shapes the lifetime check classifies. -/
 example (x : Nat) : leaves x (Expr.const (.bool true)) = [.make] := rfl
