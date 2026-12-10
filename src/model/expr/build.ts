@@ -27,6 +27,9 @@ const app = (fn: Fn, ...args: Expr[]): Expr => ({ k: 'app', fn, args })
 
 export const add = (l: Expr, r: Expr) => app('+', l, r)
 
+/** Difference of two numbers, or the time from one timestamp (of a time type) to another, in seconds. */
+export const sub = (l: Expr, r: Expr) => app('−', l, r)
+
 export const mul = (l: Expr, r: Expr) => app('×', l, r)
 
 export const div = (l: Expr, r: Expr) => app('÷', l, r)

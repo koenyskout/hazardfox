@@ -8,6 +8,7 @@ const PATHS: Record<string, ReactNode> = {
   ordered: <path d="M3.5 13V10.5M7 13V7.5M10.5 13V4.5" />,
   unique: <><circle cx="8" cy="8" r="6" /><path d="M6.4 6.6L8.3 5.2V10.8" /></>,
   monotonic: <path d="M2.5 12.5h3.2V9h3V5.5h3V3M10 1.8l1.7 1.2L10.4 4.6" />,
+  time: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
   sequential: <><circle cx="3" cy="8" r="1" /><circle cx="7.5" cy="8" r="1" /><path d="M10 8h4M12 6l2 2-2 2" /></>,
   save: <path d="M3 2.5h8.2L13.5 4.8V13a.5.5 0 01-.5.5H3a.5.5 0 01-.5-.5V3a.5.5 0 01.5-.5zM5 2.5v3.5h5V2.5M5 13.5V9.5h6v4" />,
   plus: <path d="M8 3v10M3 8h10" />,

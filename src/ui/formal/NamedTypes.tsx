@@ -263,23 +263,24 @@ export function ApplyStruct({ parent }: { parent: string }) {
 }
 
 const symbolicText = (t: SymbolicType) => {
-  const n = normSym(t), l = [n.ordered && 'ordered', n.unique && 'unique', n.monotonic && 'monotonic', n.sequential && 'sequential'].filter(Boolean)
+  const n = normSym(t), l = [n.ordered && 'ordered', n.unique && 'unique', n.monotonic && 'monotonic', n.sequential && 'sequential', n.time && 'time'].filter(Boolean)
   return l.join(', ') || 'no properties'
 }
 
-const PROPS: { key: 'ordered' | 'unique' | 'monotonic' | 'sequential'; tip: string; info: string }[] = [
+const PROPS: { key: 'ordered' | 'unique' | 'monotonic' | 'sequential' | 'time'; tip: string; info: string }[] = [
   { key: 'ordered', tip: 'Values have an order (is less than / at least …); natural order of the symbols, t2 before t10', info: 'Values have an order, so conditions can use “less than” and “at least”.' },
   { key: 'unique', tip: 'Every new value differs from all earlier ones (IDs, nonces); a repeat in a trace is a replay', info: 'Every new value differs from all earlier ones. A repeat in a trace is flagged as a replay.' },
   { key: 'monotonic', tip: 'The value never decreases over time (timestamps, counters); implies ordered', info: 'The value never decreases. A decrease in a trace is flagged as stale data.' },
+  { key: 'time', tip: 'The values are points in time (600, 10:05, 2026-12-10T10:05); subtracting two gives a duration in seconds; implies ordered', info: 'The values are points in time, written as seconds (600, 10 min), a clock time (10:05) or a date (2026-12-10T10:05). Conditions can subtract two to get a duration (Received − Sent > 5 min).' },
   { key: 'sequential', tip: 'Each change goes to the direct successor (sequence numbers: t3 → t4); a jump is a lost value; implies ordered', info: 'Each change goes to the next value. A jump in a trace is flagged as a lost value.' },
 ]
 type PropKey = (typeof PROPS)[number]['key']
 /** What each property implies (shown nested in the detailed list). */
-const PROP_TREE: unknown[][] = [['ordered', ['monotonic'], ['sequential']], ['unique']]
+const PROP_TREE: unknown[][] = [['ordered', ['monotonic'], ['sequential'], ['time']], ['unique']]
 /** The properties of a symbolic type as checkboxes (`detailed`: nested by implication, each with an explanation); monotonic / sequential imply ordered. */
 function SymbolicProps({ t, onChange, detailed }: { t: SymbolicType; onChange: (t: SymbolicType) => void; detailed?: boolean }) {
   const n = normSym(t)
-  const forced = (k: string) => (k === 'ordered' && (n.monotonic || n.sequential))
+  const forced = (k: string) => (k === 'ordered' && (n.monotonic || n.sequential || n.time))
   const row = (key: PropKey, kids: unknown[] = []): ReactNode => {
     const { tip, info } = PROPS.find((x) => x.key === key)!
     return (

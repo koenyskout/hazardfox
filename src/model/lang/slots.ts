@@ -44,6 +44,7 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
         case 'start': case 'end': return { t: 'period', name: '', ordered: true }
         case 'contains': case 'overlaps': return i === 0 || parent.fn === 'overlaps' ? { t: 'period', name: '', ordered: true } : ANY
         case 'before': case 'after': return ANY
+        case '−': return i === 1 ? typeOf(c, parent.args[0]) : ANY // numbers, or two points in time
         default: return i === 1 ? typeOf(c, parent.args[0]) : { t: 'num', unit: null }
       }
     default: return ANY

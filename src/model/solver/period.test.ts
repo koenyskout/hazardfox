@@ -28,6 +28,6 @@ describe('periods in the solver', () => {
     const s = setup()
     const r = await run(s, eq(startOf(variable(s.a)), val('t2')), eq(endOf(variable(s.a)), val('t7')))
     expect(r.status).toBe('sat')
-    if (r.status === 'sat') expect(r.witness.find((w) => w.label === 'Window')?.value).toMatch(/^#\d+\.\.#\d+$/)
+    if (r.status === 'sat') expect(r.witness.find((w) => w.label === 'Window')?.value).toMatch(/^-?[\d.]+\.\.-?[\d.]+$/) // Timestamp is a time type: seconds
   })
 })
