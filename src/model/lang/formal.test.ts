@@ -27,11 +27,15 @@ const exprKinds = [...fs.readFileSync(path.join(srcModel, 'expr/ast.ts'), 'utf8'
 const conditionFields = (): string[] => ['stpa', 'domain'].flatMap((dir) => fs.readdirSync(path.join(srcModel, dir)).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((f) =>
   [...fs.readFileSync(path.join(srcModel, dir, f), 'utf8').split('\n').filter((l) => !/=>|\(/.test(l)).join('\n').matchAll(/\b(\w+): Expr(\[\])?( \| null)?\s*(?=[;}\n])/g)].map((m) => `${dir}/${f}:${m[1]}`)))
 
+/** Enumerated fields of item kinds (`enums: { field: VALUES }` in a kind spec): each decides something the logic may need to say. */
+const enumFields = (): string[] => ['stpa', 'domain'].flatMap((dir) => fs.readdirSync(path.join(srcModel, dir)).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).flatMap((f) =>
+  [...fs.readFileSync(path.join(srcModel, dir, f), 'utf8').matchAll(/enums: \{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/(\w+):/g)].map((k) => `${dir}/${f}:${k[1]}`))))
+
 describe('formalization covers the implementation', () => {
   const groups: [string, string[]][] = [
-    ['exprKinds', exprKinds], ['fns', [...FNS]], ['cmpOps', [...CMP_OPS]], ['quantifiers', [...QUANTIFIERS]], ['itemKinds', [...KINDS]], ['conditionFields', conditionFields()],
+    ['exprKinds', exprKinds], ['fns', [...FNS]], ['cmpOps', [...CMP_OPS]], ['quantifiers', [...QUANTIFIERS]], ['itemKinds', [...KINDS]], ['conditionFields', conditionFields()], ['enumFields', enumFields()],
   ]
-  const short: Record<string, string> = { exprKinds: 'expr', fns: 'fn', cmpOps: 'op', quantifiers: 'quant', itemKinds: 'item', conditionFields: 'cond' }
+  const short: Record<string, string> = { exprKinds: 'expr', fns: 'fn', cmpOps: 'op', quantifiers: 'quant', itemKinds: 'item', conditionFields: 'cond', enumFields: 'enum' }
   for (const [g, impl] of groups) {
     it(`${g}: implementation and coverage.json list the same`, () => {
       expect([...new Set(impl)].sort()).toEqual(Object.keys(coverage[g]).sort())

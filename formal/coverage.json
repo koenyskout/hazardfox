@@ -1,93 +1,336 @@
 {
-  "_": "Which part of the formalization each construct of the implementation belongs to. Checked by src/model/lang/formal.test.ts: every construct of the implementation must be listed, every entry must be marked `%% covers: <group>:<key>` in hazardfox.tex, and an entry with a `lean` name must be defined in formal/lean. class: core (primitive), derived (shorthand over the core), extension (types and functions beyond the core: sets, periods, symbols), presentation (no logical content).",
+  "_": "Which part of the formalization each construct of the implementation belongs to. Checked by src/model/lang/formal.test.ts: every construct of the implementation must be listed, every entry must be marked `%% covers: <group>:<key>` in hazardfox.tex, and an entry with a `lean` name must be defined in formal/lean. class: core (primitive), derived (shorthand over the core), extension (types and functions beyond the core: sets, periods, symbols), presentation (no logical content). enumFields: every enumerated field of an item kind (`enums:` in its spec); `core` ones change what the logic says, so they are defined in the tex.",
   "exprKinds": {
-    "const": { "class": "core", "lean": "const" },
-    "var": { "class": "core", "lean": "var" },
-    "name": { "class": "core", "lean": "name" },
-    "param": { "class": "core", "lean": "param" },
-    "app": { "class": "core", "lean": "add" },
-    "cmp": { "class": "core", "lean": "eq" },
-    "between": { "class": "derived", "lean": "between" },
-    "in": { "class": "derived", "lean": "inSet" },
-    "not": { "class": "core", "lean": "not" },
-    "and": { "class": "core", "lean": "and" },
-    "or": { "class": "derived", "lean": "or" },
-    "ite": { "class": "core", "lean": "ite" },
-    "case": { "class": "derived", "lean": "caseOn" },
-    "imp": { "class": "derived", "lean": "imp" },
-    "iff": { "class": "derived", "lean": "iff" },
-    "quant": { "class": "core", "lean": "some" },
-    "count": { "class": "core", "lean": "count" },
-    "call": { "class": "derived", "lean": null },
-    "text": { "class": "core", "lean": "text" },
-    "event": { "class": "core", "lean": "since" },
-    "hole": { "class": "core", "lean": "hole" }
+    "const": {
+      "class": "core",
+      "lean": "const"
+    },
+    "var": {
+      "class": "core",
+      "lean": "var"
+    },
+    "name": {
+      "class": "core",
+      "lean": "name"
+    },
+    "param": {
+      "class": "core",
+      "lean": "param"
+    },
+    "app": {
+      "class": "core",
+      "lean": "add"
+    },
+    "cmp": {
+      "class": "core",
+      "lean": "eq"
+    },
+    "between": {
+      "class": "derived",
+      "lean": "between"
+    },
+    "in": {
+      "class": "derived",
+      "lean": "inSet"
+    },
+    "not": {
+      "class": "core",
+      "lean": "not"
+    },
+    "and": {
+      "class": "core",
+      "lean": "and"
+    },
+    "or": {
+      "class": "derived",
+      "lean": "or"
+    },
+    "ite": {
+      "class": "core",
+      "lean": "ite"
+    },
+    "case": {
+      "class": "derived",
+      "lean": "caseOn"
+    },
+    "imp": {
+      "class": "derived",
+      "lean": "imp"
+    },
+    "iff": {
+      "class": "derived",
+      "lean": "iff"
+    },
+    "quant": {
+      "class": "core",
+      "lean": "some"
+    },
+    "count": {
+      "class": "core",
+      "lean": "count"
+    },
+    "call": {
+      "class": "derived",
+      "lean": null
+    },
+    "text": {
+      "class": "core",
+      "lean": "text"
+    },
+    "event": {
+      "class": "core",
+      "lean": "since"
+    },
+    "hole": {
+      "class": "core",
+      "lean": "hole"
+    }
   },
   "fns": {
-    "+": { "class": "core", "lean": "add" },
-    "−": { "class": "core", "lean": "sub" },
-    "×": { "class": "core", "lean": "mul" },
-    "÷": { "class": "core", "lean": "div" },
-    "min": { "class": "derived", "lean": "min" },
-    "max": { "class": "derived", "lean": "max" },
-    "abs": { "class": "derived", "lean": "abs" },
-    "prev": { "class": "core", "lean": "prev" },
-    "since": { "class": "core", "lean": "since" },
-    "heldFor": { "class": "core", "lean": "heldFor" },
-    "succ": { "class": "extension", "lean": null },
-    "pred": { "class": "extension", "lean": null },
-    "period": { "class": "extension", "lean": null },
-    "start": { "class": "extension", "lean": null },
-    "end": { "class": "extension", "lean": null },
-    "contains": { "class": "extension", "lean": null },
-    "overlaps": { "class": "extension", "lean": null },
-    "before": { "class": "extension", "lean": null },
-    "after": { "class": "extension", "lean": null },
-    "size": { "class": "extension", "lean": null },
-    "including": { "class": "extension", "lean": null },
-    "excluding": { "class": "extension", "lean": null }
+    "+": {
+      "class": "core",
+      "lean": "add"
+    },
+    "−": {
+      "class": "core",
+      "lean": "sub"
+    },
+    "×": {
+      "class": "core",
+      "lean": "mul"
+    },
+    "÷": {
+      "class": "core",
+      "lean": "div"
+    },
+    "min": {
+      "class": "derived",
+      "lean": "min"
+    },
+    "max": {
+      "class": "derived",
+      "lean": "max"
+    },
+    "abs": {
+      "class": "derived",
+      "lean": "abs"
+    },
+    "prev": {
+      "class": "core",
+      "lean": "prev"
+    },
+    "since": {
+      "class": "core",
+      "lean": "since"
+    },
+    "heldFor": {
+      "class": "core",
+      "lean": "heldFor"
+    },
+    "succ": {
+      "class": "extension",
+      "lean": null
+    },
+    "pred": {
+      "class": "extension",
+      "lean": null
+    },
+    "period": {
+      "class": "extension",
+      "lean": null
+    },
+    "start": {
+      "class": "extension",
+      "lean": null
+    },
+    "end": {
+      "class": "extension",
+      "lean": null
+    },
+    "contains": {
+      "class": "extension",
+      "lean": null
+    },
+    "overlaps": {
+      "class": "extension",
+      "lean": null
+    },
+    "before": {
+      "class": "extension",
+      "lean": null
+    },
+    "after": {
+      "class": "extension",
+      "lean": null
+    },
+    "size": {
+      "class": "extension",
+      "lean": null
+    },
+    "including": {
+      "class": "extension",
+      "lean": null
+    },
+    "excluding": {
+      "class": "extension",
+      "lean": null
+    }
   },
   "cmpOps": {
-    "=": { "class": "core", "lean": "eq" },
-    "≠": { "class": "derived", "lean": "ne" },
-    "<": { "class": "core", "lean": "lt" },
-    "≤": { "class": "derived", "lean": "le" },
-    ">": { "class": "derived", "lean": "gt" },
-    "≥": { "class": "derived", "lean": "ge" }
+    "=": {
+      "class": "core",
+      "lean": "eq"
+    },
+    "≠": {
+      "class": "derived",
+      "lean": "ne"
+    },
+    "<": {
+      "class": "core",
+      "lean": "lt"
+    },
+    "≤": {
+      "class": "derived",
+      "lean": "le"
+    },
+    ">": {
+      "class": "derived",
+      "lean": "gt"
+    },
+    "≥": {
+      "class": "derived",
+      "lean": "ge"
+    }
   },
   "quantifiers": {
-    "some": { "class": "core", "lean": "some" },
-    "all": { "class": "derived", "lean": "all" },
-    "none": { "class": "derived", "lean": "noneOf" }
+    "some": {
+      "class": "core",
+      "lean": "some"
+    },
+    "all": {
+      "class": "derived",
+      "lean": "all"
+    },
+    "none": {
+      "class": "derived",
+      "lean": "noneOf"
+    }
   },
   "itemKinds": {
-    "entity": { "class": "core" },
-    "relationship": { "class": "derived" },
-    "variable": { "class": "core" },
-    "definition": { "class": "derived" },
-    "assumption": { "class": "core" },
-    "operation": { "class": "core" },
-    "hazard": { "class": "core" },
-    "uca": { "class": "core" },
-    "ca": { "class": "core" },
-    "feedback": { "class": "core" },
-    "information": { "class": "core" },
-    "node": { "class": "presentation" },
-    "loss": { "class": "presentation" },
-    "constraint": { "class": "presentation" },
-    "requirement": { "class": "presentation" },
-    "scenario": { "class": "core" }
+    "entity": {
+      "class": "core"
+    },
+    "relationship": {
+      "class": "derived"
+    },
+    "variable": {
+      "class": "core"
+    },
+    "definition": {
+      "class": "derived"
+    },
+    "assumption": {
+      "class": "core"
+    },
+    "operation": {
+      "class": "core"
+    },
+    "hazard": {
+      "class": "core"
+    },
+    "uca": {
+      "class": "core"
+    },
+    "ca": {
+      "class": "core"
+    },
+    "feedback": {
+      "class": "core"
+    },
+    "information": {
+      "class": "core"
+    },
+    "node": {
+      "class": "presentation"
+    },
+    "loss": {
+      "class": "presentation"
+    },
+    "constraint": {
+      "class": "presentation"
+    },
+    "requirement": {
+      "class": "presentation"
+    },
+    "scenario": {
+      "class": "core"
+    }
   },
   "conditionFields": {
-    "stpa/hazard.ts:when": { "role": "hazard state" },
-    "stpa/uca.ts:when": { "role": "UCA context" },
-    "stpa/uca.ts:argsWhen": { "role": "UCA argument condition" },
-    "domain/assumption.ts:when": { "role": "domain law / initial condition" },
-    "domain/definition.ts:body": { "role": "named condition" },
-    "domain/variable.ts:computed": { "role": "defined value" },
-    "domain/variable.ts:when": { "role": "refinement rule" },
-    "domain/operation.ts:pre": { "role": "precondition" },
-    "domain/operation.ts:post": { "role": "postcondition rows" },
-    "domain/operation.ts:interrupt": { "role": "interrupt rows" }
+    "stpa/hazard.ts:when": {
+      "role": "hazard state"
+    },
+    "stpa/uca.ts:when": {
+      "role": "UCA context"
+    },
+    "stpa/uca.ts:argsWhen": {
+      "role": "UCA argument condition"
+    },
+    "domain/assumption.ts:when": {
+      "role": "domain law / initial condition"
+    },
+    "domain/definition.ts:body": {
+      "role": "named condition"
+    },
+    "domain/variable.ts:computed": {
+      "role": "defined value"
+    },
+    "domain/variable.ts:when": {
+      "role": "refinement rule"
+    },
+    "domain/operation.ts:pre": {
+      "role": "precondition"
+    },
+    "domain/operation.ts:post": {
+      "role": "postcondition rows"
+    },
+    "domain/operation.ts:interrupt": {
+      "role": "interrupt rows"
+    }
+  },
+  "enumFields": {
+    "domain/entity.ts:relation": {
+      "class": "core"
+    },
+    "domain/assumption.ts:role": {
+      "class": "core"
+    },
+    "domain/variable.ts:type": {
+      "class": "core"
+    },
+    "domain/variable.ts:layer": {
+      "class": "core"
+    },
+    "domain/relationship.ts:lifetime": {
+      "class": "core"
+    },
+    "stpa/controlStructure.ts:actuation": {
+      "class": "core"
+    },
+    "stpa/controlStructure.ts:duration": {
+      "class": "presentation"
+    },
+    "stpa/controlStructure.ts:role": {
+      "class": "presentation"
+    },
+    "stpa/uca.ts:guide": {
+      "class": "presentation"
+    },
+    "stpa/scenario.ts:scenarioType": {
+      "class": "presentation"
+    },
+    "stpa/requirement.ts:type": {
+      "class": "presentation"
+    }
   }
 }

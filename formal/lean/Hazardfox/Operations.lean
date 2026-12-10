@@ -65,3 +65,70 @@ theorem assign_fixes (x : Nat) (e : Expr) (v : Val) (hv : v ≠ .unk)
     cases hn : M.next i x [] <;> cases v <;> simp_all [eqV, Kl.val]
 
 end Hazardfox
+
+namespace Hazardfox
+
+/-! ## Lifetime of a relationship
+
+`Relationship.lifetime` declares how the relationship's predicate may change over time; it is not
+asserted as a law, it is *checked* against what the operations' rows can do (`validation/operations.ts`
+with `operation/effects.ts`). -/
+
+inductive Lifetime where
+  | undecided | comesAndGoes | staysOnceMade | fixed
+
+def made (a b : Val) : Prop := a = .bool false ∧ b = .bool true
+def broken (a b : Val) : Prop := a = .bool true ∧ b = .bool false
+
+/-- One step of a predicate lane (old value, new value) is allowed by the declared lifetime. -/
+def Lifetime.allows : Lifetime → Val → Val → Prop
+  | .undecided, _, _ => True
+  | .comesAndGoes, _, _ => True
+  | .staysOnceMade, a, b => ¬ broken a b
+  | .fixed, a, b => ¬ made a b ∧ ¬ broken a b
+
+/-- What a row can do to a Boolean variable, read off its right-hand side: `make` sets it true, `brk`
+sets it false, `either` is not decided by the syntax (an expression, a parameter, the old value). -/
+inductive Effect where
+  | make | brk | either
+  deriving DecidableEq
+
+/-- The literal values a right-hand side can take, through conditionals (`case` is a chain of them). -/
+def leaves : Expr → List Effect
+  | .const (.bool true) => [.make]
+  | .const (.bool false) => [.brk]
+  | .ite _ a b => leaves a ++ leaves b
+  | _ => [.either]
+
+theorem eval_make_only (M : Model) (β : Scope) (i : Nat) (e : Expr)
+    (h : ∀ f ∈ leaves e, f = Effect.make) : eval M β e i = .bool true ∨ eval M β e i = .unk := by
+  induction e generalizing β with
+  | const v => cases v with
+    | bool b => cases b <;> simp_all [leaves, eval]
+    | _ => simp_all [leaves, eval]
+  | ite c a b _ iha ihb =>
+    simp only [leaves, List.mem_append] at h
+    have ha := iha β (fun f hf => h f (Or.inl hf))
+    have hb := ihb β (fun f hf => h f (Or.inr hf))
+    simp only [eval]
+    cases (eval M β c i).asB with
+    | none => simp
+    | some b => cases b <;> simp [ha, hb]
+  | _ => simp [leaves] at h
+
+/-- A row `x' = e` all of whose literal values are `true` never makes the variable false: if the row holds
+the new value is true, so no operation made only of such rows can end the relationship. -/
+theorem make_only_not_broken (M : Model) (β : Scope) (i x : Nat) (e : Expr)
+    (h : ∀ f ∈ leaves e, f = Effect.make)
+    (hrow : eval M β (Row.assign x [] e).toExpr i = .bool true) :
+    M.next i x [] = .bool true ∧ ∀ old, ¬ broken old (M.next i x []) := by
+  have hn : M.next i x [] = .bool true := by
+    rcases eval_make_only M β i e h with he | he
+    · exact assign_fixes M β i x e (.bool true) (by simp) he hrow
+    · simp [Row.toExpr, eval, he, eqV, Kl.val] at hrow
+      cases hv : readLane M i x [] β true <;> simp_all [eqV, Kl.val]
+  refine ⟨hn, fun old hb => ?_⟩
+  rw [hn] at hb
+  simp [broken] at hb
+
+end Hazardfox

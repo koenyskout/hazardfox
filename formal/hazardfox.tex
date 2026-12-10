@@ -66,7 +66,7 @@ Symbols $\mathrm{Sym}$ are strings; the states of an enumeration are symbols.
 \section{The domain model}\label{sec:domain}
 
 \subsection{Entities}\label{sec:entities}
-%% covers: item:entity
+%% covers: item:entity enum:domain/entity.ts:relation
 A domain signature has a finite set $E$ of \emph{entities} forming a forest. A child is either a \emph{specialisation} of its parent
 (is-a) or a \emph{part} (part-of); the forest edges of the first kind generate the preorder $\sk$ ($e\sk g$: every instance of $e$
 is an instance of $g$, \code{isA}). Part-of edges and hierarchy of grouping are structure for readers and diagrams only; they have no
@@ -91,7 +91,7 @@ a type, shared so that edits propagate; a struct-typed variable is one variable 
 \impl{types/typeSpec.ts, domain/namedTypes.ts}
 
 \subsection{Variables and relationships}\label{sec:variables}
-%% covers: item:variable
+%% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
 A \emph{variable} $x$ has a type $\tau(x)$ and a list of \emph{ends} $\mathrm{ends}(x)=(e_1,m_1)\dots(e_n,m_n)$, each an entity with a flag
 $m_i$ ``ranges over several instances''. An attribute of entity $e$ is a variable with the single end $(e,\mathrm{many}^*(e))$.
 \emph{Layers} (world $x$, signal $o$, belief $\hat x$, internal $q$) say who holds the value; logically they are all variables, a
@@ -106,6 +106,22 @@ $R(a_1,\dots,a_n)$ means that this variable is true on the lane $(\mathrm{pred}(
 names and cardinalities' labels are presentation. Cardinalities $1$ and $0..1$ at an end are used to find instances
 (\emph{derived parameters}, \S\ref{sec:ops}); they are not asserted as laws.
 \impl{domain/variable.ts, relationship.ts, relations.ts (\code{predicateOf}, \code{endsOf})}
+
+\subsubsection*{Lifetime of a relationship}
+%% covers: enum:domain/relationship.ts:lifetime
+A relationship declares how its predicate may change over time: $\lambda(R)\in\{\mathsf{undecided},\ \mathsf{comes\text{-}and\text{-}goes},\ \mathsf{stays\text{-}once\text{-}made},\ \mathsf{fixed}\}$
+(``not decided'', ``can start and end'', ``once it holds, it keeps holding'', ``never changes''). For a transition of one lane from $v$ to $v'$ write
+$\mathrm{made}(v,v')$ for $v=\F\wedge v'=\T$ and $\mathrm{broken}(v,v')$ for $v=\T\wedge v'=\F$. The declaration allows
+\[
+\mathsf{comes\text{-}and\text{-}goes},\ \mathsf{undecided}:\ \text{every transition};\qquad
+\mathsf{stays\text{-}once\text{-}made}:\ \neg\mathrm{broken};\qquad
+\mathsf{fixed}:\ \neg\mathrm{made}\wedge\neg\mathrm{broken}.
+\]
+It is a \emph{declared temporal property}, not a law: no analysis assumes it. It is \emph{checked} against the operations (\S\ref{sec:ops}) by a syntactic classification of what a row can do to a Boolean variable:
+the literal values $\mathrm{leaves}(e)$ a right-hand side can take through conditionals are \emph{make} (a literal $\T$), \emph{break} (a literal $\F$) or \emph{either} (any other expression, parameter or old value, which also silences the findings).
+\code{make\_only\_not\_broken} proves the check sound in one direction: a row $x'=e$ whose literals are all $\T$ never makes the lane false, so an operation made only of such rows cannot violate $\mathsf{stays\text{-}once\text{-}made}$.
+Findings: an operation that breaks (or makes) a relationship whose lifetime forbids it (\code{rel-lifetime}); a relationship that can be made but never ended, or ended but never made (\code{rel-never-ended}, \code{rel-never-made}); an \emph{undecided} relationship that conditions use and no operation changes (\code{rel-lifetime-undecided}). An undecided one is judged as ``comes and goes'' once some operation touches it, and is never nagged otherwise.
+\impl{\code{domain/relationship.ts}, \code{operation/effects.ts} (\code{changesOf}), \code{validation/operations.ts}, \code{formal/lean/Hazardfox/Operations.lean}}
 
 \subsection{Instances, lanes, states, traces}\label{sec:states}
 Let $\mathrm{Inst}$ be a set of instance names and $\varepsilon\notin\mathrm{Inst}$ the \emph{aggregate} name. A \emph{lane} is
@@ -302,7 +318,8 @@ refinement rule (\code{variable.rules}) & none & see below\\
 \bottomrule
 \end{tabular}
 \end{center}
-%% covers: item:hazard item:uca item:assumption
+%% covers: item:hazard item:uca item:assumption enum:domain/assumption.ts:role
+%% covers: enum:stpa/uca.ts:guide enum:stpa/scenario.ts:scenarioType enum:stpa/requirement.ts:type enum:stpa/controlStructure.ts:role enum:stpa/controlStructure.ts:duration
 %% covers: cond:stpa/hazard.ts:when cond:stpa/uca.ts:when cond:stpa/uca.ts:argsWhen cond:domain/assumption.ts:when cond:domain/definition.ts:body
 %% covers: cond:domain/variable.ts:computed cond:domain/variable.ts:when cond:domain/operation.ts:pre cond:domain/operation.ts:post cond:domain/operation.ts:interrupt
 
@@ -319,7 +336,7 @@ design should achieve (otherwise it hides exactly the findings one is looking fo
 
 %% ------------------------------------------------------------------
 \section{Operations}\label{sec:ops}
-%% covers: item:operation
+%% covers: item:operation enum:stpa/controlStructure.ts:actuation
 An \emph{operation} $o=(\bar p,\bar d,\mathit{pre},\mathit{post},\mathit{dur},\mathit{int},\mathit{sp})$ is something that can happen in the domain.
 \begin{itemize}[nosep]
 \item \emph{Parameters} $\bar p$: instance parameters $p:E$ (an entity or a relationship; for a relationship an occurrence names the instance of each end, ``t1$|$c1'')
