@@ -44,7 +44,7 @@ shorthand defined over it. A machine-checked Lean~4 version of the core, the sho
 \end{abstract}
 
 \paragraph{How to read this note.} Part~I needs no background in logic: every notion is introduced with an example before it is used, and all examples refer to one small level crossing.
-Skip Part~II on a first reading; it repeats the same definitions in mathematical notation, and states what has been proved about them. Boxes marked \emph{Implementation} say where in the code (or Lean files) a notion lives.
+Section~\ref{sec:picture} gives the big picture in one page and is worth reading first. Skip Part~II on a first reading; it repeats the same definitions in mathematical notation, and states what has been proved about them. Boxes marked \emph{Implementation} say where in the code (or Lean files) a notion lives.
 
 \tableofcontents
 
@@ -83,6 +83,52 @@ $\ulcorner\text{words}\urcorner$ & a condition written as a sentence instead of 
 \bottomrule
 \end{tabular}
 \end{center}
+
+%% ------------------------------------------------------------------
+\section{The big picture: states, conditions and steps}\label{sec:picture}
+Before the details, here is the one idea everything else is built on. It will be familiar if you have seen TLA$^+$ or temporal logic; if not, no matter, it is only a few sentences.
+
+\paragraph{A system over time is a sequence of states.} A \emph{state} says what is true of the world at one moment: the gate is up, a train is approaching. A \emph{behaviour} (in HazardFox: a \emph{trace}) is a sequence of states, one per \emph{step}. Here is a tiny one, with a single train for now:
+\begin{center}\small
+\begin{tabular}{@{}c l l l@{}}
+\toprule
+step & $\vr{Gate}$ & $\vr{Train}$ & what happened\\\midrule
+0 & up & far & \\
+1 & up & approaching & the train approaches\\
+2 & down & approaching & the gate is lowered\\
+3 & down & inside & the train enters\\
+\bottomrule
+\end{tabular}
+\end{center}
+Had the gate stayed up in step 2, step 3 would show $\vr{Gate}=\textsf{up}$ and $\vr{Train}=\textsf{inside}$: the hazard.
+
+\paragraph{Three kinds of formulas over such a sequence.}
+\begin{description}[nosep]
+\item[State conditions] are evaluated in \emph{one} state and are true, false or unknown there. The hazard ``$\vr{Gate}=\textsf{up}\wedge\vr{Train}=\textsf{inside}$'' is false in steps 0--3 above and true in the variant. Hazards, UCA contexts, laws and preconditions are all state conditions (\S\ref{sec:lang}, \S\ref{sec:conditions}).
+\item[History conditions] also look backwards: ``the gate was down in the previous step'' ($\mathsf{prev}$), ``the train has been inside for 5 seconds'' ($\mathsf{heldFor}$), ``10 seconds since the command was sent'' ($\mathsf{since}$). They are still evaluated at one step; the past is just visible from there (\S\ref{sec:time}).
+\item[Step formulas (actions)] relate a state to the \emph{next} one, with $x$ for the old and $x'$ for the new value: $\vr{Gate}'=\textsf{down}$. This is what an operation's postcondition is: the step from 1 to 2 above is an occurrence of ``lower the gate'' (\S\ref{sec:ops}).
+\end{description}
+There are deliberately \emph{no} future operators (``eventually'', ``always'', ``until'') inside conditions. Questions about the future are asked \emph{from outside}, about the whole model, as the analyses of \S\ref{sec:analyses}.
+
+\paragraph{The model says which behaviours are possible.} As in a TLA$^+$ specification (an initial predicate, a next-state action, invariants), a HazardFox model describes the behaviours that can happen:
+\begin{center}\small
+\begin{tabular}{@{}p{4.4cm} p{5.2cm} p{5.2cm}@{}}
+\toprule
+temporal-logic idea & in HazardFox & example\\\midrule
+initial predicate & \emph{initial condition} & the gate is up, no train inside\\
+next-state action & \emph{operation} (precondition and postcondition) & lower the gate, a train enters\\
+invariant ``always $P$'' & \emph{domain law} & a train never exceeds $50\,\mathrm{m/s}$\\
+bad state & \emph{hazard condition} & gate up while a train is inside\\
+``can the bad state occur?'' & reachability, feasibility (\S\ref{sec:analyses}) & is there a sequence of operations from the initial state to the hazard?\\
+past-time operators & $\mathsf{prev}$, $\mathsf{since}$, $\mathsf{heldFor}$ & the train has been inside for 5 s\\
+\bottomrule
+\end{tabular}
+\end{center}
+A behaviour is \emph{possible} if it starts in the initial condition, every step is an occurrence of some operation, and every state satisfies the laws. Safety then reads: ``in no possible behaviour is the hazard condition true in some state''. HazardFox cannot prove that in general; it \emph{searches} for a counterexample (a way to the hazard) within bounds, and says what it found.
+
+\paragraph{Where behaviours come from.} Two sources. The analyst \emph{writes} a trace as a scenario (``this is how it could go wrong''), and HazardFox \emph{replays} it: it evaluates the conditions in each step and applies the operations, and flags what contradicts the model (a false precondition, a broken law, a change nobody explains). Or HazardFox \emph{generates} one by searching over operations. In both cases a step may leave values blank: unknown is not wrong.
+
+The sections below build this up in order: what a state contains (\S\ref{sec:domain}), how conditions are written (\S\ref{sec:lang}) and where they are used (\S\ref{sec:conditions}), how operations define steps (\S\ref{sec:ops}), and what can be asked (\S\ref{sec:analyses}).
 
 %% ------------------------------------------------------------------
 \section{Describing the world: the domain model}\label{sec:domain}
