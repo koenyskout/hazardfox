@@ -9,7 +9,7 @@ import { replay, type Replay } from '../../model/simulation/replay'
 import { instanceLaneSuggestions, syncInstances, textConditions } from '../../model/simulation/lanes'
 import { diagnose, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
-import { isMany, worldVariables } from '../../model/domain/relations'
+import { ownerEnds } from '../../model/lang/typing'
 import { itemsOfKind } from '../../model/project/tree'
 import { addEvent, addStep, appendStep, delEvent, delLane, delStep, setEvent, setEventArg, setStep, setValue, withInstances, withLanes } from '../../model/trace/steps'
 import { stepOf, valuesOf } from '../../model/types/typeSpec'
@@ -23,7 +23,7 @@ import { CAUSE_LABELS, type Scenario } from '../../model/stpa/scenario'
 import { paramSummary } from '../../model/stpa/actionParams'
 import type { Project } from '../../model/project/item'
 import { type Trace, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
-import type { Id } from '../../model/base/ids'
+import type { Id, ItemOf } from '../../model/base/ids'
 import { Ref } from '../common/Ref'
 import { RichText } from '../common/Fields'
 import { WhenView } from '../common/WhenView'
@@ -72,10 +72,11 @@ function TraceToolbar({ s }: { s: Scenario }) {
   const [found, setFound] = useState('')
   const uca = ucaItem(p, s)
   const instPick = uca ? instanceLaneSuggestions(p, uca, t) : []
-  const manyVars = worldVariables(p).filter((v) => isMany(p, v))
+  const manyOf = (v: ItemOf<'variable'>) => ownerEnds(p, v).some((e) => e.many)
+  const manyVars = itemsOfKind(p, 'variable').filter(manyOf)
   const manyEnts = itemsOfKind(p, 'entity').filter((e) => e.many)
   const goals = itemsOfKind(p, 'hazard').filter((h) => h.when)
-  const lanePick = itemsOfKind(p, 'variable').filter((v) => !t.lanes.includes(Lane.variable(v.id)))
+  const lanePick = itemsOfKind(p, 'variable').filter((v) => !manyOf(v) && !t.lanes.includes(Lane.variable(v.id)))
   const wordPick = textConditions(p).filter((k) => !t.lanes.includes(k))
   const addLane = (lane: Lane) => save(s, withLanes(t, lane))
   const addCustom = (id: Id | null) => {

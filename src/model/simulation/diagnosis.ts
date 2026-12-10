@@ -1,7 +1,7 @@
 import type { Project } from '../project/item'
 import type { Cause, Scenario } from '../stpa/scenario'
 import type { Uca } from '../stpa/uca'
-import { Lane, type State } from '../trace/lane'
+import { type State } from '../trace/lane'
 import { whenHolds } from './env'
 import type { Env } from '../lang/eval'
 import { replay, type Replay } from './replay'
@@ -82,9 +82,9 @@ function explainAtom(p: Project, ca: ItemOf<'ca'>, st: State, bind: Record<strin
   if (c?.kind !== 'value' && c?.kind !== 'var') return {}
   const w = p.items[c.id]
   if (w?.kind !== 'variable' || w.layer !== 'domain') return {}
-  // per-instance lanes of a named instance ("<variable>@t1"), else the lanes for all instances
+  // the lanes of the instance the condition names ("<variable>@t1")
   const il = laneOfVar({ id: c.id, at: (c.at ?? []).map((n) => (n && bind[a.binders[n]?.of ?? n]) || n) })
-  const rd = (id: Id) => st.get(il.like(id)) ?? st.get(Lane.variable(id))
+  const rd = (id: Id) => st.get(il.like(id))
   if (rd(w.id) === undefined) return {}
   // Signals about the variable or one of its parts, each compared with the world variable it is about.
   const about = [w.id, ...partsOf(p, w.id)]

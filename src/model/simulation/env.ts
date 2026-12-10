@@ -1,4 +1,4 @@
-import { manyEndsOf, sameInstance } from '../domain/relations'
+import { isA, manyEndsOf } from '../domain/relations'
 import { type Env, holds } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import type { Lane, State } from '../trace/lane'
@@ -8,13 +8,13 @@ import type { Id } from '../base/ids'
 /** Instances declared per entity (`Trace.instances`). */
 type Declared = Record<string, string[]> | undefined
 
-/** The instances of an entity a state talks about: those declared and those named in its domain lanes, or none (the aggregate lane stands for them). */
+/** The instances of an entity a state talks about: those declared for it or one of its specialisations, and those named in its domain lanes at an end of it or of a specialisation. */
 export function universe(p: Project, declared: Declared, lanes: Lane[], entity: Id): string[] {
   const out = new Set<string>()
-  for (const [en, names] of Object.entries(declared ?? {})) if (sameInstance(p, en, entity)) names.forEach((n) => n && out.add(n))
+  for (const [en, names] of Object.entries(declared ?? {})) if (isA(p, en, entity)) names.forEach((n) => n && out.add(n))
   for (const lane of lanes) {
     const v = lane.kind === 'var' && p.items[lane.id]
-    if (lane.kind === 'var' && v && v.kind === 'variable' && v.layer === 'domain') for (const e of manyEndsOf(p, v)) if (lane.at[e.end] && sameInstance(p, e.entity, entity)) out.add(lane.at[e.end])
+    if (lane.kind === 'var' && v && v.kind === 'variable' && v.layer === 'domain') for (const e of manyEndsOf(p, v)) if (lane.at[e.end] && isA(p, e.entity, entity)) out.add(lane.at[e.end])
   }
   return [...out]
 }

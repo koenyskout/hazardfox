@@ -17,10 +17,11 @@ import type { Project } from '../project/item'
 
 
 
-const setup = () => {
+/** `many`: Train has several instances (conditions then name them); otherwise one. */
+const setup = (many = false) => {
   let p: Project = emptyProject()
   const mkE = (title: string, extra: object = {}) => { const r = createItem(p, 'entity', { title, ...extra } as never); p = r.project; return r.id }
-  const train = mkE('Train', { many: true })
+  const train = mkE('Train', { many })
   const mk = (title: string, parent: Id, extra: object) => { const r = createItem(p, 'variable', { title, parent, ...extra } as never); p = r.project; return r.id as Id<'variable'> }
   p = defineType(p, 'symbolic', 'Seq', { ordered: true, sequential: true })
   const speed = mk('Speed', train, { type: 'range', min: 0, max: 100, unit: 'm' })
@@ -70,7 +71,7 @@ describe('typed expression language', () => {
   })
 
   it('binds instance names within their quantifier', () => {
-    const s = setup()
+    const s = setup(true)
     const c: TypeCtx = { p: s.p }
     expect(checkError(c, some('t1', s.train, is(s.door, 'open', 't1')))).toBeNull()
     expect(checkError(c, is(s.door, 'open', 't1'))).toMatch(/not introduced/)
@@ -112,7 +113,7 @@ describe('typed expression language', () => {
   })
 
   it('leaves out an instance name when exactly one in scope fits, and restores it when reading', () => {
-    const s = setup()
+    const s = setup(true)
     const full = every('t', s.train, eq(variable(s.door, 't'), val('open')))
     const short = every('t', s.train, eq(variable(s.door), val('open')))
     expect(elideAt(s.p, full)).toEqual(short)
@@ -151,12 +152,14 @@ describe('typed expression language', () => {
     expect(h(oneOf(variable(s.door), 'closed', 'ajar'), 2)).toBe(true)
     const withSince = [{ t: 1, v: {}, since: { [s.ca]: 0.1 } }]
     expect(holds(c, lt(since(s.ca), num(200, 'ms')), steps(withSince, 0))).toBe(true)
-    const inst: Env = { ...steps([{ v: { [`${s.door}@t1`]: 'open', [`${s.door}@t2`]: 'closed' } }], 0), instances: () => ['t1', 't2'] }
-    expect(holds(c, some('x', s.train, is(s.door, 'open', 'x')), inst)).toBe(true)
-    expect(holds(c, every('x', s.train, is(s.door, 'open', 'x')), inst)).toBe(false)
-    expect(holds(c, { k: 'quant', q: 'none', name: 'x', entity: s.train, body: is(s.door, 'ajar', 'x') }, inst)).toBe(true)
-    // no instances seen: the aggregate lane stands in
-    expect(holds(c, some('x', s.train, is(s.door, 'open', 'x')), steps([{ v: { [s.door]: 'open' } }], 0))).toBe(true)
+    const m = setup(true), cm: TypeCtx = { p: m.p }
+    const inst: Env = { ...steps([{ v: { [`${m.door}@t1`]: 'open', [`${m.door}@t2`]: 'closed' } }], 0), instances: () => ['t1', 't2'] }
+    expect(holds(cm, some('x', m.train, is(m.door, 'open', 'x')), inst)).toBe(true)
+    expect(holds(cm, every('x', m.train, is(m.door, 'open', 'x')), inst)).toBe(false)
+    expect(holds(cm, { k: 'quant', q: 'none', name: 'x', entity: m.train, body: is(m.door, 'ajar', 'x') }, inst)).toBe(true)
+    // no instances known: some is false, all is true (standard empty-domain semantics)
+    expect(holds(cm, some('x', m.train, is(m.door, 'open', 'x')), steps([{ v: {} }], 0))).toBe(false)
+    expect(holds(cm, every('x', m.train, is(m.door, 'open', 'x')), steps([{ v: {} }], 0))).toBe(true)
     expect(holds(c, inWords('foo'), steps([{ v: { 'text:foo': 'true' } }], 0))).toBe(true)
   })
 
@@ -174,12 +177,12 @@ describe('typed expression language', () => {
   })
 
   it('counts the instances that satisfy a condition', () => {
-    const s = setup()
+    const s = setup(true)
     const p = s.p
     const c: TypeCtx = { p }
     const e = ge(count('t', s.train, lt(variable(s.speed, 't'), num(20))), num(2))
     expect(checkError(c, e)).toBeNull()
-    expect(checkError(c, count('t', s.train, variable(s.speed)))).toMatch(/true \/ false/)
+    expect(checkError(c, count('t', s.train, variable(s.speed, 't')))).toMatch(/true \/ false/)
     const env = (vals: Record<string, string>): Env => bareEnv((l) => vals[l.key], { instances: () => ['a', 'b', 'c'] })
     const at = (x: string) => s.speed + '@' + x
     expect(holds(c, e, env({ [at('a')]: '5', [at('b')]: '9', [at('c')]: '30' }))).toBe(true)
@@ -218,7 +221,7 @@ describe('typed expression language', () => {
   })
 
   it('offers only well-typed choices', () => {
-    const s = setup()
+    const s = setup(true)
     const c: TypeCtx = { p: s.p, bindings: { t1: s.train } }
     expect(opsForType(typeOf(c, variable(s.door)))).toEqual(['=', '≠', 'in'])
     expect(opsForType(typeOf(c, variable(s.speed)))).toContain('between')
@@ -236,7 +239,7 @@ describe('typed expression language', () => {
     const seq = fills(c, typeOf(c, variable(s.n)))
     expect(seq.some((f) => f.k === 'fn' && f.fn === 'succ')).toBe(true)
     // every offered candidate type-checks
-    for (const f of fs) if (f.k === 'var') expect(checkError(c, cmp('=', variable(s.door), variable(f.id, ...(f.ends[0]?.names.slice(0, 1) ?? [])))) ).toBeNull()
+    for (const f of fs) if (f.k === 'var') expect(checkError(c, cmp('=', variable(s.door, 't1'), variable(f.id, ...(f.ends[0]?.names.slice(0, 1) ?? [])))) ).toBeNull()
   })
 
   it('walks and rewrites references', () => {

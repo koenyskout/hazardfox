@@ -189,7 +189,7 @@ function automotive(b: Builder) {
   const exit = b.boolean(veh, 'occupants can escape')
   const closing = b.relationship('closes on', door, occupant, '*', '*')
   const exposure = b.enumeration(occupant, 'exposure', ['harmless', 'harmful'])
-  refined(b, exposure, [['harmful', or(is(fire, 'true'), outside(temp, 5, 40), is(exit, 'false'), is(b.predicate(closing), 'true'))]], 'harmless')
+  refined(b, exposure, [['harmful', or(is(fire, 'true'), outside(temp, 5, 40), is(exit, 'false'), quant('some', 'd', door, is(b.predicate(closing), 'true', 'd', 'this')))]], 'harmless')
   conditions(b, 'Vehicle does not maintain', [['no1', obj]], is(b.predicate(near), 'true', '', 'no1'), cmp(dist, '<', safe, '', 'no1'))
   conditions(b, 'Vehicle enters', [['re1', region]], is(b.predicate(inside), 'true', '', 're1'), is(danger, 'dangerous', 're1'))
   conditions(b, 'Vehicle exceeds', [], is(envelope, 'exceeded'))

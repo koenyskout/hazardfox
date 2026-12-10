@@ -1,3 +1,4 @@
+import { selfBindings, selfNames, withSelf } from '../lang/instances'
 import { computedOf, rulesOf } from '../domain/variable'
 import { itemsOfKind } from '../project/tree'
 import type { Id } from '../base/ids'
@@ -31,9 +32,9 @@ defineCheck(({ p, add, nm }) => {
   for (const v of itemsOfKind(p, 'variable')) {
     const c = computedOf(v)
     if (!c) continue
-    for (const d of check({ p }, eq(variable(v.id), c))) add(d.level, v, 'expr-type', `${nm(v)}: defined value: ${d.msg}`)
+    for (const d of check({ p, bindings: selfBindings(p, v) }, eq(variable(v.id, ...selfNames(p, v).reduce<string[]>((at, x) => { at[x.end] = x.name; return at }, [])), withSelf(p, v, c)))) add(d.level, v, 'expr-type', `${nm(v)}: defined value: ${d.msg}`)
     for (const id of varsOf(c, p)) { const w = p.items[id]; if (w?.kind === 'variable' && w.layer !== 'domain') add('warning', v, 'refinement-invalid', `${nm(v)}: defined from ${w.layer} variable ${w.title}`) }
   }
   for (const it of [...itemsOfKind(p, 'hazard'), ...ucas, ...itemsOfKind(p, 'assumption'), ...itemsOfKind(p, 'variable')])
-    for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => r.when) : [it.when]) if (e) for (const d of check({ p }, e)) add(d.msg.startsWith('incomplete') ? 'info' : d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
+    for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => withSelf(p, it, r.when)) : [it.when]) if (e) for (const d of check(it.kind === 'variable' ? { p, bindings: selfBindings(p, it) } : { p }, e)) add(d.msg.startsWith('incomplete') ? 'info' : d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
 })

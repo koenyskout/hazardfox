@@ -8,7 +8,7 @@ import { allParams, operationOfCa, operationsOf, viaError } from './operations'
 import { postDiags, postOrder } from './postcondition'
 import { preDiags } from './precondition'
 import { validate } from '../validation/validate'
-import { add, and, eq, every, ite, le, not, num, oneOf, or, param, primed, val, variable } from '../expr/build'
+import { add, and, eq, every, ite, le, not, num, oneOf, or, param, primed, some, val, variable } from '../expr/build'
 import { formatExpr, printExpr } from '../lang/text/print'
 import { parseExpr } from '../lang/text/parse'
 import type { Id, ItemOf } from '../base/ids'
@@ -341,9 +341,9 @@ describe('reachability', () => {
     return { b, e, v, start, brk }
   }
   it('finds a shortest sequence of operations to a state', () => {
-    const { b, v, start, brk } = plant()
+    const { b, e, v, start, brk } = plant()
     const l = `${v}@p1`
-    const r = reach(b.project, stateOf({ [l]: 'off' }), eq(variable(v, 'p1'), val('broken')))
+    const r = reach(b.project, stateOf({ [l]: 'off' }), some('x', e, eq(variable(v, 'x'), val('broken'))))
     expect(r.found).toBe(true)
     expect(r.path.map((e) => e.on)).toEqual([start, brk])
     const t = pathTrace(b.project, stateOf({ [l]: 'off' }), r.path, r.chosen)

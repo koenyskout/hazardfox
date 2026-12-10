@@ -18,7 +18,7 @@ export const isEventItem = (i: { kind: string } | undefined | null): boolean => 
 export type Expr =
   /** A number, state or symbol; its type comes from the context. `unit` marks a duration ("5 s"). */
   | { k: 'const'; v: string; unit?: TimeUnit }
-  /** A variable's value; `at[i]` names the instance of the i-th end of its owner ('' = all instances alike). */
+  /** A variable's value; `at[i]` names the instance of the i-th end of its owner (every many end is named; '' only for an end with a single instance). */
   | { k: 'var'; id: Id<'variable'>; at?: string[]; /** the value after the operation (x'), only in postconditions */ next?: boolean }
   | { k: 'name'; name: string }
   | { k: 'param'; name: string }

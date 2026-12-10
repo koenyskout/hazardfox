@@ -139,6 +139,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
         if (!world.isA(p, ent, end.entity)) err(`${n} is not a ${p.items[end.entity]?.title || 'matching entity'}`)
       })
       if ((e.at?.length ?? 0) > ends.length) err('more instance names than ends')
+      ends.forEach((end, i) => { if (end.many && !e.at?.[i]) err(`${world.variableName(p, v)}: name the ${p.items[end.entity]?.title || 'instance'} it is about (bind one with some / all, or use a parameter)`) })
       return tyOfSpec(v)
     }
     case 'name': { const ent = ctx.bindings?.[e.name]; if (!ent) { err(`${e.name} is not introduced by a quantifier`); return ANY } return { t: 'inst', entity: ent } }

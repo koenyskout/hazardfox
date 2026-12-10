@@ -3,6 +3,8 @@ import { TRACE_NOTES, TRACE_PATCH } from './alarmTraceNotes'
 import { say } from '../../lang/text/sentence'
 import { draftTrace } from '../../simulation/traceDraft'
 import { syncInstances } from '../../simulation/lanes'
+import { universe } from '../../simulation/env'
+import { ownerEnds } from '../../lang/typing'
 import { projectBuilder } from '../builder/build'
 import { Lane } from '../../trace/lane'
 import { variableName } from '../../domain/names'
@@ -451,6 +453,8 @@ export function alarmExampleProject(): Project {
       })
       const patch = TRACE_PATCH.find(([k]) => s.title.startsWith(k))?.[1]
       const cut = new Set<Lane>()
+      // a lane of a variable about many instances names one: the instance the draft already has, else the entity's first (person1)
+      const nameFor = (v: Variable): string[] => ownerEnds(q, v).map((e) => (e.many ? universe(q, draft.instances, draft.lanes, e.entity)[0] ?? `${(items[e.entity] as { title: string }).title.toLowerCase().replace(/\W+/g, '')}1` : ''))
       if (patch) {
         const ca = items[s.scenarioType === 'uca' ? (items[s.uca] as { ca: Id }).ca : s.ca] as { from: Id }
         for (const [key, vals] of Object.entries(patch)) {
@@ -474,12 +478,19 @@ export function alarmExampleProject(): Project {
           const fits = (v: Item | undefined): v is Variable => v?.kind === 'variable' && v.layer.slice(0, 3) === ({ wor: 'dom', sig: 'sig', bel: 'bel', int: 'int' } as Record<string, string>)[layer] && [variableName(q, v), v.title].some((x) => x.replace(/ \(\w+\)$/, '') === name.replace(/ \(\w+\)$/, ''))
           let hit = draft.lanes.filter((l) => l.kind === 'var' && fits(items[l.id]) && (!inst || l.at.includes(inst)))
           // a lane the draft does not have is added
-          if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => Lane.variable(v.id, inst ? [inst] : [])); draft.lanes.push(...hit) }
+          if (!hit.length) { hit = Object.values(items).filter(fits).map((v) => Lane.variable(v.id, inst ? [inst] : nameFor(v))); draft.lanes.push(...hit) }
           if (!hit.length) throw new Error(`alarm trace patch: no lane for ${key} in "${s.title}"`)
           for (const l of hit) vals.split(' ').forEach((x, i) => { if (x === 'x') { draft.steps[i].values.delete(l); cut.add(l) } else if (x !== '-') draft.steps[i].values.set(l, x.replace(/_/g, ' ')) })
         }
       }
       draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => st.values.has(l)))
+      // "Someone inside" is defined from the people inside: a trace that says someone is inside says who
+      const someone = draft.lanes.find((l) => l.kind === 'var' && l.id === vSomeone)
+      if (someone && !draft.lanes.some((l) => l.kind === 'var' && l.id === vInside)) {
+        const l = Lane.variable(vInside, nameFor(items[vInside] as Variable))
+        draft.lanes.push(l)
+        draft.steps.forEach((st) => { const x = st.values.get(someone); if (x !== undefined) st.values.set(l, x) })
+      }
       items[s.id] = { ...s, trace: syncInstances({ ...p, items } as Project, draft) }
     }
     return { ...p, items } as Project

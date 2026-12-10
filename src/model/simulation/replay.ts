@@ -61,8 +61,8 @@ export class Step {
       const v = p.items[lane.id]
       if (v?.kind !== 'variable' || v.layer === 'domain' || v.layer === 'internal') continue
       const w = worldOf(p, v)
-      // a per-instance signal or belief is compared with the same instance of the world variable (or the lane for all instances)
-      const actual = w ? this.state.get(lane.like(w.id)) ?? (lane.at.length ? this.state.get(Lane.variable(w.id)) : undefined) : undefined
+      // a per-instance signal or belief is compared with the same instance of the world variable
+      const actual = w ? this.state.get(lane.like(w.id)) : undefined
       if (!w || w.type !== v.type || actual === undefined) continue
       if (value !== actual) out.push({ lane, world: w.id, value, actual })
     }

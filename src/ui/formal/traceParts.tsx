@@ -7,7 +7,7 @@ import { type Trace } from '../../model/trace/types'
 import { Ref } from '../common/Ref'
 import { useProject } from '../common/projectHooks'
 
-/** A trace lane: a variable (all instances alike), a variable's single instance(s) ("<variable>@t1"), or a condition in words. */
+/** A trace lane: a variable, for named instances of its many ends ("<variable>@t1"), or a condition in words. */
 export interface LaneRow { lane: Lane; key: LaneKey; v: Variable; names: string[] }
 export const lanesOf = (p: Project, t: Trace): LaneRow[] => t.lanes.flatMap((lane) => { const v = lane.kind === 'var' ? p.items[lane.id] : undefined; return lane.kind === 'var' && v?.kind === 'variable' ? [{ lane, key: lane.key, v, names: lane.named }] : [] })
 export const InstTag = ({ l }: { l: LaneRow }) => (l.names.length ? <span className="inst-name" title="Lane of one instance">{l.names.join(', ')}</span> : null)

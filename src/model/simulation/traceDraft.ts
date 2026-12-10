@@ -13,7 +13,7 @@ import { type LitCmp, type LitOp } from '../lang/litCmp'
 import { symbolAfter, symbolBefore } from '../types/symbolic'
 import { boundSeconds } from '../expr/time'
 import { mention } from '../base/mention'
-import { syncInstances } from './lanes'
+import { instanceLane, syncInstances } from './lanes'
 import { operationOfCa } from '../operation/operations'
 
 
@@ -129,16 +129,17 @@ function draftCaTrace(p: Project, s: Scenario): Trace {
     const ranked = vals && [...vals].sort((x, y) => score(y) - score(x))
     const intended = ranked ? ranked[0] ?? '' : w.type === 'symbolic' ? symbolAfter(initialValue(w)) : w.type === 'set' ? `{${w.states[0] ?? ''}}` : String(Number(initialValue(w)) + stepOf(w) * 10)
     const a = ranked ? (ranked.find((x) => !score(x) && x !== intended) ?? ranked.find((x) => x !== intended) ?? intended) : initialValue(w)
-    lanes.push(Lane.variable(w.id))
-    init.values.set(Lane.variable(w.id), a)
+    const wl = instanceLane(p, w)
+    lanes.push(wl)
+    init.values.set(wl, a)
     const wrong = s.cause === 'controlled-process' || s.cause === 'environment'
-    result.values.set(Lane.variable(w.id), wrong && vals ? vals.find((x) => x !== a && x !== intended) ?? a : a)
+    result.values.set(wl, wrong && vals ? vals.find((x) => x !== a && x !== intended) ?? a : a)
     // an ideal action that realizes an operation would change the world when sent; the scenario says it does not
-    if (!wrong) send.values.set(Lane.variable(w.id), a)
+    if (!wrong) send.values.set(wl, a)
     for (const b of beliefsAbout(p, ca.from, w.id)) {
-      lanes.push(Lane.variable(b.id))
-      init.values.set(Lane.variable(b.id), a)
-      result.values.set(Lane.variable(b.id), intended)
+      lanes.push(wl.like(b.id))
+      init.values.set(wl.like(b.id), a)
+      result.values.set(wl.like(b.id), intended)
     }
   }
   result.note = s.cause === 'delivery' ? 'The action is lost on the way; the process does not change, yet the controller assumes it did.'

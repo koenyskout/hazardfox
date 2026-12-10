@@ -20,7 +20,7 @@ export interface Env {
   time: number | null
   /** Seconds since the event last occurred (null: unknown). */
   since(id: EventId): number | null
-  /** The instances of an entity known at this step; none: the aggregate lane stands for them. */
+  /** The instances of an entity known at this step. */
   instances(entity: Id<'entity'>): string[]
   /** Lane keys (with instance names) that carry a value at this step: an unnamed variable stands for any of its instances. */
   lanes(): Lane[]
@@ -42,17 +42,6 @@ const kleeneOr = (xs: (boolean | null)[]): boolean | null => (xs.includes(true) 
 const word = (v: Val): string | null => (v === null || typeof v === 'boolean' ? null : String(v))
 const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null)
 
-/** The values a side of a comparison may take: a variable with no instance named stands for its aggregate lane and each instance lane (some). */
-function alts(ctx: TypeCtx, e: Expr, env: Env, bind: Bind, u: string | null): Val[] {
-  const one = evalExpr(ctx, e, env, bind, u)
-  if (e.k !== 'var' || e.next || e.at?.some((n) => n && n in bind)) return [one]
-  const v = ctx.p.items[e.id]
-  if (v?.kind !== 'variable') return [one]
-  const more = env.lanes().filter((l) => l.kind === 'var' && l.id === e.id && l.at.length > 0).map((l) => env.get(l)).filter((x): x is string => x !== undefined && x !== '')
-    .map((raw): Val => (v.type === 'range' ? (numeric(raw) === null ? null : numeric(raw)! * secs(v.unit.trim())) : v.type === 'boolean' ? raw === 'true' : raw))
-  return one === null ? (more.length ? more : [null]) : [one, ...more]
-}
-const some_ = (xs: (boolean | null)[]) => kleeneOr(xs)
 /** Value of an expression at a step: numbers (times in seconds), strings, booleans (three-valued: null = unknown). */
 export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantUnit: string | null = null): Val {
   const { p } = ctx
@@ -70,7 +59,6 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
       if (v?.kind !== 'variable') return null
       const read = (l: Lane) => (e.next ? env.next?.(l) : env.get(l))
       let raw = read(laneFor(e.id, e.at, bind))
-      if ((raw === undefined || raw === '') && e.at?.some(Boolean)) raw = read(Lane.variable(e.id))
       if (raw === undefined || raw === '') return null
       if (v.type === 'range') { const n = numeric(raw); return n === null ? null : n * secs(v.unit.trim()) }
       if (v.type === 'set') { const m = parseSet(raw); return m ? setText(m, v.states) : null }
@@ -124,17 +112,19 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     }
     case 'cmp': {
       const u = isConst(e.l) ? tyUnit(ctx, e.r) : tyUnit(ctx, e.l)
-      const ls = alts(ctx, e.l, env, bind, u), rs = alts(ctx, e.r, env, bind, u)
-      return some_(ls.flatMap((l) => rs.map((r) => (l === null || r === null ? null : compare(ctx, e.op, l, r, e.l, e.r)))))
+      const l = ev(e.l, u), r = ev(e.r, u)
+      return l === null || r === null ? null : compare(ctx, e.op, l, r, e.l, e.r)
     }
     case 'between': {
       const u = tyUnit(ctx, e.e)
       const lo = ev(e.lo, u), hi = ev(e.hi, u)
-      return some_(alts(ctx, e.e, env, bind, u).map((x) => (x === null ? null : kleeneAnd([lo === null ? null : compare(ctx, '≥', x, lo, e.e, e.lo), hi === null ? null : compare(ctx, '≤', x, hi, e.e, e.hi)]))))
+      const x = ev(e.e, u)
+      return x === null ? null : kleeneAnd([lo === null ? null : compare(ctx, '≥', x, lo, e.e, e.lo), hi === null ? null : compare(ctx, '≤', x, hi, e.e, e.hi)])
     }
     case 'in': {
       const u = tyUnit(ctx, e.e)
-      return some_(alts(ctx, e.e, env, bind, u).flatMap((x) => e.set.map((s) => { const y = ev(s, u); return x === null || y === null ? null : compare(ctx, '=', x, y, e.e, s) })))
+      const x = ev(e.e, u)
+      return kleeneOr(e.set.map((s) => { const y = ev(s, u); return x === null || y === null ? null : compare(ctx, '=', x, y, e.e, s) }))
     }
     case 'call': { const u = unfold(p, e, Object.keys(ctx.bindings ?? {})); return u.k === 'call' ? null : ev(u, wantUnit) }
     case 'ite': { const c = evb(e.c); return c === null ? null : ev(c ? e.a : e.b, wantUnit) }
@@ -150,8 +140,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
       const all = env.instances(e.entity)
       const pin = ctx.pins?.[e.name]
       const inst = all.filter((x) => !taken.includes(x) && (pin === undefined || x === pin))
-      if (!all.length && taken.length) return null
-      const rs = (all.length ? inst : ['']).map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
+      const rs = inst.map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       if (e.q === 'all') return kleeneAnd(rs)
       const any = kleeneOr(rs)
       return e.q === 'some' ? any : any === null ? null : !any
@@ -159,7 +148,6 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'count': {
       const taken = Object.entries(ctx.bindings ?? {}).filter(([n, en]) => n in bind && world.isA(p, en, e.entity) || n in bind && world.isA(p, e.entity, en)).map(([n]) => bind[n])
       const inst = (env.instances(e.entity)).filter((x) => !taken.includes(x))
-      if (!inst.length) return null
       const rs = inst.map((i) => asBool(evalExpr({ ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }, e.body, env, { ...bind, [e.name]: i })))
       return rs.includes(null) ? null : rs.filter(Boolean).length
     }

@@ -8,11 +8,12 @@ import { computedOf, rulesOf } from '../domain/variable'
 import type { Project } from '../project/item'
 import type { Trace } from '../trace/types'
 import type { Id } from '../base/ids'
+import { ownerEnds } from '../lang/typing'
 
 /** The lane keys a trace uses: its lanes and the lanes its steps set. */
 const usedLanes = (t: Trace): Lane[] => [...new Set([...t.lanes, ...t.steps.flatMap((st) => [...st.values.keys()])])]
 /** The instance names a lane key carries with the entity of the end each one names (the world variable's ends; a signal or belief has those of its world variable); `bad` when it names more instances than there are ends or one of a single-instance end. */
-function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>; end: number }[] | 'bad' {
+function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>; end: number }[] | 'bad' | { unnamed: Id<'entity'> } {
   if (lane.kind !== 'var') return []
   const v = p.items[lane.id]
   const w = v?.kind === 'variable' ? (v.layer === 'domain' ? v : worldOf(p, v)) : null
@@ -25,14 +26,16 @@ function laneNames(p: Project, lane: Lane): { name: string; entity: Id<'entity'>
     if (!e) return 'bad'
     out.push({ name, entity: e.entity, end: i })
   }
-  return out
+  const missing = ends.find((e) => !lane.at[e.end])
+  return missing ? { unnamed: missing.entity } : out
 }
-/** Where a lane names an instance the trace does not declare for the entity at that end of the variable (`bad`: more names than the variable has instance ends, or an instance of a single-instance end; `other`: the name is declared for an unrelated entity). */
-export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'undeclared' | 'other' | 'bad' }[] {
+/** Where a lane names an instance the trace does not declare for the entity at that end of the variable (`bad`: more names than the variable has instance ends, or an instance of a single-instance end; `other`: the name is declared for an unrelated entity; `unnamed`: a lane of a variable about many instances names none at some end). */
+export function laneInstanceIssues(p: Project, t: Trace): { lane: Lane; name: string; entity: Id<'entity'>; why: 'undeclared' | 'other' | 'bad' | 'unnamed' }[] {
   const out: ReturnType<typeof laneInstanceIssues> = []
   for (const lane of usedLanes(t)) {
     const ns = laneNames(p, lane)
     if (ns === 'bad') { out.push({ lane, name: (lane as VarLane).at.join('|'), entity: '', why: 'bad' }); continue }
+    if ('unnamed' in ns) { out.push({ lane, name: '', entity: ns.unnamed, why: 'unnamed' }); continue }
     for (const { name, entity } of ns) {
       const decl = Object.entries(t.instances ?? {}).filter(([, l]) => l.includes(name)).map(([en]) => en)
       if (decl.some((en) => sameInstance(p, en, entity))) continue
@@ -52,6 +55,12 @@ export function syncInstances(p: Project, t: Trace): Trace {
   }
   return changed ? { ...t, instances } : t
 }
+
+/** A name for an instance of `entity` when a trace has none yet: its title in lower case and 1 (`train1`). */
+export const firstName = (p: Project, entity: Id): string => `${(p.items[entity]?.title ?? 'instance').toLowerCase().replace(/\W+/g, '') || 'instance'}1`
+/** The lane of `v` for one instance per many end: the first one `known` gives for that entity, else `firstName`. */
+export const instanceLane = (p: Project, v: Variable, known: (entity: Id) => string[] = () => []): VarLane =>
+  Lane.variable(v.id, ownerEnds(p, v).map((e) => (e.many ? known(e.entity)[0] ?? firstName(p, e.entity) : '')))
 
 /** Texts of all conditions in words in the project (candidate trace lanes). */
 export const textConditions = (p: Project): Lane[] => [...new Set(Object.values(p.items).flatMap((it) =>

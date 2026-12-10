@@ -21,7 +21,7 @@ abstract class LaneBase {
   abstract toJSON(): LaneJSON
 }
 
-/** A variable's lane. `at[i]` names the instance of the i-th end of the variable's owner ('' = unnamed); no names = all instances alike. */
+/** A variable's lane. `at[i]` names the instance of the i-th end of the variable's owner ('' only for an end with a single instance); every many end is named. */
 export class VarLane extends LaneBase {
   readonly kind = 'var'
   readonly key: LaneKey

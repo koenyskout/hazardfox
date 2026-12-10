@@ -7,6 +7,7 @@ import { setText } from '../types/sets'
 import { allParams } from '../operation/operations'
 import { assignment, choice, quantAssign } from '../operation/postcondition'
 import { laneFor } from '../lang/eval'
+import { selfBind, selfBindings, withSelf } from '../lang/instances'
 import { isTimeType, type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
@@ -21,8 +22,8 @@ import type { Project } from '../project/item'
 /**
  * Lowering of conditions (`Expr`) to SMT-LIB, one state at a time: "can this ever hold?". Pure (no solver here, see `smtSolve.ts`).
  * Sorts: boolean → Bool, range → Real (times in seconds), enumeration / symbolic → Int (state index / distinct constants, ordered ones ranked); a symbolic type with `time` → Real seconds (written times are numbers, so `b − a` is a duration).
- * Instances of many-entities are a fixed universe of `instances` names per entity; a variable with no instance named is its own lane, independent of the instance lanes, so a finding of "never holds" stays sound.
- * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms.
+ * Instances of many-entities are a fixed universe of `instances` names per entity; every many end of a variable is named (there is no lane for all instances).
+ * Domain rules (`computed`, refinement `rules`) of the world variables used are added as axioms, one per lane (`this` = the lane's instance).
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
  * A period is two Ints or, over a time type, two Reals (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
  * A set of n states is an n-bit vector (bit i = state i); contains / including / excluding / size are bit operations.
@@ -404,21 +405,25 @@ class Lowering {
       this.assertFrames(assignedBy)
       for (let st = 0; st < this.lanesOfVar.length; st++) for (const [id, keys] of [...this.stepLanes(st)]) {
         const v = this.p.items[id]
-        if (v?.kind !== 'variable' || !keys.includes(id) || done.has(id + st)) continue
-        done.add(id + st); again = true
-        this.atStep(st, () => this.assertRules(v, st))
+        if (v?.kind !== 'variable') continue
+        for (const key of new Set(keys)) {
+          if (done.has(key + '#' + st)) continue
+          done.add(key + '#' + st); again = true
+          this.atStep(st, () => this.assertRules(v, key, st))
+        }
       }
     }
   }
 
-  private assertRules(v: Variable, st: number) {
+  private assertRules(v: Variable, key: string, st: number) {
     const rules = rulesOf(v), comp = computedOf(v)
     if (!rules.length && !comp) return
     if (v.type === 'period') throw new Unsupported('computed or refined periods are not supported')
-    const own = this.scaled(v, this.varLane(v, v.id, st)), ctx: TypeCtx = { p: this.p }, ty = tyOfSpec(v)
-    if (comp) { this.asserts.push(`(= ${own} ${this.low(ctx, {}, comp, ty)})`); return }
-    const whens = rules.map((r) => this.low(ctx, {}, r.when, { t: 'bool' }))
-    const val = (s: string) => this.low(ctx, {}, { k: 'const', v: s }, ty)
+    const own = this.scaled(v, this.varLane(v, key, st)), ctx: TypeCtx = { p: this.p, bindings: selfBindings(this.p, v) }, ty = tyOfSpec(v)
+    const bind = selfBind(this.p, v, namesOf(key))
+    if (comp) { this.asserts.push(`(= ${own} ${this.low(ctx, bind, withSelf(this.p, v, comp), ty)})`); return }
+    const whens = rules.map((r) => this.low(ctx, bind, withSelf(this.p, v, r.when), { t: 'bool' }))
+    const val = (s: string) => this.low(ctx, bind, { k: 'const', v: s }, ty)
     const none = (n: number) => whens.slice(0, n).map((w) => `(not ${w})`)
     const all = (xs: string[]) => (xs.length === 0 ? 'true' : `(and ${xs.join(' ')})`)
     rules.forEach((r, i) => this.asserts.push(`(=> ${all([whens[i], ...none(i)])} (= ${own} ${val(r.state)}))`))
@@ -447,7 +452,7 @@ class Lowering {
       this.atStep(st, () => {
         for (const key of [...new Set(keys)]) {
           const names = namesOf(key)
-          if (!names.length || (wholeMany && partMany && names.length < 2)) continue // the aggregate lane, not an instance
+          if (names.filter(Boolean).length < +wholeMany + +partMany) continue // a many end without a name: not a lane
           if (!wholeMany) { this.asserts.push(this.varLane(v, key, st)); continue }
           const pn = partMany ? names[1] ?? '' : ''
           const ls = Array.from({ length: this.N }, (_, j) => this.varLane(v, `${id}@${instanceName(p, whole, j)}${pn ? '|' + pn : ''}`, st))

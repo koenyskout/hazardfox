@@ -143,8 +143,8 @@ describe('derived forms agree with their core definition', () => {
       for (const [d, c] of pairs) expect(holds(ctx, d, env)).toBe(holds(ctx, c, env))
     }
   })
-  it('count is unknown without instances', () => {
-    expect(evalExpr(ctx, count('t', s.train, inWords('a')), envOf({ a: 'true' }, { instances: () => [] }))).toBeNull()
+  it('count is 0 without instances', () => {
+    expect(evalExpr(ctx, count('t', s.train, inWords('a')), envOf({ a: 'true' }, { instances: () => [] }))).toBe(0)
     expect(evalExpr(ctx, count('t', s.train, inWords('a')), envOf({ a: 'true' }, { instances: () => ['t1', 't2'] }))).toBe(2)
   })
 })

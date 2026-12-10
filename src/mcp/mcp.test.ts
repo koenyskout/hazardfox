@@ -1,3 +1,4 @@
+import { isMany } from '../model/domain/relations'
 import { describe, expect, it } from 'vitest'
 import { emptyProject } from '../model/project/create'
 import { exampleProject } from '../model/examples/projects/pumpExample'
@@ -125,7 +126,7 @@ describe('mcp solver tools', () => {
   }
   it('checks a condition and lists solver findings', async () => {
     const p = loadExample('smt-flawed')
-    const v = itemsOfKind(p, 'variable').find((x) => x.type === 'boolean')!
+    const v = itemsOfKind(p, 'variable').find((x) => x.type === 'boolean' && !isMany(p, x))!
     const L = computeLabels(p)[v.id]
     expect((await arun(p, 'check_condition', { when: `@[${L}]` })).status).toBe('sat')
     expect((await arun(p, 'check_condition', { when: `@[${L}]`, together_with: [`not @[${L}]`] })).status).toBe('unsat')

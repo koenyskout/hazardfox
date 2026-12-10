@@ -65,7 +65,7 @@ export type Candidate =
   | { k: 'name'; name: string }
   | { k: 'param'; name: string }
   | { k: 'fn'; fn: Fn; args: number }
-/** Everything that may fill a slot of type `ty` (always well typed): variables with the instance names their ends accept, constants, instance names, parameters, functions. */
+/** Everything that may fill a slot of type `ty`: variables with the instance names their ends accept (a many end with none in scope gets a new quantifier from the editor, `ensureNames`), constants, instance names, parameters, functions. */
 export function fills(ctx: TypeCtx, ty: Ty): Candidate[] {
   const { p } = ctx
   const out: Candidate[] = []
