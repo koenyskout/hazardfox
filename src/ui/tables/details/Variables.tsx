@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Select } from '../../common/Select'
 import { ConditionPopup } from './ConditionPopup'
+import { selfBindings, withSelf } from '../../../model/lang/instances'
 import { ComputedEditor } from '../../condition/PostEditor'
 import { say } from '../../../model/lang/text/sentence'
 import { HOLE } from '../../../model/expr/build'
@@ -79,7 +80,7 @@ function RulesEditor({ it, set }: { it: Variable; set: SetPatch }) {
       {rulesOf(it).map((r, i) => (
         <div key={i} className="rule">
           <div className="rule-head"><span>{i ? 'Else, ' : ''}{name} is</span>{value(r.state, (v) => upd(i, { state: v }), 'value…')}<span>when</span></div>
-          <ConditionPopup title={`Rule ${i + 1} of ${it.title || 'variable'}`} e={r.when.k === 'hole' ? null : r.when} onChange={(when) => upd(i, { when: when ?? HOLE })} vars={vars} />
+          <ConditionPopup title={`Rule ${i + 1} of ${it.title || 'variable'}`} e={r.when.k === 'hole' ? null : withSelf(p, it, r.when)} onChange={(when) => upd(i, { when: when ?? HOLE })} vars={vars} ctx={{ p, bindings: selfBindings(p, it) }} />
           <button className="x rule-x" title="Remove rule" onClick={() => set({ rules: rulesOf(it).filter((_, j) => j !== i) })}><Icon name="x" size={12} /></button>
         </div>
       ))}

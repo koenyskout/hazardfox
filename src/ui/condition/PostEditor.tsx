@@ -1,3 +1,4 @@
+import { selfBindings, selfNames, withSelf } from '../../model/lang/instances'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Cascade } from '../common/Cascade'
@@ -187,10 +188,12 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
 /** The value a world variable has in every state, as one expression over other world variables: "x = [value]", with if…then…else and a text form. */
 export function ComputedEditor({ v, e, onChange }: { v: Variable; e: Expr | null; onChange: (e: Expr | null) => void }) {
   const p = useProject()
-  const ctx = useMemo<TypeCtx>(() => ({ p }), [p])
+  // a variable of a many entity: its own instance is `this`
+  const ctx = useMemo<TypeCtx>(() => ({ p, bindings: selfBindings(p, v) }), [p, v])
   const vars = useMemo(() => worldVariables(p).filter((w) => w.id !== v.id), [p, v.id])
   const [text, setText] = useState(false)
-  const row = eq(variable(v.id), e ?? HOLE)
+  const self = selfNames(p, v).reduce<string[]>((at, x) => { at[x.end] = x.name; return at }, [])
+  const row = eq(variable(v.id, ...self), e ? withSelf(p, v, e) : HOLE)
   const diags = e ? check(ctx, row).filter((d) => d.level === 'error') : []
   const set = (x: Expr) => onChange(x.k === 'cmp' ? x.r : null)
   const env: Env = { p, root: row, ctx, vars, edit: (path, to) => set(path.length ? replaceAt(row, path, to) : to), wrap: () => {}, remove: () => {} }

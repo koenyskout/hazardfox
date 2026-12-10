@@ -191,8 +191,9 @@ export function alarmExampleProject(): Project {
 
   /* ---- operations realized by control actions */
   const opOn = b.operation('Loud warning sound starts', { pre: is(vLoud, 'false'), post: [eq(primed(vLoud), val('true'))] })
-  const opOff = b.operation('Loud warning sound stops', { pre: is(vLoud, 'true'), post: [eq(primed(vLoud), val('false'))] })
-  b.set(caSound, { operation: opOn }); b.set(caSilence, { operation: opOff })
+  const opOff = b.operation('Loud warning sound stops', { pre: is(vLoud, 'true'), post: [eq(primed(vLoud), val('false'))], spontaneous: true, description: 'Also without a command: the siren loses power or reaches its own time limit.' })
+  // the siren is a fallible actuator (it can be damaged, latch, stick): the command and its effect are separate events
+  b.set(caSound, { operation: opOn, actuation: 'explicit', latency: '1 s' }); b.set(caSilence, { operation: opOff, actuation: 'explicit', latency: '1 s' })
 
   /* ---- UCAs */
   const mode = (...s: string[]) => oneOf(variable(vMode), ...s)
@@ -484,6 +485,15 @@ export function alarmExampleProject(): Project {
         }
       }
       draft.lanes = draft.lanes.filter((l) => !cut.has(l) || draft.steps.some((st) => st.values.has(l)))
+      // an explicit command has its effect in the same step, unless the scenario is about the actuator failing
+      const failed = s.scenarioType === 'ca' && (s.cause === 'actuator' || s.cause === 'controlled-process')
+      for (const st of draft.steps) for (const e of [...st.events]) {
+        const c = items[e.on]
+        if (c?.kind === 'ca' && c.actuation === 'explicit' && c.operation && e.what === 'occurs' && !st.events.some((y) => y.on === c.operation)) st.events.push({ on: c.operation, what: failed ? 'absent' : 'occurs' })
+      }
+      // the failing actuator's effect does not happen later either
+      const target = s.scenarioType === 'ca' ? (items[s.ca] as { operation?: Id }).operation : undefined
+      if (failed && target) for (const st of draft.steps) st.events = st.events.filter((e) => !(e.on === target && e.what === 'occurs'))
       // "Someone inside" is defined from the people inside: a trace that says someone is inside says who
       const someone = draft.lanes.find((l) => l.kind === 'var' && l.id === vSomeone)
       if (someone && !draft.lanes.some((l) => l.kind === 'var' && l.id === vInside)) {

@@ -55,6 +55,8 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
       const allowed = choices.get(lane)
       if (allowed && allowed.every((x) => x !== '') && !allowed.includes(v)) add(acting[0]?.op, `${varName(lane)} is ${v}, but ${owner ? opName(owner) : 'the operation'} allows only ${allowed.join(', ')}`)
       if (owner && !assigned.has(lane) && mid.get(lane) !== undefined && mid.get(lane) !== v) add(owner, `${varName(lane)} changes although ${opName(owner)} does not assign it`)
+      const by = acting.find((x) => x.assigned.has(lane) && !x.choices.has(lane)), want = by?.assigned.get(lane)
+      if (by && want && want !== v) add(by.op, `${varName(lane)} is ${v}, but ${opName(by.op)} sets it to ${want}`)
     }
   })
   return out

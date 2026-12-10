@@ -98,7 +98,8 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
       const [q, ...rest] = qa.qs
       const body = rest.length ? rest.reduceRight((b, x) => ({ ...x, body: b }), qa.inner) : qa.inner
       const c2 = { ...ctx, bindings: { ...ctx.bindings, [q.name]: q.entity } }
-      for (const i of env2.instances(q.entity)) if (i) run(body, top, { ...bind, [q.name]: i }, c2)
+      // like the formula: different names are different instances, so the instances the parameters name are not among them
+      for (const i of env2.instances(q.entity)) if (i && !Object.values(bind).includes(i)) run(body, top, { ...bind, [q.name]: i }, c2)
       return
     }
     const c = choice(row)
