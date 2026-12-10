@@ -128,7 +128,7 @@ A behaviour is \emph{possible} if it starts in the initial condition, every step
 
 \paragraph{Where behaviours come from.} Two sources. The analyst \emph{writes} a trace as a scenario (``this is how it could go wrong''), and HazardFox \emph{replays} it: it evaluates the conditions in each step and applies the operations, and flags what contradicts the model (a false precondition, a broken law, a change nobody explains). Or HazardFox \emph{generates} one by searching over operations. In both cases a step may leave values blank: unknown is not wrong.
 
-The sections below build this up in order: what a state contains (\S\ref{sec:domain}), how conditions are written (\S\ref{sec:lang}) and where they are used (\S\ref{sec:conditions}), how operations define steps (\S\ref{sec:ops}), and what can be asked (\S\ref{sec:analyses}).
+The sections below build this up in order: what a state contains (\S\ref{sec:domain}), how conditions are written (\S\ref{sec:lang}) and where they are used (\S\ref{sec:conditions}), how operations define steps (\S\ref{sec:ops}), who knows what (\S\ref{sec:beliefs}), and what can be asked (\S\ref{sec:analyses}). A complete example (\S\ref{sec:example}) then runs through all of them, and \S\ref{sec:pitfalls} lists common mistakes.
 
 %% ------------------------------------------------------------------
 \section{Describing the world: the domain model}\label{sec:domain}
@@ -152,18 +152,18 @@ $\vr{Train}$ (many), $\vr{ExpressTrain}\sk\vr{Train}$, $\vr{Section}$ (many), $\
 %% covers: item:variable enum:domain/variable.ts:type enum:domain/variable.ts:layer
 What can be said about an entity is expressed by its \emph{variables} (attributes). A variable has a \emph{type}, which says what values it can take:
 \begin{center}\small
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}p{3.6cm} p{11.4cm}@{}}
 \toprule
 type & example\\\midrule
 Boolean & $\vr{Moving}$ of a train: true or false\\
 range (number with unit) & $\vr{Speed}$ of a train: $0$--$50$ m/s\\
-enumeration & $\vr{Zone}$ of a train: $\{\textsf{far},\textsf{approaching},\textsf{inside}\}$; $\vr{Position}$ of the gate: $\{\textsf{up},\textsf{down}\}$\\
+enumeration & $\vr{Zone}$ of a train: $\{\textsf{far},\textsf{approaching},\textsf{inside}\}$; $\vr{Gate}$, the position of the gate: $\{\textsf{up},\textsf{down}\}$\\
 symbolic & opaque constants such as a message id \textsf{id7}; can be ordered\\
 \bottomrule
 \end{tabular}
 \end{center}
 (Further types, sets of states and periods, are in \S\ref{sec:ext}.) A variable belongs to an owner: its \emph{ends}. The speed of a train has
-one end, $\vr{Train}$; since that is a many entity, the variable has one value \emph{per train}, written $\vr{Speed}@t_1$, $\vr{Speed}@t_2$. The position of the gate has an end $\vr{Gate}$ that is single, so there is just one value, $\vr{Position}$.
+one end, $\vr{Train}$; since that is a many entity, the variable has one value \emph{per train}, written $\vr{Speed}@t_1$, $\vr{Speed}@t_2$. The gate's position has the single end $\vr{Gate}$, so there is just one value, written $\vr{Gate}$ (we give the only variable of the gate the name of its entity).
 
 Variables also come in \emph{layers} that say who holds the value: the true state of the world (\emph{world}), a \emph{signal} carried by feedback, a controller's
 \emph{belief} about the world, or a controller's \emph{internal} state. Logically all are just variables; the layer matters for validation (a UCA context
@@ -471,6 +471,42 @@ The checker flags a step where a precondition is false, a row is false, and a ch
 \impl{\code{operation/precondition.ts}, \code{postcondition.ts}, \code{operations.ts}, \code{simulation/schedule.ts}, \code{formal/lean/Hazardfox/Operations.lean}}
 
 %% ------------------------------------------------------------------
+\section{Who knows what: controllers, signals and beliefs}\label{sec:beliefs}
+STPA explains unsafe control by a mismatch between the world and what the controller thinks the world is like. The logic captures this without new machinery: it only needs several \emph{variables about the same thing}.
+
+In a control loop a controller sends control actions to a controlled process; sensors report the process back as feedback, and the controller keeps an internal picture of the process, its \emph{process model}. For the gate, with $\vr{Gate}$ the real position (\S\ref{sec:variables}):
+\begin{center}\small
+\begin{tabular}{@{}l p{3.4cm} p{7.2cm}@{}}
+\toprule
+layer & example & who holds the value\\\midrule
+\emph{world} & $\vr{Gate}$ & the true state of the world; owned by an entity or relationship\\
+\emph{signal} & $\vr{GateSignal}$ & what a sensor reports on a feedback arrow (or other information) to the controller; \emph{about} $\vr{Gate}$\\
+\emph{belief} & $\vr{GateBelief}$ & what the controller currently believes: a variable of the controller, \emph{about} $\vr{Gate}$\\
+\emph{internal} & $\vr{Timer}$ & the controller's own state (a mode, a counter), about nothing in the world\\
+\bottomrule
+\end{tabular}
+\end{center}
+A signal or belief \emph{about} a world variable takes the same values and the same ends (for a train's zone, one per train). In the logic all four are ordinary variables with their own lanes and values; the layer and the \emph{about} link are what let the tool compare them. Two rules follow from the layers:
+\begin{itemize}[nosep]
+\item A UCA context describes the world, so it may mention world variables and the issuing controller's internal variables, never signals or beliefs of others. Because a controller can only act on what it believes, every world variable in a context should have a belief in that controller; otherwise validation says the context is not represented (\code{context-unrepresented}).
+\item When feedback arrives, the controller's belief is meant to follow the signal. In a trace, the values for each layer are given (the draft trace fills them in from the feedback), and the tool compares them.
+\end{itemize}
+
+\paragraph{Diagnosing why a control action was wrong.} Suppose the UCA ``\emph{Lower gate} not provided while the gate is up and a train is approaching'' occurs: in a step where the context holds, the action is withheld. \emph{Why?} Compare the three layers of the variable the context mentions in that step. The first difference, reading from the world towards the controller, is the cause:
+\begin{center}\small
+\begin{tabular}{@{}c c c p{9.4cm}@{}}
+\toprule
+world & signal & belief & diagnosis\\\midrule
+$\textsf{up}$ & $\textsf{down}$ & $\textsf{down}$ & signal $\ne$ world: a \emph{feedback} problem (the sensor reports wrongly)\\
+$\textsf{up}$ & $\textsf{up}$ & $\textsf{down}$ & belief $\ne$ signal: a \emph{process model} problem (the report was not taken in)\\
+$\textsf{up}$ & $\textsf{up}$ & $\textsf{up}$ & belief $=$ world: a \emph{control algorithm} problem (the controller knew, and still did not act)\\
+\bottomrule
+\end{tabular}
+\end{center}
+The result is compared with the \emph{cause} the analyst declared for the scenario, and a disagreement is a finding. If the context mentions a refined world variable (\S\ref{sec:conditions}), the signals about its lower-level parts are compared as well.
+\impl{\code{stpa/processModel.ts} (\code{beliefsAbout}, \code{signalsOf}, \code{feedbackInto}), \code{simulation/diagnosis.ts} (\code{diagnose}, \code{witness}), \code{validation/ucas.ts}}
+
+%% ------------------------------------------------------------------
 \section{What can be asked}\label{sec:analyses}
 The point of a precise logic is that questions about the model can be answered mechanically. Fix a model and bounds on the number of instances and trace length. $\mathrm{Law}(\sigma)$ means that no domain law is false in $\sigma$.
 \begin{description}[nosep,leftmargin=0pt]
@@ -483,6 +519,68 @@ signal $\ne$ world $\Rightarrow$ feedback problem; belief $\ne$ signal $\Rightar
 \end{description}
 The solver lowers conditions to SMT over a bounded universe of instances; its answers are \emph{sound} for that bound (what it finds is real) and not \emph{complete} (it may miss something outside the bound). In SMT there is no unknown: the solver asks whether a state \emph{exists}.
 \impl{\code{solver/}, \code{simulation/reach.ts}, \code{simulation/diagnosis.ts}, \code{uca/ucaImpossible.ts}}
+
+%% ------------------------------------------------------------------
+\section{A complete example: the level crossing}\label{sec:example}
+This section puts the pieces together on one small model, in the order an analyst would build it. Everything here has appeared above; nothing is new.
+
+\paragraph{1. The world.} Entities $\vr{Train}$ (many) and $\vr{Gate}$ (single). Variables: $\vr{Zone}$ of a train, enumeration $\{\textsf{far},\textsf{approaching},\textsf{inside}\}$; $\vr{Gate}$, enumeration $\{\textsf{up},\textsf{down}\}$.
+
+\paragraph{2. The hazard.} $\mathsf{Dangerous}(t{:}\vr{Train}):=\vr{Zone}@t=\textsf{inside}\wedge\vr{Gate}=\textsf{up}$; the hazard condition is $H:=\exists t{:}\vr{Train}.\ \mathsf{Dangerous}(t)$. (A state condition, \S\ref{sec:picture}.)
+
+\paragraph{3. The controller.} A crossing controller sends the control action \emph{Lower gate} to the gate. A train detector reports on a feedback arrow: signal $\vr{ZoneSignal}$ about $\vr{Zone}$. The controller holds a belief $\vr{ZoneBelief}$ about $\vr{Zone}$ and $\vr{GateBelief}$ about $\vr{Gate}$.
+
+\paragraph{4. The UCA.} \emph{Lower gate not provided}, with context $\vr{Gate}=\textsf{up}\wedge\exists t.\ \vr{Zone}@t=\textsf{approaching}$.
+
+\paragraph{5. Operations and the starting state.}
+\begin{itemize}[nosep]
+\item Initial condition: $\vr{Gate}=\textsf{up}\wedge\mathsf{none}\ t{:}\vr{Train}.\ \vr{Zone}@t\ne\textsf{far}$ (all trains far away).
+\item $\mathsf{Approach}(t)$, spontaneous: pre $\vr{Zone}@t=\textsf{far}$, post $\vr{Zone}@t'=\textsf{approaching}$. Likewise $\mathsf{Enter}(t)$, spontaneous: approaching $\to$ inside. (Trains are not commanded by the controller.)
+\item $\mathsf{LowerGate}$: pre $\vr{Gate}=\textsf{up}$, post $\vr{Gate}'=\textsf{down}$, realized by the control action \emph{Lower gate} (ideal actuator: sending it is the operation occurring).
+\end{itemize}
+No law forces the gate to be lowered: ``the gate is down when a train is inside'' is a goal, not a law (\S\ref{sec:conditions}).
+
+\paragraph{6. A scenario.} The analyst writes how the UCA could occur. One train $t_1$; blank means no value; $\vr{ZoneSignal}$ and $\vr{ZoneBelief}$ are about $\vr{Zone}@t_1$.
+\begin{center}\small
+\begin{tabular}{@{}c c c c c l@{}}
+\toprule
+step & $\vr{Gate}$ & $\vr{Zone}@t_1$ & $\vr{ZoneSignal}$ & $\vr{ZoneBelief}$ & events\\\midrule
+0 & up & far & far & far & \\
+1 & up & approaching & far & far & $\mathsf{Approach}(t_1)$; \emph{Lower gate} \emph{absent}\\
+2 & up & inside & approaching & approaching & $\mathsf{Enter}(t_1)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{7. What the tool says.}
+\begin{description}[nosep]
+\item[Evaluate.] $H$ is $\F$ in steps 0 and 1 (nobody inside) and $\T$ in step 2: the hazard is reached. The UCA context is $\T$ in step 1 and the action is withheld there, so this trace \emph{witnesses} the UCA.
+\item[Replay.] Both $\mathsf{Approach}(t_1)$ in step 1 and $\mathsf{Enter}(t_1)$ in step 2 occur with a true precondition (the previous step had $t_1$ far, respectively approaching), and their postconditions give the new zone; $\vr{Gate}$ is outside their footprint, so it is simply carried forward. Nothing is flagged.
+\item[Diagnose.] In step 1 the signal ($\textsf{far}$) differs from the world ($\textsf{approaching}$): a \emph{feedback} problem, the detector reported too late. If the analyst had declared another cause, that would be a finding.
+\item[Search.] Starting from the initial condition with a train far away, the search finds $[\mathsf{Approach}(t_1),\mathsf{Enter}(t_1)]$, which reaches $H$: nothing in the model forces the gate to be lowered first. This is the way to the hazard that can be appended to a trace; it also shows the model needs a requirement (``lower the gate when a train approaches'') or a law about the track, whichever is true.
+\item[Impossible UCA.] A UCA ``\emph{Lower gate} provided while $\vr{Gate}=\textsf{down}$'' would be reported as \emph{impossible}: its context contradicts the precondition of $\mathsf{LowerGate}$.
+\end{description}
+
+%% ------------------------------------------------------------------
+\section{Modelling advice and common pitfalls}\label{sec:pitfalls}
+The logic is simple, but a few choices trip up newcomers. In each row, the left is what goes wrong, the right what to do.
+\begin{center}\small
+\begin{tabular}{@{}p{4.6cm} p{5.4cm} p{5.2cm}@{}}
+\toprule
+pitfall & why it matters & instead\\\midrule
+A law or computed value states a \emph{goal} (``the gate is down when a train is inside'') & the analyses treat laws as facts, so the hazard disappears from the results (\S\ref{sec:conditions}) & state only what the domain guarantees; goals become requirements or constraints\\
+A precondition states when the operation is \emph{safe} & a precondition says when it is \emph{possible}; a too-strong one makes a reachable hazard unreachable & put only physical or contractual feasibility in it\\
+Reading ``no finding'' as ``safe'' & a condition that depends on a blank is unknown and never flagged; an empty model has no findings & fill in what you know; look for \emph{unknown} results, not only for warnings\\
+Leaving a value blank instead of stating it false & blank means \emph{unknown}, so the hazard stays open & write the value you know; leave blank only what you do not\\
+Writing a variable where words would do (or the reverse) & a variable is something a belief, signal or trace lane can be about; words need no model & words while exploring; a named condition for shorthand; a variable once it needs beliefs or traces\\
+Expecting $\exists t.\exists u.$ to allow $t=u$ & different names denote different instances & use one quantifier when the same instance would do\\
+Writing one row in a postcondition and expecting other variables to be free & with at least one row, the footprint variables that no row defines stay \emph{unchanged} & add a row (or a choice) for each variable that may change\\
+Forgetting instance names in a trace & a variable of a many entity without names is its aggregate lane, ``in general'', and quantifiers then read that stand-in & name the instances in the trace when the instance matters\\
+Using $\mathsf{heldFor}$ or $\mathsf{since}$ without step times & both need numeric times, otherwise they are unknown & give times to the steps that need them\\
+Modelling operations because it looks complete & operations are optional; a half-written model produces \emph{more} findings (a relationship never made, a change nobody explains) & add operations when you want execution or search, and give them postconditions\\
+\bottomrule
+\end{tabular}
+\end{center}
 
 %% ------------------------------------------------------------------
 \section{Glossary}\label{sec:glossary}
@@ -500,6 +598,7 @@ state & values of lanes at one moment; missing = unknown & partial valuation, st
 known instances & the instances that exist in a state: declared or named in a lane that has a value & domain (active domain)\\
 name (in a condition) & a quantifier's or parameter's placeholder for an instance ($t$) & bound variable\\
 bindings & which instance each name currently denotes & variable assignment, environment\\
+signal, belief & variables about a world variable: what a sensor reports on feedback, and what a controller believes & (no equivalent; the process model of STPA)\\
 trace, step & a sequence of states over time; one element of it & run, behaviour\\
 condition & an expression that is true, false or unknown at a step & formula\\
 operation & something that changes the world, with pre- and postcondition & action (TLA$^+$)\\
