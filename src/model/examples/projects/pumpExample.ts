@@ -1,12 +1,13 @@
 import { projectBuilder } from '../builder/build'
 import { typeSpec } from '../../types/typeSpec'
 import { defineType } from '../../domain/namedTypes'
-import { and, eq, gt, implies, is, isNot, le, lt, num, or, param, primed, val, variable } from '../../expr/build'
+import { and, eq, gt, implies, is, isNot, ite, le, lt, ne, num, or, param, primed, some, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
 import { refineUca } from '../../uca/ucaRefinement'
 import { Lane } from '../../trace/lane'
 import { draftTrace } from '../../simulation/traceDraft'
+import type { Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
 import type { Scenario } from '../../stpa/scenario'
@@ -59,13 +60,13 @@ export function exampleProject(): Project {
 
   // ---------------------------------------------------------------- domain model
   const patient = b.entity('Patient')
-  const order = b.entity('Medication order')
+  const order = b.entity('Medication order', { many: true, description: 'An order written for a patient. Several exist at the nurse station; the pump runs the one it was programmed from. In this model one order at a time is active for the patient.' })
   const pump = b.entity('Pump')
   const line = b.entity('Infusion line', { parent: pump, relation: 'part', description: 'Administration set from container to patient, including the air and pressure sensing sections.' })
   const container = b.entity('Drug container')
   const library = b.entity('Drug library', { description: 'Per-drug limits (soft and hard) and concentrations stored on the pump.' })
   const vInfuses = b.predicate(b.relationship('infuses', pump, patient, '1', '1'))
-  b.relationship('is for', order, patient, '*', '1')
+  const vIsFor = b.predicate(b.relationship('is for', order, patient, '*', '1'))
   const vHangs = b.predicate(b.relationship('hangs', pump, container, '1', '1'))
   b.relationship('uses', pump, library, '*', '1')
 
@@ -78,7 +79,7 @@ export function exampleProject(): Project {
   const vRun = b.variable(pump, 'Infusion state', { states: ['running', 'stopped', 'paused'] })
   const vAlarm = b.variable(pump, 'Alarm', { ...alarmT })
   const vCmd = b.variable(pump, 'Commanded rate', { ...rate, definition: 'Rate the motor is programmed to deliver.' })
-  const vFor = b.variable(pump, 'Therapy programmed for', { states: ['the attached patient', 'another patient'], definition: 'Whose therapy (drug, rate, limits) the pump holds: that of the patient it is attached to, or still that of a previous patient after it was moved.' })
+  const vFor = b.variable(pump, 'Therapy programmed for', { states: ['the attached patient', 'another patient'], definition: 'Whose therapy (drug, rate, limits) the pump holds: that of the patient it is attached to, or that of another patient: left from before the pump was moved, or programmed from an order that is for someone else.' })
   const vSrc = b.variable(pump, 'Therapy change source', { states: ['authorised', 'unauthorised'], definition: 'Who issued the last therapy change: an authenticated, authorised user or anyone else.' })
   const vSw = b.variable(pump, 'Firmware', { states: ['genuine', 'tampered'], definition: 'Whether the running firmware is the signed, approved build.' })
   const vData = b.variable(pump, 'Stored patient data', { states: ['protected', 'exposed'], definition: 'Patient identifiers and order data kept on the pump and sent over its network link.' })
@@ -93,10 +94,13 @@ export function exampleProject(): Project {
   const vCond = b.variable(patient, 'Condition', { states: ['stable', 'deteriorating', 'critical'] })
   const vFlow = b.variable(patient, 'Flow', { ...rate, definition: 'Actual rate at which the drug enters the patient. Not derived from the command: the drive can over- or under-deliver (motor fault, free flow), which is what the Drive motor scenarios explain.' })
 
+  /** Some order that is for the patient and satisfies `body` (the patient is the one the pump is attached to; an order that is not for them is for someone else). */
+  const anyOrder = (body: (o: string) => Expr): Expr => some('o', order, and(is(vIsFor, 'true', 'o', ''), body('o')))
+
   // hazard conditions (formal definitions of the hazardous states)
-  b.set(h11, { variables: [vFlow, vRx], when: and(gt(variable(vFlow), variable(vRx))) })
-  b.set(h12, { variables: [vFlow, vRx, vRun], when: and(is(vRun, 'running'), lt(variable(vFlow), variable(vRx))) })
-  b.set(h13, { variables: [vRun, vVer], when: and(is(vRun, 'running'), is(vVer, 'false')) })
+  b.set(h11, { variables: [vFlow, vRx], when: anyOrder((o) => gt(variable(vFlow), variable(vRx, o))) })
+  b.set(h12, { variables: [vFlow, vRx, vRun], when: and(is(vRun, 'running'), anyOrder((o) => lt(variable(vFlow), variable(vRx, o)))) })
+  b.set(h13, { variables: [vRun, vVer], when: and(is(vRun, 'running'), anyOrder((o) => is(vVer, 'false', o))) })
   b.set(h14, { variables: [vAir, vRun], when: and(is(vRun, 'running'), is(vAir, 'true')) })
   b.set(h15, { variables: [vInfuses, vRun, vFor], when: and(is(vInfuses, 'true'), is(vRun, 'running'), is(vFor, 'another patient')) })
   b.set(h2, { variables: [vSrc], when: and(is(vSrc, 'unauthorised')) })
@@ -111,7 +115,7 @@ export function exampleProject(): Project {
   const msgParam = { name: 'msg', entity: '' as Id<'entity'>, data: typeSpec({ type: 'symbolic', states: [], symbolicType: 'Message counter', ordered: true, monotonic: true }) }
   const opStart = b.operation('Start infusion', { params: pp, pre: isNot(vRun, 'running'), post: [eq(primed(vRun), val('running'))] })
   const opStop = b.operation('Stop infusion', { params: pp, post: [eq(primed(vRun), val('stopped'))] })
-  const opRate = b.operation('Set rate', { params: [...pp, rateParam], post: [eq(primed(vCmd), param('rate')), eq(primed(vSrc), val('authorised')), eq(primed(vFor), val('the attached patient'))] })
+  const opRate = b.operation('Set rate', { params: [...pp, rateParam, { name: 'order', entity: order }], post: [eq(primed(vCmd), param('rate')), eq(primed(vSrc), val('authorised')), eq(primed(vFor), ite(is(vIsFor, 'true', 'order', ''), val('the attached patient'), val('another patient')))] })
   const opSilence = b.operation('Silence alarm', { params: [pp[0]], pre: is(vAlarm, 'active'), post: [eq(primed(vAlarm), val('silenced'))] })
   b.operation('Raise occlusion alarm', { params: [pp[0]], post: [eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
   b.operation('Raise air alarm', { params: [pp[0]], post: [eq(primed(vAlarm), val('active')), eq(primed(vRun), val('paused'))] })
@@ -122,6 +126,7 @@ export function exampleProject(): Project {
   b.operation('Air enters line', { spontaneous: true, params: [{ name: 'line', entity: line }], pre: is(vAir, 'false'), post: [eq(primed(vAir), val('true'))] })
   b.operation('Container runs empty', { spontaneous: true, params: [{ name: 'container', entity: container }], pre: gt(variable(vVol), num(0)), post: [eq(primed(vVol), num(0))] })
   // pumps and containers are reused: the pump is attached to the next patient, a new container is hung
+  b.operation('Order is written for the patient', { spontaneous: true, params: [{ name: 'order', entity: order }, pp[1]], pre: is(vIsFor, 'false', 'order', ''), post: [eq(primed(vIsFor, 'order', ''), val('true'))] })
   b.operation('Pump is attached to a patient', { spontaneous: true, params: pp, pre: is(vInfuses, 'false'), post: [eq(primed(vInfuses), val('true')), eq(primed(vFor), val('another patient'))] })
   b.operation('Pump is detached from a patient', { spontaneous: true, params: pp, pre: is(vInfuses, 'true'), post: [eq(primed(vInfuses), val('false'))] })
   b.operation('Container is hung on the pump', { spontaneous: true, params: [pp[0], { name: 'container', entity: container }], pre: is(vHangs, 'false'), post: [eq(primed(vHangs), val('true'))] })
@@ -184,6 +189,8 @@ export function exampleProject(): Project {
   b.belief(ctrl, vAlarm, { definition: 'Whether an alarm is currently raised.' })
   b.belief(nurse, vFor, { definition: 'Whether the nurse believes the pump holds the therapy of the patient it is attached to; taken for granted when the pump is moved to the next patient.' })
   b.belief(nurse, vAir, { definition: 'Whether the nurse believes the line is air-free; inferred from priming and from the air alarm.' })
+  b.belief(ctrl, vIsFor, { definition: 'Which orders are for the patient; the pump knows only the order it was sent or programmed from.' })
+  b.belief(nurse, vIsFor, { definition: 'Which orders are for the patient; read from the order sheet and the wristband.' })
   b.belief(ctrl, vRx, { definition: 'The rate of the order the pump was last sent; inferred from the order message.' })
   b.belief(ctrl, vSrc, { definition: 'Whether the last therapy change came from an authenticated, authorised party; inferred from message checks.' })
   b.belief(ctrl, vLib, { definition: 'Library version the pump believes it holds; read from its own storage.' })
@@ -207,17 +214,17 @@ export function exampleProject(): Project {
     if (refsOf(w).includes(vAir)) { uAir = id as Id<'uca'>; b.set(id, { hazards: [h14], constraint: 'Controller must stop the motor when air is detected' }) }
   }
   const uNone = b.uca(caDrive, 'not-provided', { hazards: [h12], when: and(is(vRun, 'running'), is(vLine, 'usable'), gt(variable(vVol), num(0))), constraint: 'Controller must keep driving the motor while infusion is running and nothing prevents delivery' })
-  const uFast = b.uca(caDrive, 'provided', { hazards: [h11], when: and(gt(variable(vCmd), variable(vRx))), context: 'at a rate above the prescribed rate', constraint: 'Controller must never drive the motor faster than the prescribed rate' })
+  const uFast = b.uca(caDrive, 'provided', { hazards: [h11], when: anyOrder((o) => gt(variable(vCmd), variable(vRx, o))), context: 'at a rate above the prescribed rate', constraint: 'Controller must never drive the motor faster than the prescribed rate' })
   const uSoon = b.uca(caDrive, 'stopped-too-soon', { hazards: [h12], when: and(is(vRun, 'running'), gt(variable(vVol), num(0))), context: 'stopped (e.g. by a watchdog reset) before the volume to be infused is delivered', constraint: 'Controller must not stop the motor before the prescribed volume is delivered, other than through an alarm' })
   const uLong = b.uca(caDrive, 'stopped-too-soon', { hazards: [h14], when: and(eq(variable(vVol), num(0))), context: 'applied too long: the container is empty', constraint: 'Controller must stop the motor when the container is empty' })
   const uLate = b.uca(caDrive, 'too-early-late', { hazards: [h12], when: and(is(vRun, 'running'), is(vAlarm, 'none')), context: 'started too late after the start command (priming or self-test takes too long)', constraint: 'Controller must start delivery within 5 s of a start command' })
   // Program rate
   const uHigh = b.uca(caProg, 'provided', { hazards: [h11], argsWhen: gt(param('rate'), val('250')), context: 'with a rate above the hard limit of the drug (250 ml/h for the example drug)', constraint: 'Pump must reject any rate above the hard limit of the drug library, however it was entered' })
   const uWrongPt = b.uca(caProg, 'provided', { hazards: [h13, h15], context: 'while the pump is attached to a patient other than the one the order is for', constraint: 'Nurse must confirm patient, drug and pump (barcode scan) before programming' })
-  const uStale = b.uca(caProg, 'not-provided', { hazards: [h11, h12], when: and(is(vRun, 'running'), cmpNe(vCmd, vRx)), context: 'after the order was changed', constraint: 'Nurse must reprogram the pump whenever the order changes while infusing' })
+  const uStale = b.uca(caProg, 'not-provided', { hazards: [h11, h12], when: and(is(vRun, 'running'), anyOrder((o) => ne(variable(vCmd), variable(vRx, o)))), context: 'after the order was changed', constraint: 'Nurse must reprogram the pump whenever the order changes while infusing' })
   const uTooLate = b.uca(caProg, 'too-early-late', { hazards: [h12], context: 'too late after a prescribed titration time (dose change not applied on time)', constraint: 'Titration changes must be applied within the time ordered' })
   // Start / stop / silence
-  const uStartUnv = b.uca(caStart, 'provided', { hazards: [h13], when: and(is(vVer, 'false')), constraint: 'Nurse must not start an order that is not verified' })
+  const uStartUnv = b.uca(caStart, 'provided', { hazards: [h13], when: anyOrder((o) => is(vVer, 'false', o)), constraint: 'Nurse must not start an order that is not verified' })
   const uStartOther = b.uca(caStart, 'provided', { hazards: [h15], when: and(is(vFor, 'another patient')), context: 'while the pump still holds the therapy of the previous patient', constraint: 'Nurse must reprogram the pump for the patient it is attached to before starting' })
   const uStartAir = b.uca(caStart, 'provided', { hazards: [h14], when: and(is(vAir, 'true')), context: 'before the line is primed', constraint: 'Nurse must prime the line and confirm it is air-free before starting' })
   const uStartNot = b.uca(caStart, 'not-provided', { hazards: [h12], context: 'when a verified order is waiting and the patient depends on the drug', constraint: 'Nurse must start time-critical infusions without delay' })
@@ -226,7 +233,7 @@ export function exampleProject(): Project {
   const uSilence = b.uca(caSilence, 'provided', { hazards: [h5], when: and(is(vAlarm, 'active'), is(vOcc, 'occluded')), constraint: 'Nurse must not silence an alarm before its cause is resolved' })
   b.set(caSilence, { notApplicable: [{ guide: 'not-provided', reason: 'An alarm that is not silenced stays audible; that cannot cause a hazard.' }] })
   // Server and maintenance
-  const uSendUnv = b.uca(caSend, 'provided', { hazards: [h13], when: and(is(vVer, 'false')), constraint: 'Server must send only orders that pharmacy has verified' })
+  const uSendUnv = b.uca(caSend, 'provided', { hazards: [h13], when: some('o', order, is(vVer, 'false', 'o')), constraint: 'Server must send only orders that pharmacy has verified' })
   const uSendUnauth = b.uca(caSend, 'provided', { hazards: [h2], when: and(is(vSrc, 'unauthorised')), context: 'the order was not issued by an authorised prescriber', constraint: 'Server and pump must reject orders without a valid signature of an authorised issuer' })
   const uSendNot = b.uca(caSend, 'not-provided', { hazards: [h12], context: 'a changed order is not sent to the pump', constraint: 'Server must send every order change to the pump it is for' })
   const uLibBad = b.uca(caLib, 'provided', { hazards: [h31], when: and(is(vLib, 'tampered')), constraint: 'Server must only push a library that is signed and approved by the pharmacy committee' })
@@ -249,6 +256,7 @@ export function exampleProject(): Project {
   const sCustom = b.scenario(uHigh, 'Nurse believes the drug library protects every infusion, but a custom concentration bypasses its limits', { cause: 'process-model', element: nurse, severity: 5, likelihood: 3, notes: 'ISMP warns that custom concentrations in smart pumps bypass the drug library\'s dose limits unless hard stops cover them.' })
   const sAlarmFatigue = b.scenario(uSilence, 'Alarm fatigue: nuisance alarms make the nurse silence a real occlusion alarm', { cause: 'process-model', element: nurse, severity: 4, likelihood: 4, notes: 'Alarm fatigue on medical devices is a recurring finding in patient-safety reports; The Joint Commission issued a sentinel event alert on alarm safety (2013).' })
   const sMoved = b.scenario(uStartOther, 'The pump is moved to the next patient and started from the previous patient\'s saved settings', { cause: 'process-model', element: nurse, severity: 5, likelihood: 3 })
+  const sMixed = b.scenario(uWrongPt, 'Orders of two patients lie together at the nurse station; the nurse programs the pump from the neighbour\'s order', { cause: 'process-model', element: nurse, severity: 5, likelihood: 3 })
   const sSwapped = b.scenario(uStale, 'A verbal order change is not passed on to the nurse who runs the pump', { cause: 'other-controller', element: presc, severity: 4, likelihood: 3 })
   const sAutoVerify = b.scenario(uSendUnv, 'Pharmacy backlog: urgent orders are auto-sent before verification', { cause: 'control-algorithm', element: his, severity: 4, likelihood: 3 })
   const sReplay = b.scenario(uSendUnauth, 'Attacker replays a captured order message with a high rate', { adversarial: true, stride: ['Spoofing', 'Tampering'], threat: 'Attacker on the hospital wireless network captures an order message and resends it; the pump does not check message freshness', severity: 5, likelihood: 3 })
@@ -282,7 +290,7 @@ export function exampleProject(): Project {
   b.mitigation('Pump must authenticate every therapy-changing message (orders, library, firmware) with a signature or mutually authenticated channel', [c2, sRogue, sReplay], { description: `Derived from ${mention(c2)}; closes ${mention(sRogue)}.`, status: 'review' })
   b.mitigation('Order messages carry a strictly increasing counter and a timestamp; the pump rejects any message that is not newer than the last accepted one', [sReplay])
   b.mitigation('Drug library is signed by the pharmacy committee key; the pump verifies the signature before it installs the library and keeps the old one if it fails', [c31, sLib, sLibNoAct])
-  b.requirement('Moving a pump to another patient clears its programmed therapy; starting needs a scan of patient, drug and pump', [sMoved, uWrongPt])
+  b.requirement('Moving a pump to another patient clears its programmed therapy; starting needs a scan of patient, drug and pump', [sMoved, sMixed, uWrongPt])
   b.requirement('Pump reports its library version to the server after every update and at every connection; the server flags pumps on an old version', [sLibOld])
   b.mitigation('Firmware images are signed; the boot loader refuses unsigned images and service mode needs a per-device, per-session credential', [c32, sFw])
   b.requirement('Hard limits of the drug library apply to every rate entered at the keypad, received from the server or set by custom concentration', [sCustom, uHigh])
@@ -308,6 +316,5 @@ export function exampleProject(): Project {
   return b.project
 }
 
-const cmpNe = (a: Id<'variable'>, c: Id<'variable'>) => ({ k: 'cmp' as const, op: '≠' as const, l: variable(a), r: variable(c) })
 
 
