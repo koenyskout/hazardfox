@@ -51,7 +51,7 @@ export function exampleProject(): Project {
   b.constraint('Pump must alert, and deliver nothing, when delivery stops or falls short unexpectedly', h12)
   b.constraint('Pump must only deliver an order that has been verified', h13)
   b.constraint('Pump must never deliver air to the patient', h14)
-  b.constraint('Pump must not deliver a therapy that was not set for the patient it is attached to; moving a pump to another patient must clear its therapy', h15)
+  b.constraint('The infusion system must not deliver a therapy that was not set for the patient the pump is attached to; the pump must clear its programmed therapy when it is moved to another patient', h15)
   const c2 = b.constraint('Pump must only accept authenticated, authorised therapy changes', h2)
   const c31 = b.constraint('Pump must only use a current drug library whose origin and integrity it has verified', h31)
   const c32 = b.constraint('Pump must only run firmware that is signed by the manufacturer', h32)
