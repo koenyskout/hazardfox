@@ -16,6 +16,7 @@ const rules = defineRules({
   'op-duration': { title: 'Operation duration is not a time', why: 'A duration is a positive number with a time unit; it decides when the postcondition applies in a trace with step times.', fix: 'Write the duration as a number and a unit, or clear it for an instantaneous operation.' },
   'rel-never-ended': { title: 'Nothing ends this relationship', why: 'A relationship that can start and end needs an operation for each. If nothing ends it, every situation that depends on it being absent is unreachable, and the ways it can break (reset, timeout, hand-over, withdrawal) are not analysed.', fix: 'Add an operation whose postcondition sets the relationship to false (and a spontaneous one for ends no one commands), or set the relationship to "once it holds, it keeps holding" if it is a record.' },
   'rel-never-made': { title: 'Nothing makes this relationship', why: 'No operation makes the relationship true and the initial condition does not mention it, so as modelled it never holds and every condition that needs it is dead.', fix: 'Add an operation that sets it to true (or add it to the initial condition), or set it to "never changes" if it is part of the fixed structure.' },
+  'rel-lifetime-undecided': { title: 'Relationship is used but never changes, and nobody said so', why: 'Conditions rely on this relationship, but no operation makes or ends it. Either it is fixed structure, or the ways it comes and goes (hand-over, reset, withdrawal, expiry) are missing from the model and so cannot be analysed.', fix: 'Set it to "never changes" if it is fixed, or add the operations that make and end it and set it to "can start and end".' },
   'rel-lifetime': { title: 'Operation contradicts the relationship\'s lifetime', why: 'The relationship is said to keep holding once made, or never to change, but an operation changes it.', fix: 'Change the relationship to "can start and end", or correct the operation.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter not named in a trace event is found by following a relationship from another parameter. This needs a relationship between the two entities that leads to a single instance.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
 })
@@ -43,6 +44,8 @@ defineCheck(({ p, add, nm }) => {
 defineCheck(({ p, add, nm }) => {
   const changes = changesOf(p)
   const inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial')
+  /** Conditions that rely on the state of the world: hazards, UCA contexts, preconditions, named conditions and domain laws. */
+  const used = [...itemsOfKind(p, 'hazard').map((x) => x.when), ...itemsOfKind(p, 'uca').map((x) => x.when), ...itemsOfKind(p, 'operation').map((x) => x.pre), ...itemsOfKind(p, 'definition').map((x) => x.body), ...itemsOfKind(p, 'assumption').filter((a) => a.role === 'invariant').map((x) => x.when)]
   for (const r of itemsOfKind(p, 'relationship').filter((x) => !x.part)) {
     const v = predicateOf(p, r.id)
     if (!v) continue
@@ -54,6 +57,7 @@ defineCheck(({ p, add, nm }) => {
     // undecided: judged as "can start and end" once an operation touches it, silent otherwise (a text-only or structural relationship is never nagged)
     const life = r.lifetime === 'undecided' ? (cs.length ? 'comes-and-goes' : 'fixed') : r.lifetime
     const ops = (xs: typeof cs) => xs.map((c) => c.op.id)
+    if (r.lifetime === 'undecided' && !cs.length && used.some((e) => mentions(e, v.id))) { add('info', r, 'rel-lifetime-undecided', `${nm(r)}: conditions use it, but no operation changes it; does it never change?`); continue }
     if (life === 'comes-and-goes') {
       if (canMake && !breaks.length && !unsure) add('info', r, 'rel-never-ended', `${nm(r)}: made by ${makes.map((c) => nm(c.op)).join(', ') || 'the initial condition'}, but no operation ends it`, ops(makes))
       else if (!canMake && breaks.length) add('info', r, 'rel-never-made', `${nm(r)}: ended by ${breaks.map((c) => nm(c.op)).join(', ')}, but nothing makes it`, ops(breaks))
