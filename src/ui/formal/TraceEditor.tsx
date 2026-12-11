@@ -206,7 +206,9 @@ function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; r
       const computed = step.state.get(lane)
       const derived = !set && computed !== undefined && computed !== value
       const title = gone.length ? `${gone.join(' and ')} does not exist here: this value is not possible` : symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from other variables: not carried from an earlier step' : undefined)
-      const cls = [set ? 'set' : 'carried', derived && 'computed', m && 'mm', (c || sv || gone.length) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
+      const shown = (k: number) => rp.step(k).state.get(lane) ?? rp.step(k).valueAt(lane).value
+      const changed = i > 0 && shown(i) !== shown(i - 1)
+      const cls = [set ? 'set' : 'carried', derived && 'computed', i > 0 && (changed ? 'chg' : 'flat'), m && 'mm', (c || sv || gone.length) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
       return (
         <td key={i} className={cls} title={title}>
           <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed : value} derived={derived} onChange={(x) => save(s, setValue(t, i, lane, x), `${i}:${key}`)} />
