@@ -205,11 +205,11 @@ function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; r
       const symText = sv && describe(p, sv, labels).text
       const computed = step.state.get(lane)
       const derived = !set && computed !== undefined && computed !== value
-      const title = gone.length ? `${gone.join(' and ')} does not exist here: this value is not possible` : symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)
+      const title = gone.length ? `${gone.join(' and ')} does not exist here: this value is not possible` : symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from other variables: not carried from an earlier step' : undefined)
       const cls = [set ? 'set' : 'carried', derived && 'computed', m && 'mm', (c || sv || gone.length) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
       return (
         <td key={i} className={cls} title={title}>
-          <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed : value} onChange={(x) => save(s, setValue(t, i, lane, x), `${i}:${key}`)} />
+          <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed : value} derived={derived} onChange={(x) => save(s, setValue(t, i, lane, x), `${i}:${key}`)} />
         </td>
       )
     })}
@@ -350,11 +350,12 @@ export function TraceEditor({ s, context }: { s: Scenario; context?: ContextEdit
   )
 }
 
-function ValueInput({ v, value, carried, onChange }: { v: Variable; value: string; carried?: string; onChange: (v: string) => void }) {
+function ValueInput({ v, value, carried, derived, onChange }: { v: Variable; value: string; carried?: string; derived?: boolean; onChange: (v: string) => void }) {
+  const mark = derived ? 'ƒ' : '↳'
   const vals = valuesOf(v)
   if (vals) return (
-    <Select value={value} display={value === '' ? (carried !== undefined ? `↳ ${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{carried !== undefined ? `use previous (${carried})` : 'use previous'}</option>
+    <Select value={value} display={value === '' ? (carried !== undefined ? `${mark} ${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{derived ? `computed (${carried})` : carried !== undefined ? `use previous (${carried})` : 'use previous'}</option>
       {vals.map((x) => <option key={x}>{x}</option>)}
       <option value={UNKNOWN}>? (unknown from here)</option>
     </Select>
@@ -364,15 +365,15 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
     const has = new Set(parseSet(shown ?? '') ?? [])
     const flip = (x: string) => { const m = new Set(has); if (m.has(x)) m.delete(x); else m.add(x); onChange(setText(m, v.states)) }
     return (
-      <span className={'set-input' + (value === '' ? ' carried' : '')} title={value === '' && carried !== undefined ? `↳ ${carried} (from an earlier step)` : 'Click a state to add or remove it'}>
+      <span className={'set-input' + (value === '' ? ' carried' : '')} title={value === '' && carried !== undefined ? `${mark} ${carried} (${derived ? 'computed from other variables' : 'from an earlier step'})` : 'Click a state to add or remove it'}>
         {v.states.map((x) => <button type="button" key={x} className={'chip' + (has.has(x) ? ' on' : '')} onClick={() => flip(x)}>{x}</button>)}
         <button type="button" className={'chip' + (value === UNKNOWN ? ' on' : '')} title="Unknown from this step on" onClick={() => onChange(value === UNKNOWN ? '' : UNKNOWN)}>?</button>
         {value !== '' && <button type="button" className="icon-btn" aria-label="Use previous" title="Use the previous value" onClick={() => onChange('')}>×</button>}
       </span>
     )
   }
-  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
-  return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
+  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `${mark} ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
+  return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `${mark} ${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
 }
 
 let lastTab: 'play' | 'edit' = 'play'

@@ -857,3 +857,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .uca-sent { margin-bottom: 6px; line-height: 1.4; } .uca-at { font-size: 12px; margin-bottom: 4px; }
 .trace-grid thead th.sel { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); } .trace-grid thead th { cursor: pointer; }
 .modal.full .trace.with-side { flex-direction: row; } .modal.full .uca-side { max-height: 100%; }
+/* A value that just continues is a faint hint, not a control, until hovered or focused; a computed one (ƒ) keeps its colour. */
+.trace-grid td.carried:not(.computed):not(.mm):not(.conflict):not(:hover):not(:focus-within) :is(select, .select, input, .set-input .chip:not(.on)) { border-color: transparent; background-color: transparent; background-image: none; box-shadow: none; color: color-mix(in srgb, var(--muted) 55%, transparent); }
+.trace-grid td.carried:not(.computed):not(.mm):not(.conflict):not(:hover):not(:focus-within) input::placeholder { color: inherit; }
+.trace-grid td.carried.computed:not(:hover):not(:focus-within) :is(select, .select, input) { border-color: transparent; background-image: none; background-color: transparent; }
