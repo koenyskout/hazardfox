@@ -42,6 +42,9 @@ export interface ControlAction extends Base<'ca'>, Has<'event' | 'arrow'> {
   algorithm: Expr | null
   /** Guide words that make no sense for this control action (with a reason); not to be analysed */
   notApplicable: { guide: GuideWord; reason: string }[]
+  /** Declared: no scenarios for improper execution of this action are needed (silences `ca-no-scenarios`), with the reason */
+  noScenarios: boolean
+  noScenariosReason: string
   bend: Offset | null
   /** Manual label offset from its automatic place beside the arrow */
   labelShift: Offset | null
@@ -101,7 +104,7 @@ declare module '../base/ids' {
 defineKind<'node'>({ kind: 'node', name: 'Control structure element', targets: { entities: ['entity'] }, enums: { role: NODE_ROLES }, tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
 defineKind<'ca'>({
   kind: 'ca', name: 'Control action', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
-  defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', algorithm: null, notApplicable: [], bend: null, labelShift: null }),
+  defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', algorithm: null, notApplicable: [], noScenarios: false, noScenariosReason: '', bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
   refs: (c) => (c.algorithm ? refsOf(c.algorithm) : []),
   rewrite: (c, from, to) => { if (c.algorithm) c.algorithm = reref(c.algorithm, from, to) },

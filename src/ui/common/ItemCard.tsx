@@ -115,6 +115,7 @@ function facts(it: Item, c: Ctx): { badges: ReactNode[]; rows: ReactNode[] } {
       row('Duration', it.duration)
       row('Actuator', it.actuator)
       row('Parameters', it.params.length ? it.params.map((x) => paramSummary(p, x)).join('; ') : null)
+      row('No scenarios needed', it.noScenarios ? it.noScenariosReason || 'yes' : null)
       row('Not applicable', it.notApplicable.length ? it.notApplicable.map((n) => GUIDE_WORD_LABELS[n.guide] + (n.reason ? ` (${n.reason})` : '')).join('; ') : null)
       break
     }

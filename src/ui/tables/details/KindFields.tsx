@@ -377,6 +377,12 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
         </Field>
       )}
       {it.kind === 'ca' && (
+        <Field label="Improper execution" hint="Besides why a UCA happens, STPA asks why this action may not be executed properly (actuator, delay, controlled process). Declare that no such scenarios are needed to silence the validation finding.">
+          <label><input type="checkbox" checked={it.noScenarios} onChange={(e) => set({ noScenarios: e.target.checked })} /> No scenarios needed</label>
+          {it.noScenarios && <input placeholder="Reason" value={it.noScenariosReason} onChange={(e) => set({ noScenariosReason: e.target.value }, 'noScenariosReason')} />}
+        </Field>
+      )}
+      {it.kind === 'ca' && (
         <Field label="Control algorithm" hint="Optional: when the controller sends this action, as a condition over its beliefs and internal variables (what it knows). The search for ways to a hazard then sends it only where this holds, and a trace that sends it elsewhere is flagged.">
           <ConditionPopup title="Edit control algorithm" e={it.algorithm} onChange={(algorithm) => set({ algorithm })} vars={affectable(p, it.from)}
             note={<p className="muted">Only what the controller knows: its beliefs and internal variables. A wrong belief that makes this true at the wrong time is a causal scenario.</p>} />

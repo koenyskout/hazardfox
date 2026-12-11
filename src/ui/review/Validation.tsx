@@ -73,12 +73,18 @@ function ParamTag({ item, param }: { item: Id; param?: string }) {
   return <span className="param-tag"><span className="name-chip param"><Icon name="param" size={13} />{param}</span>{x && p.items[x.entity] && <span className="muted">: {p.items[x.entity].title}</span>}</span>
 }
 
+/** A second, dismissing action for rules that can be declared not needed. */
+const DISMISS: Partial<Record<RuleId, { label: string; run: (id: Id) => void }>> = {
+  'ca-no-scenarios': { label: 'No scenarios needed', run: (id) => commit((p) => updateItem(p, id, { noScenarios: true })) },
+}
+
 function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) {
   const p = useProject()
   const goto = useStore((s) => s.goto)
   const it = p.items[f.item]
   const text = useMemo(() => { if (it.kind !== 'uca') return it.title; const L = computeLabels(p); return renderText(L, generateUcaText(p, L, it)) }, [p, it])
   const action = f.rule && ACTIONS[f.rule]
+  const dismiss = f.rule && DISMISS[f.rule]
   return (
     <li className="finding-row">
       {showItem && <><Ref id={f.item} /> <span className="ftitle">{text || <i className="muted">untitled</i>}</span></>}
@@ -91,6 +97,7 @@ function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) 
       {f.p !== undefined && <span className="pct">{pct(f.p)}%</span>}
       <span className="spacer" />
       {action && <button onClick={() => action.run(f.item, f.related ?? [], f.draft, f.guard, f.param)}><Icon name={action.icon ?? 'plus'} size={13} /> {action.label}</button>}
+      {dismiss && <button onClick={() => dismiss.run(f.item)}>{dismiss.label}</button>}
       <button onClick={() => goto(VIEW_OF[it.kind], it.id)}>Open</button>
     </li>
   )
@@ -207,6 +214,7 @@ export function Validation({ details }: { details?: boolean }) {
                         <ParamTag item={f.item} param={f.param} />
                         <span className="spacer" />
                         {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft, f.guard, f.param)}><Icon name={ACTIONS[f.rule]!.icon ?? 'plus'} size={13} /> {ACTIONS[f.rule]!.label}</button>}
+                        {f.rule && DISMISS[f.rule] && <button onClick={() => DISMISS[f.rule!]!.run(f.item)}>{DISMISS[f.rule]!.label}</button>}
                       </div>
                       <Explain why={f.why} fix={f.fix} />
                     </li>
