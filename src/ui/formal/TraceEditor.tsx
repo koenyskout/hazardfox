@@ -279,6 +279,7 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
               <th key={i} className={(i === actionAt ? 'act' : '') + (uca && i === sel ? ' sel' : '')} onClick={() => setSel(i)} title={uca ? 'Click to check the UCA context at this step' : undefined}>
                 <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
                 <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
+                {i === actionAt && <div className="ctx-badge act-badge" title="Witness: the unsafe control action happens at this step">unsafe action</div>}
                 {uca && (() => { const h = rp.step(i).holds(uca.when) ?? true; return h ? <div className="ctx-badge" title={`The context of ${labels[uca.id]} holds in this step`}>context holds</div> : null })()}
                 {!showNotes && st.note && <div className="ctx-badge note-dot" title={renderText(labels, st.note)}>note</div>}
               </th>
