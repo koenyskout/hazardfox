@@ -1,12 +1,9 @@
-import { elideAt } from '../../../model/lang/instances'
 import { Fragment } from 'react'
 import { aboutOf, isWorld, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, VARIABLE_OWNER, type VariableLayer } from '../../../model/domain/variable'
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
-import { printExpr } from '../../../model/lang/text/print'
 import { defaultReading, LIFETIMES, LIFETIME_TEXT, readingValid, readRel, type RelEnd } from '../../../model/domain/relationship'
 import { endName } from '../../../model/domain/names'
-import { renderText } from '../../../model/project/labels'
 import { addBelief, addSignal, affectable, beliefsAbout, beliefsOf, setLayer, signalsOf } from '../../../model/stpa/processModel'
 import { attributesOf, createdEntity, generalisations, predicateOf, variablesIn, worldVariables } from '../../../model/domain/relations'
 import { lifeOps } from '../../../model/operation/postcondition'
@@ -14,7 +11,6 @@ import { LIFECYCLES, LIFECYCLE_TEXT } from '../../../model/domain/entity'
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
 import { inheritedOperations, operationsOf, opSignature, realizers } from '../../../model/operation/operations'
-import { opCtx } from '../../../model/operation/precondition'
 import { type Actuation, ACTUATION_LABELS, ACTUATIONS, DURATION_LABELS, GUIDE_WORD_LABELS, GUIDE_WORDS } from '../../../model/stpa/controlStructure'
 import { type Cause, CAUSES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, setScenarioType, STRIDE } from '../../../model/stpa/scenario'
 import type { Id, Item, ItemOf, Patch } from '../../../model/base/ids'
@@ -23,7 +19,6 @@ import { effectiveLosses, inheritedLosses } from '../../../model/stpa/hazards'
 import { promoteBlocker } from '../../../model/domain/promote'
 import { updateItem } from '../../../model/project/edit'
 import { ApplyStruct, DataTypeSelect, SymbolicPicker } from '../../formal/NamedTypes'
-import { mention } from '../../../model/base/mention'
 import { addItemInDialog, commit, toggled, useLabels, useProject } from '../../common/projectHooks'
 import { Icon, LayerIcon } from '../../../render/Icon'
 import { StringList } from '../../common/StringList'
@@ -342,7 +337,6 @@ function NodeFields({ it, set }: { it: ItemOf<'node'>; set: SetPatch }) {
 
 function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>; set: SetPatch }) {
   const p = useProject()
-  const labels = useLabels()
   return (
     <>
       <div className="fromto">
@@ -394,8 +388,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
             <option value="">— none —</option>
             {itemsOfKind(p, 'operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
           </Select>
-          {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).pre && <div className="muted">Pre: {renderText(labels, printExpr(elideAt(p, (p.items[it.operation] as ItemOf<'operation'>).pre!, opCtx(p, p.items[it.operation] as ItemOf<'operation'>).bindings), mention))}</div>}
-          {it.operation && p.items[it.operation]?.kind === 'operation' && (p.items[it.operation] as ItemOf<'operation'>).post.length > 0 && <div className="muted">Post: {(p.items[it.operation] as ItemOf<'operation'>).post.map((r) => renderText(labels, printExpr(elideAt(p, r, opCtx(p, p.items[it.operation!] as ItemOf<'operation'>).bindings), mention))).join('; ')}</div>}
+          {it.operation && p.items[it.operation]?.kind === 'operation' && <div className="reflist"><Ref id={it.operation} /></div>}
         </Field>
       )}
       {it.kind === 'ca' && (
