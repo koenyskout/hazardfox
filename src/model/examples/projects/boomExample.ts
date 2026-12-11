@@ -3,7 +3,7 @@ import { mention } from '../../base/mention'
 import { Lane, stateOf } from '../../trace/lane'
 import { typeSpec } from '../../types/typeSpec'
 import { defineType } from '../../domain/namedTypes'
-import { and, eq, ge, gt, heldFor, implies, inWords, is, isNot, ite, le, num, oneOf, or, param, primed, val, variable } from '../../expr/build'
+import { and, eq, ge, gt, heldFor, implies, is, isNot, ite, le, num, oneOf, or, param, primed, since, val, variable } from '../../expr/build'
 import type { Expr } from '../../expr/ast'
 import type { Id } from '../../base/ids'
 import type { Project } from '../../project/item'
@@ -37,6 +37,7 @@ export function boomExampleProject(): Project {
 
   /* ---- domain model: the physical situation, no BCU concepts */
   b.update((p) => defineType(p, 'range', 'Movement strength', { min: 0, max: 100, unit: '%' }))
+  b.update((p) => defineType(p, 'enum', 'Direction', { states: ['with stick', 'against stick'] }))
   b.update((p) => defineType(p, 'enum', 'Switch state', { states: ['on', 'off'] }))
   const boom = b.entity('Boom', { description: 'The telescoping boom of the tanker with its control surfaces; flies like a glider behind the tanker. Mechanical limits about 10° left/right, 15° up/down, extension 23 ft (7.6 m). Designed to disconnect mechanically from the receiver at 5 tons tension.' })
   const receiver = b.entity('Receiver aircraft', { description: 'The aircraft being refueled (for example an F-16 or B-1).' })
@@ -70,7 +71,7 @@ export function boomExampleProject(): Project {
   const caOnOff = b.ca('BCU On/Off Cmd', operator, bcu, { actuator: 'Flight control switch', duration: 'instantaneous', description: 'Switch the BCU on or off.', params: [{ name: 'state', ...typeSpec({ type: 'enum', states: ['on', 'off'], enumType: 'Switch state' }) }] })
   const caToggle = b.ca('Toggle Mode Cmd', operator, bcu, { actuator: 'Toggle mode button', duration: 'instantaneous', description: 'Toggle between FREE FLIGHT and COUPLED mode (also sent by the receiver on disconnect, through the coupling sensor pulse).' })
   const caManual = b.ca('Manual Movement Cmd', operator, stickN, { actuator: 'Operator\'s hand', duration: 'continuous', affects: [vStick], description: 'Move the stick (manual boom position).', params: [{ name: 'strength', ...typeSpec({ type: 'range', min: 0, max: 100, unit: '%', rangeType: 'Movement strength' }) }] })
-  const caMove = b.ca('Control Surface Movement Cmd', bcu, boomN, { actuator: 'Boom control surfaces', duration: 'continuous', affects: [vPos, vLoad], description: 'Move the boom control surfaces (x, y, z).', params: [{ name: 'strength', ...typeSpec({ type: 'range', min: 0, max: 100, unit: '%', rangeType: 'Movement strength' }) }] })
+  const caMove = b.ca('Control Surface Movement Cmd', bcu, boomN, { actuator: 'Boom control surfaces', duration: 'continuous', affects: [vPos, vLoad], description: 'Move the boom control surfaces (x, y, z); the direction is relative to the stick.', params: [{ name: 'strength', ...typeSpec({ type: 'range', min: 0, max: 100, unit: '%', rangeType: 'Movement strength' }) }, { name: 'direction', ...typeSpec({ type: 'enum', states: ['with stick', 'against stick'], enumType: 'Direction' }) }] })
 
   const fbVideo = b.feedback('Visual position (3D video)', boomN, operator, { sensor: '3D video cameras' })
   const fbFeel = b.feedback('Synthetic feedback feel, boom coupled', bcu, operator, { sensor: 'Stick force feel and display', description: 'The BCU shows its mode (coupled or not) and lets the stick feel the boom. It reports the BCU\'s own belief, not the world, so it carries no signal about a world variable.' })
@@ -96,9 +97,9 @@ export function boomExampleProject(): Project {
   const opStick = b.operation('Move stick', { params: [rangeP('strength')], post: [eq(primed(vStick), strength), eq(primed(vPos), ite(is(vPos, 'beyond mechanical limits'), val('beyond mechanical limits'), val('not following stick')))] })
   // the effect of the control surfaces: past LimitHH the boom leaves its limits; with the stick at rest any movement is unexpected; coupled, more than LimitH loads the tip
   const opMove = b.operation('Move control surfaces', {
-    params: [rangeP('strength')],
+    params: [rangeP('strength'), { name: 'direction', entity: '' as Id<'entity'>, data: typeSpec({ type: 'enum', states: ['with stick', 'against stick'], enumType: 'Direction' }) }],
     post: [
-      eq(primed(vPos), ite(gt(strength, LIMIT_HH), val('beyond mechanical limits'), ite(stickAtRest(vStick), val('not following stick'), val('follows stick')))),
+      eq(primed(vPos), ite(gt(strength, LIMIT_HH), val('beyond mechanical limits'), ite(or(stickAtRest(vStick), eq(param('direction'), val('against stick'))), val('not following stick'), val('follows stick')))),
       eq(primed(vLoad), ite(is(vContact, 'true'), ite(gt(strength, LIMIT_H), val('4'), val('1')), variable(vLoad))),
     ],
   })
@@ -131,9 +132,9 @@ export function boomExampleProject(): Project {
   const u2 = b.uca(caMove, 'provided', { hazards: [H2], when: null, argsWhen: gt(strength, LIMIT_HH), constraint: 'BCU must not provide a movement above LimitHH (beyond the mechanical boom limits) in any situation' })
   const u3 = b.uca(caMove, 'provided', { hazards: [H1], when: and(is(vContact, 'false'), stickAtRest(vStick)), argsWhen: gt(strength, num(0)), constraint: 'BCU must not provide a movement command when the boom is not in contact and the operator does not move the stick', description: 'Tutorial UCA-2.' })
   const u4 = b.uca(caMove, 'provided', { hazards: [H2], when: is(vSwitch, 'off'), argsWhen: gt(strength, num(0)), constraint: 'BCU must not provide a movement command when the operator has turned the BCU off' })
-  const u5 = b.uca(caMove, 'provided', { hazards: [H1], when: and(is(vContact, 'false'), stickMoved(vStick), inWords('the commanded direction does not match the stick direction')), constraint: 'BCU must move the boom in the direction of the stick', override: 'BCU provides a movement command in the wrong direction (does not match the stick direction) when the boom is not in contact' })
+  const u5 = b.uca(caMove, 'provided', { hazards: [H1], when: and(is(vContact, 'false'), stickMoved(vStick)), argsWhen: eq(param('direction'), val('against stick')), constraint: 'BCU must move the boom in the direction of the stick', override: 'BCU provides a movement command in the wrong direction (does not match the stick direction) when the boom is not in contact' })
   const u6 = b.uca(caMove, 'not-provided', { hazards: [H3], when: and(is(vContact, 'false'), stickMoved(vStick)), constraint: 'BCU must provide a movement command when the boom is not in contact and the operator moves the stick', description: 'Tutorial R-1.' })
-  const u7 = b.uca(caMove, 'too-early-late', { hazards: [H3], when: and(is(vContact, 'false'), stickMoved(vStick)), override: 'BCU provides a movement command too late (more than TBD sec) after the operator moves the stick', constraint: 'BCU must provide the movement within TBD sec after the operator moves the stick', description: 'Tutorial UCA-10 (the delay is TBD there; formal time conditions need a number).' })
+  const u7 = b.uca(caMove, 'too-early-late', { hazards: [H3], when: and(is(vContact, 'false'), stickMoved(vStick), ge(since(caManual), num(2, 's'))), override: 'BCU provides a movement command too late (more than 2 s) after the operator moves the stick', constraint: 'BCU must provide the movement within 2 s after the operator moves the stick', description: 'Tutorial UCA-10; the delay is TBD there, 2 s is illustrative.' })
   const u8 = b.uca(caMove, 'stopped-too-soon', { hazards: [H1], when: and(is(vContact, 'false'), stickAtRest(vStick)), override: 'BCU continues providing the movement command too long after the boom reaches the position commanded by the stick', constraint: 'BCU must stop the movement when the boom reaches the position commanded by the stick' })
   const u9 = b.uca(caMove, 'not-provided', { hazards: [H2], when: and(is(vContact, 'true'), gt(variable(vLoad), val('3'))), constraint: 'BCU must provide a movement command that reduces the load when the load exceeds the limit' })
   // Boom Operator: BCU On/Off Cmd
@@ -166,8 +167,8 @@ export function boomExampleProject(): Project {
       st('2 s', `The probe bounces: ${mention(fbPulse)} sends a second pulse, the BCU toggles back to FREE FLIGHT although the boom is still in contact.`, {}, [ev(fbPulse)]),
       st('3 s', `The operator moves the stick by 40 % to follow the receiver.`, {}, [ev(caManual, 'occurs', { strength: '40' })]),
       st('3.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '40'), ...w(bStick, '40') }, [ev(fbStick)]),
-      st('4 s', `Believing it is in FREE FLIGHT, the BCU passes the stick movement on: ${mention(u1)}.`, {}, [ev(caMove, 'occurs', { strength: '40' })]),
-      st('5 s', 'The movement acts on the coupled boom: the tip load rises above the structural limit (H2).', {}, [effects(opMove, { strength: '40' })]),
+      st('4 s', `Believing it is in FREE FLIGHT, the BCU passes the stick movement on: ${mention(u1)}.`, {}, [ev(caMove, 'occurs', { strength: '40', direction: 'with stick' })]),
+      st('5 s', 'The movement acts on the coupled boom: the tip load rises above the structural limit (H2).', {}, [effects(opMove, { strength: '40', direction: 'with stick' })]),
     ] } })
 
   // Second incident of the tutorial: the missed contact pulse, then the disconnect pulse that toggles to COUPLED in free flight, then air loads
@@ -180,8 +181,8 @@ export function boomExampleProject(): Project {
       st('2 s', `The receiver commands a disconnect; this pulse is sensed and the BCU toggles to COUPLED, but the boom is now free.`, {}, [ev(opRecvDisc), ev(fbPulse)]),
       st('3 s', 'Air loads of 2 t act on the free boom.', w(vLoad, '2'), [ev(opAir)]),
       st('3.5 s', `${mention(fbLoad)} reports the load to the BCU.`, { ...w(sLoad, '2'), ...w(bLoad, '2') }, [ev(fbLoad)]),
-      st('4 s', `The BCU compensates the "load" with a large movement: ${mention(u2)}.`, {}, [ev(caMove, 'occurs', { strength: '70' })]),
-      st('5 s', 'The boom leaves its mechanical limits (H2).', {}, [effects(opMove, { strength: '70' })]),
+      st('4 s', `The BCU compensates the "load" with a large movement: ${mention(u2)}.`, {}, [ev(caMove, 'occurs', { strength: '70', direction: 'with stick' })]),
+      st('5 s', 'The boom leaves its mechanical limits (H2).', {}, [effects(opMove, { strength: '70', direction: 'with stick' })]),
       st('6 s', 'The boom strikes the tanker fuselage (H1).', {}, [ev(opStrike)]),
     ] } })
 
@@ -191,8 +192,8 @@ export function boomExampleProject(): Project {
     lanes: lanes(vContact, bContact, vLoad, sLoad, bLoad, vPos, vSwitch, sSwitch, bSwitch),
     steps: [
       st('0 s', 'The BCU is in COUPLED mode after a contact; the boom has been disconnected, air loads act on it.', { ...start, ...w(bContact, 'true'), ...w(vLoad, '2'), ...w(sLoad, '2'), ...w(bLoad, '2') }),
-      st('1 s', 'The boom starts moving erratically; the BCU keeps compensating.', {}, [ev(caMove, 'occurs', { strength: '80' })]),
-      st('2 s', 'The boom is outside its mechanical limits.', {}, [effects(opMove, { strength: '80' })]),
+      st('1 s', 'The boom starts moving erratically; the BCU keeps compensating.', {}, [ev(caMove, 'occurs', { strength: '80', direction: 'with stick' })]),
+      st('2 s', 'The boom is outside its mechanical limits.', {}, [effects(opMove, { strength: '80', direction: 'with stick' })]),
       st('3 s', `The operator does not turn the BCU off: ${mention(o2)}.`, {}, [ev(caOnOff, 'absent')]),
     ] } })
 
@@ -205,8 +206,8 @@ export function boomExampleProject(): Project {
       st('1 s', `The boom makes contact; the pulse of ${mention(fbPulse)} is lost, so the BCU stays in FREE FLIGHT.`, {}, [ev(opMake), ev(fbPulse, 'lost')]),
       st('2 s', `The operator moves the stick by 40 % although the boom is in contact: ${mention(o4)}.`, {}, [ev(caManual, 'occurs', { strength: '40' })]),
       st('2.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '40'), ...w(bStick, '40') }, [ev(fbStick)]),
-      st('3 s', 'The BCU, in FREE FLIGHT, passes the movement on.', {}, [ev(caMove, 'occurs', { strength: '40' })]),
-      st('4 s', 'Tip load above the limit (H2).', {}, [effects(opMove, { strength: '40' })]),
+      st('3 s', 'The BCU, in FREE FLIGHT, passes the movement on.', {}, [ev(caMove, 'occurs', { strength: '40', direction: 'with stick' })]),
+      st('4 s', 'Tip load above the limit (H2).', {}, [effects(opMove, { strength: '40', direction: 'with stick' })]),
     ] } })
 
   // CA scenario: the control surfaces do not execute the command
@@ -217,8 +218,8 @@ export function boomExampleProject(): Project {
       st('0 s', 'FREE FLIGHT, the operator is flying the boom to the receptacle.', { ...start }),
       st('1 s', `The operator moves the stick by 30 %.`, {}, [ev(caManual, 'occurs', { strength: '30' })]),
       st('1.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '30'), ...w(bStick, '30') }, [ev(fbStick)]),
-      st('2 s', `The BCU sends ${mention(caMove)}.`, {}, [ev(caMove, 'occurs', { strength: '30' })]),
-      st('3 s', 'The actuator does not respond: the boom does not follow the stick.', {}, [effects(opMove, { strength: '30' }, 'absent')]),
+      st('2 s', `The BCU sends ${mention(caMove)}.`, {}, [ev(caMove, 'occurs', { strength: '30', direction: 'with stick' })]),
+      st('3 s', 'The actuator does not respond: the boom does not follow the stick.', {}, [effects(opMove, { strength: '30', direction: 'with stick' }, 'absent')]),
       st('4 s', 'The boom has still not followed the stick after 3 s (H3).', {}),
     ] } })
 
@@ -232,14 +233,23 @@ export function boomExampleProject(): Project {
       st('2 s', `The adversary injects a pulse; ${mention(fbPulse)} makes the BCU toggle to FREE FLIGHT.`, {}, [ev(fbPulse)]),
       st('3 s', `The operator moves the stick by 40 %.`, {}, [ev(caManual, 'occurs', { strength: '40' })]),
       st('3.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '40'), ...w(bStick, '40') }, [ev(fbStick)]),
-      st('4 s', `The BCU passes the movement on to the coupled boom: ${mention(u1)}.`, {}, [ev(caMove, 'occurs', { strength: '40' })]),
-      st('5 s', 'The tip load rises above the structural limit (H2).', {}, [effects(opMove, { strength: '40' })]),
+      st('4 s', `The BCU passes the movement on to the coupled boom: ${mention(u1)}.`, {}, [ev(caMove, 'occurs', { strength: '40', direction: 'with stick' })]),
+      st('5 s', 'The tip load rises above the structural limit (H2).', {}, [effects(opMove, { strength: '40', direction: 'with stick' })]),
     ] } })
 
   // scenarios for the remaining UCAs (tutorial step 4: potential causes from the generic control loop)
   b.scenario(u3, 'The BCU control algorithm was replaced by software uploaded by an outside controller (an update or an attacker); it provides a movement command although it knows that the stick does not move and the boom is not in contact.', { cause: 'control-algorithm', element: bcu, adversarial: true, stride: ['Tampering'], threat: 'A manipulated algorithm is uploaded to the BCU.', severity: 5, likelihood: 1, description: 'Tutorial: "Inadequate control algorithm uploaded by outside controller. Is this safety or security? Both!"' })
   b.scenario(u4, 'The BCU control algorithm does not read the position of the flight control switch: the switch only removes the display of the BCU mode, so the BCU keeps compensating after the operator has turned it off.', { cause: 'control-algorithm', element: bcu })
-  b.scenario(u5, 'After maintenance the axis mapping of the stick is inverted: the BCU moves the boom against the stick.', { cause: 'control-algorithm', element: bcu })
+  const s8 = b.scenario(u5, 'After maintenance the axis mapping of the stick is inverted: the BCU moves the boom against the stick.', { cause: 'control-algorithm', element: bcu })
+  b.set(s8, { trace: {
+    lanes: lanes(vContact, bContact, vStick, sStick, bStick, vPos, vSwitch, sSwitch, bSwitch),
+    steps: [
+      st('0 s', 'FREE FLIGHT, the operator flies the boom to the receptacle.', { ...start }),
+      st('1 s', 'The operator moves the stick by 30 %.', {}, [ev(caManual, 'occurs', { strength: '30' })]),
+      st('1.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '30'), ...w(bStick, '30') }, [ev(fbStick)]),
+      st('2 s', `With the inverted axis mapping the BCU moves the boom against the stick: ${mention(u5)}.`, {}, [ev(caMove, 'occurs', { strength: '30', direction: 'against stick' })]),
+      st('3 s', 'The boom moves away from where the stick commands.', {}, [effects(opMove, { strength: '30', direction: 'against stick' })]),
+    ] } })
   const s7 = b.scenario(u6, 'The BCU believes the boom is in contact (COUPLED) although it is free, for example after the disconnect pulse of a contact it never sensed. In COUPLED mode the stick is ignored, so the BCU does not provide the movement the operator commands.', { cause: 'process-model', element: bcu, severity: 3, likelihood: 3 })
   b.set(s7, { trace: {
     lanes: lanes(vContact, bContact, vStick, sStick, bStick, vLoad, sLoad, bLoad, vPos, vSwitch, sSwitch, bSwitch),
@@ -250,7 +260,16 @@ export function boomExampleProject(): Project {
       st('2.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '30'), ...w(bStick, '30') }, [ev(fbStick)]),
       st('3 s', `The BCU, believing the boom coupled, ignores the stick (no load to alleviate): ${mention(u6)}.`, {}, [ev(caMove, 'absent')]),
     ] } })
-  b.scenario(u7, 'The BCU filters the stick signal over several seconds to suppress noise, so the boom follows the stick too late for fine tracking.', { cause: 'control-algorithm', element: bcu })
+  const s9 = b.scenario(u7, 'The BCU filters the stick signal over several seconds to suppress noise, so the boom follows the stick too late for fine tracking.', { cause: 'control-algorithm', element: bcu })
+  b.set(s9, { trace: {
+    lanes: lanes(vContact, bContact, vStick, sStick, bStick, vPos, vSwitch, sSwitch, bSwitch),
+    steps: [
+      st('0 s', 'FREE FLIGHT, the operator flies the boom to the receptacle.', { ...start }),
+      st('1 s', 'The operator moves the stick by 30 %.', {}, [ev(caManual, 'occurs', { strength: '30' })]),
+      st('1.5 s', `${mention(fbStick)} tells the BCU the new stick position.`, { ...w(sStick, '30'), ...w(bStick, '30') }, [ev(fbStick)]),
+      st('4 s', `After the filter delay the BCU passes the movement on, 3 s after the stick moved: ${mention(u7)}.`, {}, [ev(caMove, 'occurs', { strength: '30', direction: 'with stick' })]),
+      st('5 s', 'The boom follows the stick, too late for fine tracking.', {}, [effects(opMove, { strength: '30', direction: 'with stick' })]),
+    ] } })
   b.scenario(u8, 'The stick transducer sticks and reports a displaced stick after the operator has centred it, so the BCU keeps moving the boom.', { cause: 'feedback', element: fbStick })
   b.scenario(u9, 'The BCU believes the boom is not in contact (the contact pulse was missed or doubled) and passes the stick movement on instead of alleviating the load.', { cause: 'process-model', element: bcu })
   b.scenario(o1, 'The operator sees the BCU compensating with large movements (load alleviation looks erratic on the video) and believes it is malfunctioning, so he switches it off while coupled.', { cause: 'process-model', element: operator })
