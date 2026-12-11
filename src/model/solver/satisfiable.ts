@@ -7,7 +7,7 @@ import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
 import { secs } from '../expr/time'
 import { unfold } from '../lang/unfold'
-import { allParams } from '../operation/operations'
+import type { Ty } from '../lang/typing'
 
 
 /** Lowers conditions to SMT-LIB and runs them on the SMT backend (z3 unless `setSmtBackend` says otherwise). */
@@ -25,11 +25,12 @@ const backend = () => customBackend() ?? z3Backend
 
 const realLit = (n: number) => { const t = Number.isInteger(n) ? n.toFixed(1) : String(n); return n < 0 ? `(- ${t.slice(1)})` : t }
 /** The values that often make a difference to a number variable, in its own unit: −1, 0, 1, its bounds, the constants it is compared with, and every plain number in the conditions. */
-export function landmarks(p: Project, exprs: Expr[], op?: ItemOf<'operation'>): (key: string) => number[] {
+export function landmarks(p: Project, exprs: Expr[], params: Record<string, Ty> = {}): (key: string) => number[] {
   // a number variable (by id) or an operation's value parameter (by `$name`)
   const range = (key: string): { min: number | null; max: number | null; unit: string } | null => {
-    const v = key.startsWith('$') ? op && allParams(op).find((x) => x.name === key.slice(1))?.data : p.items[key]
-    return v && 'type' in v && v.type === 'range' ? { min: v.min, max: v.max, unit: v.unit.trim() } : null
+    if (key.startsWith('$')) { const t = params[key.slice(1)]; return t?.t === 'num' ? { min: t.min ?? null, max: t.max ?? null, unit: t.unit ?? '' } : null }
+    const v = p.items[key]
+    return v?.kind === 'variable' && v.type === 'range' ? { min: v.min, max: v.max, unit: v.unit.trim() } : null
   }
   const plain = new Set<number>([-1, 0, 1]), own = new Map<string, Set<number>>()
   for (const e0 of exprs) walk(unfold(p, e0), (e) => {
@@ -78,10 +79,16 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   const params = Object.fromEntries(v.model.flatMap((d) => { const lane = byName.get(`|${d.name}|`); return lane && lane.id === null && lane.label.startsWith('$') ? [[lane.label.slice(1), lane.decode(d.value)] as const] : [] }))
   // another example must differ in a yes/no, enumeration or set value, or put a number in another class (below, at or between its landmarks); symbols and exact numbers have endless values
   const finite = (id: string) => { const t = (p.items[id] as { type?: string } | undefined)?.type; return t === 'boolean' || t === 'enum' || t === 'set' }
-  const marks = landmarks(p, parts.map((x) => x.expr), opts.frame)
+  const ptys: Record<string, Ty> = Object.assign({}, ...parts.map((x) => x.ctx.params ?? {}))
+  const marks = landmarks(p, parts.map((x) => x.expr), ptys)
   const classes = known.flatMap(({ lane, d }) => { if (!opts.blockOn?.has(lane.id!) || lane.end) return []; const c = numClass(lane.smt, Number(d.value), marks(lane.id!)); return c ? [c] : [] })
-  // an operation's value parameters count too: an example with another amount class is another example
-  if (opts.frame) for (const d of v.model) { const lane = byName.get(`|${d.name}|`); if (lane && lane.id === null && lane.label.startsWith('$')) { const c = numClass(lane.smt, Number(d.value), marks(lane.label)); if (c) classes.push(c) } }
+  // value parameters count too: a number by its class, a yes/no or enumeration value exactly
+  for (const d of v.model) {
+    const lane = byName.get(`|${d.name}|`), t = lane && lane.id === null && lane.label.startsWith('$') ? ptys[lane.label.slice(1)] : undefined
+    if (!lane || !t) continue
+    const c = t.t === 'num' ? numClass(lane.smt, Number(d.value), marks(lane.label)) : t.t === 'bool' || t.t === 'enum' ? `(= ${lane.smt} ${d.raw})` : null
+    if (c) classes.push(c)
+  }
   const eqs = [...classes, ...known.flatMap(({ lane, d }) => (opts.blockOn?.has(lane.id!) && finite(lane.id!) ? [`(= ${lane.smt} ${d.raw})`, ...(lane.end ? [`(= ${lane.end} ${endOf(lane, v.model)?.raw})`] : [])] : []))]
   return { status: 'sat', witness, params, block: eqs.length ? `(not (and ${eqs.join(' ')}))` : 'false' }
 }

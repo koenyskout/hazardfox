@@ -117,6 +117,9 @@ function ExampleNav({ ex }: { ex: { back: () => void; next: () => void; canBack:
   )
 }
 
+/** The values an example chose for the value parameters. */
+const ArgsLine = ({ args }: { args: { name: string; value: string }[] }) => (args.length ? <div className="op-args"><span className="muted">With</span> {args.map((x, i) => <span key={x.name}>{i ? ', ' : ''}<b>${x.name}</b> = {x.value}</span>)}</div> : null)
+
 /** "Is this possible?": asks the solver whether the condition can hold given the domain laws, and shows a smallest example state or why not. */
 export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: TypeCtx }) {
   const [open, setOpen] = useState(false)
@@ -133,6 +136,7 @@ export function FeasibilityCheck({ e, ctx }: { e: Expr; ctx: TypeCtx }) {
         <Modal title="A state where this holds" huge stacked onClose={() => setOpen(false)}>
           <EscapeFirst onEscape={() => setOpen(false)} />
           <p className="muted">One example with {sat.instances} instance{sat.instances > 1 ? 's' : ''} of each repeated entity, showing only what the condition mentions. <ExampleNav ex={ex} /></p>
+          <ArgsLine args={sat.args} />
           <div className="feasible-dia">{sat.diagram.boxes.length ? <DraggableDomain layout={sat.diagram} /> : <ul>{sat.example.map((x, i) => <li key={i}>{x.label} = {x.value}</li>)}</ul>}</div>
         </Modal>
       )}
@@ -173,7 +177,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
               <ExampleNav ex={ex} />
             </span>
           </div>
-          {sat.args.length > 0 && <div className="op-args"><span className="muted">With</span> {sat.args.map((x, i) => <span key={x.name}>{i ? ', ' : ''}<b>${x.name}</b> = {x.value}</span>)}</div>}
+          <ArgsLine args={sat.args} />
           <div className="op-states">
             <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DraggableDomain layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
             <div className="op-arrow" aria-hidden>→</div>

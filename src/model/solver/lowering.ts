@@ -195,6 +195,8 @@ class Lowering {
         const smt = q('param:' + e.name)
         this.declare(smt, t.t === 'bool' ? 'Bool' : t.t === 'num' || (t.t === 'sym' && isTimeType(this.p, t.name)) ? 'Real' : 'Int', { smt, label: '$' + e.name, id: null, names: [], decode: (r) => (t.t === 'enum' ? t.states[Number(r)] ?? r : r) })
         if (t.t === 'enum') this.bounds.push(enumBound(smt, t.states.length))
+        if (t.t === 'num' && t.min != null) this.bounds.push(`(>= ${smt} ${real(t.min)})`)
+        if (t.t === 'num' && t.max != null) this.bounds.push(`(<= ${smt} ${real(t.max)})`)
         return smt
       }
       case 'text': {

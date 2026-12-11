@@ -59,7 +59,7 @@ function premises(e: Expr): Expr[] {
 }
 
 export type Feasibility =
-  | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout; block: string }
+  | { status: 'sat'; instances: number; example: { label: string; value: string }[]; diagram: DomainLayout; /** the values chosen for the value parameters the condition uses */ args: { name: string; value: string }[]; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'> }[] }
   | { status: 'unknown'; reason: string }
 
@@ -78,7 +78,8 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
       const used = new Set<string>(varsOf(e, p))
       const example = r.witness.filter((x) => x.id && used.has(x.id) && !x.label.includes('\u2032') && x.value !== '').map((x) => ({ label: x.label, value: x.value }))
       const { names, forbidden } = bindNames(p, e, ctx, r.witness, n)
-      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, names, forbidden), block: r.block }
+      const args = Object.entries(r.params).map(([name, value]) => { const t = ctx.params?.[name]; return { name, value: value + (t?.t === 'num' && t.unit ? ` ${t.unit}` : '') } })
+      return { status: 'sat', instances: n, example, diagram: await instanceLayout(p, r.witness, used, names, forbidden), args, block: r.block }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }

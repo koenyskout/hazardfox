@@ -66,6 +66,23 @@ describe('examples of numbers', () => {
   })
 })
 
+describe('examples with value parameters', () => {
+  it('shows the chosen value with its unit and tries each class once', async () => {
+    const p = projectBuilder().project
+    const ctx = { p, params: { amount: { t: 'num', unit: '€', min: 0, max: 100 } } } as never
+    const e = cmp('>', { k: 'param', name: 'amount' } as never, num(10))
+    const seen: string[] = [], avoid: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const r = await checkCondition(p, e, ctx, () => false, 1, avoid)
+      if (r.status !== 'sat') break
+      expect(r.args[0].name).toBe('amount')
+      seen.push(r.args[0].value); avoid.push(r.block)
+    }
+    expect(seen).toHaveLength(2)
+    expect(seen).toContain('100 €')
+  })
+})
+
 describe('moving example boxes', () => {
   it('re-routes edges at a moved box', async () => {
     const { offsetLayout } = await import('../diagram/domainLayout')
