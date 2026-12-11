@@ -72,6 +72,8 @@ export interface TypeCtx {
   primes?: boolean
   /** names that stand for an instance of a relationship (an operation's relationship parameter) and may be the single instance name of its predicate */
   rels?: Record<string, Id>
+  /** names in `bindings` that are parameters of the operation or definition (the rest are bound by quantifiers or by the variable's own instance) */
+  given?: string[]
   /** the definition being edited (it may not call itself) */
   self?: Id
   /** quantifier name -> the one instance it ranges over (used to find the instances a condition holds for, `bindings`) */

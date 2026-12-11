@@ -19,7 +19,7 @@ export function opCtx(p: Project, o: Op): TypeCtx {
     else if (p.items[x.entity]?.kind === 'entity') bindings[x.name] = x.entity as Id<'entity'>
     else if (p.items[x.entity]?.kind === 'relationship') rels[x.name] = x.entity
   }
-  return { p, bindings, rels, params, primes: true }
+  return { p, bindings, rels, params, given: Object.keys(bindings), primes: true }
 }
 /** What a precondition may mention: the same as a postcondition, but only old values (no primes). */
 export const preCtx = (p: Project, o: Op): TypeCtx => ({ ...opCtx(p, o), primes: false })

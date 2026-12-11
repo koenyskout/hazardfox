@@ -7,6 +7,7 @@ import { eq, HOLE, num, quant, val } from '../../model/expr/build'
 import { at, renameName, walk } from '../../model/expr/walk'
 import { Select } from '../common/Select'
 import { Icon } from '../../render/Icon'
+import { NameChip, nameOption } from '../common/NameChip'
 import type { Project } from '../../model/project/item'
 import { createdEntity, isA, isPredicate, manyEntity } from '../../model/domain/relations'
 import { RichText, TextInput } from '../common/Fields'
@@ -227,7 +228,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
       <div className="cond xr">
         <Select value={x.name} onChange={(ev) => edit(path, { ...x, name: ev.target.value, entity: sc[ev.target.value] as Id<'entity'> })}>
           {!names.includes(x.name) && <option value={x.name}>{x.name || '?'}</option>}
-          {names.map((n) => <option key={n} value={n}>{n} ({env.p.items[sc[n]]?.title.trim()})</option>)}
+          {names.map((n) => nameOption(env.ctx, n, env.p.items[sc[n]]?.title.trim()))}
         </Select>
         <span className="cond-word">exists</span>
         {env.ctx.primes
@@ -248,7 +249,7 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
         {d?.kind === 'definition' && d.params.map((q, i) => (
           <Select key={i} value={x.args[i] ?? ''} onChange={(ev) => edit(path, { ...x, args: d.params.map((_, j) => (j === i ? ev.target.value : x.args[j] ?? '')) })}>
             <option value="" disabled hidden>{q.name}…</option>
-            {Object.keys(sc).filter((n) => isA(env.p, sc[n], q.entity)).map((n) => <option key={n} value={n}>{n}</option>)}
+            {Object.keys(sc).filter((n) => isA(env.p, sc[n], q.entity)).map((n) => nameOption(env.ctx, n))}
           </Select>
         ))}
         <span className="cond-word">holds</span>
@@ -378,7 +379,7 @@ function VarOperand({ env, x, path, cands, choose }: OperandProps & { x: VarX; c
       return e.many
         ? <Select key={'at' + end} className="cond-at" value={x.at?.[end] ?? ''} onChange={(ev) => { const at = [...(x.at ?? [])]; let n = ev.target.value; if (n.startsWith('\0')) { const [from, rel] = n.slice(1).split('|'); n = env.navigate!(from, rel, e.entity) }; at[end] = n; here({ ...x, at }) }}>
             <option value="">any {p.items[e.entity]?.title.trim() || 'instance'}</option>
-            {e.names.map((n) => <option key={n}>{n}</option>)}
+            {e.names.map((n) => nameOption(env.ctx, n))}
             {env.navigate && navs(e.entity).map((n) => <option key={n.key} value={'\0' + n.key}>{n.text}</option>)}
           </Select>
         : <EntityPill key={'en' + end} e={p.items[e.entity]} />
@@ -448,8 +449,6 @@ function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: Return
     )
 }
 
-const nameChip = (icon: 'param' | 'instance', name: string) => <span className={'name-chip ' + icon} title={icon === 'param' ? 'Parameter of the operation' : 'Instance name'}><Icon name={icon} size={12} /> {name}</span>
-
 function OperandBase({ env, x, path, ty }: OperandProps) {
   const { p, edit, vars } = env
   const labels = useLabels()
@@ -476,8 +475,8 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       ...cands.flatMap((c): COpt[] => (c.k === 'const' ? [{ value: 'const\0' + c.v, text: c.v, node: <>{c.v}</> }] : [])),
       ...cands.filter((c) => c.k === 'number' || c.k === 'symbol' || c.k === 'duration').slice(0, 1).map((c): COpt => { const t = c.k === 'number' ? 'a number…' : c.k === 'duration' ? 'a duration…' : 'a value…'; return { value: c.k + '\0', text: t, node: <>{t}</> } }),
     ] },
-    { key: 'param', label: 'Parameter', options: cands.flatMap((c): COpt[] => (c.k === 'param' ? [{ value: 'param\0' + c.name, text: c.name, node: nameChip('param', c.name) }] : [])) },
-    { key: 'inst', label: 'Instance', options: cands.flatMap((c): COpt[] => (c.k === 'name' ? [{ value: 'name\0' + c.name, text: c.name, node: nameChip('instance', c.name) }] : [])) },
+    { key: 'param', label: 'Parameter', options: cands.flatMap((c): COpt[] => (c.k === 'param' ? [{ value: 'param\0' + c.name, text: c.name, node: <NameChip ctx={env.ctx} name={c.name} param /> }] : [])) },
+    { key: 'inst', label: 'Instance', options: cands.flatMap((c): COpt[] => (c.k === 'name' ? [{ value: 'name\0' + c.name, text: c.name, node: <NameChip ctx={env.ctx} name={c.name} /> }] : [])) },
     { key: 'fn', label: 'Function', options: cands.flatMap((c): COpt[] => (c.k === 'fn' ? [{ value: 'fn\0' + c.fn, text: ARITY_WORD[c.fn], node: <>{ARITY_WORD[c.fn]}(…)</> }] : [])) },
   ]
   const choose = (display: ReactNode, value?: string) => <Cascade className="cond-var" groups={groups} value={value} onPick={pick} display={display} />
@@ -490,8 +489,8 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       if (ty.t === 'num' && !isTimeUnit(x.unit ?? null)) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
       return <TextInput value={x.v} onChange={(v) => here({ ...x, v })} placeholder={ty.t === 'num' ? 'number' : 'value'} />
     }
-    case 'name': return choose(nameChip('instance', x.name), 'name\0' + x.name)
-    case 'param': return choose(nameChip('param', x.name), 'param\0' + x.name)
+    case 'name': return choose(<NameChip ctx={env.ctx} name={x.name} />, 'name\0' + x.name)
+    case 'param': return choose(<NameChip ctx={env.ctx} name={x.name} param />, 'param\0' + x.name)
     case 'app': {
       const a = x.args
       return (

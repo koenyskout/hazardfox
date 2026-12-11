@@ -151,7 +151,7 @@ export function DefParamsSummary({ it, set }: { it: ItemOf<'definition'>; set: S
 
 export function DefBodySummary({ it, set }: { it: ItemOf<'definition'>; set: SetPatch }) {
   const p = useProject()
-  const ctx = useMemo<TypeCtx>(() => ({ p, bindings: Object.fromEntries(it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity').map((x) => [x.name, x.entity])), self: it.id }), [p, it])
+  const ctx = useMemo<TypeCtx>(() => { const ps = it.params.filter((x) => x.name && p.items[x.entity]?.kind === 'entity'); return { p, bindings: Object.fromEntries(ps.map((x) => [x.name, x.entity])), given: ps.map((x) => x.name), self: it.id } }, [p, it])
   const vars = useMemo(() => worldVariables(p), [p])
   return <ConditionPopup title={`Condition of ${it.title || 'definition'}`} e={it.body} onChange={(body) => set({ body })} vars={vars} ctx={ctx} />
 }

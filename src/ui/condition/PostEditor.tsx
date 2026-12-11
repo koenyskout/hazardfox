@@ -9,6 +9,7 @@ import { isA, manyEndsOf, worldVariables } from '../../model/domain/relations'
 import { assignment, choice, existence, postDiags, quantAssign } from '../../model/operation/postcondition'
 import { createdEntity } from '../../model/domain/relations'
 import { Select } from '../common/Select'
+import { nameOption } from '../common/NameChip'
 import { opCtx } from '../../model/operation/precondition'
 import type { Id, ItemOf } from '../../model/base/ids'
 import type { Variable } from '../../model/domain/variable'
@@ -157,8 +158,8 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
         </>
         else if (kind === 'delete') { const ex = existence(row)!, cur = op.params.find((x) => x.name === ex.name); body = <>
           <div className="post-cell"><Select value={ex.name} onChange={(e) => { const q = deletable.find((x) => x.name === e.target.value); if (q) setRow(i, del(q.name, q.entity)) }}>
-            {!deletable.some((x) => x.name === ex.name) && <option value={ex.name}>{ex.name}</option>}
-            {deletable.map((x) => <option key={x.name} value={x.name}>{x.name} ({p.items[x.entity]?.title.trim()})</option>)}
+            {!deletable.some((x) => x.name === ex.name) && nameOption(ctx, ex.name, undefined, true)}
+            {deletable.map((x) => nameOption(ctx, x.name, p.items[x.entity]?.title.trim(), true))}
           </Select></div>
           <div className="post-line"><span className="post-verb">no longer exists{cur ? '' : ' (not a parameter)'}</span></div>
         </> }
@@ -183,7 +184,7 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
         ))}
         {deletable.length > 0 && <Select className="decl-add" value="" title={KIND_HINT.delete} onChange={(e) => { const q = deletable.find((x) => x.name === e.target.value); if (q) onChange([...rows, del(q.name, q.entity)]) }}>
           <option value="">+ delete an instance…</option>
-          {deletable.map((x) => <option key={x.name} value={x.name}>{x.name} ({p.items[x.entity]?.title.trim()})</option>)}
+          {deletable.map((x) => nameOption(ctx, x.name, p.items[x.entity]?.title.trim(), true))}
         </Select>}
         <button type="button" className="decl-add select" title={KIND_HINT.require} onClick={() => onChange([...rows, HOLE])}><span className="select-val"><Icon name="plus" size={12} /> condition</span></button>
       </div>

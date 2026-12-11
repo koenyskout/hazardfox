@@ -11,7 +11,7 @@ const PATHS: Record<string, ReactNode> = {
   time: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
   sequential: <><circle cx="3" cy="8" r="1" /><circle cx="7.5" cy="8" r="1" /><path d="M10 8h4M12 6l2 2-2 2" /></>,
   save: <path d="M3 2.5h8.2L13.5 4.8V13a.5.5 0 01-.5.5H3a.5.5 0 01-.5-.5V3a.5.5 0 01.5-.5zM5 2.5v3.5h5V2.5M5 13.5V9.5h6v4" />,
-  param: <path d="M5.5 2.5c-1.6 0-2.2.7-2.2 2.1v6.8c0 1.4.6 2.1 2.2 2.1M10.5 2.5c1.6 0 2.2.7 2.2 2.1v6.8c0 1.4-.6 2.1-2.2 2.1" />,
+  param: <path d="M5 13.5v-11h3.4a3.1 3.1 0 010 6.2H5" />,
   instance: <><circle cx="8" cy="8" r="5.5" /><circle cx="8" cy="8" r="1.6" /></>,
   plus: <path d="M8 3v10M3 8h10" />,
   trash: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" />,
