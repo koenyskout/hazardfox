@@ -385,7 +385,7 @@ table.plain td { padding: 4px 10px 4px 0; }
 .trace-grid th, .trace-grid td { text-align: left; min-width: 130px; } .trace-grid th:first-child { min-width: 200px; }
 .trace-grid td.carried select, .trace-grid td.carried .select, .trace-grid td.carried input { color: var(--muted); font-style: italic; }
 .trace-grid td.mm { background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.trace-grid td.computed select, .trace-grid td.computed .select, .trace-grid td.computed input { color: var(--accent); font-style: italic; }
+.trace-grid td.computed select, .trace-grid td.computed .select, .trace-grid td.computed input { color: var(--sev-info); font-style: italic; }
 .trace-grid td.conflict { box-shadow: inset 0 0 0 2px var(--danger); }
 .trace-grid td.absent { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 22%, transparent) 5px 6px); }
 .lifetime-tag { font-size: 11px; margin-left: 4px; }
@@ -846,7 +846,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .tb-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; min-width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
 .tb-pop .select, .tb-pop .picker-btn { width: 100%; max-width: none; } .tb-pop .picker-btn { justify-content: flex-start; }
 .trace .toolbar .hint.found { flex: 0 1 auto; margin-left: 4px; }
-.ctx-badge { font-size: 10.5px; color: var(--danger); font-weight: 600; line-height: 1.2; } .ctx-badge.note-dot { color: var(--muted); font-weight: 500; }
+.ctx-badge { font-size: 10.5px; color: var(--accent-2); font-weight: 600; line-height: 1.2; } .ctx-badge.note-dot { color: var(--muted); font-weight: 500; }
 .trace-grid .fold { border: 0; background: none; padding: 0; font-size: 11px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 .trace.with-side { flex-direction: row; gap: 12px; } .trace-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; } .trace:not(.with-side) { }
 .uca-side { flex: none; width: 300px; overflow: auto; border-right: 1px solid var(--line); padding-right: 12px; font-size: 13px; }
@@ -862,9 +862,12 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .trace-grid td.carried:not(.computed):not(.mm):not(.conflict):not(:hover):not(:focus-within) input::placeholder { color: inherit; }
 .trace-grid td.carried.computed:not(:hover):not(:focus-within) :is(select, .select, input) { border-color: transparent; background-image: none; background-color: transparent; }
 /* The witness step is one band down the grid, not a box around every cell. */
-.trace-grid .act { box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent); }
-.trace-grid thead th.act { box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent), inset 0 2px 0 var(--accent); }
-.trace-grid tbody tr:last-child .act { box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent), inset 0 -2px 0 var(--accent); }
-.trace-grid tbody td.act { background-color: color-mix(in srgb, var(--accent) 5%, transparent); }
+.trace-grid .act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2); }
+.trace-grid thead th.act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2), inset 0 2px 0 var(--accent-2); }
+.trace-grid tbody tr:last-child .act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2), inset 0 -2px 0 var(--accent-2); }
+.trace-grid tbody td.act { background-color: color-mix(in srgb, var(--accent-2) 6%, transparent); }
 .trace-grid td.act.mm, .trace-grid td.act.conflict { background-color: color-mix(in srgb, var(--danger) 14%, transparent); }
 .ctx-badge.act-badge { color: var(--accent-2); }
+/* red is only for what is wrong: a part of the context that is merely false is grey */
+.uca-side .wv-ver.f { background: var(--muted); } .uca-side .wv.bad { --gc: var(--muted); } .uca-side .wv.bad > .wv-h > .wv-tag { background: var(--muted); }
+.trace-grid .ctx.ok { color: var(--accent-2); }
