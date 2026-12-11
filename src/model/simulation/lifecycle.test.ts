@@ -6,6 +6,9 @@ import { analyzeTrace } from './analysis'
 import { replay } from './replay'
 import { reach } from './reach'
 import { smtIssues } from '../solver/issues'
+import { validate } from '../validation/validate'
+import { entityOperation } from '../operation/entityOperation'
+import { createItem, deleteItems } from '../project/edit'
 import { parseExpr } from '../lang/text/parse'
 import { formatExpr } from '../lang/text/print'
 import { Lane } from '../trace/lane'
@@ -43,6 +46,16 @@ describe('created entities', () => {
     const t: Trace = { lanes: [], steps: [step([occurs(cancel, { o: 'o1' })], [[Lane.variable(R, ['o1', 'c1']), 'true']]), step([occurs(place, { o: 'o1', c: 'c1' })]), step([occurs(place, { o: 'o1', c: 'c1' })])] }
     const ex = analyzeTrace(p, t).flatMap((f) => (f.type === 'existence' ? [`${f.step}:${f.why}`] : []))
     expect(ex).toEqual(['0:absent', '0:value', '2:exists'])
+  })
+  it('flags a created entity that no operation creates, and the fix adds one', () => {
+    const { p, order, place } = shop()
+    const rule = (q: typeof p) => validate(q).filter((i) => i.rule === 'entity-never-created').map((i) => i.message)
+    expect(rule(p)).toEqual([])
+    const q = deleteItems(p, [place])
+    expect(rule(q)).toEqual([expect.stringContaining('Cancel deletes them')])
+    const o = entityOperation(q, order)!
+    expect(o.params).toEqual([{ name: 'order', entity: order, new: true }])
+    expect(rule(createItem(q, 'operation', o).project)).toEqual([])
   })
   it('reads and writes o in Order and delete o', () => {
     const { p, order, cancel } = shop()

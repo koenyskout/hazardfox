@@ -2,7 +2,7 @@ import { allParams, viaError, realizers } from '../operation/operations'
 import { changesOf, mentions } from '../operation/effects'
 import { createdEntity, isA, predicateOf } from '../domain/relations'
 import { LIFETIME_TEXT } from '../domain/relationship'
-import { existence, postDiags } from '../operation/postcondition'
+import { existence, lifeOps, postDiags } from '../operation/postcondition'
 import { preDiags } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import { parseTime } from '../expr/time'
@@ -19,6 +19,7 @@ const rules = defineRules({
   'rel-lifetime-undecided': { title: 'Relationship is used but never changes, and nobody said so', why: 'Conditions rely on this relationship, but no operation makes or ends it. Either it is fixed structure, or the ways it comes and goes (hand-over, reset, withdrawal, expiry) are missing from the model and so cannot be analysed.', fix: 'Set it to "never changes" if it is fixed, or add the operations that make and end it and set it to "can start and end".' },
   'rel-lifetime': { title: 'Operation contradicts the relationship\'s lifetime', why: 'The relationship is said to keep holding once made, or never to change, but an operation changes it.', fix: 'Change the relationship to "can start and end", or correct the operation.' },
   'op-new': { title: 'A new or deleted instance of an entity whose instances are not created', why: 'A new parameter creates an instance and a row `delete x` removes one. That needs an entity whose instances are created by operations; for an entity whose instances are there all the time, every instance always exists.', fix: 'Set the entity\'s instances to “are created (and maybe deleted) by operations” (Details of the entity), or make the parameter an ordinary instance parameter and drop the delete row.' },
+  'entity-never-created': { title: 'Nothing creates instances of this entity', why: 'Its instances are created by operations, but no operation has a new parameter of it. As modelled the instances are fixed: in a trace each one exists from the start, and the search for a way to a hazard never creates one, so what goes wrong while one is being created (a duplicate, a half-made record, a missing link) is not analysed.', fix: 'Add the operation that creates one: give it a new parameter of this entity and rows for the links and attributes the instance starts with. A creation nobody commands is a spontaneous operation. Or set the entity back to permanent instances if they are there all the time.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter not named in a trace event is found by following a relationship from another parameter. This needs a relationship between the two entities that leads to a single instance.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
@@ -76,5 +77,13 @@ defineCheck(({ p, add, nm }) => {
       if (!canMake) add('info', r, 'rel-never-made', `${nm(r)}: nothing makes it`)
       if (breaks.length) add('warning', r, 'rel-lifetime', `${nm(r)}: ${LIFETIME_TEXT[life]}, but ${breaks.map((c) => nm(c.op)).join(', ')} ends it`, ops(breaks))
     } else if (makes.length || breaks.length) add('warning', r, 'rel-lifetime', `${nm(r)}: ${LIFETIME_TEXT[life]}, but ${[...makes, ...breaks].map((c) => nm(c.op)).filter((x, i, a) => a.indexOf(x) === i).join(', ')} changes it`, ops([...makes, ...breaks]))
+  }
+})
+
+defineCheck(({ p, add, nm }) => {
+  if (!itemsOfKind(p, 'operation').some((o) => o.post.length)) return
+  for (const e of itemsOfKind(p, 'entity').filter((x) => x.lifecycle === 'created')) {
+    const { creates, deletes } = lifeOps(p, e.id)
+    if (!creates.length) add('info', e, 'entity-never-created', `${nm(e)}: its instances are created, but no operation creates one${deletes.length ? ` (${deletes.map((o) => nm(p.items[o]!)).join(', ')} deletes them)` : ''}`, deletes)
   }
 })

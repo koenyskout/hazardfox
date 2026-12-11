@@ -245,6 +245,7 @@ effect & the row\ldots & example\\\midrule
 \begin{itemize}[nosep]
 \item An operation \emph{breaks} a \textsf{stays-once-made} relationship, or \emph{makes or breaks} a \textsf{fixed} one: a warning (\code{rel-lifetime}). The declaration and the operations disagree.
 \item A relationship that can be made but never ended, or ended but never made (\code{rel-never-ended}, \code{rel-never-made}): an info.
+\item An entity whose instances are created (\S\ref{sec:created}) but that no operation creates (\code{entity-never-created}): an info. Deleting is not asked for: a record that stays is normal.
 \item Conditions use a relationship that no operation changes and nobody said is \textsf{fixed} (\code{rel-lifetime-undecided}): an info.
 \end{itemize}
 An \textsf{undecided} relationship is judged like \textsf{comes-and-goes} once some operation touches it, and is never nagged otherwise. None of these checks run in a project in which no operation has a postcondition: operations described only in words are never asked what makes or ends a relationship (the principle of optional formalism).
