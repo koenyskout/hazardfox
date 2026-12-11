@@ -31,8 +31,8 @@ export function crossingExampleProject(): Project {
 
   // Operations: a row without a prime is a precondition (checked against the old state; only what makes the operation possible, never what makes it safe: the analysis finds that), rows `x' = e` the postcondition.
   const tp = [{ name: 'train', entity: train }]
-  const opLower = b.operation('Lower', { params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
-  const opRaise = b.operation('Raise', { params: [{ name: 'gate', entity: gate }], pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
+  const opLower = b.operation('Lower', { pre: is(vGate, 'open'), post: [eq(primed(vGate), val('closed'))] })
+  const opRaise = b.operation('Raise', { pre: is(vGate, 'closed'), post: [eq(primed(vGate), val('open'))] })
   b.operation('Train approaches', { spontaneous: true, params: tp, pre: is(vPos, 'far', 'train'), post: [eq(primed(vPos, 'train'), val('approaching')), eq(primed(vNear, 'train'), val('true'))] })
   // The track is not named in an event: it is the one the train runs on (a derived instance found through the relationship).
   const tt = [{ name: 'track', entity: track, from: 'train', rel: runsOn }]

@@ -49,7 +49,6 @@ function train(p0: Project): Project {
   const b = projectBuilder({}, { from: p0, reuse: true })
   const vars = itemsOfKind(b.project, 'variable')
   const v = (t: string, layer: Variable['layer'] = 'domain') => vars.find((x) => x.title === t && x.layer === layer)!.id
-  const trainE = named(itemsOfKind(b.project, 'entity'), 'Train')!.id
   const doorE = named(itemsOfKind(b.project, 'entity'), 'Door')!.id
   const motion = v('Train motion'), pos = v('Train position'), em = v('Emergency'), doorPos = v('Door position'), way = v('Door state')
 
@@ -68,13 +67,13 @@ function train(p0: Project): Project {
   }
 
   // Operations. Preconditions are only what makes an operation possible, never what makes it safe (that is what the UCAs say). (`pre` is checked on the old state; `x' = e` rows are the postcondition).
-  const dp = [{ name: 'door', entity: doorE }], tp = [{ name: 'train', entity: trainE }]
+  const dp = [{ name: 'door', entity: doorE }]
   const opOpen = b.operation('Open', { params: dp, post: [eq(primed(doorPos, 'door'), val('fully open'))] })
   const opClose = b.operation('Close', { params: dp, post: [eq(primed(doorPos, 'door'), ite(is(way, 'person in doorway', 'door'), val('partially open'), val('fully closed')))] })
   b.operation('Person steps into doorway', { params: dp, pre: isNot(doorPos, 'fully closed', 'door'), post: [eq(primed(way, 'door'), val('person in doorway'))], spontaneous: true })
   b.operation('Person leaves doorway', { params: dp, post: [eq(primed(way, 'door'), val('person not in doorway'))], spontaneous: true })
-  b.operation('Train departs', { params: tp, pre: is(motion, 'stopped'), post: [eq(primed(motion), val('moving'))], spontaneous: true })
-  b.operation('Train stops', { params: tp, pre: is(motion, 'moving'), post: [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], spontaneous: true })
+  b.operation('Train departs', { pre: is(motion, 'stopped'), post: [eq(primed(motion), val('moving'))], spontaneous: true })
+  b.operation('Train stops', { pre: is(motion, 'moving'), post: [eq(primed(motion), val('stopped')), oneOf(primed(pos), 'aligned with platform', 'not aligned with platform')], spontaneous: true })
   // One row for every door of the train: no parameter, the doors the trace names are all released.
   b.operation('Release all doors', { post: [every('d', doorE, eq(primed(doorPos, 'd'), val('fully open')))], spontaneous: true })
   b.set(opClose, { duration: '3 s', interrupt: [eq(primed(doorPos, 'door'), val('partially open'))] })

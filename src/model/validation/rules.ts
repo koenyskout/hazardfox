@@ -23,6 +23,8 @@ export interface Issue {
   draft?: { ca: Id<'ca'>; hazards: Id<'hazard'>[]; when: Expr | null }
   /** A condition to add to an operation's precondition so the finding disappears (verified by the solver) */
   guard?: Expr
+  /** The operation parameter the finding is about (name) */
+  param?: string
 }
 
 export interface Rule { title: string; why: string; fix: string }
@@ -35,7 +37,7 @@ export const defineRules = <T extends Record<string, Rule>>(r: T): T => { Object
 export interface Ctx {
   p: Project
   L: Labels
-  add: (severity: Severity, item: Item | null, rule: RuleId, message: string, related?: Id[]) => void
+  add: (severity: Severity, item: Item | null, rule: RuleId, message: string, related?: Id[], extra?: Pick<Issue, 'param'>) => void
   /** `label title` of an item. */
   nm: (i: Item) => string
   /** Reports links from `it` to non-leaf hazards in `ids`. */

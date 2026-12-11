@@ -41,6 +41,7 @@ interface Finding {
   detail?: string
   draft?: Issue['draft']
   guard?: Issue['guard']
+  param?: string
   /** AI check probability */
   p?: number
 }
@@ -49,7 +50,8 @@ interface Group { key: string; severity: Severity; title: string; why: string; f
 const pct = (p: number) => Math.round(p * 100)
 
 /** One-click repairs for findings where the missing piece can be created right away. */
-const ACTIONS: Partial<Record<RuleId, { label: string; run: (id: Id, related: Id[], draft?: Issue['draft'], guard?: Issue['guard']) => void }>> = {
+const ACTIONS: Partial<Record<RuleId, { label: string; icon?: 'plus' | 'trash'; run: (id: Id, related: Id[], draft?: Issue['draft'], guard?: Issue['guard'], param?: string) => void }>> = {
+  'op-param-redundant': { label: 'Remove parameter', icon: 'trash', run: (id, _r, _d, _g, param) => commit((p) => { const o = p.items[id]; return o?.kind === 'operation' && param ? updateItem(p, id, { params: o.params.filter((x) => x.name !== param) }) : p }) },
   'context-unrepresented': { label: 'Add belief', run: (id, [w]) => commit((p) => { const u = p.items[id], ca = u?.kind === 'uca' ? p.items[u.ca] : null; return ca?.kind === 'ca' && w ? addBelief(p, ca.from, w).project : p }) },
   'signal-unused': { label: 'Add belief', run: (id) => commit((p) => { const v = p.items[id], fb = v?.kind === 'variable' && v.parent ? p.items[v.parent] : null; return fb?.kind === 'feedback' && v?.kind === 'variable' && aboutOf(v) ? addBelief(p, fb.to, aboutOf(v)!).project : p }) },
   'trace-no-witness': { label: 'Redraft trace', run: async (id) => { if (await askConfirm('The trace is replaced by a drafted one.', { title: 'Redraft trace?', confirm: 'Replace' })) commit((p) => { const s = p.items[id]; return s?.kind === 'scenario' ? updateItem(p, id, { trace: draftTrace(p, s) }) : p }) } },
@@ -79,7 +81,7 @@ function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) 
       )}
       {f.p !== undefined && <span className="pct">{pct(f.p)}%</span>}
       <span className="spacer" />
-      {action && <button onClick={() => action.run(f.item, f.related ?? [], f.draft, f.guard)}><Icon name="plus" size={13} /> {action.label}</button>}
+      {action && <button onClick={() => action.run(f.item, f.related ?? [], f.draft, f.guard, f.param)}><Icon name={action.icon ?? 'plus'} size={13} /> {action.label}</button>}
       <button onClick={() => goto(VIEW_OF[it.kind], it.id)}>Open</button>
     </li>
   )
@@ -115,7 +117,7 @@ export function Validation({ details }: { details?: boolean }) {
     for (const i of rules) {
       if (!i.item || !p.items[i.item] || !i.rule) continue
       const r = RULES[i.rule]
-      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, guard: i.guard, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
+      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, guard: i.guard, param: i.param, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine', 'op-param-redundant'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
     }
     for (const a of ai)
       for (const c of a.review.checks) {
@@ -194,7 +196,7 @@ export function Validation({ details }: { details?: boolean }) {
                         {f.related && f.related.length > 0 && <span className="reflist">links to {f.related.map((r) => <Ref key={r} id={r} />)}</span>}
                         {f.detail && <span className="muted">{f.detail}</span>}
                         <span className="spacer" />
-                        {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft, f.guard)}><Icon name="plus" size={13} /> {ACTIONS[f.rule]!.label}</button>}
+                        {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft, f.guard, f.param)}><Icon name={ACTIONS[f.rule]!.icon ?? 'plus'} size={13} /> {ACTIONS[f.rule]!.label}</button>}
                       </div>
                       <Explain why={f.why} fix={f.fix} />
                     </li>

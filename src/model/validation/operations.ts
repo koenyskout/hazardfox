@@ -1,6 +1,7 @@
 import { allParams, viaError, realizers } from '../operation/operations'
 import { changesOf, mentions } from '../operation/effects'
-import { createdEntity, isA, predicateOf } from '../domain/relations'
+import { usesNames } from '../expr/walk'
+import { createdEntity, isA, manyEntity, predicateOf } from '../domain/relations'
 import { LIFETIME_TEXT } from '../domain/relationship'
 import { existence, lifeOps, postDiags } from '../operation/postcondition'
 import { preDiags } from '../operation/precondition'
@@ -21,6 +22,7 @@ const rules = defineRules({
   'op-new': { title: 'A new or deleted instance of an entity whose instances are not created', why: 'A new parameter creates an instance and a delete row removes one. This is only possible for an entity whose instances are created and deleted by operations.', fix: 'Set the entity\'s instances to “are created and deleted”, or make the parameter an ordinary instance parameter and remove the delete row.' },
   'entity-never-created': { title: 'Nothing creates instances of this entity', why: 'The entity\'s instances are created and deleted by operations, but no operation has a new parameter of it. So no instance is ever created: in a trace each one exists from the start, and the search for a way to a hazard never creates one.', fix: 'Add an operation with a new parameter of this entity (spontaneous if nothing commands it), or set the entity\'s instances to always exist.' },
 
+  'op-param-redundant': { title: 'Parameter names the only instance of an entity', why: 'The entity has a single instance, so there is nothing to choose between and the parameter says nothing. Nothing in the precondition or postcondition mentions it either. It only suggests that several instances exist.', fix: 'Remove the parameter. Keep a parameter for an entity with several instances (or one created by the operation), where it says which instance the operation is about.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter not named in a trace event is found by following a relationship from another parameter. This needs a relationship between the two entities that leads to a single instance.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
@@ -43,6 +45,12 @@ defineCheck(({ p, add, nm }) => {
     for (const row of op.post) {
       const ex = existence(row), x = ex && op.params.find((q) => q.name === ex.name)
       if (x && !ex.exists && !createdEntity(p, x.entity)) add('warning', op, 'op-new', `${nm(op)}: deletes ${x.name}, but the instances of ${p.items[x.entity]?.title || 'its entity'} are not created and deleted`)
+    }
+    if (op.pre || op.post.length) for (const x of op.params) {
+      if (!x.name || x.data || x.new || x.via || p.items[x.entity]?.kind !== 'entity' || manyEntity(p, x.entity)) continue
+      const names = [x.name]
+      if ([op.pre, ...op.post, ...op.interrupt].some((e) => e && usesNames(e, names)) || allParams(op).some((q) => q.via?.from === x.name)) continue
+      add('info', op, 'op-param-redundant', `${nm(op)}: parameter ${x.name} is the only ${p.items[x.entity]?.title || 'instance'} and nothing mentions it`, undefined, { param: x.name })
     }
     const bad = op.params.find((x) => x.data && unnamedType(x.data))
     if (bad) add('warning', op, 'param-type', `${nm(op)}: parameter ${bad.name || '(unnamed)'} has no named type`)

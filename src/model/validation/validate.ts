@@ -22,8 +22,8 @@ export function validate(p: Project): Issue[] {
 function validateNow(p: Project): Issue[] {
   const L = computeLabels(p)
   const out: Issue[] = []
-  const add = (severity: Severity, item: Item | null, rule: Issue['rule'] & string, message: string, related?: Id[]) =>
-    out.push({ severity, item: item?.id ?? null, message, rule, related })
+  const add = (severity: Severity, item: Item | null, rule: Issue['rule'] & string, message: string, related?: Id[], extra?: Pick<Issue, 'param'>) =>
+    out.push({ severity, item: item?.id ?? null, message, rule, related, ...extra })
   const nm = (i: Item) => `${L[i.id]} ${i.title}`.trim()
   const nonLeaf = (it: Item, ids: Id[]) => {
     for (const id of ids)
