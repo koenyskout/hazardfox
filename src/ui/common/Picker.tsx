@@ -11,7 +11,8 @@ import { ItemCard, summary } from './ItemCard'
 
 
 /** Kinds whose chip already shows the name, so the title line is left out. */
-export const NAMED = new Set<string>(['variable', 'entity'])
+/** Kinds whose chip already shows their name, so the title is not repeated beside it. */
+export const NAMED = new Set<string>(['variable', 'entity', 'relationship', 'operation'])
 
 /** Default heading of a picker: what kind of item is being chosen. */
 const chooseWhat = (options: Item[]) => {

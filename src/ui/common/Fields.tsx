@@ -3,7 +3,7 @@ import { Icon } from '../../render/Icon'
 import { ChipLabel } from './ChipLabel'
 import type { Id, Item } from '../../model/base/ids'
 import { useLabels, useProject } from './projectHooks'
-import { Picker } from './Picker'
+import { NAMED, Picker } from './Picker'
 import { RichEditor } from './RichEditor'
 import { ItemHover, Ref } from './Ref'
 
@@ -54,7 +54,7 @@ export function SingleRef<I extends Id>(props: { prompt?: string; value: I | nul
   const opts = cur && !props.options.includes(cur) ? [cur, ...props.options] : props.options
   return (
     <Picker prompt={props.prompt} options={opts} onPick={(id) => props.onChange(id as I | null)}>
-      {cur ? <><ItemHover id={cur.id}><span className={'chip k-' + cur.kind}><ChipLabel it={cur} label={labels[cur.id]} /></span></ItemHover>{labels[cur.id] !== cur.title && ` ${cur.title}`}</> : <span className="muted">{props.none ?? '— none —'}</span>}
+      {cur ? <><ItemHover id={cur.id}><span className={'chip k-' + cur.kind}><ChipLabel it={cur} label={labels[cur.id]} /></span></ItemHover>{!NAMED.has(cur.kind) && labels[cur.id] !== cur.title && ` ${cur.title}`}</> : <span className="muted">{props.none ?? '— none —'}</span>}
     </Picker>
   )
 }
