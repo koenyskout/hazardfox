@@ -17,6 +17,7 @@ export function ChipLabel({ it, label }: { it: Item; label: string }) {
     return <><span className="nowrap"><span className="layer-ico l-relationship" title="Relationship"><Icon name="relationship" size={12} /></span>{first}</span>{rest}</>
   }
   if (it.kind === 'definition' || it.kind === 'operation') {
+    if (it.kind === 'operation' && it.title.trim()) label = it.title.trim()
     const [, first, rest] = /^(\S*)([^]*)$/.exec(label)!
     return <><span className="nowrap"><span className={`layer-ico l-${it.kind}`} title={it.kind === 'definition' ? 'Definition' : 'Operation'}><Icon name={it.kind} size={12} /></span>{first}</span>{rest}</>
   }
