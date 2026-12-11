@@ -12,16 +12,16 @@ export function Trace() {
   const labels = useLabels()
   const rows = flatten(p, 'hazard')
   const ucas = itemsOfKind(p, 'uca').sort(byLabel(labels))
-  const [tab, setTab] = useState<'hazard' | 'matrix' | 'scenario'>('hazard')
-  const matrix = tab === 'matrix'
+  const [tab, setTab] = useState<'hazard' | 'uca' | 'scenario'>('hazard')
   const scenarios = itemsOfKind(p, 'scenario').sort(byLabel(labels))
   const reqs = itemsOfKind(p, 'requirement').sort(byLabel(labels))
   const [swap, setSwap] = useState(false)
+  const [swapU, setSwapU] = useState(false)
   return (
     <div className="page">
       <div className="tabs">
         <button className={tab === 'hazard' ? 'on' : ''} onClick={() => setTab('hazard')}>Per hazard</button>
-        <button className={matrix ? 'on' : ''} onClick={() => setTab('matrix')}>Hazard × UCA matrix</button>
+        <button className={tab === 'uca' ? 'on' : ''} onClick={() => setTab('uca')}>Hazards ↔ UCAs</button>
         <button className={tab === 'scenario' ? 'on' : ''} onClick={() => setTab('scenario')}>Scenarios ↔ requirements</button>
       </div>
       {tab === 'scenario' ? (
@@ -43,7 +43,32 @@ export function Trace() {
           </tbody>
         </table>
         </>
-      ) : !matrix ? (
+      ) : tab === 'uca' ? (
+        <>
+        <p className="hint">UCAs link to leaf hazards; a hazard lists the UCAs of its sub-hazards too. Tinted cells have no counterpart yet.
+          {' '}<button onClick={() => setSwapU(!swapU)}>{swapU ? 'Show hazard → UCAs' : 'Show UCA → hazards'}</button></p>
+        <table className="grid left">
+          <thead><tr><th>{swapU ? 'UCA' : 'Hazard'}</th><th>{swapU ? 'Hazards' : 'UCAs'}</th></tr></thead>
+          <tbody>
+            {swapU ? ucas.map((u) => (
+              <tr key={u.id}>
+                <td><Ref id={u.id} /> {u.title}</td>
+                <td className={!u.hazards.length ? 'gap' : ''}>{chips(u.hazards, labels)}</td>
+              </tr>
+            )) : rows.map(({ item, depth }) => {
+              const s = hazardScope(p, item.id)
+              const us = ucas.filter((u) => u.hazards.some((h) => s.has(h))).map((u) => u.id)
+              return (
+                <tr key={item.id}>
+                  <td style={{ paddingLeft: 8 + depth * 16 }}><Ref id={item.id} /> {item.title}</td>
+                  <td className={!us.length ? 'gap' : ''}>{chips(us, labels)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        </>
+      ) : (
         <>
         <p className="hint">Tinted cells mark hazards without a constraint or UCA yet.</p>
         <table className="grid left">
@@ -67,18 +92,6 @@ export function Trace() {
           </tbody>
         </table>
         </>
-      ) : (
-        <div className="scroll">
-          <table className="grid">
-            <thead><tr><th>Hazard</th>{ucas.map((u) => <th key={u.id}><Ref id={u.id} /></th>)}</tr></thead>
-            <tbody>
-              {rows.map(({ item }) => {
-                const s = hazardScope(p, item.id)
-                return <tr key={item.id}><th className="left"><Ref id={item.id} /> {item.title}</th>{ucas.map((u) => <td key={u.id}>{u.hazards.some((h) => s.has(h)) ? '●' : ''}</td>)}</tr>
-              })}
-            </tbody>
-          </table>
-        </div>
       )}
     </div>
   )
