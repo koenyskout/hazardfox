@@ -16,6 +16,7 @@ const rules = defineRules({
   'belief-no-source': { title: 'Belief not updated by any feedback', why: 'A belief that no feedback updates can only be inferred (from own commands or a model) and may become outdated – a typical causal factor.', fix: 'Add a signal about this world variable to a feedback into the controller, or describe in the definition how the belief is inferred.' },
   'signal-unused': { title: 'Signal not used by the controller', why: 'The feedback reports something the receiving controller has no belief about, so it cannot influence its decisions.', fix: 'Add a belief about it to the receiving controller, or remove the signal.' },
   'refinement-cycle': { title: 'Variable refined into itself', why: 'A variable can be computed from more detailed ones. If one of those is in turn computed from the first, the value can never be determined.', fix: 'Remove the variable from the rules of the variables that are computed from it.' },
+  'ref-entity': { title: 'Reference without an entity', why: 'A reference holds an instance of an entity (the section a train is on); without the entity, its values and comparisons have no type.', fix: 'Choose the entity whose instances it refers to.' },
   'period-type': { title: 'Period without an ordered timestamp type', why: 'A period runs from one timestamp to another, so "contains", "overlaps" and "before" need its ends to be values of a named, ordered symbolic type.', fix: 'Choose a named symbolic type with the ordered property (for example Timestamp) as the period\'s timestamp type.' },
   'refinement-invalid': { title: 'Invalid refinement rule', why: 'Each rule gives one value of the variable under a condition on world variables; a value it cannot take or an incomplete condition makes the rule meaningless.', fix: 'Pick one of the variable\'s values and fix the condition (world variables only).' },
 })
@@ -33,6 +34,7 @@ defineCheck(({ p, add, nm }) => {
     if (v.layer === 'belief' && !v.about && !v.definition.trim()) add('info', v, 'belief-no-about', `${nm(v)}: not linked to the world variable it stands for`)
     if (v.layer === 'belief' && v.about && !updatedBy(p, v).length && !v.definition.trim()) add('info', v, 'belief-no-source', `${nm(v)}: no feedback updates this belief`, [v.about])
     if (partsOf(p, v.id).includes(v.id)) add('error', v, 'refinement-cycle', `${nm(v)}: computed from itself`)
+    if (v.type === 'instance' && p.items[v.instanceOf ?? '']?.kind !== 'entity') add('warning', v, 'ref-entity', `${nm(v)}: a reference needs the entity whose instances it holds`)
     if (v.type === 'period' && !(p.symbolicTypes?.[v.symbolicType]?.ordered)) add('warning', v, 'period-type', `${nm(v)}: ${v.symbolicType ? `${v.symbolicType} is not an ordered symbolic type` : 'no timestamp type chosen'}`)
     const vals = valuesOf(v)
     if (otherwiseOf(v) && vals && !vals.includes(otherwiseOf(v))) add('warning', v, 'refinement-invalid', `${nm(v)}: "${otherwiseOf(v)}" is not a value`)

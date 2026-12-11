@@ -11,7 +11,7 @@ import { laneFor } from '../lang/eval'
 import { selfBind, selfBindings, withSelf } from '../lang/instances'
 import { isTimeType, type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
-import { is } from '../expr/build'
+import { eq, is, nameRef, variable } from '../expr/build'
 import { unfold } from '../lang/unfold'
 import { itemsOfKind } from '../project/tree'
 import { computedOf, rulesOf, type Variable } from '../domain/variable'
@@ -114,7 +114,13 @@ class Lowering {
       if (v.min !== null) this.bounds.push(`(>= ${smt} ${real(v.min)})`)
       if (v.max !== null) this.bounds.push(`(<= ${smt} ${real(v.max)})`)
     } else if (v.type === 'symbolic') { const [sort, decode] = this.symSort(v.symbolicType); this.declare(smt, sort, { ...base, decode }) }
-    else if (v.type === 'set') {
+    else if (v.type === 'instance') {
+      // a reference: the index of an instance of its entity's universe
+      if (!v.instanceOf) throw new Unsupported('a reference without an entity')
+      const u = this.universe(v.instanceOf)
+      this.declare(smt, 'Int', { ...base, decode: (r) => u[Number(r)] ?? r })
+      this.bounds.push(enumBound(smt, u.length))
+    } else if (v.type === 'set') {
       if (!v.states.length) throw new Unsupported('a set of an enumeration without states')
       this.declare(smt, `(_ BitVec ${v.states.length})`, { ...base, decode: bvSet(v.states) })
     } else {
@@ -298,8 +304,18 @@ class Lowering {
     if (tl.t === 'inst' || tr.t === 'inst') {
       // trace instances are distinct constants; bound names are compared by the instances they stand for
       const x = e.l.k === 'name' ? bind[e.l.name] : undefined, y = e.r.k === 'name' ? bind[e.r.name] : undefined
-      if (x === undefined || y === undefined) throw new Unsupported('instance comparison')
-      return (e.op === '=') === (x === y) ? 'true' : 'false'
+      if (x !== undefined && y !== undefined) return (e.op === '=') === (x === y) ? 'true' : 'false'
+      if (e.op !== '=' && e.op !== '≠') throw new Unsupported('instances have no order')
+      // a reference: its lane is the index of the instance in the universe of its entity
+      const ent = (tl.t === 'inst' && tl.entity) || (tr.t === 'inst' && tr.entity) || ''
+      const side = (s: Expr, n: string | undefined) => {
+        if (n === undefined) return this.low(ctx, bind, s, tl.t === 'inst' ? tl : tr)
+        const i = this.universe(ent).indexOf(n)
+        if (i < 0) throw new Unsupported('an instance of another entity than the reference')
+        return String(i)
+      }
+      const same = `(= ${side(e.l, x)} ${side(e.r, y)})`
+      return e.op === '=' ? same : `(not ${same})`
     }
     const t = isConst(e.l) ? tr : tl
     const a = this.low(ctx, bind, e.l, t), b = this.low(ctx, bind, e.r, t)
@@ -354,6 +370,12 @@ class Lowering {
       const inst = this.paramInst(op)
       for (const x of allParams(op)) {
         const via = x.via, rel = via && p.items[via.rel], from = via && allParams(op).find((q) => q.name === via.from), pred = rel?.kind === 'relationship' ? predicateOf(p, rel.id) : null
+        if (via && rel?.kind === 'variable' && rel.type === 'instance' && rel.parent && from?.entity && x.entity && x.name in inst && via.from in inst) {
+          // a reference: the value of the variable of the `from` instance is this parameter's instance
+          const ref = eq(variable(rel.id, ...(manyEntity(p, rel.parent) ? ['f'] : [])), nameRef('t'))
+          this.asserts.push(this.atStep(step, () => this.low({ p, bindings: { f: from.entity as Id<'entity'>, t: x.entity as Id<'entity'> } }, { f: inst[via.from], t: inst[x.name] }, ref, { t: 'bool' })))
+          continue
+        }
         if (!via || rel?.kind !== 'relationship' || !from || !pred || !x.entity || !from.entity || !(x.name in inst) || !(via.from in inst)) continue
         const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
         const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))

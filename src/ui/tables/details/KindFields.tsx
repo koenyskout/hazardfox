@@ -240,7 +240,7 @@ function VariableFields({ it, set }: { it: ItemOf<'variable'>; set: SetPatch }) 
       {isWorld(it) && it.struct && <p className="hint">This is the field <b>{it.struct.path}</b> of the structured type <b>{it.struct.type}</b> (instance {it.struct.name}). To change its type, states or title, edit the type under Domain model → Types.</p>}
       <VariableLinks v={it} />
       <Field label="Type">
-        <DataTypeSelect x={it} own="only for this variable" onChange={(patch) => commit((q) => updateItem(q, it.id, patch as Patch<'variable'>))} />
+        <DataTypeSelect x={it} own="only for this variable" refs={it.layer === 'domain'} onChange={(patch) => commit((q) => updateItem(q, it.id, patch as Patch<'variable'>))} />
         {(it.type === 'enum' || it.type === 'set') && (
           <Field label={it.type === 'set' ? 'Members from' : 'States'} hint={it.type === 'set' ? 'The value is a set of these states, written {a, b} in traces (empty: {}). Conditions ask whether it contains a state, how many members it has, or compare it with another set; a postcondition may add or remove a member (including / excluding).' : it.enumType ? undefined : 'The values this variable can take.'}>
             <EnumTypePicker x={it} name={it.title} onChange={(patch) => commit((q) => updateItem(q, it.id, patch))}>

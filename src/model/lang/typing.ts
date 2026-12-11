@@ -28,7 +28,7 @@ export const BOOL: Ty = { t: 'bool' }
 export const ANY: Ty = { t: 'any' }
 /** The type of a variable, control-action parameter or struct field. */
 export const tyOfSpec = (s: TypeSpec): Ty =>
-  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : s.type === 'set' ? { t: 'set', states: s.states } : { t: 'enum', states: s.states, ordered: !!s.ordered }
+  s.type === 'boolean' ? BOOL : s.type === 'range' ? { t: 'num', unit: s.unit.trim(), min: s.min, max: s.max } : s.type === 'symbolic' ? { t: 'sym', name: s.symbolicType, ordered: !!s.ordered, sequential: !!s.sequential } : s.type === 'period' ? { t: 'period', name: s.symbolicType, ordered: !!s.ordered } : s.type === 'set' ? { t: 'set', states: s.states } : s.type === 'instance' ? { t: 'inst', entity: (s.instanceOf ?? '') as Id<'entity'> } : { t: 'enum', states: s.states, ordered: !!s.ordered }
 /** Whether a named symbolic type holds points in time (subtracting two gives seconds). */
 export const isTimeType = (p: Project, name: string) => !!name && !!p.symbolicTypes?.[name]?.time
 /** Whether values of the type can be compared with < ≤ > ≥ (numbers, ordered symbols, ordered enumerations). */

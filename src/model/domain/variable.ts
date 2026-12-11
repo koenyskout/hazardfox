@@ -84,8 +84,9 @@ defineKind<'variable'>({
   optional: ['about'], text: ['definition'],
   parents: ['entity', 'relationship', 'feedback', 'information', 'node'], ownersOf: (v) => VARIABLE_OWNER[v.layer],
   group: (v) => `variable:${v.parent}`,
-  refs: (v) => [...rulesOf(v).flatMap((r) => refsOf(r.when)), ...(computedOf(v) ? refsOf(computedOf(v)!) : [])],
+  refs: (v) => [...rulesOf(v).flatMap((r) => refsOf(r.when)), ...(computedOf(v) ? refsOf(computedOf(v)!) : []), ...(v.instanceOf ? [v.instanceOf as Id] : [])],
   rewrite: (v, from, to) => {
+    if (v.instanceOf === from) v.instanceOf = to ?? ''
     if (v.layer !== 'domain') return
     v.rules = v.rules.flatMap((r) => { const w = reref(r.when, from, to); return w ? [{ ...r, when: w }] : [] })
     if (v.computed) v.computed = reref(v.computed, from, to)

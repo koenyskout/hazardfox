@@ -46,9 +46,15 @@ export function viaError(p: Project, o: Op, x: OpParam): string | null {
   const via = x.via
   if (!via) return null
   const rel = p.items[via.rel], from = allParams(o).find((q) => q.name === via.from)
-  if (rel?.kind !== 'relationship') return 'the relationship no longer exists'
+  if (rel?.kind !== 'relationship' && rel?.kind !== 'variable') return 'the relationship or reference no longer exists'
   if (!from || from === x || from.data || !from.entity || p.items[from.entity]?.kind !== 'entity') return 'it is found from a parameter that is not an instance of an entity'
-  if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship'
+  if (x.data || p.items[x.entity]?.kind !== 'entity') return 'only an instance of an entity can be found through a relationship or reference'
+  if (rel.kind === 'variable') {
+    if (rel.type !== 'instance' || !rel.instanceOf) return `${rel.title || 'the variable'} is not a reference`
+    if (rel.layer !== 'domain' || !rel.parent || !isA(p, from.entity, rel.parent)) return `${rel.title || 'the reference'} is not a variable of ${p.items[from.entity]?.title || 'the other parameter'}`
+    if (!isA(p, rel.instanceOf, x.entity)) return `${rel.title || 'the reference'} refers to ${p.items[rel.instanceOf]?.title || 'another entity'}, not ${p.items[x.entity]?.title || 'this one'}`
+    return null
+  }
   const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
   const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))
   if (fi < 0 || ti < 0) return `${rel.title || 'the relationship'} does not connect ${p.items[from.entity]?.title || 'the other parameter'} with ${p.items[x.entity]?.title || 'this one'}`
@@ -60,10 +66,15 @@ export function viaError(p: Project, o: Op, x: OpParam): string | null {
 export const derivedText = (p: Project, d: Derived) => `${p.items[d.entity]?.title.trim() || '?'} of ${d.from}`
 /** What may be derived: for each instance parameter and relationship, the entity at a far end of cardinality 1 / 0..1. */
 export function derivedOptions(p: Project, o: ItemOf<'operation'>): { value: string; text: string }[] {
-  return o.params.filter((q) => q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => itemsOfKind(p, 'relationship').flatMap((r) => {
-    const fi = r.ends.findIndex((e) => isA(p, q.entity, e.entity))
-    return fi < 0 ? [] : r.ends.flatMap((e, ti) => (ti !== fi && ['1', '0..1'].includes(e.card) ? [{ value: `${q.name}|${r.id}|${e.entity}`, text: `${p.items[e.entity]?.title.trim() || '?'} of ${q.name} (${readRel(r, r.ends.map((_, i) => (i === fi ? q.name : p.items[r.ends[i].entity]?.title.trim() || '?')))})` }] : []))
-  }))
+  const title = (id: Id) => p.items[id]?.title.trim() || '?'
+  return o.params.filter((q) => q.name && !q.data && p.items[q.entity]?.kind === 'entity').flatMap((q) => [
+    ...itemsOfKind(p, 'relationship').flatMap((r) => {
+      const fi = r.ends.findIndex((e) => isA(p, q.entity, e.entity))
+      return fi < 0 ? [] : r.ends.flatMap((e, ti) => (ti !== fi && ['1', '0..1'].includes(e.card) ? [{ value: `${q.name}|${r.id}|${e.entity}`, text: `${title(e.entity)} of ${q.name} (${readRel(r, r.ends.map((_, i) => (i === fi ? q.name : title(r.ends[i].entity))))})` }] : []))
+    }),
+    // references: a variable of the instance whose value is an instance
+    ...itemsOfKind(p, 'variable').flatMap((v) => (v.layer === 'domain' && v.type === 'instance' && v.instanceOf && v.parent && isA(p, q.entity, v.parent) ? [{ value: `${q.name}|${v.id}|${v.instanceOf}`, text: `${title(v.instanceOf)} of ${q.name} (its ${v.title || 'reference'})` }] : [])),
+  ])
 }
 /** A free name for a derived instance of `entity`: the entity's title in lower camel case. */
 export function newDerivedName(p: Project, o: ItemOf<'operation'>, entity: Id<'entity'>): string {

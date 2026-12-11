@@ -82,7 +82,9 @@ structure Model where
   lane `⟨x, ns⟩` names an instance of `ends x [k]` at `ns[k]` -/
   ends : Nat → List Nat
   /-- the other places the trace uses an instance name, with the entity there: `(entity, name)` for an argument
-  of an event, or a sort the trace gives the name (a lane end is already in `lanes`) -/
+  of an event, the value of a reference (a variable whose values are instances of an entity: the lane holds
+  `.sym name`, which compares with a bound name like any symbol), or a sort the trace gives the name (a lane end
+  is already in `lanes`) -/
   uses : List (Nat × Inst)
   time : Nat → Option Rat
   /-- seconds since event `ev` last occurred, at step `i` -/

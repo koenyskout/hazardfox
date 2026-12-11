@@ -23,10 +23,11 @@ export interface Operation extends Base<'operation'>, Has<'event'> {
 }
 
 /** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via` is only the internal form of a `Derived` (see `allParams`). */
-export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
+export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship' | 'variable'> } }
 
 /** An instance of `entity` found from the instance named `from` (a parameter) by following relationship `rel`: the related one, as the relationship's predicate holds in the state before. */
-export interface Derived { name: string; entity: Id<'entity'>; from: string; rel: Id<'relationship'> }
+/** A parameter found from another one (`from`) by following `rel`: a relationship (the single related instance) or a reference variable of the `from` instance (its value). */
+export interface Derived { name: string; entity: Id<'entity'>; from: string; rel: Id<'relationship' | 'variable'> }
 
 declare module '../base/ids' {
   interface ItemKinds { operation: Operation }

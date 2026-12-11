@@ -3,7 +3,8 @@ import { type Env, evalExpr } from '../lang/eval'
 import { isA, manyEntity, predicateOf } from '../domain/relations'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
-import type { TraceEvent } from '../trace/types'
+import { UNKNOWN, type TraceEvent } from '../trace/types'
+import { Lane } from '../trace/lane'
 
 import { allParams, type Op, operationOf } from './operations'
 
@@ -24,12 +25,19 @@ export function opCtx(p: Project, o: Op): TypeCtx {
 export const preCtx = (p: Project, o: Op): TypeCtx => ({ ...opCtx(p, o), primes: false })
 /** Type problems of the precondition. */
 export const preDiags = (p: Project, o: Op) => (o.pre ? check(preCtx(p, o), o.pre) : [])
-/** The arguments of an occurrence with the instances of `via` parameters filled in: the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
+/** The arguments of an occurrence with the instances of `via` parameters filled in: the value of a reference, or the one related to the named instance by a true predicate lane of the relationship (nothing when none or several). */
 export function resolveArgs(p: Project, o: Op, args: Record<string, string> | undefined, env: Env): Record<string, string> {
   const out = { ...args }
   for (const x of allParams(o)) {
     const via = x.via, rel = via && p.items[via.rel], from = via && allParams(o).find((q) => q.name === via.from)
-    if (!via || rel?.kind !== 'relationship' || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
+    if (!via || !from || out[x.name] || x.data || !x.entity || !from.entity) continue
+    if (rel?.kind === 'variable' && rel.type === 'instance' && rel.parent) {
+      // a reference: the value of the variable of the instance it is found from
+      const v = env.get(Lane.variable(rel.id, manyEntity(p, rel.parent) ? [out[from.name] ?? ''] : []))
+      if (v && v !== UNKNOWN) out[x.name] = v
+      continue
+    }
+    if (rel?.kind !== 'relationship') continue
     const fi = rel.ends.findIndex((e) => isA(p, from.entity, e.entity))
     const ti = rel.ends.findIndex((e, i) => i !== fi && isA(p, x.entity, e.entity))
     const pred = predicateOf(p, rel.id)

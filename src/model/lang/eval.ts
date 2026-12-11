@@ -183,7 +183,7 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
 function compare(ctx: TypeCtx, op: CmpOp, l: Val, r: Val, el: Expr, er: Expr): boolean | null {
   const t = tyOfSide(ctx, el), s = tyOfSide(ctx, er)
   // symbols are names, even when they look like numbers ("01" is not "1")
-  const sym = t.t === 'sym' || s.t === 'sym'
+  const sym = t.t === 'sym' || s.t === 'sym' || t.t === 'inst' || s.t === 'inst'
   const a = sym || typeof l === 'boolean' || typeof r === 'boolean' ? null : numeric(l), b = numeric(r)
   if (a !== null && b !== null) return op === '=' ? a === b : op === '≠' ? a !== b : op === '<' ? a < b : op === '≤' ? a <= b : op === '>' ? a > b : a >= b
   const x = String(l), y = String(r)
