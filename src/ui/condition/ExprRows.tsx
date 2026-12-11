@@ -448,6 +448,8 @@ function CaseOperand({ env, x, path, sc }: OperandProps & { x: CaseX; sc: Return
     )
 }
 
+const nameChip = (icon: 'param' | 'instance', name: string) => <span className={'name-chip ' + icon} title={icon === 'param' ? 'Parameter of the operation' : 'Instance name'}><Icon name={icon} size={12} /> {name}</span>
+
 function OperandBase({ env, x, path, ty }: OperandProps) {
   const { p, edit, vars } = env
   const labels = useLabels()
@@ -474,7 +476,8 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       ...cands.flatMap((c): COpt[] => (c.k === 'const' ? [{ value: 'const\0' + c.v, text: c.v, node: <>{c.v}</> }] : [])),
       ...cands.filter((c) => c.k === 'number' || c.k === 'symbol' || c.k === 'duration').slice(0, 1).map((c): COpt => { const t = c.k === 'number' ? 'a number…' : c.k === 'duration' ? 'a duration…' : 'a value…'; return { value: c.k + '\0', text: t, node: <>{t}</> } }),
     ] },
-    { key: 'inst', label: 'Instance', options: cands.flatMap((c): COpt[] => (c.k === 'name' || c.k === 'param' ? [{ value: c.k + '\0' + c.name, text: c.name, node: <>{c.name}</> }] : [])) },
+    { key: 'param', label: 'Parameter', options: cands.flatMap((c): COpt[] => (c.k === 'param' ? [{ value: 'param\0' + c.name, text: c.name, node: nameChip('param', c.name) }] : [])) },
+    { key: 'inst', label: 'Instance', options: cands.flatMap((c): COpt[] => (c.k === 'name' ? [{ value: 'name\0' + c.name, text: c.name, node: nameChip('instance', c.name) }] : [])) },
     { key: 'fn', label: 'Function', options: cands.flatMap((c): COpt[] => (c.k === 'fn' ? [{ value: 'fn\0' + c.fn, text: ARITY_WORD[c.fn], node: <>{ARITY_WORD[c.fn]}(…)</> }] : [])) },
   ]
   const choose = (display: ReactNode, value?: string) => <Cascade className="cond-var" groups={groups} value={value} onPick={pick} display={display} />
@@ -487,8 +490,8 @@ function OperandBase({ env, x, path, ty }: OperandProps) {
       if (ty.t === 'num' && !isTimeUnit(x.unit ?? null)) return <span className="cond-time"><input className="time-amount" type="number" step="any" value={x.v} placeholder="number" onChange={(ev) => here({ k: 'const', v: ev.target.value })} />{ty.unit && <span className="cond-word">{ty.unit}</span>}</span>
       return <TextInput value={x.v} onChange={(v) => here({ ...x, v })} placeholder={ty.t === 'num' ? 'number' : 'value'} />
     }
-    case 'name': return choose(x.name, 'name\0' + x.name)
-    case 'param': return choose(x.name, 'param\0' + x.name)
+    case 'name': return choose(nameChip('instance', x.name), 'name\0' + x.name)
+    case 'param': return choose(nameChip('param', x.name), 'param\0' + x.name)
     case 'app': {
       const a = x.args
       return (
