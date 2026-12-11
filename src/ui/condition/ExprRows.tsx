@@ -167,13 +167,21 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
     if (v === '\0exists') { const [n] = alive; return edit(path, { k: 'member', name: n, entity: sc[n] as Id<'entity'> }) }
     if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as EventId }] }, r: num('', 's') })
+    const [k0, a0] = v.split('\0')
+    if (k0 === 'param') return edit(path, eq({ k: 'param', name: a0 }, HOLE))
+    if (k0 === 'name') return edit(path, eq({ k: 'name', name: a0 }, HOLE))
     const x = p.items[v]
     if (x?.kind === 'definition') { const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
     if (x?.kind !== 'variable') return
     ensureNames(env, path, mkVar(x.id), (e) => edit(path, x.type === 'boolean' ? e : eq(e, HOLE)))
   }
+  const given = env.ctx.given ?? []
+  const params = [...Object.keys(env.ctx.params ?? {}).map((n) => ({ n, k: 'param' })), ...Object.keys(sc).filter((n) => given.includes(n)).map((n) => ({ n, k: 'param' }))]
+  const insts = Object.keys(sc).filter((n) => !given.includes(n))
   const groups: CGroup[] = [
     { key: 'var', label: 'Variable', options: varOpts(p, labels, vars, vars, (v) => v.id) },
+    ...(params.length ? [{ key: 'param', label: 'Parameter', options: params.map(({ n }): COpt => ({ value: (env.ctx.params?.[n] ? 'param' : 'name') + '\0' + n, text: n, node: <NameChip ctx={env.ctx} name={n} param /> })) }] : []),
+    ...(insts.length ? [{ key: 'inst', label: 'Instance', options: insts.map((n): COpt => ({ value: 'name\0' + n, text: n, node: <NameChip ctx={env.ctx} name={n} /> })) }] : []),
     { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
     { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, ...(alive.length ? [{ value: '\0exists', text: 'exists instance created deleted', node: <>an instance exists…</> }] : []), { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0iff', text: 'iff equivalent exactly when', node: <>… iff …</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
