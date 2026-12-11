@@ -815,3 +815,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .row .ttl { align-self: stretch; }
 
 .searchbox { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; } .searchbox input { width: 160px; padding: 3px 8px; }
+.param-ent { display: flex; align-items: center; gap: 8px; min-width: 0; } .param-ent > :first-child { flex: 1; min-width: 0; } .param-ent .check { flex: none; white-space: nowrap; }
