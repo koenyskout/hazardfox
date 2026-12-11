@@ -283,7 +283,7 @@
       "role": "step property: written, or declared by a relationship lifetime or a monotonic / sequential symbolic type"
     },
     "domain/definition.ts:body": {
-      "role": "named condition"
+      "role": "named condition or value (any type)"
     },
     "domain/variable.ts:computed": {
       "role": "defined value"

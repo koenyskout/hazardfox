@@ -14,7 +14,8 @@ import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
 import { itemsOfKind } from '../project/tree'
-import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/variable'
+import { computedOf, rulesOf, type Variable } from '../domain/variable'
+import { definedValue } from '../domain/refinement'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 
@@ -427,14 +428,7 @@ class Lowering {
     if (v.type === 'period') throw new Unsupported('computed or refined periods are not supported')
     const own = this.scaled(v, this.varLane(v, key, st)), ctx: TypeCtx = { p: this.p, bindings: selfBindings(this.p, v) }, ty = tyOfSpec(v)
     const bind = selfBind(this.p, v, namesOf(key))
-    if (comp) { this.asserts.push(`(= ${own} ${this.low(ctx, bind, withSelf(this.p, v, comp), ty)})`); return }
-    const whens = rules.map((r) => this.low(ctx, bind, withSelf(this.p, v, r.when), { t: 'bool' }))
-    const val = (s: string) => this.low(ctx, bind, { k: 'const', v: s }, ty)
-    const none = (n: number) => whens.slice(0, n).map((w) => `(not ${w})`)
-    const all = (xs: string[]) => (xs.length === 0 ? 'true' : `(and ${xs.join(' ')})`)
-    rules.forEach((r, i) => this.asserts.push(`(=> ${all([whens[i], ...none(i)])} (= ${own} ${val(r.state)}))`))
-    const ow = otherwiseOf(v)
-    if (ow) this.asserts.push(`(=> ${all(none(rules.length))} (= ${own} ${val(ow)}))`)
+    this.asserts.push(`(= ${own} ${this.low(ctx, bind, withSelf(this.p, v, definedValue(this.p, v)!), ty)})`)
   }
 
   /** Symbolic constants of one type are distinct, and the ordered ones ranked. */

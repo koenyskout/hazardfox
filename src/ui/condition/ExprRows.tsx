@@ -173,7 +173,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
     { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0iff', text: 'iff equivalent exactly when', node: <>… iff …</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
-  const defs = itemsOfKind(p, 'definition').filter((d) => d.id !== env.ctx.self)
+  const defs = itemsOfKind(p, 'definition').filter((d) => d.id !== env.ctx.self && typeOf({ p, self: env.ctx.self }, { k: 'call', def: d.id, args: d.params.map((x) => x.name) }).t === 'bool')
   if (defs.length) groups.splice(1, 0, { key: 'def', label: 'Named condition', options: defs.map((d) => ({ value: d.id, text: `${labels[d.id]} ${d.title}`, node: <>{labels[d.id]} {d.title || 'untitled'}</> })) })
   return <Cascade className="cond-var" groups={groups} onPick={pick} display={<span className="muted">variable or condition…</span>} />
 }

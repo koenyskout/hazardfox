@@ -3,14 +3,14 @@ import { computedOf, rulesOf } from '../domain/variable'
 import { itemsOfKind } from '../project/tree'
 import type { Id } from '../base/ids'
 import { varsOf } from '../lang/literals'
-import { check } from '../lang/typing'
+import { check, checkTerm } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { eq, variable } from '../expr/build'
 import { refsOf as refsOf2 } from '../expr/walk'
 import { defineCheck, defineRules } from './rules'
 
 const rules = defineRules({
-  'def-body': { title: 'Definition does not type-check', why: 'A named condition is a true / false condition over its parameters and the world variables.', fix: 'Fix the condition, or remove it.' },
+  'def-body': { title: 'Definition does not type-check', why: 'A definition names a condition (true / false) or a value (a number, a state, …) over its parameters and the world variables, and must type-check like any expression.', fix: 'Fix the condition, or remove it.' },
   'def-params': { title: 'Definition parameters are unclear', why: 'Each parameter needs its own name and the entity it stands for, so calls can say which instances they apply to.', fix: 'Name each parameter once and give it an entity.' },
   'def-cycle': { title: 'Definition calls itself', why: 'A named condition that calls itself, directly or not, has no meaning.', fix: 'Remove the call that closes the cycle.' },
   'expr-type': { title: 'Condition does not type-check', why: 'Variables, values, units and instance names in a condition must fit together.', fix: 'Edit the condition at the indicated spot so both sides have the same type, or remove the instance name.' },
@@ -26,7 +26,7 @@ defineCheck(({ p, add, nm }) => {
     if (reach(d.id, [d.id])) add('error', d, 'def-cycle', `${nm(d)}: calls itself`)
     else if (d.body) {
       const bindings = Object.fromEntries(d.params.filter((x) => x.name.trim() && p.items[x.entity]?.kind === 'entity').map((x) => [x.name.trim(), x.entity]))
-      for (const m of check({ p, bindings }, d.body)) add(m.level, d, 'def-body', `${nm(d)}: ${m.msg}`)
+      for (const m of checkTerm({ p, bindings }, d.body)) add(m.level, d, 'def-body', `${nm(d)}: ${m.msg}`)
     }
   }
   for (const v of itemsOfKind(p, 'variable')) {

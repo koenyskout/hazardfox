@@ -295,7 +295,7 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
         if (!ent) err(`${e.args[i] || '?'} is not introduced by a quantifier`)
         else if (!world.isA(p, ent, q.entity)) err(`${e.args[i]} is not a ${p.items[q.entity]?.title || 'matching entity'}`)
       })
-      return BOOL
+      return defType(p, d0, ctx.self)
     }
     case 'text': if (!e.text.trim()) err('empty text'); return BOOL
     case 'event': { if (!isEventItem(p.items[e.id])) err('not a control action, feedback, information or operation'); return { t: 'event' } }
@@ -304,6 +304,23 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
 }
 
 /** Problems of a condition: it must be true / false. Holes give a warning (incomplete), everything else an error. */
+const typing = new Set<Id>()
+/** The type of a definition's body (a definition may name a value of any type: `Total(o)`, `Due(o)`); true / false while it has none, any while it is being typed (a cycle, reported by `def-cycle`). */
+function defType(p: Project, d: ItemOf<'definition'>, self?: Id): Ty {
+  if (!d.body) return BOOL
+  if (typing.has(d.id) || d.id === self) return ANY
+  typing.add(d.id)
+  try { return infer({ p, bindings: Object.fromEntries(d.params.map((x) => [x.name, x.entity])) }, d.body, [], [], ANY) } finally { typing.delete(d.id) }
+}
+
+/** Type errors of an expression of any type (a definition's body): like `check`, without requiring true / false; an event alone is no value. */
+export function checkTerm(ctx: TypeCtx, e: Expr): Diag[] {
+  const d: Diag[] = []
+  if (infer(ctx, e, [], d, ANY).t === 'event') d.push({ path: [], msg: 'an event is not a value: use since(…) or occurs', level: 'error' })
+  zeroDivisors(ctx.p, e, [], d)
+  return d
+}
+
 export function check(ctx: TypeCtx, e: Expr): Diag[] {
   const d: Diag[] = []
   const t = infer(ctx, e, [], d, BOOL)

@@ -4,28 +4,17 @@ import { selfBind, selfBindings, selfNames, withSelf } from '../lang/instances'
 import { rawOf } from '../operation/postcondition'
 import { itemsOfKind } from '../project/tree'
 import { Lane, type State, type VarLane } from '../trace/lane'
-import { computedOf, otherwiseOf, rulesOf, type Variable } from '../domain/variable'
+import { computedOf, rulesOf, type Variable } from '../domain/variable'
+import { definedValue } from '../domain/refinement'
 import { stateInstances, type Instances } from './env'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
 type Get = (l: Lane) => string | undefined
-const asBool = (x: unknown): boolean | null => (typeof x === 'boolean' ? x : null)
 
-/** Value of a refined variable from its rules (first rule whose condition holds, else `otherwise`); undefined while a needed part is unknown. `at`: the instance whose value it is (`this`). */
+/** The value a variable's defined expression or refinement rules (`definedValue`) give for the instance `at` (`this`); undefined while a needed value is unknown. */
 export function ruleValue(p: Project, v: Variable, get: Get, at: readonly string[] = [], env: Env = bareEnv(get)): string | undefined {
-  const ctx = { p, bindings: selfBindings(p, v) }, bind = selfBind(p, v, at)
-  for (const r of rulesOf(v)) {
-    const h = asBool(evalExpr(ctx, withSelf(p, v, r.when), env, bind))
-    if (h === null) return undefined
-    if (h) return r.state
-  }
-  return otherwiseOf(v) || undefined
-}
-
-/** The value a variable's defined expression gives for the instance `at` (undefined while a needed value is unknown). */
-function computedValue(p: Project, v: Variable, at: readonly string[], env: Env): string | undefined {
-  const e = computedOf(v)
+  const e = definedValue(p, v)
   if (!e) return undefined
   const x = evalExpr({ p, bindings: selfBindings(p, v) }, withSelf(p, v, e), env, selfBind(p, v, at), v.type === 'range' ? v.unit.trim() : null)
   return x === null ? undefined : rawOf(v, x)
@@ -53,7 +42,7 @@ export function settle(p: Project, raw: State, instances?: Instances): State {
     if (v?.kind !== 'variable' || !defined(v) || busy.has(l)) return own
     busy.add(l)
     const env = bareEnv(get, { instances: inst, lanes: () => lanes })
-    const x = computedOf(v) ? computedValue(p, v, l.at, env) : ruleValue(p, v, get, l.at, env)
+    const x = ruleValue(p, v, get, l.at, env)
     busy.delete(l)
     return x ?? own
   }

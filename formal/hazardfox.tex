@@ -397,9 +397,9 @@ $\mathsf{heldFor}(\vr{Zone}@t_1=\textsf{inside})\ge 5\,\mathrm{s}$ is the contex
 \end{example}
 If a step before the stretch does not decide $\varphi$ (it is unknown), $\mathsf{heldFor}(\varphi)$ is unknown, since that step may lengthen the stretch; $\mathsf{heldFor}(\varphi)\ge d$ is still true as soon as the known part of the stretch is long enough.
 
-\subsection{Named conditions}\label{sec:defs}
+\subsection{Named conditions and values}\label{sec:defs}
 %% covers: item:definition expr:call
-A condition used in several places can be named, with \emph{instance parameters}. A use is just the body with the parameters replaced by the names given (bound names renamed so they cannot clash); it adds no new meaning.
+A condition used in several places can be named, with \emph{instance parameters}. A use is just the body with the parameters replaced by the names given (bound names renamed so they cannot clash); it adds no new meaning. The body need not be a condition: a definition may name a value of any type ($\mathsf{Net}():=\vr{Inflow}-\vr{Outflow}$, used as $\mathsf{Net}()>2$), and a use has the type of its body. Only a true / false definition can stand where a condition is expected.
 \begin{example}
 $\mathsf{Dangerous}(t{:}\vr{Train})\ :=\ \vr{Zone}@t=\textsf{inside}\wedge\vr{Gate}=\textsf{up}$. The hazard is then $\exists t{:}\vr{Train}.\ \mathsf{Dangerous}(t)$, which means exactly the hazard of Example~\ref{ex:hazard}. A parameterless
 definition can be promoted to a Boolean variable if a belief or a signal should be about it.
@@ -434,7 +434,7 @@ domain law (\code{assumption.when}, role \code{law}) & none & \emph{assumed} to 
 step law (a law with $\mathsf{prev}$) & none & \emph{assumed} of every two consecutive states\\
 expected property (\code{assumption.when}, role \code{property}) & none & \emph{checked}, never assumed: of every state, or with $\mathsf{prev}$ of every step\\
 initial condition (\code{assumption.when}, role \emph{initial}) & none & holds in the first state\\
-named condition (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
+named condition or value (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
 precondition (\code{operation.pre}) & the operation's parameters; old values only & when the operation is possible (\S\ref{sec:ops})\\
 postcondition, interrupt (\code{operation.post}, \code{.interrupt}) & parameters; new values allowed & rows relating old and new state (\S\ref{sec:ops})\\
 defined value (\code{variable.computed}) & $\mathit{this}$ & the variable's value in every state\\
@@ -462,7 +462,7 @@ contradicts it is a finding, and if $e$ is unknown the trace's own value is kept
 \paragraph{Refinement rules are defined values.} A coarse variable may be defined from lower-level ones by rules, the \emph{first} matching rule giving the value, with a default.
 \begin{example}
 $\vr{Zone}$ refined by $\vr{Distance}$: $\textsf{inside}$ if $\mathsf{between}(\vr{Distance}@\mathit{this},-10,10)$; else $\textsf{approaching}$ if $\vr{Distance}@\mathit{this}<500\,\mathrm{m}$; otherwise $\textsf{far}$.
-This is the defined value $\mathsf{if}\ \mathsf{between}(\dots)\ \mathsf{then}\ \textsf{inside}\ \mathsf{else}\ \mathsf{if}\ \dots\ \mathsf{else}\ \textsf{far}$, so no separate notion of refinement is needed in the logic: an unknown $\vr{Distance}@t$ gives an unknown $\vr{Zone}@t$, for each train $t$.
+This is the defined value $\mathsf{if}\ \mathsf{between}(\dots)\ \mathsf{then}\ \textsf{inside}\ \mathsf{else}\ \mathsf{if}\ \dots\ \mathsf{else}\ \textsf{far}$, and the implementation computes and solves it as exactly that expression (without a default, the last $\mathsf{else}$ is the variable itself: when no rule fires the rules say nothing), so no separate notion of refinement is needed in the logic: an unknown $\vr{Distance}@t$ gives an unknown $\vr{Zone}@t$, for each train $t$.
 \end{example}
 (\emph{UCA refinement}, expanding a UCA over the rules of a coarse variable, is a transformation of conditions, not part of their meaning.)
 
@@ -774,7 +774,7 @@ $\max(a,b)$ & $\mathsf{ite}(a<b,b,a)$ & \\
 $|a|$ & $\mathsf{ite}(a<0,0-a,a)$ & \\
 $\mathsf{match}\ e\ \mathsf{with}\ \bar s_1\to a_1;\dots$ & $\mathsf{ite}(e\in\bar s_1,a_1,\mathsf{ite}(\dots,\mathsf{hole}))$ & first arm containing the state; $\U$ if $e=\U$ or no arm\\
 $\mathsf{UNCHANGED}\ x$ & $x'=x$ & (postconditions)\\
-$D(\bar a)$ (named condition) & body with parameters replaced & \S\ref{sec:defs}\\
+$D(\bar a)$ (named condition or value) & body with parameters replaced & \S\ref{sec:defs}\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -822,7 +822,7 @@ implementation behaves like it is what the tests of Section~\ref{sec:sync} (and,
 \item[Findings survive more knowledge (\code{eval\_mono}, \code{known\_stays}).] \emph{In words: if you learn more values, a condition that already had a value keeps it; an unknown condition is not a finding.} Write $a\info b$ for ``$a$ is unknown or equal to $b$''. If $M'$ is the same trace as $M$ (same lanes and other uses of names, is-a and order) and knows at least what $M$ knows (every lane value, parameter and word $\info$; \code{Refines}), then for every expression $e$: $\sem{e}{}{M}\info\sem{e}{}{M'}$, i.e.\ a value found on partial information is still the value on complete information. This covers instance names and quantifiers too: a trace's instances do not depend on its values (\code{Refines.known\_eq}). The history operators are covered because they wait: $\mathsf{heldFor}$ stays unknown while an earlier unknown step could lengthen the stretch (\code{back\_mono}), and $\mathsf{heldFor}(\varphi)\ge d$ only reports what every completion agrees on (\code{heldGeV\_mono}). Lean proves one counterexample outside the statement, \code{universe\_not\_monotone}: a trace that names one more instance can turn a true $\mathsf{all}$ false. That is not more knowledge about the same trace but a different trace, a different question.
 
  Monotonicity is not completeness. Evaluation is \emph{truth-functional} (Kleene): it looks at each connective separately, so $\vr{Speed}<5\vee\vr{Speed}\ge 5$ and $\vr{Speed}=\vr{Speed}$ are unknown while $\vr{Speed}$ is, although every completion makes them true. Replaying a trace therefore says ``open'' where the solver, which asks about all completions, says ``always''. Both are right about their own question; a finding from replay is sound, an unknown from replay is not yet proof that the question is open.
-\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] \emph{In words: using a named condition means the same as writing out its body.} Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The conditions are that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees, and that the two bindings agree on what the free names stand for (\code{Agree}).
+\item[Inlining a named condition preserves meaning (\code{eval\_rename}).] \emph{In words: using a named condition or value means the same as writing out its body.} (The lemma is about any expression, so it covers definitions of every type.) Evaluating the body with its parameters renamed to the argument instance names, in the caller's bindings, equals evaluating the body with the parameters bound. The conditions are that the renaming does not capture a name (\code{Expr.safe}), which renaming bound names apart (as \code{unfold} does) guarantees, and that the two bindings agree on what the free names stand for (\code{Agree}).
 \item[Operations that touch disjoint lanes commute (\code{commute}).] \emph{In words: two operations that touch different things can be done in either order.} If operation $A$ changes only lanes of $F_A$ and neither reads nor writes $F_B$, and symmetrically for $B$, with $F_A\cap F_B=\emptyset$, then $A;B$ and $B;A$ relate the same states. A search over operation sequences (\code{reach}) may therefore explore one order of such a pair. \code{eval\_congr} gives the syntactic side for flat expressions: only the variables an expression mentions can influence it.
 \item[A postcondition determines the new state (\code{rows\_unique}).] \emph{In words: the rows leave no choice for the variables they define.} Assignment rows $x'=e$ on variables of single entities, given in dependency order (each right-hand side reads new values only of earlier rows, and mentions no instance names), have at most one solution on the variables they define; any two new states that satisfy them agree there. (Rows over instances, and choice rows, are outside this statement.) \code{row\_val}: a defining row that holds fixes the new value to the value of $e$, which must be known.
 \item[Lifetime (\code{make\_only\_not\_broken}).] \emph{In words: if the rows only ever set a relationship to true or leave it alone, the check is right that they never end it.} A row whose literal values are all $\T$ or the variable's old value never makes a step in which the relationship ends. The check is sound for this reading and cannot be complete: ``either'' (a parameter, another variable, a computation) deliberately silences it, while operations whose rows do not define the relationship leave it unchanged by the frame rule, and operations without rows are not formalized and not examined.

@@ -1,3 +1,4 @@
+import { typeOf } from '../lang/typing'
 import { produce } from 'immer'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
@@ -19,6 +20,7 @@ export function promoteBlocker(p: Project, id: Id): string | null {
     const o = p.items[x]
     if (o?.kind === 'definition' && o.body && !seen.has(x)) { seen.add(x); todo.push(...refsOf(o.body)) }
   }
+  if (typeOf({ p }, { k: 'call', def: d.id, args: [] }).t !== 'bool') return 'It names a value, not a condition; only a true / false one becomes a yes/no variable.'
   return null
 }
 
