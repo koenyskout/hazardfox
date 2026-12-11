@@ -4,7 +4,7 @@ import { ownerEnds } from '../lang/typing'
 import { type Env, holds } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import type { State } from '../trace/lane'
-import { UNKNOWN, type Trace } from '../trace/types'
+import type { Trace } from '../trace/types'
 import type { Project } from '../project/item'
 import type { Id, ItemOf } from '../base/ids'
 
@@ -20,17 +20,11 @@ export function instanceUses(p: Project, t: Traced): Map<string, Set<Id>> {
     const v = lane.kind === 'var' ? p.items[lane.id] : undefined
     if (lane.kind === 'var' && v?.kind === 'variable') ownerEnds(p, v).forEach((e, k) => { if (e.many) use(lane.at[k] ?? '', e.entity) })
   }
-  // the values of a reference (a variable of type instance) are instances of its entity
-  for (const s of t.steps) for (const [lane, x] of s.values) {
-    const v = lane.kind === 'var' ? p.items[lane.id] : undefined
-    if (v?.kind === 'variable' && v.type === 'instance' && v.instanceOf && x !== UNKNOWN) use(x, v.instanceOf as Id)
-  }
   for (const ev of t.steps.flatMap((s) => s.events)) {
     const op = p.items[ev.on]?.kind === 'operation' ? (p.items[ev.on] as ItemOf<'operation'>) : operationOfCa(p, ev.on)
     for (const x of op?.params ?? []) {
       const a = ev.args?.[x.name], o = p.items[x.entity]
-      if (!a) continue
-      if (x.data) { if (x.data.type === 'instance' && x.data.instanceOf) use(a, x.data.instanceOf as Id); continue }
+      if (!a || x.data) continue
       if (o?.kind === 'entity') use(a, o.id)
       else if (o?.kind === 'relationship') a.split('|').forEach((n, k) => o.ends[k] && use(n, o.ends[k].entity))
     }
@@ -51,7 +45,7 @@ export function traceInstances(p: Project, t: Traced): Instances {
 }
 
 /** The instances a bare state is about: the names its lanes use. */
-export const stateInstances = (p: Project, state: State): Instances => traceInstances(p, { lanes: [...state.keys()], steps: [{ t: '', values: state, events: [], note: '' }] })
+export const stateInstances = (p: Project, state: State): Instances => traceInstances(p, { lanes: [...state.keys()], steps: [] })
 
 /** A state as an expression environment. Without `before`, `time` and `since` (a bare state, or a replay's own working state) there is no history; without `instances`, quantifiers range over the instances the state's lanes name. */
 export function stateEnv(p: Project, state: State, o: { instances?: Instances; before?: () => Env | null; time?: number | null; since?: (id: Id) => number | null } = {}): Env {

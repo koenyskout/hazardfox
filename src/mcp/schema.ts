@@ -209,9 +209,8 @@ const NAMED: Record<string, Convert> = {
       return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
     })
   },
-  'variable.instanceOf': (v, c) => (v ? instanceOf(c, v, 'entity') : ''),
   'operation.derived': (v, c) => rowsOf(v, (x) => named(x) && !!x.entity && isStr(x.from) && !!x.rel, 'expected [{name, entity, from, rel}]').map((x) => ({
-    name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity'), from: x.from as string, rel: (() => { const id = c.r.resolve(x.rel); if (c.r.p.items[id]?.kind !== 'variable') return instanceOf(c, x.rel, 'relationship'); return id })() as Id<'relationship' | 'variable'>,
+    name: (x.name as string).trim(), entity: instanceOf(c, x.entity, 'entity'), from: x.from as string, rel: instanceOf(c, x.rel, 'relationship'),
   })),
   'definition.params': (v, c) => {
     const rows = rowsOf(v, (x) => named(x) && !!x.entity, 'expected [{name, entity}]')
@@ -341,7 +340,6 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
     else if (f === 'when') out[f] = whenView(v as Expr)
     else if (f === 'argsWhen') out[f] = v ? r.externalText(printExpr(v as Expr)) : null
     else if (f === 'params' && it.kind === 'operation') out[f] = it.params.map((x) => ({ ...x, entity: x.entity ? r.label(x.entity) : '' }))
-    else if (f === 'instanceOf' && it.kind === 'variable') out[f] = v ? r.label(v as Id) : ''
     else if (f === 'derived' && it.kind === 'operation') out[f] = it.derived.map((x) => ({ ...x, entity: r.label(x.entity), rel: r.label(x.rel) }))
     else if (f === 'params' && it.kind === 'definition') out[f] = it.params.map((x) => ({ name: x.name, entity: r.label(x.entity) }))
     else if (f === 'body' && it.kind === 'definition') out[f] = it.body ? r.externalText(printExpr(it.body)) : null

@@ -7,3 +7,4 @@ lean/.lake/
 *.fls
 *.fdb_latexmk
 hazardfox.pdf
+*.synctex.gz

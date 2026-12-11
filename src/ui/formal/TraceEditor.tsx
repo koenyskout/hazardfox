@@ -285,7 +285,6 @@ export function TraceEditor({ s }: { s: Scenario }) {
 }
 
 function ValueInput({ v, value, carried, onChange }: { v: Variable; value: string; carried?: string; onChange: (v: string) => void }) {
-  const p = useProject()
   const vals = valuesOf(v)
   if (vals) return (
     <Select value={value} display={value === '' ? (carried !== undefined ? `↳ ${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
@@ -306,7 +305,6 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
       </span>
     )
   }
-  if (v.type === 'instance') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : `a ${p.items[v.instanceOf ?? '']?.title || 'instance'}`} title="the name of an instance (t1, s2); ? = unknown from this step on" onChange={(e) => onChange(e.target.value.trim())} />
   if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `↳ ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
   return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `↳ ${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
 }

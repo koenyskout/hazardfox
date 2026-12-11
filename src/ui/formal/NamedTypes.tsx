@@ -1,4 +1,3 @@
-import { itemsOfKind } from '../../model/project/tree'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Select } from '../common/Select'
@@ -335,16 +334,16 @@ export function SymbolicPicker({ x, onChange }: { x: Partial<SymbolicType> & { s
 type ParamData = TypeSpec
 const rangeSum = (t: { min: number | null; max: number | null; unit: string }) => describeStates({ type: 'range', states: [], rules: [], ...t } as unknown as Variable)
 
-const TypeLabel = ({ t, plus, children }: { t: 'range' | 'enum' | 'boolean' | 'symbolic' | 'period' | 'set' | 'struct' | 'instance'; plus?: boolean; children: ReactNode }) =>
+const TypeLabel = ({ t, plus, children }: { t: 'range' | 'enum' | 'boolean' | 'symbolic' | 'period' | 'set' | 'struct'; plus?: boolean; children: ReactNode }) =>
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, position: 'relative', ...(plus ? { color: 'var(--accent)' } : {}) }}>{plus && <span style={{ position: 'absolute', left: -17, display: 'flex' }}><Icon name="plus" size={12} /></span>}<Icon name={`type-${t}`} size={13} />{children}</span>
 
-const KINDS = ['boolean', 'enum', 'range', 'struct', 'symbolic', 'period', 'set', 'instance'] as const
+const KINDS = ['boolean', 'enum', 'range', 'struct', 'symbolic', 'period', 'set'] as const
 type Kind5 = (typeof KINDS)[number]
-const KIND_NAME = { range: 'Numeric range', enum: 'Enumeration', boolean: 'Boolean', symbolic: 'Symbolic', period: 'Period', set: 'Set', struct: 'Struct', instance: 'Reference' }
+const KIND_NAME = { range: 'Numeric range', enum: 'Enumeration', boolean: 'Boolean', symbolic: 'Symbolic', period: 'Period', set: 'Set', struct: 'Struct' }
 
 /** One popup for a parameter's datatype: kinds on the left; for the chosen kind, a one-off definition, a named type or a new named type on the right. */
-/** `own`: offer a one-off definition (its description); `structs`: struct types to choose from (adds the Struct kind, field `structType`); `noSymbolic`: leave out the Symbolic kind; `refs`: offer the Reference kind (a variable whose value is an instance of an entity, field `instanceOf`). */
-export function DataTypeSelect({ x, onChange, own, structs, noSymbolic, refs }: { x: ParamData & { structType?: string }; onChange: (patch: Partial<Param> & { structType?: string }) => void; own?: string; structs?: string[]; noSymbolic?: boolean; refs?: boolean }) {
+/** `own`: offer a one-off definition (its description); `structs`: struct types to choose from (adds the Struct kind, field `structType`); `noSymbolic`: leave out the Symbolic kind. */
+export function DataTypeSelect({ x, onChange, own, structs, noSymbolic }: { x: ParamData & { structType?: string }; onChange: (patch: Partial<Param> & { structType?: string }) => void; own?: string; structs?: string[]; noSymbolic?: boolean }) {
   const p = useProject()
   const btn = useRef<HTMLButtonElement>(null)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
@@ -353,7 +352,7 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic, refs }: 
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState<Kind5 | null>(null)
   const k = kind0
-  const kinds = KINDS.filter((t) => (t !== 'struct' || structs) && (t !== 'instance' || refs) && ((t !== 'symbolic' && t !== 'period') || !noSymbolic))
+  const kinds = KINDS.filter((t) => (t !== 'struct' || structs) && ((t !== 'symbolic' && t !== 'period') || !noSymbolic))
   const none = { rangeType: '', enumType: '', symbolicType: '' }
   const close = () => { setAt(null); setQ('') }
   useEffect(() => {
@@ -363,11 +362,11 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic, refs }: 
     window.addEventListener('mousedown', down, true); window.addEventListener('keydown', key, true); window.addEventListener('resize', close)
     return () => { window.removeEventListener('mousedown', down, true); window.removeEventListener('keydown', key, true); window.removeEventListener('resize', close) }
   }, [at])
-  const namedOf = (t: Kind5): Record<string, unknown> | undefined => t === 'instance' ? Object.fromEntries(itemsOfKind(p, 'entity').map((e) => [e.title || e.id, e.id])) : t === 'range' ? p.rangeTypes : t === 'enum' || t === 'set' ? p.enumTypes : t === 'symbolic' || t === 'period' ? p.symbolicTypes : t === 'struct' ? Object.fromEntries((structs ?? []).map((s) => [s, 1])) : undefined
-  const fieldOf = (t: Kind5) => t === 'instance' ? 'instanceOf' : t === 'range' ? 'rangeType' : t === 'enum' || t === 'set' ? 'enumType' : t === 'struct' ? 'structType' : 'symbolicType'
-  const curName = (t: Kind5) => (k === t ? (t === 'instance' ? p.items[x.instanceOf ?? '']?.title || '' : (x as unknown as Record<string, string>)[fieldOf(t)]) : '') ?? ''
+  const namedOf = (t: Kind5): Record<string, unknown> | undefined => t === 'range' ? p.rangeTypes : t === 'enum' || t === 'set' ? p.enumTypes : t === 'symbolic' || t === 'period' ? p.symbolicTypes : t === 'struct' ? Object.fromEntries((structs ?? []).map((s) => [s, 1])) : undefined
+  const fieldOf = (t: Kind5) => t === 'range' ? 'rangeType' : t === 'enum' || t === 'set' ? 'enumType' : t === 'struct' ? 'structType' : 'symbolicType'
+  const curName = (t: Kind5) => (k === t ? (x as unknown as Record<string, string>)[fieldOf(t)] : '') ?? ''
   const detail = (t: Kind5, n: string) => t === 'struct' ? '' : t === 'range' ? ` (${rangeSum(p.rangeTypes![n])})` : t === 'enum' || t === 'set' ? ` (${p.enumTypes![n].states.join(p.enumTypes![n].ordered ? ' < ' : ' | ')})` : ''
-  const apply = (t: Kind5, name: string) => { close(); if (t === 'instance') return onChange({ ...none, type: 'instance', instanceOf: (namedOf('instance')?.[name] as string) ?? '' }); onChange(t === 'struct' ? { ...none, structType: name } : { ...none, ...(structs ? { structType: '' } : {}), type: t as Param['type'], ...(name ? { [fieldOf(t)]: name } : {}) }) }
+  const apply = (t: Kind5, name: string) => { close(); onChange(t === 'struct' ? { ...none, structType: name } : { ...none, ...(structs ? { structType: '' } : {}), type: t as Param['type'], ...(name ? { [fieldOf(t)]: name } : {}) }) }
   const names = Object.keys(namedOf(vk) ?? {}).sort()
   const shown = names.filter((n) => (n + detail(vk, n)).toLowerCase().includes(q.toLowerCase()))
     return (
@@ -383,12 +382,12 @@ export function DataTypeSelect({ x, onChange, own, structs, noSymbolic, refs }: 
           <ul style={{ listStyle: 'none', margin: 0, padding: 4, flex: 1, minWidth: 0, overflowY: 'auto' }}>
             {vk === 'boolean' ? <li className="off">true / false</li> : <>
               <li className="srch"><input ref={(el) => el?.focus({ preventScroll: true })} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} /></li>
-              {own && vk !== 'struct' && vk !== 'instance' && !q && <><li className="grp">Custom</li><li className={k === vk && !curName(vk) ? 'cur' : ''} onClick={() => apply(vk, '')}><b style={{ fontWeight: 600 }}>Own definition</b><span style={{ color: 'var(--muted)', fontSize: '0.9em', marginLeft: 6 }}>{own}</span></li></>}
-              {shown.length > 0 && <li className="grp">{vk === 'struct' ? 'Struct types' : vk === 'instance' ? 'An instance of' : 'Named types'}</li>}
-              {!names.length && <li className="off">{vk === 'instance' ? 'No entities yet' : `No ${KIND_NAME[vk].toLowerCase()} types yet`}</li>}
+              {own && vk !== 'struct' && !q && <><li className="grp">Custom</li><li className={k === vk && !curName(vk) ? 'cur' : ''} onClick={() => apply(vk, '')}><b style={{ fontWeight: 600 }}>Own definition</b><span style={{ color: 'var(--muted)', fontSize: '0.9em', marginLeft: 6 }}>{own}</span></li></>}
+              {shown.length > 0 && <li className="grp">{vk === 'struct' ? 'Struct types' : 'Named types'}</li>}
+              {!names.length && <li className="off">No {KIND_NAME[vk].toLowerCase()} types yet</li>}
               {shown.map((n) => <li key={n} className={curName(vk) === n ? 'cur' : ''} onClick={() => apply(vk, n)} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}><b style={{ fontWeight: 600 }}>{n}</b><span style={{ color: 'var(--muted)', fontSize: '0.9em', marginLeft: 6 }}>{detail(vk, n).trim()}</span></li>)}
               {q && !shown.length && <li className="off">No matches</li>}
-              {vk !== 'struct' && vk !== 'instance' && <li style={{ color: 'var(--accent)' }} onClick={() => { close(); setCreating(vk) }}><TypeLabel t={vk} plus>New named {vk === 'enum' || vk === 'set' ? 'enumeration' : vk === 'range' ? 'numeric range' : vk === 'period' ? 'timestamp' : vk} type…</TypeLabel></li>}
+              {vk !== 'struct' && <li style={{ color: 'var(--accent)' }} onClick={() => { close(); setCreating(vk) }}><TypeLabel t={vk} plus>New named {vk === 'enum' || vk === 'set' ? 'enumeration' : vk === 'range' ? 'numeric range' : vk === 'period' ? 'timestamp' : vk} type…</TypeLabel></li>}
             </>}
           </ul>
         </div>,
