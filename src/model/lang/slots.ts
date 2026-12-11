@@ -29,8 +29,8 @@ export function slotType(ctx: TypeCtx, root: Expr, path: number[]): Ty {
   const c = bindingsAt(ctx, root, path.slice(0, -1))
   switch (parent.k) {
     case 'not': case 'and': case 'or': case 'imp': case 'iff': case 'quant': case 'count': return BOOL
-    case 'ite': return i === 0 ? BOOL : i === 1 ? ANY : typeOf(c, parent.a)
-    case 'case': return i <= 1 ? ANY : typeOf(c, parent.arms[0].e)
+    case 'ite': { if (i === 0) return BOOL; const up = slotType(ctx, root, path.slice(0, -1)); return up.t !== 'any' ? up : i === 1 ? ANY : typeOf(c, parent.a) } // a branch is what the whole `if` is expected to be
+    case 'case': { if (i === 0) return ANY; const up = slotType(ctx, root, path.slice(0, -1)); return up.t !== 'any' ? up : i === 1 ? ANY : typeOf(c, parent.arms[0].e) }
     case 'cmp': return i === 1 ? typeOf(c, parent.l) : ANY
     case 'between': return i === 0 ? ANY : typeOf(c, parent.e)
     case 'in': return i === 0 ? ANY : typeOf(c, parent.e)
