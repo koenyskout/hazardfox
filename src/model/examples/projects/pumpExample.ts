@@ -1,7 +1,7 @@
 import { projectBuilder } from '../builder/build'
 import { typeSpec } from '../../types/typeSpec'
 import { defineType } from '../../domain/namedTypes'
-import { and, eq, gt, implies, is, isNot, ite, le, lt, ne, num, or, param, primed, some, val, variable } from '../../expr/build'
+import { and, eq, gt, implies, is, isNot, ite, not, le, lt, ne, num, or, param, primed, some, val, variable } from '../../expr/build'
 import { refsOf } from '../../expr/walk'
 import { mention } from '../../base/mention'
 import { refineUca } from '../../uca/ucaRefinement'
@@ -50,7 +50,7 @@ export function exampleProject(): Project {
   b.constraint('Pump must not deliver more than the prescribed rate', h11)
   b.constraint('Pump must alert, and deliver nothing, when delivery stops or falls short unexpectedly', h12)
   b.constraint('Pump must only deliver an order that has been verified', h13)
-  b.constraint('Pump must never deliver air to the patient', h14)
+  const sc14 = b.constraint('Pump must never deliver air to the patient', h14)
   b.constraint('The infusion system must not deliver a therapy that was not set for the patient the pump is attached to; the pump must clear its programmed therapy when it is moved to another patient', h15)
   const c2 = b.constraint('Pump must only accept authenticated, authorised therapy changes', h2)
   const c31 = b.constraint('Pump must only use a current drug library whose origin and integrity it has verified', h31)
@@ -102,6 +102,7 @@ export function exampleProject(): Project {
   b.set(h12, { variables: [vFlow, vRx, vRun], when: and(is(vRun, 'running'), anyOrder((o) => lt(variable(vFlow), variable(vRx, o)))) })
   b.set(h13, { variables: [vRun, vVer], when: and(is(vRun, 'running'), anyOrder((o) => is(vVer, 'false', o))) })
   b.set(h14, { variables: [vAir, vRun], when: and(is(vRun, 'running'), is(vAir, 'true')) })
+  b.set(sc14, { invariant: not(and(is(vRun, 'running'), is(vAir, 'true'))) })
   b.set(h15, { variables: [vInfuses, vRun, vFor], when: and(is(vInfuses, 'true'), is(vRun, 'running'), is(vFor, 'another patient')) })
   b.set(h2, { variables: [vSrc], when: and(is(vSrc, 'unauthorised')) })
   b.set(h31, { variables: [vLib], when: and(isNot(vLib, 'current')) })

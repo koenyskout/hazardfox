@@ -279,6 +279,9 @@
     "domain/assumption.ts:when": {
       "role": "domain law / initial condition / expected property (with prev: about every two consecutive steps)"
     },
+    "stpa/constraint.ts:invariant": {
+      "role": "formal system constraint: must hold in every state; a goal, checked, never assumed"
+    },
     "stpa/controlStructure.ts:algorithm": {
       "role": "control algorithm: when the controller sends a control action, over its beliefs and internal variables"
     },

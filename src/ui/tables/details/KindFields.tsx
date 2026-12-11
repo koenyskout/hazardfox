@@ -96,7 +96,13 @@ function HazardFields({ it, set }: { it: ItemOf<'hazard'>; set: SetPatch }) {
 function ConstraintFields({ it, set }: { it: ItemOf<'constraint'>; set: SetPatch }) {
   const p = useProject()
   return (
-    <LinkField it={it} f="hazards" set={set} label="Prevents hazards (leaf hazards)" options={leafHazards(p, it.hazards)} />
+    <>
+      <LinkField it={it} f="hazards" set={set} label="Prevents hazards (leaf hazards)" options={leafHazards(p, it.hazards)} />
+      <Field label="Formal constraint" hint="Optional: the condition the system must keep in every state, usually the negation of its hazards. It is a goal, never assumed: the checks say whether it excludes the hazards, which operations can break it, and how it can be violated from the initial state.">
+        <ConditionPopup title="Edit formal constraint" e={it.invariant} onChange={(invariant) => set({ invariant })} vars={worldVariables(p)}
+          note={<p className="muted">What must always hold, over world variables. A goal for the design, so it is checked, never assumed.</p>} />
+      </Field>
+    </>
   )
 }
 

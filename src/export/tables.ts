@@ -111,7 +111,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
 
   push('step1', 'Losses', ['ID', 'Loss', 'Description', ...tailH], tree('loss').map(({ item }) => [...common(item), ...tail(item)]), [1, 3, 5, 1.2, 1.5, 3])
   push('step1', 'Hazards', ['ID', 'Hazard', 'Description', 'Losses', 'State variables', 'Formal condition', 'Security', ...tailH], tree('hazard').map(({ item }) => [...common(item), lab(effectiveLosses(p, item.id)), item.variables.map((v) => name(v)).join('\n'), F(item.when), item.security ? 'yes' : '', ...tail(item)]), [1, 3, 4, 1.3, 1.5, 2.5, 1, 1.2, 1.5, 2.5])
-  push('step1', 'System constraints', ['ID', 'Constraint', 'Description', 'Hazards', ...tailH], tree('constraint').map(({ item }) => [...common(item), lab(item.hazards), ...tail(item)]), [1, 3, 4, 1.3, 1.2, 1.5, 2.5])
+  push('step1', 'System constraints', ['ID', 'Constraint', 'Description', 'Hazards', 'Formal constraint', ...tailH], tree('constraint').map(({ item }) => [...common(item), lab(item.hazards), F(item.invariant), ...tail(item)]), [1, 3, 4, 1.3, 2, 1.2, 1.5, 2.5])
 
   push('domain', 'Entities', ['ID', 'Entity', 'Description', 'Relation to parent', 'Variables', 'Operations', 'Status', 'Tags'],
     tree('entity').map(({ item: e }) => [...common(e), e.parent ? e.relation : '', attributesOf(p, e.id).map((a) => `${vname(a.v)} : ${vtype(a.v)}` + (a.inherited ? ` (from ${name(a.from)})` : '')).join('\n'), [...operationsOf(p, e.id).map((o) => o.title), ...inheritedOperations(p, e.id).map(({ o, from }) => `${o.title} (from ${name(from)})`)].join('\n'), e.status, e.tags.join(', ')]), [0.8, 2, 4, 1.2, 3, 3, 1.2, 1.5])

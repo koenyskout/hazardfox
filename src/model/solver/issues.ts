@@ -29,6 +29,10 @@ const rules = defineRules({
   'property-preserved': { title: 'Operation breaks an expected property', why: 'An expected property says what the model should guarantee in every state or every step. There is a state where the operation is possible and its effect breaks the property (a state property: from a state where it held).', fix: 'Add the missing precondition or postcondition rows, or correct the property.' },
   'hazard-initial': { title: 'System can start in a hazard state', why: 'The initial condition (plus the domain laws) does not exclude a state in which the hazard condition holds.', fix: 'Strengthen the initial condition, or check whether a domain law is missing.' },
   'hazard-path': { title: 'Hazard reachable from the initial state', why: 'From the initial condition, a short sequence of possible operations leads to a state where the hazard condition holds.', fix: 'Add a precondition to one of the operations, or a UCA / constraint for it; if the sequence cannot happen in practice, a domain law is missing.' },
+  'constraint-initial': { title: 'Initial state may violate a system constraint', why: 'The initial condition (plus the domain laws) does not exclude a state in which the formal constraint is false.', fix: 'Strengthen the initial condition, or check whether the constraint states too much.' },
+  'constraint-path': { title: 'System constraint can be violated', why: 'From the initial condition, a short sequence of possible operations leads to a state where the formal constraint is false: this is what the controls have to prevent.', fix: 'Make sure a control (a UCA, a requirement, a control algorithm) covers each step of the sequence; if the sequence cannot happen in practice, a domain law or precondition is missing.' },
+  'constraint-weak': { title: 'System constraint does not exclude its hazard', why: 'A system constraint is usually the negation of its hazards. There is a state where the formal constraint holds and the linked hazard does too, so meeting the constraint does not prevent that hazard.', fix: 'Strengthen the constraint, or link it only to the hazards it prevents.' },
+  'constraint-broken': { title: 'Operation can break a system constraint', why: 'From a state where the formal constraint holds, the operation can lead to one where it fails. Unlike a law, a constraint is a goal: the finding says where control is needed, not that the model is wrong.', fix: 'Check that a control action, a precondition of the operation or a requirement keeps the constraint in this case.' },
   'uca-dilemma': { title: 'UCA contexts overlap: a context is missing', why: 'A provided UCA and a not-provided UCA of the same control action have contexts that can hold together. Providing and not providing cannot both be unsafe in the same situation, so at least one context is missing a condition that separates them.', fix: 'Find what distinguishes the two situations (the example shows where they overlap) and add it to the context of one or both UCAs.' },
   'uca-redundant': { title: 'UCA context included in another', why: 'Every state of this UCA\'s context is also a state of another UCA (same control action and guide word) that already covers its hazards, so it adds nothing to the analysis.', fix: 'Merge the two, or drop the narrower one (keep it if its constraint differs).' },
   'op-hazard': { title: 'Operation can lead to a hazard', why: 'There is a non-hazardous state in which the operation is possible and after which a hazard condition holds. The state need not be reachable in practice; it shows how the operation can cause the hazard.', fix: 'Add a precondition (the finding may suggest a guard you can add with one click), or a UCA that covers it. If the state cannot occur, add the domain rules that rule it out.' },
@@ -191,10 +195,14 @@ async function propertiesPreserved(r: Run): Promise<void> {
 async function initialHazards(r: Run): Promise<void> {
   const { p, L, ctx, opts, out, inits, initParts } = r
   if (inits.length) {
-    const pending = itemsOfKind(p, 'hazard').filter((h) => h.when)
+    // targets: hazard states, and violations of formal system constraints
+    const pending = [
+      ...itemsOfKind(p, 'hazard').filter((h) => h.when).map((h) => ({ id: h.id, expr: h.when!, init: 'hazard-initial' as const, path: 'hazard-path' as const, start: 'the system can start in this hazard state (the initial condition does not exclude it)', by: 'reachable from the initial state by' })),
+      ...itemsOfKind(p, 'constraint').filter((c) => c.invariant).map((c) => ({ id: c.id, expr: { k: 'not', e: c.invariant! } as Expr, init: 'constraint-initial' as const, path: 'constraint-path' as const, start: 'the initial condition does not guarantee the constraint (the system can start violating it)', by: 'can be violated from the initial state by' })),
+    ]
     for (const h of [...pending]) {
-      const r = await satisfiable(p, [...initParts, { expr: h.when!, ctx }], opts)
-      if (r.status === 'sat') { out.push({ severity: 'warning', item: h.id, rule: 'hazard-initial', message: `${L[h.id]}: the system can start in this hazard state (the initial condition does not exclude it)` }); pending.splice(pending.indexOf(h), 1) }
+      const r = await satisfiable(p, [...initParts, { expr: h.expr, ctx }], opts)
+      if (r.status === 'sat') { out.push({ severity: h.init === 'hazard-initial' ? 'warning' : 'info', item: h.id, rule: h.init, message: `${L[h.id]}: ${h.start}` }); pending.splice(pending.indexOf(h), 1) }
     }
     const ops = itemsOfKind(p, 'operation').filter((o) => o.post.length)
     const K = 3, budget = { n: 150 }
@@ -213,13 +221,37 @@ async function initialHazards(r: Run): Promise<void> {
         next.push(seq)
         for (const h of [...pending]) {
           if (budget.n-- <= 0) break
-          const r = await satisfiable(p, [...parts, { expr: h.when!, ctx, step: k }], { ...opts, frames, timeoutMs: 2000 })
+          const r = await satisfiable(p, [...parts, { expr: h.expr, ctx, step: k }], { ...opts, frames, timeoutMs: 2000 })
           if (r.status !== 'sat') continue
           pending.splice(pending.indexOf(h), 1)
-          out.push({ severity: 'info', item: h.id, rule: 'hazard-path', message: `${L[h.id]}: reachable from the initial state by ${seq.map((x) => L[x.id] + ' ' + (x.title || 'operation')).join(' → ')}`, related: seq.map((x) => x.id) })
+          out.push({ severity: 'info', item: h.id, rule: h.path, message: `${L[h.id]}: ${h.by} ${seq.map((x) => L[x.id] + ' ' + (x.title || 'operation')).join(' → ')}`, related: seq.map((x) => x.id) })
         }
       }
       level = next
+    }
+  }
+}
+
+/** A formal system constraint: it can hold at all, it excludes the hazards it is for, and which operations can break it (from a state where it held: those are what control has to prevent). */
+async function constraintChecks(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
+  for (const c of itemsOfKind(p, 'constraint')) {
+    if (!c.invariant) continue
+    if ((await satisfiable(p, [{ expr: c.invariant, ctx }], opts)).status === 'unsat') {
+      const why = because(p, L, await conflict(p, [{ expr: c.invariant, ctx }], opts))
+      out.push({ severity: 'warning', item: c.id, rule: 'cond-unsat', message: `${L[c.id]}: the constraint can never be met${why ? `: ${why}` : ' (it contradicts itself or the domain rules)'}` })
+      continue
+    }
+    for (const hid of c.hazards) {
+      const h = p.items[hid]
+      if (h?.kind !== 'hazard' || !h.when) continue
+      if ((await satisfiable(p, [{ expr: c.invariant, ctx }, { expr: h.when, ctx }], opts)).status === 'sat') out.push({ severity: 'info', item: c.id, rule: 'constraint-weak', message: `${L[c.id]}: a state can meet the constraint and still be the hazard ${L[h.id]}, so the constraint alone does not prevent it`, related: [h.id] })
+    }
+    for (const o of itemsOfKind(p, 'operation')) {
+      if (!o.post.length) continue
+      const oc = opCtx(p, o)
+      const res = await satisfiable(p, [{ expr: c.invariant, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e: c.invariant }, ctx, after: true }], { ...opts, frame: o })
+      if (res.status === 'sat') out.push({ severity: 'info', item: c.id, rule: 'constraint-broken', message: `${L[c.id]}: ${L[o.id]} ${o.title || 'the operation'} can break the constraint (from a state where it holds); control has to prevent it there`, related: [o.id] })
     }
   }
 }
@@ -340,6 +372,6 @@ async function operationHazards(r: Run): Promise<void> {
 export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
   const ctx = { p }, inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
   const r: Run = { p, L: computeLabels(p), ctx, opts, out: [], laws: lawsOf(p), inits, initParts: inits.map((a) => ({ expr: a.when!, ctx })) }
-  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, propertiesPreserved, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
+  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, propertiesPreserved, constraintChecks, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
   return r.out
 }

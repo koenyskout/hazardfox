@@ -37,4 +37,5 @@ defineCheck(({ p, add, nm }) => {
   }
   for (const it of [...itemsOfKind(p, 'hazard'), ...ucas, ...itemsOfKind(p, 'assumption'), ...itemsOfKind(p, 'variable')])
     for (const e of it.kind === 'variable' ? rulesOf(it).map((r) => withSelf(p, it, r.when)) : [it.when]) if (e) for (const d of check(it.kind === 'variable' ? { p, bindings: selfBindings(p, it) } : { p }, e)) add(d.msg.startsWith('incomplete') ? 'info' : d.level, it, 'expr-type', `${nm(it)}: ${d.msg}`)
+  for (const c of itemsOfKind(p, 'constraint')) if (c.invariant) for (const d of check({ p }, c.invariant)) add(d.msg.startsWith('incomplete') ? 'info' : d.level, c, 'expr-type', `${nm(c)}: formal constraint: ${d.msg}`)
 })

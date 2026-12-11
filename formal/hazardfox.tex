@@ -435,6 +435,7 @@ UCA arguments (\code{uca.argsWhen}) & $\$p$, the action's parameters & a Boolean
 domain law (\code{assumption.when}, role \code{law}) & none & \emph{assumed} to hold in every state (an assumed invariant, not one to establish)\\
 step law (a law with $\mathsf{prev}$) & none & \emph{assumed} of every two consecutive states\\
 expected property (\code{assumption.when}, role \code{property}) & none & \emph{checked}, never assumed: of every state, or with $\mathsf{prev}$ of every step\\
+system constraint (\code{constraint.invariant}) & none & what the design must keep in every state; a goal, \emph{checked}, never assumed\\
 initial condition (\code{assumption.when}, role \emph{initial}) & none & holds in the first state\\
 named condition or value (\code{definition.body}) & its parameters & see \S\ref{sec:defs}\\
 precondition (\code{operation.pre}) & the operation's parameters; old values only & when the operation is possible (\S\ref{sec:ops})\\
@@ -446,7 +447,7 @@ refinement rule (\code{variable.rules}) & $\mathit{this}$ & see below\\
 \end{center}
 %% covers: item:hazard item:uca item:assumption enum:domain/assumption.ts:role
 %% covers: enum:stpa/uca.ts:guide enum:stpa/scenario.ts:scenarioType enum:stpa/requirement.ts:type enum:stpa/controlStructure.ts:role enum:stpa/controlStructure.ts:duration
-%% covers: cond:stpa/hazard.ts:when cond:stpa/uca.ts:when cond:stpa/uca.ts:argsWhen cond:domain/assumption.ts:when cond:domain/stepProperties.ts:expr cond:domain/definition.ts:body
+%% covers: cond:stpa/hazard.ts:when cond:stpa/uca.ts:when cond:stpa/uca.ts:argsWhen cond:domain/assumption.ts:when cond:stpa/constraint.ts:invariant cond:domain/stepProperties.ts:expr cond:domain/definition.ts:body
 %% covers: cond:domain/variable.ts:computed cond:domain/variable.ts:when cond:domain/operation.ts:pre cond:domain/operation.ts:post cond:domain/operation.ts:interrupt
 
 \begin{example}[the crossing]
@@ -470,6 +471,8 @@ This is the defined value $\mathsf{if}\ \mathsf{between}(\dots)\ \mathsf{then}\ 
 
 \paragraph{Step laws and expected properties.} A condition with $\mathsf{prev}$ is about a \emph{step}: $\mathsf{prev}(e)$ reads $e$ in the state before. As a law it is assumed of every two consecutive states (``a valve that was closed is still closed or opening'': $\mathsf{prev}(\vr{Valve})=\textsf{closed}\to\vr{Valve}\neq\textsf{open}$); in the first state it is unknown and assumes nothing. An \emph{expected property} (role \code{property}) is a condition, about a state or a step, that the model \emph{should} guarantee but that is not assumed: it is checked on traces (\code{trace-property}) and against the operations (\code{property-preserved}: from a state where the laws and, for a state property, the property hold, can the operation break it?). A property every operation keeps and that holds initially holds in every reachable state (\code{property\_inductive}).
 Three older declarations are now templates of step properties, checked the same way on traces: a relationship that \emph{stays once made} is $\mathsf{prev}(R)\to R$ and one that is \emph{fixed} is $R=\mathsf{prev}(R)$, for every pair of instances; a \emph{monotonic} symbolic variable is $x\ge\mathsf{prev}(x)$ and a \emph{sequential} one $x=\mathsf{prev}(x)\vee x=\mathsf{succ}(\mathsf{prev}(x))$. (\emph{Unique}, no value repeats, looks back further than one step and stays a check of its own.) Against the operations, lifetimes keep their syntactic check (\S\ref{sec:ops}), which needs no solver.
+
+\paragraph{System constraints.} A system constraint may be stated formally as an \emph{invariant}, the condition the system must keep in every state, usually the negation of its hazards: for $H$ above, $\forall t.\ \vr{Zone}@t=\textsf{inside}\to\vr{Gate}=\textsf{down}$. Like an expected property it is a goal and never assumed; unlike one, a violation is not a modelling error but the thing the controls must prevent. The checks therefore say where control is needed: whether the invariant can hold at all; whether it excludes each hazard it is linked to (\code{constraint-weak}: a state that meets it and is still the hazard); which operations can break it from a state where it holds (\code{constraint-broken}); and a shortest sequence of operations from the initial condition to a violation (\code{constraint-path}, the hazard-path search with $\neg$invariant as the target). If no operation breaks it and the initial condition guarantees it, it holds in every reachable state (\code{property\_inductive}).
 
 \paragraph{Laws must be laws.} A law, precondition, defined value or initial condition is taken as a \emph{fact} by the analyses, so it may only say what is physically or contractually true, never what the design should achieve.
 ``The gate is down whenever a train is inside'' is a goal, not a law; as a law it would hide exactly the hazard we are looking for. In terms of invariants: a law is an invariant you \emph{assume}; ``no hazard'' is the invariant you want to \emph{establish}. Writing the second as the first makes the question answer itself.
