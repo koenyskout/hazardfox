@@ -251,6 +251,7 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
 /** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
 function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: boolean; sel: number; setSel: (i: number) => void }) {
   const [folded, setFolded] = useState<Set<string>>(new Set())
+  const [showConst, setShowConst] = useState(false)
   const fold = (k: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(k)) n.add(k); return n })
   const p = useProject()
   const labels = useLabels()
@@ -259,7 +260,12 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
   const notes = useCellNotes(s)
   const uca = ucaItem(p, s)
   const actionAt = witness(p, s)?.step ?? -1
-  const vars = lanesOf(p, t)
+  const all = lanesOf(p, t)
+  // a row whose value is the same at every step, and never off from the world, adds nothing to read: tucked away unless asked for
+  const valueIn = (i: number, lane: Lane) => rp.step(i).state.get(lane) ?? rp.step(i).valueAt(lane).value
+  const constant = (lane: Lane) => { const v0 = valueIn(0, lane); return v0 !== undefined && t.steps.every((_, i) => valueIn(i, lane) === v0 && !rp.step(i).mismatches().some((x) => x.lane === lane) && !notes.conflict(i, lane) && !notes.symbol(i, lane)) }
+  const constRows = t.steps.length > 1 ? all.filter((l) => constant(l.lane)) : []
+  const vars = showConst ? all : all.filter((l) => !constRows.includes(l))
   // Conditions in words are boolean lanes keyed by their text.
   const words: LaneRow[] = t.lanes.flatMap((k) => (k.kind === 'text' ? [{ lane: k as Lane, key: k.key, v: { ...makeItem('variable', { title: renderText(labels, k.text), type: 'boolean' }), id: k.key } as Variable, names: [] as string[] }] : []))
   const laneRow = (row: LaneRow, head: ReactNode) => (
@@ -302,6 +308,7 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
               </Fragment>
             )
           })}
+          {constRows.length > 0 && <tr className="const-row"><th colSpan={t.steps.length + 1}>{showConst ? 'All rows shown. ' : `${constRows.length} row${constRows.length > 1 ? 's' : ''} never change${constRows.length > 1 ? '' : 's'} and ${constRows.length > 1 ? 'are' : 'is'} hidden: ${[...new Set(constRows.map((l) => (l.v.title || '').trim()).filter(Boolean))].slice(0, 4).join(', ')}${new Set(constRows.map((l) => (l.v.title || '').trim())).size > 4 ? '…' : ''}. `}<button type="button" onClick={() => setShowConst(!showConst)}>{showConst ? 'Hide the unchanging rows' : 'Show them'}</button></th></tr>}
           {words.length > 0 && section('In words')}
           {words.map((w) => laneRow(w, <span className="lane-words">{w.v.title}</span>))}
           {showNotes && <tr>

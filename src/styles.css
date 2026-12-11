@@ -862,12 +862,15 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .trace-grid td.carried:not(.computed):not(.mm):not(.conflict):not(:hover):not(:focus-within) input::placeholder { color: inherit; }
 .trace-grid td.carried.computed:not(:hover):not(:focus-within) :is(select, .select, input) { border-color: transparent; background-image: none; background-color: transparent; }
 /* The witness step is one band down the grid, not a box around every cell. */
-.trace-grid .act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2); }
-.trace-grid thead th.act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2), inset 0 2px 0 var(--accent-2); }
-.trace-grid tbody tr:last-child .act { box-shadow: inset 2px 0 0 var(--accent-2), inset -2px 0 0 var(--accent-2), inset 0 -2px 0 var(--accent-2); }
-.trace-grid tbody td.act { background-color: color-mix(in srgb, var(--accent-2) 6%, transparent); }
+.trace-grid .act { box-shadow: inset 2px 0 0 var(--danger), inset -2px 0 0 var(--danger); }
+.trace-grid thead th.act { box-shadow: inset 2px 0 0 var(--danger), inset -2px 0 0 var(--danger), inset 0 2px 0 var(--danger); }
+.trace-grid tbody tr:last-child .act { box-shadow: inset 2px 0 0 var(--danger), inset -2px 0 0 var(--danger), inset 0 -2px 0 var(--danger); }
+.trace-grid tbody td.act { background-color: color-mix(in srgb, var(--danger) 6%, transparent); }
 .trace-grid td.act.mm, .trace-grid td.act.conflict { background-color: color-mix(in srgb, var(--danger) 14%, transparent); }
-.ctx-badge.act-badge { color: var(--accent-2); }
+.ctx-badge.act-badge { color: var(--danger); }
 /* red is only for what is wrong: a part of the context that is merely false is grey */
 .uca-side .wv-ver.f { background: var(--muted); } .uca-side .wv.bad { --gc: var(--muted); } .uca-side .wv.bad > .wv-h > .wv-tag { background: var(--muted); }
 .trace-grid .ctx.ok { color: var(--accent-2); }
+
+.trace-grid .const-row th, .trace-grid .const-row td { background: var(--bg); font-size: 11.5px; text-align: left; }
+.trace-grid .const-row button { border: 0; background: none; padding: 0; color: var(--muted); cursor: pointer; text-decoration: underline dotted; font-size: inherit; }
