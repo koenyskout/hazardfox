@@ -106,7 +106,7 @@ export function monitoringExampleProject(): Project {
   const clinician = b.entity('Clinician', { many: true, description: 'A doctor or nurse with a dashboard account.' })
   const watch = b.entity('Watch', { many: true, description: 'The wearable handed out by the hospital (Garmin). It measures whoever wears it; it cannot tell whose wrist it is on.' })
   const phone = b.entity('Phone', { many: true, description: 'A phone running the monitoring app: often the patient\'s own, sometimes shared, old or rooted (assumption 2.3).' })
-  const measurement = b.entity('Measurement', { many: true, description: 'One heart-rate sample, followed from the watch over the phone to the platform.' })
+  const measurement = b.entity('Measurement', { many: true, lifecycle: 'created', description: 'One heart-rate sample, followed from the watch over the phone to the platform.' })
   const bounds = b.entity('Bounds', { many: true, description: 'The lower and upper bound a doctor sets for a patient in the portal. A measurement outside them (below or above, the difference does not matter here) flags the patient for follow-up.' })
   const party = b.entity('Third party', { many: true, description: 'An organisation outside the care relationship that can receive data: the watch vendor\'s cloud, a phone backup service, an analytics or crash-reporting provider, a push-notification service.' })
   b.update((p) => defineType(p, 'range', 'Heart rate', { min: 0, max: 250, unit: 'bpm' }))
@@ -330,7 +330,7 @@ export function monitoringExampleProject(): Project {
   const P = 'patient', C = 'clinician', W = 'watch', F = 'phone', M = 'measurement', T = 'bounds', X = 'party'
   const op = (title: string, params: { name: string; entity: Id<'entity'> | ''; data?: ReturnType<typeof typeSpec> }[], pre: Expr | null, post: Expr[], spontaneous = false) =>
     b.operation(title, { params: params as never, pre, post, spontaneous })
-  const pP = { name: P, entity: patient }, cP = { name: C, entity: clinician }, wP = { name: W, entity: watch }, fP = { name: F, entity: phone }, mP = { name: M, entity: measurement }, tP = { name: T, entity: bounds }, xP = { name: X, entity: party }
+  const pP = { name: P, entity: patient }, cP = { name: C, entity: clinician }, wP = { name: W, entity: watch }, fP = { name: F, entity: phone }, mP = { name: M, entity: measurement }, mNewP = { ...mP, new: true }, tP = { name: T, entity: bounds }, xP = { name: X, entity: party }
   const valP = (name: string, spec: Parameters<typeof typeSpec>[0]) => ({ name, entity: '' as const, data: typeSpec({ ...spec, states: spec?.states ?? [] }) })
   const hrP = (name: string) => valP(name, bpm)
   const timeP = valP('time', { ...stamp, ordered: true, time: true })
@@ -344,7 +344,7 @@ export function monitoringExampleProject(): Project {
   const opEnd = op('End monitoring', [pP], R(pEnrolled, P), [F_(pEnrolled, P)])
   const opBounds = op('Set bounds', [tP, pP, hrP('upper'), hrP('lower'), valP('activity', { type: 'enum', states: ['rest', 'exercise'], enumType: 'Activity' })], none('x', patient, R(vApplies, T, 'x')), [
     T_(vApplies, T, P), set(tSet, T, param('upper')), set(tSetLo, T, param('lower')), set(tApplied, T, param('upper')), set(tAppliedLo, T, param('lower')), set(tFor, T, param('activity'))])
-  const opShow = op('Show data', [cP, pP], and(R(vAccess, C, P), R(cActive, C)), [T_(vSeen, C, P)])
+  const opShow = op('Show data', [cP, pP], R(cActive, C), [T_(vSeen, C, P)])
   const opFlag = op('Flag', [pP], null, [T_(pFlag, P)])
   const opNotice = op('Show notice', [pP], null, [T_(pNotice, P)])
   const opEndSession = op('End session', [fP, pP], R(vLogged, F, P), [F_(vLogged, F, P), F_(fShows, F)])
@@ -362,24 +362,25 @@ export function monitoringExampleProject(): Project {
   // what happens without a command
   const measureP = [hrP('value'), timeP, valP('quality', { type: 'enum', states: ['good', 'poor'], enumType: 'Quality' }), valP('activity', { type: 'enum', states: ['rest', 'exercise'], enumType: 'Activity' })]
   const measured = [set(mValue, M, param('value')), set(mTaken, M, param('time')), set(mQuality, M, param('quality')), set(mActivity, M, param('activity')), set(mWhere, M, val('on watch')), T_(vTakenBy, M, W)]
-  const fresh = and(none('x', patient, R(vFrom, M, 'x')), none('y', watch, R(vTakenBy, M, 'y')))
   op('Patient consents (care plan starts)', [pP], N(pAuth, P), [T_(pAuth, P)], true)
   op('Patient withdraws consent or care plan ends', [pP], R(pAuth, P), [F_(pAuth, P)], true)
   op('Clinician leaves the care team', [cP], R(cMember, C), [F_(cMember, C)], true)
+  op('Care relationship starts', [cP, pP], N(vTreats, C, P), [T_(vTreats, C, P)], true)
   op('Care relationship ends', [cP, pP], R(vTreats, C, P), [F_(vTreats, C, P)], true)
   op('Patient account is closed', [pP], R(pAcct, P), [F_(pAcct, P)], true)
-  op('Watch measures its wearer', [mP, wP, pP, ...measureP], and(fresh, R(vWorn, W, P), is(wState, 'worn and working', W)), [...measured, T_(vFrom, M, P)], true)
-  op('Watch measures someone who is not a patient', [mP, wP, ...measureP], and(fresh, none('x', patient, R(vWorn, W, 'x')), is(wState, 'worn and working', W)), measured, true)
+  op('Watch measures its wearer', [mNewP, wP, pP, ...measureP], and(R(vWorn, W, P), is(wState, 'worn and working', W)), [...measured, T_(vFrom, M, P)], true)
+  op('Watch measures someone who is not a patient', [mNewP, wP, ...measureP], and(none('x', patient, R(vWorn, W, 'x')), is(wState, 'worn and working', W)), measured, true)
   op('Watch is taken off', [wP, pP], R(vWorn, W, P), [F_(vWorn, W, P), set(wState, W, val('not worn'))], true)
   op('Someone who is not a patient puts on the watch', [wP], is(wState, 'not worn', W), [set(wState, W, val('worn and working'))], true)
   op('Battery runs out', [wP], is(wState, 'worn and working', W), [set(wState, W, val('battery empty'))], true)
   op('Watch overwrites an unfetched measurement', [mP, wP], and(R(vTakenBy, M, W), where(M, 'on watch')), [set(mWhere, M, val('lost'))], true)
-  op('App discards an unsent measurement', [mP], where(M, 'on phone'), [set(mWhere, M, val('lost'))], true)
+  op('App discards an unsent measurement', [mP, fP], and(where(M, 'on phone'), R(vHeld, M, F)), [set(mWhere, M, val('lost')), F_(vHeld, M, F)], true)
+  op('App erases its copy of an uploaded measurement', [mP, fP], and(where(M, 'on platform'), R(vHeld, M, F)), [F_(vHeld, M, F)], true)
   op('Time passes', [fP, timeP], gt(param('time'), V(fNow, F)), [set(fNow, F, param('time'))], true)
   op('Role is reduced', [cP, valP('view', { states: VIEWS, enumType: 'View' })], contains(V(cPermitted, C), param('view')), [set(cPermitted, C, excluding(V(cPermitted, C), param('view')))], true)
   op('App copy is changed', [mP, hrP('changed'), timeP], where(M, 'on phone'), [set(mPhoneValue, M, param('changed')), set(mPhoneTime, M, param('time'))], true)
   op('Quality indication is lost', [mP], where(M, 'on phone'), [set(mPhoneQuality, M, val('good'))], true)
-  op('Platform deletes a measurement', [mP], where(M, 'on platform'), [set(mWhere, M, val('deleted'))], true)
+  op('Platform deletes a measurement', [mP, pP], and(where(M, 'on platform'), R(vRecFor, M, P)), [set(mWhere, M, val('deleted')), F_(vRecFor, M, P)], true)
   op('Platform applies other bounds than entered', [tP, hrP('upper'), hrP('lower')], some('x', patient, R(vApplies, T, 'x')), [set(tApplied, T, param('upper')), set(tAppliedLo, T, param('lower'))], true)
   op('Pairing is removed (watch reset or unpaired on the phone)', [wP, fP], R(vBonded, W, F), [F_(vBonded, W, F)], true)
   op('Phone loses connection', [fP], R(fOnline, F), [F_(fOnline, F)], true)
@@ -389,6 +390,9 @@ export function monitoringExampleProject(): Project {
   op('Phone is compromised', [fP], is(fIntegrity, 'intact', F), [set(fIntegrity, F, val('compromised'))], true)
   op('Someone else logs in with the patient\'s credentials', [fP, pP], and(R(pAcct, P), none('x', patient, R(vLogged, F, 'x'))), [T_(vLogged, F, P), T_(fOther, F)], true)
   op('Clinician sees data outside the dashboard\'s checks', [cP, pP], null, [T_(vSeen, C, P)], true)
+  op('Patient agrees to share data with a third party', [pP, xP], N(vAgreed, P, X), [T_(vAgreed, P, X)], true)
+  op('Patient withdraws the agreement', [pP, xP], R(vAgreed, P, X), [F_(vAgreed, P, X)], true)
+  op('Third party erases the patient\'s data', [xP, pP], R(vHolds, X, P), [F_(vHolds, X, P)], true)
   op('Watch vendor syncs the wearer\'s data to its cloud', [xP, wP, pP], R(vWorn, W, P), [T_(vHolds, X, P)], true)
 
   /* ---- UCAs: `override` is the statement as people read it; `when` is its context, formal */
@@ -645,23 +649,20 @@ export function monitoringExampleProject(): Project {
   b.assumption('Comarch platform security and privacy assurance', { description: 'Comarch is assumed to have a secure software development lifecycle, to apply security best practices and to comply with the security and privacy regulation applicable to the e-Care platform. Threats located inside the platform (its internals, tenant isolation, platform database and backups, platform insiders, platform-side logging) are therefore not analysed as open threats.', about: [ecare] })
   b.assumption('Hospital systems security and privacy assurance', { description: 'The hospital systems that interact with the solution (EHR, identity provider or SSO, hospital network and server infrastructure, and the hospital-side part of the EHR ↔ e-Care interface) are assumed to be developed and procured under a secure development lifecycle, to be operated according to security best practices (patching, hardening, segmentation, backup, monitoring) and to comply with the security and privacy regulation applicable to hospitals (for example GDPR, NIS2 and national health-data rules). Threats located inside these systems (EHR internals, the identity provider, hospital infrastructure and its ransomware resilience) are therefore not analysed as open threats.', about: [ehr] })
   const atMostOne = (e: Id<'entity'>, name: string, body: (x: string) => Expr) => le(count(name, e, body(name)), num(1))
-  b.assumption('Each measurement is taken from at most one person by one watch; a watch is worn by at most one person and paired with one phone; a phone is logged in as at most one patient', { role: 'law', about: [measurement, watch, phone], when: and(
-    every('m', measurement, and(atMostOne(patient, 'p', (p) => R(vFrom, 'm', p)), atMostOne(patient, 'p', (p) => R(vRecFor, 'm', p)), atMostOne(watch, 'w', (w) => R(vTakenBy, 'm', w)), atMostOne(phone, 'f', (f) => R(vHeld, 'm', f)))),
-    every('w', watch, and(atMostOne(patient, 'p', (p) => R(vWorn, 'w', p)), atMostOne(phone, 'f', (f) => R(vBonded, 'w', f)))),
-    every('f', phone, atMostOne(patient, 'p', (p) => R(vLogged, 'f', p)))) })
+  b.assumption('Each measurement is taken from at most one person by one watch, and a watch is worn by at most one person', { role: 'law', about: [measurement, watch], when: and(
+    every('m', measurement, and(atMostOne(patient, 'p', (p) => R(vFrom, 'm', p)), atMostOne(watch, 'w', (w) => R(vTakenBy, 'm', w)))),
+    every('w', watch, atMostOne(patient, 'p', (p) => R(vWorn, 'w', p)))) })
   const noRelations = () => itemsOfKind(b.project, 'relationship').filter((r) => !['treats', 'has agreed to'].includes(r.title)).map((r) => {
     const pv = predicateOf(b.project, r.id)!.id as Id<'variable'>
     const names = r.ends.map((_, i) => `r${i + 1}`)
     return r.ends.reduceRight((body: Expr, e, i) => every(names[i], e.entity, body), is(pv, 'false', ...names))
   })
-  b.assumption('Start: nobody is enrolled, paired, logged in, flagged or has seen data; phones are intact; what is copied equals what was measured', { role: 'initial', about: [patient, clinician, watch, phone, measurement, bounds, party], when: and(
+  b.assumption('Start: nobody is enrolled, paired, logged in, flagged or has seen data; phones are intact; no measurement exists yet', { role: 'initial', about: [patient, clinician, watch, phone, measurement, bounds, party], when: and(
     ...noRelations(),
     every('p', patient, and(N(pAuth, 'p'), N(pEnrolled, 'p'), N(pAcct, 'p'), N(pFlag, 'p'), N(pNotice, 'p'))),
     every('c', clinician, and(eq(size(V(cDetail, 'c')), num(0)), R(cMember, 'c'))),
     every('w', watch, is(wState, 'not worn', 'w')),
     every('f', phone, and(N(fShows, 'f'), N(fOther, 'f'), is(fIntegrity, 'intact', 'f'))),
-    every('t', bounds, and(eq(V(tApplied, 't'), V(tSet, 't')), eq(V(tAppliedLo, 't'), V(tSetLo, 't')))),
-    every('m', measurement, and(where('m', 'on watch'), sameCopy('m'))),
   ) })
 
   // a first rating (1..5) and a drafted trace per scenario; severity by top-level hazard, likelihood 3 for design flaws, 2 for attacks and failures in transit or the environment
