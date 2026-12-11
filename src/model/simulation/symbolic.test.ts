@@ -7,9 +7,10 @@ import { blankField, defineType, removeType, renameType } from '../domain/namedT
 import { createItem, updateItem } from '../project/edit'
 import { deserialize, serialize } from '../project/serialize'
 import { pickValue } from './traceDraft'
-import { symbolViolations } from './traceChecks'
+import { symbolViolations, propertyIssues } from './traceChecks'
 import { Lane, stateOf } from '../trace/lane'
-import { eq, lt, val, variable } from '../expr/build'
+import { eq, ge, lt, prev, val, variable } from '../expr/build'
+import { projectBuilder } from '../examples/builder/build'
 import { opsForType as opsForTy } from '../lang/slots'
 import { checkError, tyOfSpec } from '../lang/typing'
 import { paramVar } from '../stpa/actionParams'
@@ -105,7 +106,30 @@ describe('symbolic types', () => {
       step({ [s.t1]: 't5', [s.id]: 'a1', [seq.id]: 'n1' }), step({ [s.t1]: 't7', [s.id]: 'a2', [seq.id]: 'n2' }),
       step({ [s.t1]: 't6', [s.id]: 'a1', [seq.id]: 'n4' }),
     ] }
-    expect(symbolViolations(s.p(), trace as never).map((x) => [x.step, x.property])).toEqual([[2, 'monotonic'], [2, 'unique'], [2, 'sequential']])
+    expect(symbolViolations(s.p(), trace as never).map((x) => [x.step, x.property])).toEqual([[2, 'unique']])
+    // monotonic and sequential are step properties: x ≥ prev(x), x = prev(x) or succ(prev(x))
+    expect(propertyIssues(s.p(), trace as never).map((x) => [x.step, x.why, x.previous, x.value])).toEqual([[2, 'monotonic', 't7', 't6'], [2, 'sequential', 'n2', 'n4']])
+  })
+})
+
+describe('step properties', () => {
+  it('a written expected property is checked on every step of a trace', () => {
+    const b = projectBuilder()
+    const e = b.entity('Tank', { many: false })
+    const lvl = b.variable(e, 'Level', { type: 'range', min: 0, max: 10 })
+    const prop = b.assumption('Level never drops', { role: 'property', when: ge(variable(lvl), prev(variable(lvl))) })
+    const step = (v: number) => ({ t: '', values: stateOf({ [lvl]: String(v) }), events: [], note: '' })
+    const trace = { lanes: [Lane.variable(lvl)], steps: [step(3), step(5), step(4), step(4)] }
+    expect(propertyIssues(b.project, trace as never).map((x) => [x.step, x.source, x.why])).toEqual([[2, prop, 'property']])
+  })
+  it('a relationship that stays once made is a step property per instance pair', () => {
+    const b = projectBuilder()
+    const m = b.entity('Message', { many: true }), r = b.entity('Receiver', { many: true })
+    const got = b.relationship('received', m, r, '*', '*', { lifetime: 'stays-once-made' })
+    const pv = b.predicate(got), l1 = Lane.variable(pv, ['m1', 'r1']), l2 = Lane.variable(pv, ['m2', 'r1'])
+    const step = (a: string, c: string) => ({ t: '', values: new Map([[l1, a], [l2, c]]), events: [], note: '' })
+    const trace = { lanes: [l1, l2], steps: [step('false', 'true'), step('true', 'true'), step('true', 'false')] }
+    expect(propertyIssues(b.project, trace as never).map((x) => [x.step, x.source, x.why, x.lane?.key])).toEqual([[2, got, 'stays-once-made', l2.key]])
   })
 })
 

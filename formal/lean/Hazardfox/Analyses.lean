@@ -116,4 +116,47 @@ theorem reach_mono_laws {law : State → Prop} {s : State} (h : Reach init step 
     Reach init step (fun _ => True) s := reach_anti init step (fun _ _ => trivial) h
 end
 
+/-! ## Step laws and expected properties
+
+A step law (a law with `prev`) relates two consecutive states; it is assumed of every step. A state law is the step law
+that ignores the old state. An expected property is checked, never assumed: the solver shows that every operation keeps
+it (`property-preserved`), and then it holds in every reachable state. -/
+
+section
+variable (init : State → Prop) (step : State → State → Prop)
+
+inductive ReachS (law : State → Prop) (slaw : State → State → Prop) : State → Prop
+  | start {s} : init s → law s → ReachS law slaw s
+  | next {s s'} : ReachS law slaw s → step s s' → law s' → slaw s s' → ReachS law slaw s'
+
+/-- Step laws, like state laws, can only hide findings. -/
+theorem reachS_anti {l1 l2 : State → Prop} {t1 t2 : State → State → Prop} (h12 : ∀ s, l2 s → l1 s)
+    (t12 : ∀ s s', t2 s s' → t1 s s') {s : State} (h : ReachS init step l2 t2 s) : ReachS init step l1 t1 s := by
+  induction h with
+  | start hi hl => exact .start hi (h12 _ hl)
+  | next _ hs hl ht ih => exact .next ih hs (h12 _ hl) (t12 _ _ ht)
+
+/-- Without step laws, reachability is the one of state laws. -/
+theorem reachS_state {law : State → Prop} {s : State} : ReachS init step law (fun _ _ => True) s ↔ Reach init step law s := by
+  constructor
+  · intro h; induction h with
+    | start hi hl => exact .start hi hl
+    | next _ hs hl _ ih => exact .next ih hs hl
+  · intro h; induction h with
+    | start hi hl => exact .start hi hl
+    | next _ hs hl ih => exact .next ih hs hl trivial
+
+/-- An expected state property that holds initially and that every lawful step keeps holds in every reachable state. -/
+theorem property_inductive {law : State → Prop} {slaw : State → State → Prop} {q : State → Prop}
+    (hi : ∀ s, init s → law s → q s) (hs : ∀ s s', q s → law s → step s s' → law s' → slaw s s' → q s')
+    {s : State} (h : ReachS init step law slaw s) : q s := by
+  have hl : ∀ {s}, ReachS init step law slaw s → law s := by
+    intro s h; cases h with
+    | start _ hl => exact hl
+    | next _ _ hl _ => exact hl
+  induction h with
+  | start h0 hl0 => exact hi _ h0 hl0
+  | next hr hst hl' ht ih => exact hs _ _ ih (hl hr) hst hl' ht
+end
+
 end Hazardfox

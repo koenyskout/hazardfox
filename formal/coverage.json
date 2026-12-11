@@ -277,7 +277,10 @@
       "role": "UCA argument condition"
     },
     "domain/assumption.ts:when": {
-      "role": "domain law / initial condition"
+      "role": "domain law / initial condition / expected property (with prev: about every two consecutive steps)"
+    },
+    "domain/stepProperties.ts:expr": {
+      "role": "step property: written, or declared by a relationship lifetime or a monotonic / sequential symbolic type"
     },
     "domain/definition.ts:body": {
       "role": "named condition"

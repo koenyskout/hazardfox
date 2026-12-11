@@ -248,6 +248,18 @@ describe('domain laws and initial condition', () => {
     b.operation('Stop', { post: [eq(primed(on), val('false'))] })
     expect((await smtIssues(b.project)).filter((i) => i.rule === 'law-preserved')).toHaveLength(1)
   })
+  it('checks expected properties and step laws (with prev) against the operations', async () => {
+    const { b, on, flow, primed } = await pump()
+    const { prev, implies } = await import('../expr/build')
+    const never = b.assumption('Flow never decreases', { role: 'property', when: ge(variable(flow), prev(variable(flow))) })
+    const stays = b.assumption('Once on, the pump stays on', { role: 'law', when: implies(eq(prev(variable(on)), val('true')), is(on, 'true')) })
+    const drain = b.operation('Drain', { post: [eq(primed(flow), num(0))] })
+    b.operation('Fill', { pre: and(le(variable(flow), num(8)), is(on, 'true')), post: [eq(primed(flow), num(8))] })
+    const stop = b.operation('Stop', { pre: le(variable(flow), num(0)), post: [eq(primed(on), val('false'))] })
+    const f = await smtIssues(b.project)
+    expect(f.filter((i) => i.rule === 'property-preserved').map((i) => [i.item, i.related])).toEqual([[drain, [never]]])
+    expect(f.filter((i) => i.rule === 'law-preserved').map((i) => [i.item, i.related])).toEqual([[stop, [stays]]])
+  })
   it('finds a hazard path from the initial condition, shortest first', async () => {
     const { b, on, flow, primed } = await pump()
     b.assumption('Starts idle', { role: 'initial', when: and(is(on, 'false'), eq(variable(flow), num(0))) })

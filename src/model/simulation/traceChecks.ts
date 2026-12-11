@@ -2,12 +2,13 @@ import { applying } from '../trace/applying'
 import type { Project } from '../project/item'
 import { UNKNOWN, type Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
-import { idOf, type Lane } from '../trace/lane'
+import { idOf, Lane } from '../trace/lane'
+import { stepProperties, type StepWhy } from '../domain/stepProperties'
+import { asBool, evalExpr } from '../lang/eval'
 import { replay, type Replay } from './replay'
 import { allTimed, stepTimes } from './schedule'
 import { applyPost } from '../operation/postcondition'
 import { isOccurrence, type Op, operationOf, operationOfCa } from '../operation/operations'
-import { compareSymbols, symbolAfter } from '../types/symbolic'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
@@ -64,25 +65,41 @@ export function postIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { st
 /** Values a trace sets that contradict the rules of a refined variable or the definition of a computed one: the step, the lane, the value set and the computed value. */
 export const ruleConflicts = (p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; lane: Lane; value: string; expected: string }[] => r.steps().flatMap((s) => s.ruleConflicts().map((c) => ({ step: s.i, ...c })))
 
-/** Steps where a symbolic lane breaks its type's properties: a repeated value (unique), a decrease (monotonic) or a jump (sequential). */
-export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; id: Id; property: 'unique' | 'monotonic' | 'sequential'; value: string; previous: string }[] {
+/** Steps where a symbolic lane repeats an earlier value of a `unique` type (the other symbolic flags are step properties, `propertyIssues`). */
+export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; id: Id; property: 'unique'; value: string; previous: string }[] {
   const out: ReturnType<typeof symbolViolations> = []
   for (const lane of t.lanes) {
-    if (lane.kind !== 'var' || lane.at.length) continue
+    if (lane.kind !== 'var') continue
     const id = lane.id, v = p.items[id]
-    if (v?.kind !== 'variable' || v.type !== 'symbolic' || !(v.unique || v.monotonic || v.sequential)) continue
+    if (v?.kind !== 'variable' || v.type !== 'symbolic' || !v.unique) continue
     const seen: string[] = []
     t.steps.forEach((_, i) => {
       const x = r.step(i).carried.get(lane)
       const prev = seen[seen.length - 1]
       if (x === undefined || x === UNKNOWN || x === prev) return
-      if (prev !== undefined) {
-        if (v.unique && seen.includes(x)) out.push({ step: i, id, property: 'unique', value: x, previous: prev })
-        if (v.monotonic && compareSymbols(x, prev, !!v.time) < 0) out.push({ step: i, id, property: 'monotonic', value: x, previous: prev })
-        if (v.sequential && x !== symbolAfter(prev)) out.push({ step: i, id, property: 'sequential', value: x, previous: prev })
-      }
+      if (prev !== undefined && seen.includes(x)) out.push({ step: i, id, property: 'unique', value: x, previous: prev })
       seen.push(x)
     })
+  }
+  return out
+}
+
+/** Steps where a trace breaks a step property (`stepProperties`: written properties, relationship lifetimes, monotonic / sequential symbolic types), for each instance of its parameters; `lane`, `value`, `previous` for those about one variable. Unknown is not reported, so a property with `prev` is not checked at the first step. */
+export function propertyIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; source: Id; why: StepWhy; lane?: Lane; value?: string; previous?: string }[] {
+  const props = stepProperties(p)
+  const out: ReturnType<typeof propertyIssues> = []
+  if (!props.length) return out
+  for (let i = 0; i < t.steps.length; i++) {
+    const st = r.step(i), env = st.env
+    for (const q of props) {
+      const ctx = { p, bindings: Object.fromEntries(q.params.map((x) => [x.name, x.entity])) }
+      const binds = q.params.reduce<Record<string, string>[]>((bs, x) => bs.flatMap((b) => env.instances(x.entity).map((j) => ({ ...b, [x.name]: j }))), [{}])
+      for (const bind of binds) {
+        if (asBool(evalExpr(ctx, q.expr, env, bind)) !== false) continue
+        const lane = q.variable ? Lane.variable(q.variable, (q.at ?? []).map((n) => (n ? bind[n] : ''))) : undefined
+        out.push({ step: i, source: q.source, why: q.why, ...(lane ? { lane, value: st.state.get(lane), previous: i ? r.step(i - 1).state.get(lane) : undefined } : {}) })
+      }
+    }
   }
   return out
 }

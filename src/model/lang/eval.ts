@@ -58,7 +58,7 @@ export const kleeneAnd = (xs: (boolean | null)[]): boolean | null => (xs.include
 const kleeneOr = (xs: (boolean | null)[]): boolean | null => (xs.includes(true) ? true : xs.includes(null) ? null : false)
 /** A symbolic or period value as text (a constant like 12 evaluates to a number). */
 const word = (v: Val): string | null => (v === null || typeof v === 'boolean' ? null : String(v))
-const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null)
+export const asBool = (v: Val): boolean | null => (typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : null)
 
 /** Value of an expression at a step: numbers (times in seconds), strings, booleans (three-valued: null = unknown). */
 export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantUnit: string | null = null): Val {

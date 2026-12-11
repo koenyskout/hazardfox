@@ -5,6 +5,7 @@ import { preHolds } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { stateEnv, stateInstances, traceInstances, whenHolds, type Instances } from './env'
+import type { Env } from '../lang/eval'
 import { settle } from './derived'
 import { traceState } from './replay'
 import { setAll, type State } from '../trace/lane'
@@ -64,11 +65,11 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
   const depth = o.depth ?? 6, maxStates = o.maxStates ?? 5000, maxChoices = o.maxChoices ?? 16
   const ops = itemsOfKind(p, 'operation').filter((x) => x.post.length)
   const startInst = stateInstances(p, start), inst: Instances = o.instances ?? ((e) => startInst(e))
-  const env = (s: State) => stateEnv(p, settle(p, s, inst), { instances: inst })
+  const env = (s: State, from?: State): Env => stateEnv(p, settle(p, s, inst), { instances: inst, before: from ? (): Env => env(from) : undefined })
   const holds = (s: State) => whenHolds(p, target, env(s)) === true
-  // states that break a domain law are not possible
+  // states (and steps, for a law with prev) that break a domain law are not possible
   const laws = itemsOfKind(p, 'assumption').filter((x) => x.role === 'law' && x.when)
-  const lawful = (s: State) => { const en = env(s); return laws.every((l) => whenHolds(p, l.when, en) !== false) }
+  const lawful = (s: State, from: State) => { const en = env(s, from); return laws.every((l) => whenHolds(p, l.when, en) !== false) }
   const seen = new Set([keyOf(start)])
   let layer: { s: State; path: TraceEvent[]; chosen: State[] }[] = [{ s: start, path: [], chosen: [] }]
   let explored = 1, truncated = false
@@ -81,7 +82,7 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
         const k = keyOf(ns)
         if (seen.has(k)) continue
         seen.add(k); explored++
-        if (!lawful(ns)) continue
+        if (!lawful(ns, s)) continue
         const np = [...path, e], nc = [...chosen, pick]
         if (holds(ns)) return { found: true, path: np, chosen: nc, explored, truncated }
         if (explored >= maxStates) return { found: false, path: [], chosen: [], explored, truncated: true }

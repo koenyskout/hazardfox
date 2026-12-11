@@ -1,5 +1,5 @@
 import { diagnose, witness } from './diagnosis'
-import { actuationIssues, argIssues, stopIssues, emptyUniverses, lawIssues, postIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
+import { actuationIssues, argIssues, stopIssues, emptyUniverses, lawIssues, postIssues, propertyIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
 import { laneInstanceIssues } from './lanes'
 import { replay } from './replay'
 import { operationOf } from '../operation/operations'
@@ -32,8 +32,10 @@ export type TraceFinding =
   /** An event argument that is no parameter of its action or operation, or a value that does not fit it. */
   | ({ type: 'event-arg' } & Of<typeof argIssues>)
   | ({ type: 'law' } & Of<typeof lawIssues>)
-  /** A property of a symbolic type breaks (unique, monotonic, sequential). */
+  /** A value of a unique symbolic type repeats. */
   | ({ type: 'symbol' } & Of<typeof symbolViolations>)
+  /** A step property breaks: a written expected property, a relationship's lifetime, a monotonic or sequential symbolic type. */
+  | ({ type: 'property' } & Of<typeof propertyIssues>)
   /** The trace does not exhibit the UCA at its action step. */
   | { type: 'no-witness'; step: number; why: string }
   /** The trace suggests another causal factor than the scenario's. */
@@ -57,6 +59,7 @@ export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): Tr
     ...argIssues(p, t).map((x): TraceFinding => ({ type: 'event-arg', ...x })),
     ...lawIssues(p, t, r).map((x): TraceFinding => ({ type: 'law', ...x })),
     ...symbolViolations(p, t, r).map((x): TraceFinding => ({ type: 'symbol', ...x })),
+    ...propertyIssues(p, t, r).map((x): TraceFinding => ({ type: 'property', ...x })),
   ]
 }
 
@@ -86,6 +89,11 @@ export function describe(p: Project, f: TraceFinding, L: Labels): { text: string
     case 'event-arg': return { step: f.step, text: f.msg, items: [f.on] }
     case 'law': return { step: f.step, text: `breaks the law "${title(f.law, '')}"`, items: [f.law] }
     case 'symbol': return { step: f.step, text: `${title(f.id, L[f.id])} goes from ${f.previous} to ${f.value}, which breaks "${f.property}"`, items: [f.id] }
+    case 'property': {
+      const what = f.lane ? lane(f.lane) : title(f.source, L[f.source] ?? 'the property'), change = f.lane ? ` (from ${f.previous || '?'} to ${f.value || '?'})` : ''
+      const text = f.why === 'property' ? `breaks the expected property "${title(f.source, '')}"` : f.why === 'stays-once-made' ? `${what} ends${change}, although the relationship stays once made` : f.why === 'fixed' ? `${what} changes${change}, although the relationship never changes` : f.why === 'monotonic' ? `${what} goes back${change}, although it never decreases` : `${what} skips a value${change}, although it changes one step at a time`
+      return { step: f.step, text, items: [f.source] }
+    }
     case 'no-witness': return { text: f.why, items: [] }
     case 'cause-mismatch': return { text: `trace suggests "${CAUSE_LABELS[f.cause]}" (${f.why})`, items: [] }
   }

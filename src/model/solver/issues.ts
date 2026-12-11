@@ -6,7 +6,8 @@ import { opCtx } from '../operation/precondition'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './satisfiable'
-import { lawsOf, type SmtPart } from './lowering'
+import { lawsOf, propertiesOf, stepLawsOf, type SmtPart } from './lowering'
+import { hasPrev } from '../domain/stepProperties'
 import { and, eq, is, quant, val, variable } from '../expr/build'
 import { paramCtx } from '../stpa/actionParams'
 import { children, mapChildren } from '../expr/walk'
@@ -25,6 +26,7 @@ const rules = defineRules({
   'hazard-incomplete': { title: 'Sub-hazards do not cover the parent', why: 'Sub-hazards should cover their parent: every state where the parent holds should satisfy at least one sub-hazard. There is a state of the parent that none describes, so a case is missing or the parent is too broad.', fix: 'Add a sub-hazard for the state shown (the example lists the variables), or narrow the parent condition.' },
   'law-inconsistent': { title: 'Domain laws contradict each other', why: 'The domain laws and the initial condition must be satisfiable together; otherwise no state exists and no check is meaningful.', fix: 'Remove or correct one of the laws named. Only record laws of the domain (what is physically or contractually true), never goals the design should achieve.' },
   'law-preserved': { title: 'Operation breaks a domain law', why: 'A domain law holds in every state, so every operation must preserve it. There is a state where the law holds, the operation is possible, and afterwards the law fails: either the operation should not be possible there, or the law is not a real law.', fix: 'Add the missing precondition or postcondition rows, or correct the law. If the law is really a design goal, remove it from the assumptions: goals belong in hazards and constraints.' },
+  'property-preserved': { title: 'Operation breaks an expected property', why: 'An expected property says what the model should guarantee in every state or every step. There is a state where the operation is possible and its effect breaks the property (a state property: from a state where it held).', fix: 'Add the missing precondition or postcondition rows, or correct the property.' },
   'hazard-initial': { title: 'System can start in a hazard state', why: 'The initial condition (plus the domain laws) does not exclude a state in which the hazard condition holds.', fix: 'Strengthen the initial condition, or check whether a domain law is missing.' },
   'hazard-path': { title: 'Hazard reachable from the initial state', why: 'From the initial condition, a short sequence of possible operations leads to a state where the hazard condition holds.', fix: 'Add a precondition to one of the operations, or a UCA / constraint for it; if the sequence cannot happen in practice, a domain law is missing.' },
   'uca-dilemma': { title: 'UCA contexts overlap: a context is missing', why: 'A provided UCA and a not-provided UCA of the same control action have contexts that can hold together. Providing and not providing cannot both be unsafe in the same situation, so at least one context is missing a condition that separates them.', fix: 'Find what distinguishes the two situations (the example shows where they overlap) and add it to the context of one or both UCAs.' },
@@ -89,7 +91,7 @@ type Core = { expr: Expr; law?: Id<'assumption'>; from?: string }
 /** A smallest set of conjuncts (of the unsatisfiable `parts`, together with the domain laws) that still cannot hold together: delete one at a time while it stays unsat (at most 12 conjuncts examined). */
 export async function conflict(p: Project, parts: (SmtPart & { from?: string })[], opts: { instances?: number; laws?: boolean; frame?: ItemOf<'operation'> }): Promise<Core[]> {
   let cs: (SmtPart & { law?: Id<'assumption'>; from?: string })[] = parts.flatMap((x) => conjuncts(x.expr).map((expr) => ({ ...x, expr })))
-  if (opts.laws !== false) cs = [...cs, ...lawsOf(p).flatMap((l) => [{ expr: l.expr, ctx: { p }, law: l.id }, ...(opts.frame ? [{ expr: l.expr, ctx: { p }, law: l.id, after: true }] : [])])]
+  if (opts.laws !== false) cs = [...cs, ...lawsOf(p).flatMap((l) => [{ expr: l.expr, ctx: { p }, law: l.id }, ...(opts.frame ? [{ expr: l.expr, ctx: { p }, law: l.id, after: true }] : [])]), ...(opts.frame ? stepLawsOf(p).map((l) => ({ expr: l.expr, ctx: { p }, law: l.id, after: true })) : [])]
   if (cs.length > 12) return []
   const o = { ...opts, laws: false }
   for (let i = 0; i < cs.length;) {
@@ -155,18 +157,34 @@ async function conditionsNeverHold(r: Run): Promise<void> {
   }
 }
 
-/** Every operation must preserve the domain laws (from a state where all laws hold). */
+/** Every operation must preserve the domain laws (from a state where all laws hold), and keep the step laws. */
 async function lawsPreserved(r: Run): Promise<void> {
-  const { p, L, ctx, opts, out, laws } = r
-  if (opts.laws !== false && laws.length)
+  const { p, L, ctx, opts, out, laws } = r, all = [...laws, ...stepLawsOf(p)]
+  if (opts.laws !== false && all.length)
     for (const o of itemsOfKind(p, 'operation')) {
       if (!o.post.length) continue
       const oc = opCtx(p, o)
-      for (const l of laws) {
+      for (const l of all) {
         const r = await satisfiable(p, [...laws.map((x) => ({ expr: x.expr, ctx })), ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e: l.expr }, ctx, after: true }], { ...opts, laws: false, frame: o })
         if (r.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'law-preserved', message: `${L[o.id]}: ${o.title || 'the operation'} can break the domain law ${L[l.id]} (it can be done in a state where the laws hold and leaves one where ${L[l.id]} fails)`, related: [l.id] })
       }
     }
+}
+
+/** Every operation must keep the expected properties: a state property from a state where it holds (it is inductive), a step property (with `prev`) for the step it makes. The laws are assumed in both states. */
+async function propertiesPreserved(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r, props = propertiesOf(p)
+  if (!props.length) return
+  for (const o of itemsOfKind(p, 'operation')) {
+    if (!o.post.length) continue
+    const oc = opCtx(p, o)
+    for (const q of props) {
+      const step = hasPrev(q.expr)
+      const parts: SmtPart[] = [...(step ? [] : [{ expr: q.expr, ctx }]), ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e: q.expr }, ctx, after: true }]
+      const res = await satisfiable(p, parts, { ...opts, frame: o })
+      if (res.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'property-preserved', message: `${L[o.id]}: ${o.title || 'the operation'} can break the expected property ${L[q.id]} (${step ? 'in the step it makes' : 'it can be done in a state where the property holds and leaves one where it fails'})`, related: [q.id] })
+    }
+  }
 }
 
 /** From the initial state: hazardous at the start, or reachable by a short sequence of operations (bounded search, pruned at infeasible prefixes). */
@@ -322,6 +340,6 @@ async function operationHazards(r: Run): Promise<void> {
 export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
   const ctx = { p }, inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
   const r: Run = { p, L: computeLabels(p), ctx, opts, out: [], laws: lawsOf(p), inits, initParts: inits.map((a) => ({ expr: a.when!, ctx })) }
-  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
+  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, propertiesPreserved, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
   return r.out
 }

@@ -143,7 +143,7 @@ function useCellNotes(s: Scenario) {
   const at = (step: number) => problems.filter((x) => 'step' in x && x.step === step)
   return {
     conflict: (step: number, lane: Lane) => at(step).find((x) => x.type === 'rule-conflict' && x.lane === lane) as FindingOf<'rule-conflict'> | undefined,
-    symbol: (step: number, lane: Lane) => at(step).find((x) => x.type === 'symbol' && x.id === idOf(lane)) as FindingOf<'symbol'> | undefined,
+    symbol: (step: number, lane: Lane) => at(step).find((x) => (x.type === 'symbol' && x.id === idOf(lane)) || (x.type === 'property' && x.lane === lane)) as FindingOf<'symbol' | 'property'> | undefined,
     actuation: (step: number) => at(step).flatMap((x) => (x.type === 'actuation' ? [{ f: x, text: describe(p, x, labels).text }] : [])),
   }
 }

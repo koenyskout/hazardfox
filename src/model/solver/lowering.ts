@@ -1,5 +1,6 @@
 import { secs } from '../expr/time'
 import { isA, manyEntity, predicateOf } from '../domain/relations'
+import { hasPrev } from '../domain/stepProperties'
 import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
 import { compareSymbols, parseInstant } from '../types/symbolic'
@@ -27,7 +28,7 @@ import type { Project } from '../project/item'
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
  * A period is two Ints or, over a time type, two Reals (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
  * A set of n states is an n-bit vector (bit i = state i); contains / including / excluding / size are bit operations.
- * Not lowered (→ `Unsupported`): prev, since, heldFor, events, successor / predecessor, holes.
+ * `prev(e)` reads the state before (not in the first state). Not lowered (→ `Unsupported`): since, heldFor, events, successor / predecessor, holes.
  */
 
 export class Unsupported extends Error {}
@@ -35,7 +36,13 @@ export class Unsupported extends Error {}
 type Bind = Record<string, string>
 export interface SmtPart { expr: Expr; ctx: TypeCtx; /** read the state after the operation (= step 1) */ after?: boolean; /** the state read: 0 = start; `x'` reads the next one */ step?: number; /** instance names bound from outside (an operation's instance parameters) */ bind?: Bind }
 /** The formal domain laws: assumptions of role `law` with a condition. They hold in every state. */
-export const lawsOf = (p: Project): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === 'law' && a.when ? [{ id: a.id, expr: a.when }] : []))
+const roleOf = (p: Project, role: 'law' | 'property', step: boolean): { id: Id<'assumption'>; expr: Expr }[] => itemsOfKind(p, 'assumption').flatMap((a) => (a.role === role && a.when && hasPrev(a.when) === step ? [{ id: a.id, expr: a.when }] : []))
+/** Domain laws about one state (assumed in every state). */
+export const lawsOf = (p: Project) => roleOf(p, 'law', false)
+/** Domain laws about a step (with `prev`: assumed for every two consecutive states). */
+export const stepLawsOf = (p: Project) => roleOf(p, 'law', true)
+/** Expected properties (checked, never assumed), about one state or (with `prev`) a step. */
+export const propertiesOf = (p: Project) => [...roleOf(p, 'property', false), ...roleOf(p, 'property', true)]
 /** Name of the i-th (0-based) solver instance of an entity. */
 export const instanceName = (p: Project, entity: Id, i: number): string => `${(p.items[entity]?.title || 'x').replace(/[^\w]+/g, '') || 'x'}${i + 1}`
 interface SmtLane { /** a period's end (its `smt` is the start) */ end?: string; smt: string; label: string; id: Id | null; names: string[]; decode: (raw: string) => string }
@@ -140,7 +147,7 @@ class Lowering {
     for (const x of allParams(op)) if (x.entity && !x.data && x.name) { const k = used.get(x.entity) ?? 0; used.set(x.entity, k + 1); out[x.name] = this.universe(x.entity)[k % this.N] }
     return out
   }
-  private atStep<T>(step: number, f: () => T): T { this.cur = step; try { return f() } finally { this.cur = 0 } }
+  private atStep<T>(step: number, f: () => T): T { const was = this.cur; this.cur = step; try { return f() } finally { this.cur = was } }
 
   // ---- expressions
 
@@ -208,6 +215,7 @@ class Lowering {
   }
 
   private lowApp(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'app' }>, want: Ty): string {
+    if (e.fn === 'prev') { if (this.cur === 0) throw new Unsupported('prev in the first state'); return this.atStep(this.cur - 1, () => this.low(ctx, bind, e.args[0], want)) }
     if (e.fn === 'size' || e.fn === 'including' || e.fn === 'excluding' || (e.fn === 'contains' && typeOf(ctx, e.args[0]).t === 'set')) return this.lowSet(ctx, bind, e)
     if (e.fn === 'start' || e.fn === 'end') return this.lowPeriod(ctx, bind, e.args[0])[e.fn === 'start' ? 0 : 1]
     if (e.fn === 'contains' || e.fn === 'overlaps' || e.fn === 'before' || e.fn === 'after') {
@@ -355,11 +363,11 @@ class Lowering {
     }
   }
 
-  /** Domain laws hold in every state used; a law that cannot be lowered is skipped. */
+  /** Domain laws hold in every state used (a step law in every step); a law that cannot be lowered is skipped. */
   assertLaws() {
     if (this.opts.laws === false) return
     const last = Math.max(this.lanesOfVar.length - 1, 0, ...this.frames.map((f) => f.step + 1))
-    for (const law of lawsOf(this.p)) for (let st = 0; st <= last; st++) {
+    for (const law of [...lawsOf(this.p), ...stepLawsOf(this.p)]) for (let st = hasPrev(law.expr) ? 1 : 0; st <= last; st++) {
       try { this.asserts.push(this.atStep(st, () => this.low({ p: this.p }, {}, law.expr, { t: 'bool' }))) } catch (e) { if (!(e instanceof Unsupported)) throw e }
     }
   }
