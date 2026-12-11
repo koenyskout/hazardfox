@@ -17,37 +17,31 @@ export function Trace() {
   const scenarios = itemsOfKind(p, 'scenario').sort(byLabel(labels))
   const reqs = itemsOfKind(p, 'requirement').sort(byLabel(labels))
   const [swap, setSwap] = useState(false)
-  const linked = (a: { id: string }, b: { id: string }) => {
-    const [s, r] = swap ? [b, a] : [a, b]
-    return (r as typeof reqs[number]).sources.includes(s.id)
-  }
-  const rws: { id: string; title: string }[] = swap ? reqs : scenarios
-  const cols: { id: string; title: string }[] = swap ? scenarios : reqs
-  const rowsOf = (x: { id: string }) => (rws.includes(x) ? cols : rws).filter((o) => (rws.includes(x) ? linked(x, o) : linked(o, x)))
   return (
     <div className="page">
       <div className="tabs">
         <button className={tab === 'hazard' ? 'on' : ''} onClick={() => setTab('hazard')}>Per hazard</button>
         <button className={matrix ? 'on' : ''} onClick={() => setTab('matrix')}>Hazard × UCA matrix</button>
-        <button className={tab === 'scenario' ? 'on' : ''} onClick={() => setTab('scenario')}>Scenario × requirement matrix</button>
+        <button className={tab === 'scenario' ? 'on' : ''} onClick={() => setTab('scenario')}>Scenarios ↔ requirements</button>
       </div>
       {tab === 'scenario' ? (
         <>
-        <p className="hint">● = the requirement or mitigation derives from the scenario. Tinted headers have no counterpart yet.
-          {' '}<button onClick={() => setSwap(!swap)}>Swap axes</button></p>
-        <div className="scroll">
-          <table className="grid">
-            <thead><tr><th>{swap ? 'Requirement' : 'Scenario'}</th>{cols.map((c) => <th key={c.id} className={!rowsOf(c).length ? 'gap' : ''}><Ref id={c.id} /></th>)}</tr></thead>
-            <tbody>
-              {rws.map((r) => (
-                <tr key={r.id}>
-                  <th className={'left' + (!rowsOf(r).length ? ' gap' : '')}><Ref id={r.id} /> {r.title}</th>
-                  {cols.map((c) => <td key={c.id}>{linked(r, c) ? '●' : ''}</td>)}
+        <p className="hint">Tinted cells mark {swap ? 'requirements without a scenario' : 'scenarios without a requirement'} yet.
+          {' '}<button onClick={() => setSwap(!swap)}>{swap ? 'Show scenario → requirements' : 'Show requirement → scenarios'}</button></p>
+        <table className="grid left">
+          <thead><tr><th>{swap ? 'Requirement' : 'Scenario'}</th><th>{swap ? 'Scenarios' : 'Requirements'}</th></tr></thead>
+          <tbody>
+            {(swap ? reqs : scenarios).map((x) => {
+              const ids = swap ? (x as typeof reqs[number]).sources.filter((i) => p.items[i]?.kind === 'scenario') : reqs.filter((r) => (r.sources as string[]).includes(x.id)).map((r) => r.id)
+              return (
+                <tr key={x.id}>
+                  <td><Ref id={x.id} /> {x.title}</td>
+                  <td className={!ids.length ? 'gap' : ''}>{chips(ids, labels)}</td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              )
+            })}
+          </tbody>
+        </table>
         </>
       ) : !matrix ? (
         <>
