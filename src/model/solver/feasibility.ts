@@ -92,7 +92,7 @@ export async function checkCondition(p: Project, e: Expr, ctx: SmtPart['ctx'] = 
 const pairs = (names: string[][]): string[][] => names.reduce<string[][]>((acc, ns) => acc.flatMap((x) => ns.map((y) => [...x, y])), [[]])
 
 export type OpFeasibility =
-  | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[]; block: string }
+  | { status: 'sat'; instances: number; before: DomainLayout; after: DomainLayout; changes: string[]; /** the values chosen for the value parameters (those the conditions use) */ args: { name: string; value: string }[]; block: string }
   | { status: 'never'; why: string; core: { text: string; law?: Id<'assumption'>; from?: string }[] }
   | { status: 'unknown'; reason: string }
 
@@ -155,7 +155,8 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const box = (skip: string[]) => ents.filter((x) => !skip.includes(x.name)).map((x) => ({ entity: x.entity as Id, name: inst.get(x.name) ?? '' }))
       const [b, a] = await Promise.all([instanceLayout(p, without(before, created), used, named, [], box(created)), instanceLayout(p, without(after, deleted), used, named, [], box(deleted))])
       markDiff(b, a)
-      return { status: 'sat', instances: n, before: b, after: a, changes: [...created.map((x) => `${x} is created`), ...deleted.map((x) => `${x} is deleted`), ...diffLayouts(b, a)], block: r.block }
+      const args = allParams(o).flatMap((x) => (x.data && x.name && x.name in r.params ? [{ name: x.name, value: r.params[x.name] + (x.data.type === 'range' && x.data.unit.trim() ? ` ${x.data.unit.trim()}` : '') }] : []))
+      return { status: 'sat', instances: n, before: b, after: a, args, changes: [...created.map((x) => `${x} is created`), ...deleted.map((x) => `${x} is deleted`), ...diffLayouts(b, a)], block: r.block }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }

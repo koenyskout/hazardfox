@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { projectBuilder } from '../examples/builder/build'
-import { is, none, some } from '../expr/build'
+import { cmp, is, none, num, some } from '../expr/build'
 import { checkCondition } from './feasibility'
 
 
@@ -44,6 +44,25 @@ describe('examples use the rule\'s names', () => {
     const n = await checkCondition(p, e, undefined, () => false, a.instances, [a.block])
     expect(n.status).toBe('sat')
     if (n.status === 'sat') expect(JSON.stringify(n.example)).not.toBe(JSON.stringify(a.example))
+  })
+})
+
+describe('examples of numbers', () => {
+  it('tries each class of a number once: below, at and between its landmarks, not every value', async () => {
+    const b = projectBuilder()
+    const tank = b.entity('Tank')
+    const level = b.variable(tank, 'level', { layer: 'domain', type: 'range', min: 0, max: 100 })
+    const p = b.project
+    const e = cmp('>', { k: 'var', id: level } as never, num(5))
+    const seen: string[] = [], avoid: string[] = []
+    for (let i = 0; i < 10; i++) {
+      const r = await checkCondition(p, e, undefined, () => false, 1, avoid)
+      if (r.status !== 'sat') break
+      seen.push(r.example[0].value); avoid.push(r.block)
+    }
+    // landmarks 0, 1, 5, 100: above 5 there is only "between 5 and 100" and "exactly 100"
+    expect(seen).toHaveLength(2)
+    expect(seen).toContain('100')
   })
 })
 

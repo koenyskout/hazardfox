@@ -173,6 +173,7 @@ export function OperationCheck({ op, rows }: { op: ItemOf<'operation'>; rows?: E
               <ExampleNav ex={ex} />
             </span>
           </div>
+          {sat.args.length > 0 && <div className="op-args"><span className="muted">With</span> {sat.args.map((x, i) => <span key={x.name}>{i ? ', ' : ''}<b>${x.name}</b> = {x.value}</span>)}</div>}
           <div className="op-states">
             <div><h4>Before</h4><div className="feasible-dia">{sat.before.boxes.length ? <DraggableDomain layout={sat.before} /> : <p className="muted">Nothing visible.</p>}</div></div>
             <div className="op-arrow" aria-hidden>→</div>
