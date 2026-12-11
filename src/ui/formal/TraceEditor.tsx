@@ -351,10 +351,10 @@ export function TraceEditor({ s, context }: { s: Scenario; context?: ContextEdit
 }
 
 function ValueInput({ v, value, carried, derived, onChange }: { v: Variable; value: string; carried?: string; derived?: boolean; onChange: (v: string) => void }) {
-  const mark = derived ? 'ƒ' : '↳'
+  const mark = derived ? 'ƒ ' : ''
   const vals = valuesOf(v)
   if (vals) return (
-    <Select value={value} display={value === '' ? (carried !== undefined ? `${mark} ${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
+    <Select value={value} display={value === '' ? (carried !== undefined ? `${mark}${carried}` : '—') : undefined} onChange={(e) => onChange(e.target.value)}>
       <option value="">{derived ? `computed (${carried})` : carried !== undefined ? `use previous (${carried})` : 'use previous'}</option>
       {vals.map((x) => <option key={x}>{x}</option>)}
       <option value={UNKNOWN}>? (unknown from here)</option>
@@ -372,8 +372,8 @@ function ValueInput({ v, value, carried, derived, onChange }: { v: Variable; val
       </span>
     )
   }
-  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `${mark} ${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
-  return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `${mark} ${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
+  if (v.type === 'symbolic' || v.type === 'period') return <input type="text" value={value} placeholder={carried !== undefined ? `${mark}${carried}` : v.type === 'period' ? 'start..end' : 'symbol'} title="? = unknown from this step on" onChange={(e) => onChange(e.target.value)} />
+  return <input type="text" inputMode="decimal" size={6} value={value} placeholder={carried !== undefined ? `${mark}${carried}` : '—'} title={`a number${v.min != null || v.max != null ? ` (${v.min ?? ''}..${v.max ?? ''})` : ''}; ? = unknown from this step on`} onChange={(e) => onChange(e.target.value.trim())} />
 }
 
 let lastTab: 'play' | 'edit' = 'play'
