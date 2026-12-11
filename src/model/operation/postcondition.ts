@@ -11,6 +11,8 @@ import type { Project } from '../project/item'
 import type { TraceEvent } from '../trace/types'
 
 import { type Op, operationOf } from './operations'
+import { isA } from '../domain/relations'
+import { itemsOfKind } from '../project/tree'
 import { bindOf, opCtx, resolveArgs } from './precondition'
 
 /** Postconditions: rows `x' = e`, their order and effect (frame: a lane no row defines keeps its value). */
@@ -19,6 +21,15 @@ export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr
 export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[] } | null => (row.k === 'in' && row.e.k === 'var' && row.e.next ? { l: row.e, set: row.set } : null)
 /** A row that creates or deletes an instance: `o in E'` / `delete o` (`not o in E'`). */
 export const existence = (row: Expr): { name: string; exists: boolean } | null => (row.k === 'member' && row.next ? { name: row.name, exists: true } : row.k === 'not' && row.e.k === 'member' && row.e.next ? { name: row.e.name, exists: false } : null)
+
+/** The operations that create (a `new` parameter) and delete (a `delete` row) instances of entity `e` or of its specialisations. */
+export function lifeOps(p: Project, e: Id): { creates: Id<'operation'>[]; deletes: Id<'operation'>[] } {
+  const ops = itemsOfKind(p, 'operation'), of = (o: (typeof ops)[number], n: string) => o.params.find((q) => q.name === n && !q.data && q.entity && isA(p, q.entity, e))
+  return {
+    creates: ops.filter((o) => o.params.some((q) => q.new && of(o, q.name))).map((o) => o.id),
+    deletes: ops.filter((o) => o.post.some((r) => { const x = existence(r); return x && !x.exists && of(o, x.name) })).map((o) => o.id),
+  }
+}
 /** A row `every d in E: x'@d = …` (or `x'@d in {…}`): the instance quantifiers around the assignment, and the assignment or choice itself. Null when the row is not a quantified assignment. */
 export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; inner: Expr } | null {
   const qs: Extract<Expr, { k: 'quant' }>[] = []

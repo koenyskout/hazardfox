@@ -9,6 +9,7 @@ import { endName } from '../../../model/domain/names'
 import { renderText } from '../../../model/project/labels'
 import { addBelief, addSignal, affectable, beliefsAbout, beliefsOf, setLayer, signalsOf } from '../../../model/stpa/processModel'
 import { attributesOf, createdEntity, generalisations, predicateOf, variablesIn, worldVariables } from '../../../model/domain/relations'
+import { lifeOps } from '../../../model/operation/postcondition'
 import { LIFECYCLES, LIFECYCLE_TEXT } from '../../../model/domain/entity'
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
@@ -154,6 +155,9 @@ function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: SetPatch }) {
           {it.parent && it.relation === 'specialisation' && createdEntity(p, it.parent)
             ? <span className="muted">are created by operations (like every {p.items[it.parent]?.title.trim() || 'parent'})</span>
             : <Select value={it.lifecycle} onChange={(e) => set({ lifecycle: e.target.value as typeof it.lifecycle })}>{LIFECYCLES.map((l) => <option key={l} value={l}>{LIFECYCLE_TEXT[l]}</option>)}</Select>}
+          {createdEntity(p, it.id) && (() => { const { creates, deletes } = lifeOps(p, it.id); return (
+            <div className="reflist"><span className="muted">created by:</span>{creates.map((o) => <Ref key={o} id={o} />)}{!creates.length && <span className="muted">no operation yet (give one a ‘new’ parameter)</span>}
+              {deletes.length > 0 && <><span className="muted">deleted by:</span>{deletes.map((o) => <Ref key={o} id={o} />)}</>}</div>) })()}
         </Field>
       )}
       <Field single label="Attributes" hint="Properties of this entity that can change over time (its world variables).">

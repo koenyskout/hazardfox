@@ -7,7 +7,9 @@ import { refsOf, renameName, usesNames } from '../../../model/expr/walk'
 import { printExpr } from '../../../model/lang/text/print'
 import type { TypeCtx } from '../../../model/lang/typing'
 import { renderText } from '../../../model/project/labels'
-import { worldVariables } from '../../../model/domain/relations'
+import { createdEntity, worldVariables } from '../../../model/domain/relations'
+import { updateItem } from '../../../model/project/edit'
+import { Ref } from '../../common/Ref'
 import { derivedOptions, derivedText, newDerivedName, paramText } from '../../../model/operation/operations'
 import { opCtx, preCtx } from '../../../model/operation/precondition'
 import { argError, paramCtx, paramSummary, usesParams } from '../../../model/stpa/actionParams'
@@ -74,13 +76,26 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
       <div className="params">
         {it.params.map((x, i) => {
           const setData = (patch: Partial<Param>) => upd(i, { data: { ...x.data!, ...patch } })
+          const ent = x.entity && p.items[x.entity]?.kind === 'entity' ? (x.entity as Id<'entity'>) : null
+          const title = ent ? p.items[ent]!.title.trim() || 'entity' : 'entity'
+          const permanent = ent && !createdEntity(p, ent)
+          const makeCreated = (params: OpParam[]) => commit((q) => updateItem(updateItem(q, it.id, { params }), ent!, { lifecycle: 'created' }))
+          const kind = (v: string) => {
+            if (v === 'value') return upd(i, { entity: '', data: { ...BLANK_PARAM }, new: undefined })
+            const params = it.params.map((y, j) => (j === i ? { ...y, data: undefined, new: v === 'new' || undefined } : y))
+            if (v === 'new' && permanent) makeCreated(params)
+            else set({ params })
+          }
+          const details = x.new && !x.data && (permanent
+            ? <span className="hint warn">A new {title} needs an entity whose instances come and go, but {title}’s are permanent. <button className="link" onClick={() => makeCreated(it.params)}>Make {title}’s instances created</button></span>
+            : <span className="hint">Creates a {title}: it does not exist before the operation and does after.{ent && <> {title}’s instances are created by operations (<Ref id={ent} />).</>}</span>)
           return (
-            <ParamRow key={i}
+            <ParamRow key={i} details={details || undefined}
               onRemove={() => set({ params: it.params.filter((_, j) => j !== i), pre: x.name && it.pre && usesNames(it.pre, [x.name]) ? null : it.pre, post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post, interrupt: x.name ? it.interrupt.filter((r) => !usesNames(r, [x.name])) : it.interrupt })}
               cells={[
                 <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post, interrupt: x.name && name ? it.interrupt.map((r) => renameName(r, x.name, name)) : it.interrupt }) }} />,
-                <Select value={x.data ? 'value' : x.new ? 'new' : 'of'} title="A new instance does not exist before the operation and does after (its entity's instances must be created by operations)" onChange={(e) => upd(i, e.target.value === 'value' ? { entity: '', data: { ...BLANK_PARAM }, new: undefined } : { data: undefined, new: e.target.value === 'new' || undefined })}><option value="of">instance of</option><option value="new">new instance of</option><option value="value">value</option></Select>,
-                x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '' })} />,
+                <Select value={x.data ? 'value' : x.new ? 'new' : 'of'} title="An existing instance, a new one the operation creates (its entity's instances are then created by operations), or a value" onChange={(e) => kind(e.target.value)}><option value="of">instance of</option>{(!x.entity || ent) && <option value="new">new instance of</option>}<option value="value">value</option></Select>,
+                x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '', ...(v && p.items[v]?.kind !== 'entity' ? { new: undefined } : {}) })} />,
               ]} />
           )
         })}

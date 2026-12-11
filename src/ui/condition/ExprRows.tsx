@@ -8,7 +8,7 @@ import { at, renameName, walk } from '../../model/expr/walk'
 import { Select } from '../common/Select'
 import { Icon } from '../../render/Icon'
 import type { Project } from '../../model/project/item'
-import { isA, isPredicate, manyEntity } from '../../model/domain/relations'
+import { createdEntity, isA, isPredicate, manyEntity } from '../../model/domain/relations'
 import { RichText, TextInput } from '../common/Fields'
 import { type Id, kindsWith } from '../../model/base/ids'
 import { useLabels } from '../common/projectHooks'
@@ -152,6 +152,8 @@ function QuantRow({ env, x, path, remove }: { env: Env; x: Q; path: number[]; re
 function Starter({ env, path }: { env: Env; path: number[] }) {
   const { p, edit, vars } = env
   const labels = useLabels()
+  const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}
+  const alive = Object.keys(sc).filter((n) => createdEntity(p, sc[n]))
   const pick = (v: string) => {
     if (v === '\0words') return edit(path, { k: 'text', text: '' })
     if (v === '\0true' || v === '\0false') return edit(path, { k: 'const', v: v.slice(1) })
@@ -162,6 +164,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
     if (v === '\0imp') return edit(path, { k: 'imp', a: HOLE, b: HOLE })
     if (v === '\0iff') return edit(path, { k: 'iff', a: HOLE, b: HOLE })
     if (v === '\0if') return edit(path, { k: 'ite', c: HOLE, a: HOLE, b: HOLE })
+    if (v === '\0exists') { const [n] = alive; return edit(path, { k: 'member', name: n, entity: sc[n] as Id<'entity'> }) }
     if (v === '\0event') return edit(path, { k: 'cmp', op: '≥', l: { k: 'app', fn: 'since', args: [{ k: 'event', id: '' as EventId }] }, r: num('', 's') })
     const x = p.items[v]
     if (x?.kind === 'definition') { const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}; return edit(path, { k: 'call', def: x.id, args: x.params.map((q) => Object.keys(sc).find((n) => sc[n] === q.entity) ?? '') }) }
@@ -171,7 +174,7 @@ function Starter({ env, path }: { env: Env; path: number[] }) {
   const groups: CGroup[] = [
     { key: 'var', label: 'Variable', options: varOpts(p, labels, vars, vars, (v) => v.id) },
     { key: 'val', label: 'Value', options: [{ value: '\0true', text: 'true always', node: <>true (always holds)</> }, { value: '\0false', text: 'false never', node: <>false (never holds)</> }] },
-    { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0iff', text: 'iff equivalent exactly when', node: <>… iff …</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
+    { key: 'cond', label: 'Other condition', options: [{ value: '\0all', text: 'all of', node: <>all of…</> }, { value: '\0any', text: 'any of', node: <>any of…</> }, { value: '\0not', text: 'not', node: <>not…</> }, { value: '\0some', text: 'instance some every', node: <>for instances of an entity…</> }, { value: '\0words', text: 'in words', node: <>in words…</> }, ...(alive.length ? [{ value: '\0exists', text: 'exists instance created deleted', node: <>an instance exists…</> }] : []), { value: '\0event', text: 'time since an event', node: <>time since an event…</> }, { value: '\0imp', text: 'if then implies', node: <>if … then…</> }, { value: '\0iff', text: 'iff equivalent exactly when', node: <>… iff …</> }, { value: '\0if', text: 'if then else', node: <>if … then … else…</> }] },
   ]
   const defs = itemsOfKind(p, 'definition').filter((d) => d.id !== env.ctx.self && typeOf({ p, self: env.ctx.self }, { k: 'call', def: d.id, args: d.params.map((x) => x.name) }).t === 'bool')
   if (defs.length) groups.splice(1, 0, { key: 'def', label: 'Named condition', options: defs.map((d) => ({ value: d.id, text: `${labels[d.id]} ${d.title}`, node: <>{labels[d.id]} {d.title || 'untitled'}</> })) })
@@ -217,6 +220,23 @@ function Leaf({ env, x, path, remove }: { env: Env; x: Expr; path: number[]; rem
       {remove}
     </div>
   )
+  if (x.k === 'member') {
+    const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}
+    const names = Object.keys(sc).filter((n) => createdEntity(env.p, sc[n]))
+    return (
+      <div className="cond xr">
+        <Select value={x.name} onChange={(ev) => edit(path, { ...x, name: ev.target.value, entity: sc[ev.target.value] as Id<'entity'> })}>
+          {!names.includes(x.name) && <option value={x.name}>{x.name || '?'}</option>}
+          {names.map((n) => <option key={n} value={n}>{n} ({env.p.items[sc[n]]?.title.trim()})</option>)}
+        </Select>
+        <span className="cond-word">exists</span>
+        {env.ctx.primes
+          ? <Select className="cond-op" value={x.next ? 'after' : 'before'} onChange={(ev) => edit(path, { ...x, next: ev.target.value === 'after' || undefined })}><option value="before">before</option><option value="after">afterwards</option></Select>
+          : <span className="cond-word">now</span>}
+        {remove}
+      </div>
+    )
+  }
   if (x.k === 'call') {
     const d = env.p.items[x.def]
     const sc = bindingsAt(env.ctx, env.root, path).bindings ?? {}

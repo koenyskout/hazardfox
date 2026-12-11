@@ -6,7 +6,9 @@ import { Icon } from '../../render/Icon'
 import { useLabels, useProject } from '../common/projectHooks'
 import { variableName } from '../../model/domain/names'
 import { isA, manyEndsOf, worldVariables } from '../../model/domain/relations'
-import { assignment, choice, postDiags, quantAssign } from '../../model/operation/postcondition'
+import { assignment, choice, existence, postDiags, quantAssign } from '../../model/operation/postcondition'
+import { createdEntity } from '../../model/domain/relations'
+import { Select } from '../common/Select'
 import { opCtx } from '../../model/operation/precondition'
 import type { Id, ItemOf } from '../../model/base/ids'
 import type { Variable } from '../../model/domain/variable'
@@ -25,17 +27,18 @@ import { OperationCheck } from './Feasibility'
 
 // ---- operation postcondition
 
-type RowKind = 'set' | 'keep' | 'choose' | 'each' | 'require'
-const KIND_WORD: Record<RowKind, string> = { set: 'set', keep: 'keep', choose: 'choose', each: 'for each', require: 'require' }
+type RowKind = 'set' | 'keep' | 'choose' | 'each' | 'delete' | 'require'
+const KIND_WORD: Record<RowKind, string> = { set: 'set', keep: 'keep', choose: 'choose', each: 'for each', delete: 'delete', require: 'require' }
 const KIND_HINT: Record<RowKind, string> = {
   set: 'Sets a variable to a value: x′ = value',
   keep: 'The variable keeps its value: x′ = x',
   choose: 'The variable gets one of several values (the trace decides): x′ ∈ {a, b}',
   each: 'Sets the variable for every instance: all x in E: …',
+  delete: 'Removes an instance: it exists before the operation and not after (delete o)',
   require: 'A condition over the values before (x) and after (x′) that must hold',
 }
 /** What a row is: `x′ = …`, `x′ = x`, `x′ ∈ {…}`, a quantified one of those, or any other condition (also a new row that is still empty). */
-const rowKind = (row: Expr): RowKind => (isUnchanged(row) ? 'keep' : assignment(row) ? 'set' : choice(row) ? 'choose' : quantAssign(row) ? 'each' : 'require')
+const rowKind = (row: Expr): RowKind => (isUnchanged(row) ? 'keep' : existence(row)?.exists === false ? 'delete' : assignment(row) ? 'set' : choice(row) ? 'choose' : quantAssign(row) ? 'each' : 'require')
 
 /** A "⋯" button with a list of actions. */
 function RowMenu({ items }: { items: { label: string; onClick: () => void; disabled?: boolean }[] }) {
@@ -75,6 +78,9 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
   const target = (id: Id<'variable'>) => { const n = namesFor(p.items[id] as Variable); return primed(id, ...(n.some(Boolean) ? n : [])) as Extract<Expr, { k: 'var' }> }
   const opts = (value: (v: Variable) => string) => varOpts(p, labels, vars, vars, value)
   const frame = op.params.filter((x) => x.entity && !x.data && x.name)
+  /** Parameters whose instance the operation may delete: existing instances of entities whose instances are created. */
+  const deletable = frame.filter((x) => !x.new && p.items[x.entity]?.kind === 'entity' && createdEntity(p, x.entity))
+  const del = (name: string, ent: string): Expr => ({ k: 'not', e: { k: 'member', name, entity: ent as Id<'entity'>, next: true } })
   const adders: { key: string; label: string; title: string; make: (id: Id<'variable'>) => Expr }[] = [
     { key: 'set', label: 'set a value', title: KIND_HINT.set, make: (id) => eq(target(id), HOLE) },
     { key: 'choose', label: 'choose a value', title: KIND_HINT.choose, make: (id) => ({ k: 'in', e: target(id), set: [HOLE] }) },
@@ -149,6 +155,13 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
             </div>
           </div>
         </>
+        else if (kind === 'delete') { const ex = existence(row)!, cur = op.params.find((x) => x.name === ex.name); body = <>
+          <div className="post-cell"><Select value={ex.name} onChange={(e) => { const q = deletable.find((x) => x.name === e.target.value); if (q) setRow(i, del(q.name, q.entity)) }}>
+            {!deletable.some((x) => x.name === ex.name) && <option value={ex.name}>{ex.name}</option>}
+            {deletable.map((x) => <option key={x.name} value={x.name}>{x.name} ({p.items[x.entity]?.title.trim()})</option>)}
+          </Select></div>
+          <div className="post-line"><span className="post-verb">no longer exists{cur ? '' : ' (not a parameter)'}</span></div>
+        </> }
         else body = null
         return (
           <div key={i} className={'post-row k-' + kind}>
@@ -168,6 +181,10 @@ export function PostEditor({ op, rows = op.post, onChange, bare }: { op: ItemOf<
         {adders.map((a) => (
           <Cascade key={a.key} className="decl-add" title={a.title} groups={[{ key: 'var', label: 'Variable', options: opts((v) => v.id) }]} onPick={(v) => onChange([...rows, a.make(v)])} display={<><Icon name="plus" size={12} /> {a.label}…</>} />
         ))}
+        {deletable.length > 0 && <Select className="decl-add" value="" title={KIND_HINT.delete} onChange={(e) => { const q = deletable.find((x) => x.name === e.target.value); if (q) onChange([...rows, del(q.name, q.entity)]) }}>
+          <option value="">+ delete an instance…</option>
+          {deletable.map((x) => <option key={x.name} value={x.name}>{x.name} ({p.items[x.entity]?.title.trim()})</option>)}
+        </Select>}
         <button type="button" className="decl-add select" title={KIND_HINT.require} onClick={() => onChange([...rows, HOLE])}><span className="select-val"><Icon name="plus" size={12} /> condition</span></button>
       </div>
       <div className={'post-frame' + (rows.length ? '' : ' none')}>
