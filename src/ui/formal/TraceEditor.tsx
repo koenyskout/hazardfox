@@ -137,7 +137,7 @@ function TraceToolbar({ s }: { s: Scenario }) {
         {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
       </Select>}
       {found && <span className="hint">{found}</span>}
-      <span className="hint">A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).</span>
+      <span className="hint info" title="A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).">ⓘ</span>
     </div>
   )
 }

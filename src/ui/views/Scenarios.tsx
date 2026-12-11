@@ -40,7 +40,7 @@ export function Scenarios() {
           { head: 'Trace', cell: (s) => <button type="button" className="link-btn" title="Edit and play the trace" onClick={() => setTraceOf(s.id)}>{s.trace.steps.length ? `${s.trace.steps.length} steps` : 'Add…'}</button>, width: '80px' },
         ]} />
       {traced?.kind === 'scenario' && (
-        <Modal title={`${labels[traced.id]} trace`} onClose={() => setTraceOf(null)} wide huge>
+        <Modal title={`${labels[traced.id]} trace`} onClose={() => setTraceOf(null)} full>
           <ScenarioTrace key={traced.id} s={traced} />
         </Modal>
       )}

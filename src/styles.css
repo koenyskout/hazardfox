@@ -820,3 +820,25 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .op-args { margin: 4px 0 8px; font-size: 13px; }
 .name-chip { display: inline-flex; align-items: center; gap: 3px; } .name-chip.param { color: var(--accent-2); font-weight: 600; }
 .param-tag { display: inline-flex; align-items: center; gap: 2px; }
+
+/* Trace editor: a near full-screen dialog; the grid scrolls inside it with the step header and the lane names pinned. */
+.modal.full { width: 98vw; max-width: 98vw; height: 94vh; max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; padding: 12px 14px; } .modal-back:has(.modal.full) { padding-top: 3vh; }
+.modal.full > h3 { margin: 0 0 6px; }
+.modal.full .trace-panel, .modal.full .trace { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0; }
+.modal.full .trace-wrap { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+.modal.full .trace-wrap table.grid { border: 0; width: max-content; min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.trace-grid th, .trace-grid td { border-width: 0 1px 1px 0; padding: 3px 5px; min-width: 104px; }
+.trace-grid th:first-child { min-width: 170px; max-width: 240px; position: sticky; left: 0; z-index: 2; font-weight: 500; font-size: 12px; }
+.trace-grid thead th { position: sticky; top: 0; z-index: 3; background: var(--bg); } .trace-grid thead th:first-child { z-index: 4; }
+.trace-grid .layer-row th { position: sticky; left: 0; border-right: 0; } .trace-grid .layer-row th:first-child { max-width: none; }
+.trace-grid td input, .trace-grid td .select, .trace-grid td select { width: 100%; box-sizing: border-box; padding-block: 2px; font-size: 12.5px; }
+.trace-grid td.note { min-width: 150px; } .trace-grid td.note .rich, .trace-grid td.note > * { max-height: 3.2em; overflow: hidden; } .trace-grid td.note:focus-within > *, .trace-grid td.note:hover > * { max-height: none; overflow: visible; }
+.trace-grid .ev { flex-wrap: wrap; } .trace-grid th .x { opacity: .5; } .trace-grid th:hover .x { opacity: 1; }
+.trace .toolbar { padding: 2px 0 6px; } .trace .toolbar .hint.info { flex: none; margin-left: 0; cursor: help; font-size: 14px; }
+.modal.full .trace-checks { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; }
+.modal.full .tabs { margin-bottom: 4px; }
+.trace-grid { table-layout: fixed; } .trace-grid th:first-child { width: 190px; min-width: 190px; } .trace-grid td, .trace-grid thead th:not(:first-child) { width: 140px; min-width: 140px; max-width: 140px; }
+.trace-grid td.note { width: 140px; }
+.trace .toolbar .select, .trace .toolbar select { width: auto; max-width: 260px; }
+.trace .toolbar > .select:last-of-type { flex: none; }
+.trace-grid td .ev { gap: 3px; } .trace-grid td .ev .select { width: auto; flex: 1 1 72px; min-width: 0; } .trace-grid td .ev input.ev-arg { width: 52px; flex: none; }
