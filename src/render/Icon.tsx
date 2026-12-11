@@ -56,6 +56,10 @@ const PATHS: Record<string, ReactNode> = {
   'type-period': <path d="M2 4v8M14 4v8M2 8h12M2 8l2.5-2M2 8l2.5 2M14 8l-2.5-2M14 8l-2.5 2" />,
   'type-set': <><path d="M5.5 2.5C3.5 2.5 4 7 2 8c2 1 1.5 5.5 3.5 5.5M10.5 2.5c2 0 1.5 4.5 3.5 5.5-2 1-1.5 5.5-3.5 5.5" /><circle cx="6.7" cy="8" r=".7" /><circle cx="9.3" cy="8" r=".7" /></>,
   'type-symbolic': <path d="M8 2l5.5 6L8 14 2.5 8z" />,
+  /** quantifiers: exists, for all, does not exist */
+  'quant-some': <path d="M4 3h8M4 8h8M4 13h8M12 3v10" />,
+  'quant-all': <path d="M3 3l5 10 5-10M5.2 8.5h5.6" />,
+  'quant-none': <path d="M4 3h8M4 8h8M4 13h8M12 3v10M2.5 14.5l11-13" />,
   pencil: <path d="M10.5 3l2.5 2.5L5.5 13H3v-2.5L10.5 3zM9 4.5L11.5 7" />,
   gear: <><circle cx="8" cy="8" r="2" /><path d="M8 1.8v1.8M8 12.4v1.8M1.8 8h1.8M12.4 8h1.8M3.6 3.6l1.3 1.3M11.1 11.1l1.3 1.3M3.6 12.4l1.3-1.3M11.1 4.9l1.3-1.3" /></>,
 }

@@ -135,7 +135,7 @@ function QuantRow({ env, x, path, remove }: { env: Env; x: Q; path: number[]; re
     <div className="cond xr cond-q">
       <div className="decl">
         <span className="cond-word">for</span>
-        <Select value={x.q} onChange={(ev) => edit(path, { ...x, q: ev.target.value as Quantifier })}>{QUANTIFIERS.map((q) => <option key={q} value={q}>{QUANT_LABELS[q]}</option>)}</Select>
+        <Select value={x.q} onChange={(ev) => edit(path, { ...x, q: ev.target.value as Quantifier })}>{QUANTIFIERS.map((q) => <option key={q} value={q} label={QUANT_LABELS[q]}><Icon name={`quant-${q}`} size={13} /> {QUANT_LABELS[q]}</option>)}</Select>
         <Select value={x.entity} onChange={(ev) => edit(path, { ...x, entity: ev.target.value, name: x.name || freshName(p, env.root, ev.target.value) })}>
           <option value="" disabled hidden>entity…</option>
           {entities.map((e) => <option key={e.id} value={e.id} label={e.title.trim() || 'instance'}><EntityPill e={e} /></option>)}
