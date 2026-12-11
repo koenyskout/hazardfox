@@ -150,11 +150,10 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       const created = o.params.filter((x) => x.new && inst.has(x.name)).map((x) => x.name)
       const deleted = o.post.flatMap((row) => { const ex = existence(row); return ex && !ex.exists && inst.has(ex.name) ? [ex.name] : [] })
       const without = (ws: typeof before, names: string[]) => { const gone = new Set(names.map((x) => inst.get(x)!)); return ws.filter((w) => !(w.names ?? []).some((x) => gone.has(x))) }
-      // the instances shown on one side are there on the other too, unless the operation creates or deletes them
-      const mentioned = new Set([...before, ...after].flatMap((w) => w.names ?? []))
-      const shownParams = [...inst.keys()].filter((x) => mentioned.has(inst.get(x)!) || created.includes(x) || deleted.includes(x))
-      const box = (names: string[]) => names.map((x) => ({ entity: allParams(o).find((q) => q.name === x)!.entity as Id, name: inst.get(x)! }))
-      const [b, a] = await Promise.all([instanceLayout(p, without(before, created), used, named, [], box(shownParams.filter((x) => !created.includes(x)))), instanceLayout(p, without(after, deleted), used, named, [], box(shownParams.filter((x) => !deleted.includes(x))))])
+      // every instance parameter is drawn: before unless the operation creates it, after unless it deletes it
+      const ents = allParams(o).filter((x) => x.name && !x.data && p.items[x.entity]?.kind === 'entity')
+      const box = (skip: string[]) => ents.filter((x) => !skip.includes(x.name)).map((x) => ({ entity: x.entity as Id, name: inst.get(x.name) ?? '' }))
+      const [b, a] = await Promise.all([instanceLayout(p, without(before, created), used, named, [], box(created)), instanceLayout(p, without(after, deleted), used, named, [], box(deleted))])
       markDiff(b, a)
       return { status: 'sat', instances: n, before: b, after: a, changes: [...created.map((x) => `${x} is created`), ...deleted.map((x) => `${x} is deleted`), ...diffLayouts(b, a)], block: r.block }
     }
