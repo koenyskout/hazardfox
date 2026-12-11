@@ -6,8 +6,8 @@ import { operationOf } from '../../model/operation/operations'
 import { contextStep } from '../../model/solver/contextStep'
 import { analyzeTrace, describe, type FindingOf } from '../../model/simulation/analysis'
 import { replay, type Replay } from '../../model/simulation/replay'
-import { instanceLaneSuggestions, textConditions } from '../../model/simulation/lanes'
-import { instanceSorts } from '../../model/simulation/env'
+import { firstName, instanceLaneSuggestions, textConditions } from '../../model/simulation/lanes'
+import { instanceSorts, instanceUses } from '../../model/simulation/env'
 import { isA } from '../../model/domain/relations'
 import { diagnose, witness } from '../../model/simulation/diagnosis'
 import { draftTrace } from '../../model/simulation/traceDraft'
@@ -57,11 +57,19 @@ function TraceChecks({ s }: { s: Scenario }) {
 }
 
 /** The parameters an event can carry values for: those of its operation (instances or values) and, for a control action, its own. */
-const eventParams = (p: Project, on: Id): { name: string; title: string }[] => {
-  const op = (operationOf(p, on)?.params ?? []).map((q) => ({ name: q.name, title: q.data ? `${q.name}: value` : `${q.name}: instance of ${p.items[q.entity]?.title ?? '?'}` }))
+const eventParams = (p: Project, on: Id): { name: string; title: string; fresh?: Id }[] => {
+  const op = (operationOf(p, on)?.params ?? []).map((q) => ({ name: q.name, title: q.data ? `${q.name}: value` : `${q.name}: ${q.new ? 'new ' : ''}instance of ${p.items[q.entity]?.title ?? '?'}`, ...(q.new ? { fresh: q.entity } : {}) }))
   const ca = p.items[on]
   const own = ca?.kind === 'ca' ? ca.params.filter((x) => x.name && !op.some((q) => q.name === x.name)).map((x) => ({ name: x.name, title: paramSummary(p, x) })) : []
   return [...op, ...own]
+}
+
+/** A name for a new instance of `entity` that the trace does not use yet (order1, order2, …). */
+function freshName(p: Project, t: Trace, entity: Id): string {
+  const used = new Set(instanceUses(p, t).keys()), base = firstName(p, entity).replace(/1$/, '')
+  let k = 1
+  while (used.has(base + k)) k++
+  return base + k
 }
 
 const pickLane = (e: React.ChangeEvent<HTMLSelectElement>, add: (lane: Lane) => void) => { const x = e.target.value; if (x && x !== '*') add(Lane.parse(x)) }
@@ -148,6 +156,16 @@ function useCellNotes(s: Scenario) {
   }
 }
 
+/** The instance names a lane is about that do not exist at a step (not created yet, or deleted). */
+const missing = (step: ReturnType<Replay['step']>, lane: Lane) => (lane.kind === 'var' ? lane.at.filter((n) => n && step.state.get(Lane.exists(n)) === 'false') : [])
+/** When an instance of a created entity comes into existence and when it is deleted, as step labels. */
+function lifeOf(rp: Replay, t: Trace, name: string): string {
+  const ex = [rp.start(), ...rp.steps().map((x) => x.state)].map((st) => st.get(Lane.exists(name)) !== 'false')
+  const label = (i: number) => t.steps[i]?.t || `step ${i + 1}`
+  const born = ex.findIndex((x, i) => i > 0 && x && !ex[i - 1]), gone = ex.findIndex((x, i) => i > 0 && !x && ex[i - 1])
+  return [born > 0 && `new at ${label(born - 1)}`, gone > 0 && `deleted at ${label(gone - 1)}`].filter(Boolean).join(', ')
+}
+
 /** One lane's cells over the steps. */
 function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; row: LaneRow; notes: ReturnType<typeof useCellNotes>; actionAt: number }) {
   const p = useProject()
@@ -158,13 +176,15 @@ function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; r
     {t.steps.map((_, i) => {
       const step = rp.step(i)
       const { value, set } = step.valueAt(lane)
+      const gone = missing(step, lane)
+      if (gone.length && !set) return <td key={i} className="absent" title={`${gone.join(' and ')} does not exist here (not created yet, or deleted): no values, and no relationship holds for it`} />
       const m = step.mismatches().find((x) => x.lane === lane)
       const c = notes.conflict(i, lane), sv = notes.symbol(i, lane)
       const symText = sv && describe(p, sv, labels).text
       const computed = step.state.get(lane)
       const derived = !set && computed !== undefined && computed !== value
-      const title = symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)
-      const cls = [set ? 'set' : 'carried', derived && 'computed', m && 'mm', (c || sv) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
+      const title = gone.length ? `${gone.join(' and ')} does not exist here: this value is not possible` : symText ?? (c ? `Contradicts its parts, which give ${c.expected}` : m ? `Differs from the world (${labels[m.world]} = ${m.actual})` : derived ? 'Computed from its parts' : undefined)
+      const cls = [set ? 'set' : 'carried', derived && 'computed', m && 'mm', (c || sv || gone.length) && 'conflict', i === actionAt && 'act'].filter(Boolean).join(' ')
       return (
         <td key={i} className={cls} title={title}>
           <ValueInput v={v} value={set ? value ?? '' : ''} carried={set ? undefined : derived ? computed : value} onChange={(x) => save(s, setValue(t, i, lane, x), `${i}:${key}`)} />
@@ -186,7 +206,10 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
       {t.steps[i].events.map((e, k) => (
         <div key={k} className="ev">
           <Ref id={e.on} />
-          {eventParams(p, e.on).map((q) => <input key={q.name} className="ev-arg" size={6} placeholder={q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setEventArg(t, i, k, q.name, x.target.value), `${i}:${k}:${q.name}`)} />)}
+          {eventParams(p, e.on).map((q) => <Fragment key={q.name}>
+            <input className="ev-arg" size={6} placeholder={q.fresh ? `new ${q.name}` : q.name} title={q.title} value={e.args?.[q.name] ?? ''} onChange={(x) => save(s, setEventArg(t, i, k, q.name, x.target.value), `${i}:${k}:${q.name}`)} />
+            {q.fresh && !e.args?.[q.name] && <button className="link" title="Give the new instance a name no step uses yet" onClick={() => save(s, setEventArg(t, i, k, q.name, freshName(p, t, q.fresh!)))}>+ new {p.items[q.fresh]?.title.trim().toLowerCase() || 'instance'}</button>}
+          </Fragment>)}
           <Select value={e.what} onChange={(x) => save(s, setEvent(t, i, k, { what: x.target.value as TraceEventKind }))}>
             {TRACE_EVENTS.filter((w) => w !== 'stopped' || p.items[e.on]?.kind === 'ca').map((w) => <option key={w} value={w}>{TRACE_EVENT_LABELS[w]}</option>)}
           </Select>
@@ -242,7 +265,7 @@ function TraceGrid({ s }: { s: Scenario }) {
             return rows.length > 0 && (
               <Fragment key={layer}>
                 {section(<LayerTag layer={layer} />)}
-                {rows.map((l) => laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} /></>))}
+                {rows.map((l) => { const life = l.names.map((n) => lifeOf(rp, t, n)).filter(Boolean).join('; '); return laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} />{life && <span className="muted lifetime-tag" title="This instance is created (and maybe deleted) by operations in this trace">{life}</span>}</>) })}
               </Fragment>
             )
           })}

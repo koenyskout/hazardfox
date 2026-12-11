@@ -18,7 +18,7 @@ export const children = (e: Expr): Expr[] => {
     case 'ite': return [e.c, e.a, e.b]
     case 'case': return [e.on, ...e.arms.map((a) => a.e)]
     case 'imp': case 'iff': return [e.a, e.b]
-    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': return []
+    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': case 'member': return []
     default: return unreachable(e)
   }
 }
@@ -45,7 +45,7 @@ export function mapChildren(e: Expr, f: (c: Expr, i: number) => Expr): Expr {
     case 'ite': return { ...e, c: f(e.c, 0), a: f(e.a, 1), b: f(e.b, 2) }
     case 'case': return { ...e, on: f(e.on, 0), arms: e.arms.map((a, i) => ({ ...a, e: f(a.e, i + 1) })) }
     case 'imp': case 'iff': return { ...e, a: f(e.a, 0), b: f(e.b, 1) }
-    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': return e
+    case 'const': case 'var': case 'name': case 'param': case 'call': case 'text': case 'event': case 'hole': case 'member': return e
     default: return unreachable(e)
   }
 }
@@ -57,7 +57,7 @@ export const replaceAt = (e: Expr, path: number[], to: Expr): Expr => (path.leng
 /** Items an expression refers to: variables, events, quantified entities, and `@[id]` mentions in words. */
 export function refsOf(e: Expr): Id[] {
   const out = new Set<Id>()
-  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant' || x.k === 'count') out.add(x.entity); else if (x.k === 'call') out.add(x.def); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
+  walk(e, (x) => { if (x.k === 'var' || x.k === 'event') out.add(x.id); else if (x.k === 'quant' || x.k === 'count' || x.k === 'member') out.add(x.entity); else if (x.k === 'call') out.add(x.def); else if (x.k === 'text') mentions(x.text).forEach((m) => out.add(m)) })
   return [...out]
 }
 /** Rewrite the ids an expression refers to (`f` returns the new id, or null to leave it). */
@@ -65,7 +65,7 @@ export function mapRefs(e: Expr, f: (id: Id) => Id | null): Expr {
   const m = mapChildren(e, (c) => mapRefs(c, f))
   if (m.k === 'var') return { ...m, id: (f(m.id) ?? m.id) }
   if (m.k === 'event') return { ...m, id: (f(m.id) ?? m.id) as EventId }
-  if (m.k === 'quant' || m.k === 'count') return { ...m, entity: (f(m.entity) ?? m.entity) }
+  if (m.k === 'quant' || m.k === 'count' || m.k === 'member') return { ...m, entity: (f(m.entity) ?? m.entity) }
   if (m.k === 'call') return { ...m, def: (f(m.def) ?? m.def) }
   if (m.k === 'text') return { ...m, text: mentions(m.text).reduce((t, id) => { const to = f(id); return to && to !== id ? t.split(mention(id)).join(mention(to)) : t }, m.text) }
   return m
@@ -94,14 +94,14 @@ export const dropNames = (e: Expr, names: string[]): Expr | null => without(e, (
 /** Whether an expression names an instance or parameter among `names` (as `at` of a variable, a name or a parameter). */
 export function usesNames(e: Expr, names: string[]): boolean {
   let hit = false
-  walk(e, (x) => { if ((x.k === 'var' && (x.at ?? []).some((n) => names.includes(n))) || ((x.k === 'name' || x.k === 'param') && names.includes(x.name)) || (x.k === 'call' && x.args.some((n) => names.includes(n)))) hit = true })
+  walk(e, (x) => { if ((x.k === 'var' && (x.at ?? []).some((n) => names.includes(n))) || ((x.k === 'name' || x.k === 'param' || x.k === 'member') && names.includes(x.name)) || (x.k === 'call' && x.args.some((n) => names.includes(n)))) hit = true })
   return hit
 }
 /** The expression with instance or parameter name `from` renamed to `to`. */
 export function renameName(e: Expr, from: string, to: string): Expr {
   const m = mapChildren(e, (c) => renameName(c, from, to))
   if (m.k === 'var' && m.at) return { ...m, at: m.at.map((n) => (n === from ? to : n)) }
-  if ((m.k === 'name' || m.k === 'param') && m.name === from) return { ...m, name: to }
+  if ((m.k === 'name' || m.k === 'param' || m.k === 'member') && m.name === from) return { ...m, name: to }
   if (m.k === 'call') return { ...m, args: m.args.map((n) => (n === from ? to : n)) }
   return m
 }

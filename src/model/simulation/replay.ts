@@ -74,13 +74,17 @@ export class Step {
 export class Replay {
   private readonly sch: ReturnType<typeof schedule>
   private readonly times: (number | null)[]
-  private readonly raw: State = new Map()
+  /** Before the first step: the instances the trace creates (an argument of a `new` parameter) do not exist yet; every other one does. */
+  private readonly initial: State
+  private readonly raw: State
   private readonly values: State = new Map()
   private readonly done: Step[] = []
   private empty?: Step
   private readonly inst: Instances
   constructor(readonly p: Project, readonly t: Trace) {
     this.inst = traceInstances(p, t)
+    this.initial = createdLater(p, t)
+    this.raw = new Map(this.initial)
     this.sch = schedule(p, t)
     this.times = stepTimes(t)
   }
@@ -88,7 +92,7 @@ export class Replay {
   /** Step i (the last one when i is past the end; an empty one for a trace without steps). */
   step(i: number): Step {
     const { p, t, done } = this
-    if (!t.steps.length) return (this.empty ??= new Step(this, 0, { t: '', note: '', values: new Map(), events: [] }, settle(p, new Map(), this.inst), new Map(), { applied: [], running: [], preFailed: [], mid: new Map() }))
+    if (!t.steps.length) return (this.empty ??= new Step(this, 0, { t: '', note: '', values: new Map(), events: [] }, settle(p, new Map(this.initial), this.inst), new Map(), { applied: [], running: [], preFailed: [], mid: new Map() }))
     const last = Math.min(i, t.steps.length - 1)
     while (done.length <= last) done.push(this.advance(done.length))
     return done[last]
@@ -96,7 +100,7 @@ export class Replay {
   /** Plays step `k` on the state the earlier steps left: first the effects that fall due (`applied`), then the values the step sets. */
   private advance(k: number): Step {
     const { p, t, raw, values } = this
-    const before = k > 0 ? this.done[k - 1].state : settle(p, new Map(), this.inst)
+    const before = k > 0 ? this.done[k - 1].state : this.start()
     const preFailed = this.failedPreconditions(k, before)
     const applied = this.sch[k].apply.flatMap(({ e, phase }) => this.applyOccurrence(e, phase))
     const mid = new Map(raw)
@@ -105,6 +109,8 @@ export class Replay {
     setAll(values, t.steps[k].values)
     return new Step(this, k, t.steps[k], settle(p, raw, this.inst), new Map(values), { applied, running, preFailed, mid })
   }
+  /** The state before the first step. */
+  start(): State { return settle(this.p, new Map(this.initial), this.inst) }
   private envOver(state: State): Env { return stateEnv(this.p, state, { instances: this.inst }) }
   /** The `occurs` events of step `k` whose operation's precondition is false in `before`. */
   private failedPreconditions(k: number, before: State): StepLog['preFailed'] {
@@ -134,6 +140,16 @@ export class Replay {
       since: (on) => sinceEvent(p, t, times, s.i, on),
     })
   }
+}
+
+/** The existence lanes of the instances a trace creates, 'false': they do not exist before the step that creates them. */
+export function createdLater(p: Project, t: Pick<Trace, 'steps'>): State {
+  const out: State = new Map()
+  for (const e of t.steps.flatMap((s) => s.events)) {
+    const op = e.what === 'occurs' ? operationOf(p, e.on) : null
+    for (const x of op?.params ?? []) { const a = e.args?.[x.name]; if (x.new && a) out.set(Lane.exists(a), 'false') }
+  }
+  return out
 }
 
 const REPLAYS = new WeakMap<Trace, WeakMap<Project, Replay>>()

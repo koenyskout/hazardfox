@@ -6,7 +6,7 @@
  */
 
 /** A lane in a file. */
-export type LaneJSON = { variable: string; at?: string[] } | { text: string }
+export type LaneJSON = { variable: string; at?: string[] } | { text: string } | { exists: string }
 
 /** Canonical string form of a lane: `<variable>`, `<variable>@t1` / `<variable>@t1|c1`, or `text:<words>`. */
 export type LaneKey = string & { readonly __laneKey: true }
@@ -55,23 +55,39 @@ class TextLane extends LaneBase {
   static make(text: string): TextLane { const t = text.trim(); return intern(TEXT_PREFIX + t, () => new TextLane(t)) }
 }
 
-export type Lane = VarLane | TextLane
+/** Whether an instance of a created entity exists ('true' / 'false'; no value: it does). Internal: replays, the search and postconditions keep it in the state like a lane, but only `new` parameters and `delete` rows change it, and it is never a lane of a trace. */
+class ExistsLane extends LaneBase {
+  readonly kind = 'exists'
+  readonly key: LaneKey
+  private constructor(readonly name: string) {
+    super()
+    this.key = (EXISTS_PREFIX + name) as LaneKey
+  }
+  toJSON(): LaneJSON { return { exists: this.name } }
+  static make(name: string): ExistsLane { return intern(EXISTS_PREFIX + name, () => new ExistsLane(name)) }
+}
+const EXISTS_PREFIX = 'exists:'
+
+export type Lane = VarLane | TextLane | ExistsLane
 
 export const Lane = {
   variable: VarLane.make,
   text: TextLane.make,
+  exists: ExistsLane.make,
   /** The lane of a file's object. */
-  fromJSON: (j: LaneJSON): Lane => ('text' in j ? TextLane.make(j.text) : VarLane.make(j.variable, j.at ?? [])),
+  fromJSON: (j: LaneJSON): Lane => ('text' in j ? TextLane.make(j.text) : 'exists' in j ? ExistsLane.make(j.exists) : VarLane.make(j.variable, j.at ?? [])),
   /** The lane of a key (MCP input, display keys). */
   parse(key: string): Lane {
     const hit = interned.get(key)
     if (hit) return hit
     if (key.startsWith(TEXT_PREFIX)) return TextLane.make(key.slice(TEXT_PREFIX.length))
+    if (key.startsWith(EXISTS_PREFIX)) return ExistsLane.make(key.slice(EXISTS_PREFIX.length))
     const i = key.indexOf('@')
     return i < 0 ? VarLane.make(key) : VarLane.make(key.slice(0, i), key.slice(i + 1).split('|'))
   },
   isVar: (l: Lane): l is VarLane => l.kind === 'var',
   isText: (l: Lane): l is TextLane => l.kind === 'text',
+  isExists: (l: Lane): l is ExistsLane => l.kind === 'exists',
 }
 
 /** The variable a lane reads ('' for a condition in words). */

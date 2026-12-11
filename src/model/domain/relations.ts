@@ -24,6 +24,8 @@ export function generalisations(p: Project, e: Id): Id[] {
 }
 /** Whether an instance of `e` is also an instance of `g` (same entity, or `g` is a generalisation of `e`). */
 export const isA = (p: Project, e: Id, g: Id) => e === g || generalisations(p, e).includes(g)
+/** Whether instances of entity `e` are created by operations (its own lifecycle or a generalisation's): only then can one not exist. */
+export const createdEntity = (p: Project, e: Id): boolean => [e, ...generalisations(p, e)].some((x) => { const it = p.items[x]; return it?.kind === 'entity' && it.lifecycle === 'created' })
 /** Whether two entities can stand for the same instance (one is a specialisation of the other). */
 export const sameInstance = (p: Project, a: Id | null, b: Id | null) => a === b || (!!a && !!b && (isA(p, a, b) || isA(p, b, a)))
 /** The world variables of an entity: own, then inherited ones (nearest generalisation first) with the entity that declares them. */

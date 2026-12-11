@@ -39,6 +39,8 @@ export type Expr =
   | { k: 'quant'; q: Quantifier; name: string; entity: Id<'entity'>; body: Expr }
   /** How many instances of a many entity satisfy the body: a number (unit-less). Unknown when a body is unknown or the trace names no instance. */
   | { k: 'count'; name: string; entity: Id<'entity'>; body: Expr }
+  /** Whether the instance bound to `name` exists (now, or with `next` after the operation) as an instance of `entity`: `o in Order`. For a permanent entity it is the instance's sort; for a created one also whether it has been created and not deleted. A postcondition row `not o in Order'` deletes it (`delete o`). */
+  | { k: 'member'; name: string; entity: Id<'entity'>; next?: boolean }
   /** A call of a named condition (`Definition`): the instance names (in scope) it is applied to, one per parameter. Inlined (`unfold`) wherever the condition is evaluated or solved. */
   | { k: 'call'; def: Id<'definition'>; args: string[] }
   | { k: 'text'; text: string }

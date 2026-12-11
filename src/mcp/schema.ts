@@ -50,7 +50,7 @@ export function describeKind(kind: Kind): Record<string, FieldInfo> {
     else if (refs.includes(f)) info.type = Array.isArray(v) ? 'ref[]' : 'ref'
     if (f === 'notApplicable') info.type = '{guide: not-provided | provided | too-early-late | stopped-too-soon, reason?: string}[]'
     if (f === 'params' && kind === 'ca') info.type = '{name: string (unique), type: enum | boolean | range | symbolic, states?: string[] (enum, in increasing order if ordered), min?: number, max?: number, unit?: string (range), ordered? (enum: the order of states ranks the values; symbolic), unique?, monotonic?, sequential?, time?: boolean (symbolic, default none), enumType?: string, rangeType?: string, symbolicType?: string (names of project types)}[] (typed parameters the control action carries, e.g. a dose)'
-    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity)}[]'
+    if (f === 'params' && kind === 'operation') info.type = '{name: string (unique), entity?: ref (entity or relationship typed instance parameter), data?: {type, states?, min?, max?, unit?, ...} (value parameter, instead of entity), new?: true (the operation creates this instance; its entity needs lifecycle created)}[]'
     if (f === 'derived') info.type = '{name: string (unique, not a parameter name), entity: ref (entity), from: parameter name, rel: ref (relationship)}[]: instances found from a parameter by following a relationship whose far end is single ("the House of opening"); not part of the signature, callers never supply them; rows and conditions may use the name like an instance parameter'
     if (f === 'params' && kind === 'definition') info.type = '{name: string (unique), entity: ref (entity)}[]: instance parameters of a named condition'
     if (f === 'body') info.type = `${WHEN}, or null: what a named condition says, over its parameters (instance names) and the world variables; call it from any condition as "@[DEF-1](o)" with instance names in scope`
@@ -206,7 +206,7 @@ const NAMED: Record<string, Convert> = {
       const entity = x.entity ? c.r.resolve(x.entity) : ''
       if (entity && !['entity', 'relationship'].includes(c.r.p.items[entity]?.kind)) throw new Error(`${c.r.labels[entity]} is not an entity or relationship`)
       if (!entity && !x.data) throw new Error(`parameter ${x.name} needs an entity (instance parameter) or data (value parameter)`)
-      return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}) }
+      return { name: (x.name as string).trim(), entity, ...(x.data ? { data: paramData(x.data as Rec) } : {}), ...(x.new === true && !x.data ? { new: true } : {}) }
     })
   },
   'operation.derived': (v, c) => rowsOf(v, (x) => named(x) && !!x.entity && isStr(x.from) && !!x.rel, 'expected [{name, entity, from, rel}]').map((x) => ({
@@ -330,7 +330,7 @@ export function view(r: Resolver, it: Item, extra: Rec = {}): Rec {
   const refs = new Set(refFields(it.kind))
   const out: Rec = { ref: r.labels[it.id], id: it.id, kind: it.kind }
   const whenView = (e: Expr | null) => (e ? r.externalText(printExpr(e)) : '')
-  const lane = (k: Lane) => (k.kind === 'text' ? k.key : r.label(k.id))
+  const lane = (k: Lane) => (k.kind !== 'var' ? k.key : r.label(k.id))
   for (const f of Object.keys(describeKind(it.kind))) {
     const v = raw[f]
     if (f !== 'title' && empty(v)) continue

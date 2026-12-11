@@ -3,7 +3,7 @@ import { operationOfCa } from '../operation/operations'
 import { ownerEnds } from '../lang/typing'
 import { type Env, holds } from '../lang/eval'
 import type { Expr } from '../expr/ast'
-import type { State } from '../trace/lane'
+import { Lane, type State } from '../trace/lane'
 import type { Trace } from '../trace/types'
 import type { Project } from '../project/item'
 import type { Id, ItemOf } from '../base/ids'
@@ -47,10 +47,14 @@ export function traceInstances(p: Project, t: Traced): Instances {
 /** The instances a bare state is about: the names its lanes use. */
 export const stateInstances = (p: Project, state: State): Instances => traceInstances(p, { lanes: [...state.keys()], steps: [] })
 
+/** The instances that exist in a state: a name of a created entity exists unless its existence lane says 'false'. */
+export const existing = (inst: Instances, get: (l: Lane) => string | undefined): Instances => (e) => inst(e).filter((n) => get(Lane.exists(n)) !== 'false')
+
 /** A state as an expression environment. Without `before`, `time` and `since` (a bare state, or a replay's own working state) there is no history; without `instances`, quantifiers range over the instances the state's lanes name. */
 export function stateEnv(p: Project, state: State, o: { instances?: Instances; before?: () => Env | null; time?: number | null; since?: (id: Id) => number | null } = {}): Env {
   const lanes = () => [...state].filter(([, v]) => v !== '').map(([l]) => l)
-  return { get: (l) => state.get(l), before: o.before ?? (() => null), time: o.time ?? null, since: o.since ?? (() => null), instances: o.instances ?? stateInstances(p, state), lanes }
+  const all = o.instances ?? stateInstances(p, state)
+  return { get: (l) => state.get(l), before: o.before ?? (() => null), time: o.time ?? null, since: o.since ?? (() => null), instances: existing(all, (l) => state.get(l)), possible: all, lanes }
 }
 
 /** Whether a condition holds (three-valued: null while it depends on an unknown value; undefined for no condition). Quantified names range over the environment's instances. */

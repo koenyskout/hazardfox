@@ -1,5 +1,6 @@
 import { secs, UNIT_S } from '../expr/time'
 import { unfold } from './unfold'
+import { world } from './scope'
 import { Lane, type VarLane } from '../trace/lane'
 import { type CmpOp, type EventId, type Expr } from '../expr/ast'
 import type { Id } from '../base/ids'
@@ -38,8 +39,10 @@ export interface Env {
   time: number | null
   /** Seconds since the event last occurred (null: unknown). */
   since(id: EventId): number | null
-  /** The instances of an entity known at this step. */
+  /** The instances of an entity that exist at this step (what quantifiers range over). */
   instances(entity: Id<'entity'>): string[]
+  /** Every instance name of that sort, existing or not (a created entity's instances before they are created and after they are deleted); default: `instances`. */
+  possible?(entity: Id<'entity'>): string[]
   /** Lane keys (with instance names) that carry a value at this step: an unnamed variable stands for any of its instances. */
   lanes(): Lane[]
   /** Value after an operation (x'): the lane's new value (postconditions only). */
@@ -75,8 +78,11 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'var': {
       const v = p.items[e.id]
       if (v?.kind !== 'variable') return null
-      const read = (l: Lane) => (e.next ? env.next?.(l) : env.get(l))
-      let raw = read(laneFor(e.id, e.at, bind))
+      const read = (l: Lane) => (e.next ? (env.next?.(l) ?? (l.kind === 'exists' ? env.get(l) : undefined)) : env.get(l))
+      const lane = laneFor(e.id, e.at, bind)
+      // an instance that does not exist has no links and no values
+      if (lane.at.some((n) => n && read(Lane.exists(n)) === 'false')) return world.isPredicate(p, v) ? false : null
+      let raw = read(lane)
       if (raw === undefined || raw === '') return null
       if (v.type === 'range') { const n = numeric(raw); return n === null ? null : n * secs(v.unit.trim()) }
       if (v.type === 'set') { const m = parseSet(raw); return m ? setText(m, v.states) : null }
@@ -87,6 +93,14 @@ export function evalExpr(ctx: TypeCtx, e: Expr, env: Env, bind: Bind = {}, wantU
     case 'event': return null
     case 'hole': return null
     case 'text': { const raw = env.get(Lane.text(e.text)); return raw === 'true' ? true : raw === 'false' ? false : null }
+    case 'member': {
+      const n = bind[e.name]
+      if (n === undefined) return null
+      if (!n) return true
+      if (!(env.possible ?? env.instances)(e.entity).includes(n)) return false
+      const l = Lane.exists(n), x = e.next ? (env.next?.(l) ?? env.get(l)) : env.get(l)
+      return x === '' ? null : x !== 'false'
+    }
     case 'app': {
       const a = e.args[0]
       switch (e.fn) {

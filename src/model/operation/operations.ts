@@ -19,7 +19,7 @@ export const inheritedOperations = (p: Project, entity: Id) => generalisations(p
 export const allParams = (o: { params: OpParam[]; derived: Derived[] }): OpParam[] => [...o.params, ...o.derived.map((d): OpParam => ({ name: d.name, entity: d.entity, via: { from: d.from, rel: d.rel } }))]
 
 /** "gate: Gate" or "level: 0–10 mm". */
-export const paramText = (p: Project, x: OpParam) => (x.data ? paramSummary(p, { ...x.data, name: x.name || '?' }) : `${x.name || '?'}: ${p.items[x.entity]?.title || '?'}${x.via ? ` (from ${x.via.from} via ${p.items[x.via.rel]?.title || '?'})` : ''}`)
+export const paramText = (p: Project, x: OpParam) => (x.data ? paramSummary(p, { ...x.data, name: x.name || '?' }) : `${x.new ? 'new ' : ''}${x.name || '?'}: ${p.items[x.entity]?.title || '?'}${x.via ? ` (from ${x.via.from} via ${p.items[x.via.rel]?.title || '?'})` : ''}`)
 
 /** "Lower(gate: Gate)" with the parameter types as plain text. */
 export const opSignature = (p: Project, o: ItemOf<'operation'>) => `${o.title || 'operation'}(${o.params.map((x) => `${paramText(p, x)}`).join(', ')})`

@@ -69,6 +69,10 @@
       "class": "core",
       "lean": "count"
     },
+    "member": {
+      "class": "core",
+      "lean": "member"
+    },
     "call": {
       "class": "derived",
       "lean": null
@@ -309,6 +313,9 @@
   },
   "enumFields": {
     "domain/entity.ts:relation": {
+      "class": "core"
+    },
+    "domain/entity.ts:lifecycle": {
       "class": "core"
     },
     "domain/assumption.ts:role": {

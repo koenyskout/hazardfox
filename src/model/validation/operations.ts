@@ -1,8 +1,8 @@
 import { allParams, viaError, realizers } from '../operation/operations'
 import { changesOf, mentions } from '../operation/effects'
-import { predicateOf } from '../domain/relations'
+import { createdEntity, isA, predicateOf } from '../domain/relations'
 import { LIFETIME_TEXT } from '../domain/relationship'
-import { postDiags } from '../operation/postcondition'
+import { existence, postDiags } from '../operation/postcondition'
 import { preDiags } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import { parseTime } from '../expr/time'
@@ -18,6 +18,7 @@ const rules = defineRules({
   'rel-never-made': { title: 'Nothing makes this relationship', why: 'No operation makes the relationship true and the initial condition does not mention it, so as modelled it never holds and every condition that needs it is dead.', fix: 'Add an operation that sets it to true (or add it to the initial condition). A change nobody commands (something in the environment, a person, a failure) is a spontaneous operation. Or set it to "never changes" if it is part of the fixed structure.' },
   'rel-lifetime-undecided': { title: 'Relationship is used but never changes, and nobody said so', why: 'Conditions rely on this relationship, but no operation makes or ends it. Either it is fixed structure, or the ways it comes and goes (hand-over, reset, withdrawal, expiry) are missing from the model and so cannot be analysed.', fix: 'Set it to "never changes" if it is fixed, or add the operations that make and end it and set it to "can start and end".' },
   'rel-lifetime': { title: 'Operation contradicts the relationship\'s lifetime', why: 'The relationship is said to keep holding once made, or never to change, but an operation changes it.', fix: 'Change the relationship to "can start and end", or correct the operation.' },
+  'op-new': { title: 'A new or deleted instance of an entity whose instances are not created', why: 'A new parameter creates an instance and a row `delete x` removes one. That needs an entity whose instances are created by operations; for an entity whose instances are there all the time, every instance always exists.', fix: 'Set the entity\'s instances to “are created (and maybe deleted) by operations” (Details of the entity), or make the parameter an ordinary instance parameter and drop the delete row.' },
   'op-via': { title: 'Parameter found through a relationship is not well defined', why: 'A parameter not named in a trace event is found by following a relationship from another parameter. This needs a relationship between the two entities that leads to a single instance.', fix: 'Pick a relationship that connects the parameter\'s entity with the other parameter\'s, with a single instance at the found end, or name the parameter in the event.' },
 })
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
@@ -35,6 +36,11 @@ defineCheck(({ p, add, nm }) => {
       if (!x.via) continue
       const err = viaError(p, op, x)
       if (err) add('warning', op, 'op-via', `${nm(op)}: parameter ${x.name || '(unnamed)'}: ${err}`)
+    }
+    for (const x of op.params) if (x.new && (p.items[x.entity]?.kind !== 'entity' || !createdEntity(p, x.entity))) add('warning', op, 'op-new', `${nm(op)}: parameter ${x.name || '(unnamed)'} is new, but ${p.items[x.entity]?.title || 'its entity'} is not an entity whose instances are created`)
+    for (const row of op.post) {
+      const ex = existence(row), x = ex && op.params.find((q) => q.name === ex.name)
+      if (x && !ex.exists && !createdEntity(p, x.entity)) add('warning', op, 'op-new', `${nm(op)}: deletes ${x.name}, but the instances of ${p.items[x.entity]?.title || 'its entity'} are not created and deleted`)
     }
     const bad = op.params.find((x) => x.data && unnamedType(x.data))
     if (bad) add('warning', op, 'param-type', `${nm(op)}: parameter ${bad.name || '(unnamed)'} has no named type`)
@@ -56,12 +62,14 @@ defineCheck(({ p, add, nm }) => {
     const unsure = cs.some((c) => c.effects.has('either'))
     const started = inits.some((a) => mentions(a.when, v.id))
     const canMake = makes.length > 0 || unsure || started
+    // deleting an instance at one of its ends ends the relationship for it
+    const deletes = itemsOfKind(p, 'operation').filter((o) => o.post.some((row) => { const ex = existence(row), x = ex && !ex.exists && o.params.find((q) => q.name === ex.name); return !!x && r.ends.some((e) => isA(p, x.entity, e.entity) || isA(p, e.entity, x.entity)) }))
     // undecided: judged as "can start and end" once an operation touches it, silent otherwise (a text-only or structural relationship is never nagged)
     const life = r.lifetime === 'undecided' ? (cs.length ? 'comes-and-goes' : 'fixed') : r.lifetime
     const ops = (xs: typeof cs) => xs.map((c) => c.op.id)
     if (r.lifetime === 'undecided' && !cs.length && used.some((e) => mentions(e, v.id))) { add('info', r, 'rel-lifetime-undecided', `${nm(r)}: conditions use it, but no operation changes it; does it never change?`); continue }
     if (life === 'comes-and-goes') {
-      if (canMake && !breaks.length && !unsure) add('info', r, 'rel-never-ended', `${nm(r)}: made by ${makes.map((c) => nm(c.op)).join(', ') || 'the initial condition'}, but no operation ends it`, ops(makes))
+      if (canMake && !breaks.length && !unsure && !deletes.length) add('info', r, 'rel-never-ended', `${nm(r)}: made by ${makes.map((c) => nm(c.op)).join(', ') || 'the initial condition'}, but no operation ends it`, ops(makes))
       else if (!canMake && breaks.length) add('info', r, 'rel-never-made', `${nm(r)}: ended by ${breaks.map((c) => nm(c.op)).join(', ')}, but nothing makes it`, ops(breaks))
       else if (!canMake && !breaks.length && r.lifetime !== 'undecided') add('info', r, 'rel-never-made', `${nm(r)}: marked “${LIFETIME_TEXT[life]}”, but no operation makes or ends it`)
     } else if (life === 'stays-once-made') {

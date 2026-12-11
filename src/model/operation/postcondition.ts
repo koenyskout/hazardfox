@@ -3,6 +3,7 @@ import { check, type TypeCtx } from '../lang/typing'
 import { type Env, evalExpr, laneFor } from '../lang/eval'
 import type { Expr } from '../expr/ast'
 import { walk } from '../expr/walk'
+import { world } from '../lang/scope'
 import { Lane, type State } from '../trace/lane'
 import type { Variable } from '../domain/variable'
 import type { Id } from '../base/ids'
@@ -16,6 +17,8 @@ import { bindOf, opCtx, resolveArgs } from './precondition'
 export const assignment = (row: Expr): { l: Extract<Expr, { k: 'var' }>; r: Expr } | null => (row.k === 'cmp' && row.op === '=' && row.l.k === 'var' && row.l.next ? { l: row.l, r: row.r } : null)
 /** A row `x' in {a, b}`: the variable may take any of the values (nondeterministic outcome). */
 export const choice = (row: Expr): { l: Extract<Expr, { k: 'var' }>; set: Expr[] } | null => (row.k === 'in' && row.e.k === 'var' && row.e.next ? { l: row.e, set: row.set } : null)
+/** A row that creates or deletes an instance: `o in E'` / `delete o` (`not o in E'`). */
+export const existence = (row: Expr): { name: string; exists: boolean } | null => (row.k === 'member' && row.next ? { name: row.name, exists: true } : row.k === 'not' && row.e.k === 'member' && row.e.next ? { name: row.e.name, exists: false } : null)
 /** A row `every d in E: x'@d = …` (or `x'@d in {…}`): the instance quantifiers around the assignment, and the assignment or choice itself. Null when the row is not a quantified assignment. */
 export function quantAssign(row: Expr): { qs: Extract<Expr, { k: 'quant' }>[]; inner: Expr } | null {
   const qs: Extract<Expr, { k: 'quant' }>[] = []
@@ -79,6 +82,8 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
   const bind = bindOf(o, args)
   const env2: Env = { ...env, param: (n) => args[n], next: (l) => (assigned.has(l) ? assigned.get(l) : old(l)) }
   /** What `x` gives for variable `v`, as the raw value a lane holds. */
+  // a `new` parameter's instance exists afterwards
+  if (phase === 'post') for (const x of o.params) if (x.new && args[x.name]) assigned.set(Lane.exists(args[x.name]), 'true')
   const valueOf = (v: Variable, x: Expr, bind: Record<string, string>, ctx: TypeCtx) => rawOf(v, evalExpr(ctx, x, env2, bind, v.type === 'range' ? v.unit.trim() : null))
   const run = (row: Expr, top: Expr, bind: Record<string, string>, ctx: TypeCtx) => {
     const qa = quantAssign(row)
@@ -91,7 +96,8 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
     }
     const c = choice(row)
     const a = assignment(row)
-    if (c) {
+    const ex = existence(row)
+    if (ex) { const n = bind[ex.name]; if (n) assigned.set(Lane.exists(n), String(ex.exists)) } else if (c) {
       const v = p.items[c.l.id]
       if (v?.kind !== 'variable') return
       const lane = laneFor(c.l.id, c.l.at, bind)
@@ -105,5 +111,8 @@ export function applyPost(p: Project, e: TraceEvent, env: Env, old: (lane: Lane)
     } else if (evalExpr(ctx, row, env2, bind) === false) failed.push(rows.indexOf(top))
   }
   for (const i of postOrder(rows).order) run(rows[i], rows[i], bind, ctx)
+  // a new instance starts without links and without values, apart from what the rows give it
+  const born = phase === 'post' ? o.params.flatMap((x) => (x.new && args[x.name] ? [args[x.name]] : [])) : []
+  if (born.length) for (const l of env.lanes()) if (l.kind === 'var' && !assigned.has(l) && l.at.some((n) => born.includes(n))) { const v = p.items[l.id]; assigned.set(l, v?.kind === 'variable' && world.isPredicate(p, v) ? 'false' : '') }
   return { assigned, failed, choices }
 }

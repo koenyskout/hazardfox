@@ -77,7 +77,7 @@ export const STRIDE = [
 type Stride = (typeof STRIDE)[number]
 
 /** Variables, control actions and feedback a trace mentions. */
-const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : [k.id]))
+const traceRefs = (t: Trace): Id[] => [...new Set([...t.lanes, ...t.steps.flatMap((s) => [...s.values.keys(), ...s.events.map((e) => Lane.variable(e.on))])])].flatMap((k) => (k.kind === 'text' ? mentions(k.text) : k.kind === 'var' ? [k.id] : []))
 
 declare module '../base/ids' {
   interface ItemKinds { scenario: Scenario }
@@ -96,7 +96,7 @@ defineKind<'scenario'>({
     const t = s.trace
     if (!traceRefs(t).includes(from)) return
     // lanes of single instances ("<variable>@t1") follow their variable
-    const move = (k: Lane): Lane | null => (k.kind === 'text' ? (to ? Lane.text(k.text.split(mention(from)).join(mention(to))) : k) : k.id !== from ? k : to ? k.like(to) : null)
+    const move = (k: Lane): Lane | null => (k.kind === 'text' ? (to ? Lane.text(k.text.split(mention(from)).join(mention(to))) : k) : k.kind !== 'var' || k.id !== from ? k : to ? k.like(to) : null)
     t.lanes = [...new Set(t.lanes.flatMap((x) => move(x) ?? []))]
     for (const st of t.steps) {
       st.values = new Map([...st.values].flatMap(([k, v]) => { const m = move(k); return m ? [[m, v] as [Lane, string]] : [] }))

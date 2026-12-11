@@ -6,7 +6,7 @@ import { itemsOfKind } from '../project/tree'
 import { Lane, type State, type VarLane } from '../trace/lane'
 import { computedOf, rulesOf, type Variable } from '../domain/variable'
 import { definedValue } from '../domain/refinement'
-import { stateInstances, type Instances } from './env'
+import { existing, stateInstances, type Instances } from './env'
 import type { Project } from '../project/item'
 import type { Id } from '../base/ids'
 
@@ -41,7 +41,7 @@ export function settle(p: Project, raw: State, instances?: Instances): State {
     const v = p.items[l.id]
     if (v?.kind !== 'variable' || !defined(v) || busy.has(l)) return own
     busy.add(l)
-    const env = bareEnv(get, { instances: inst, lanes: () => lanes })
+    const env = bareEnv(get, { instances: existing(inst, (x) => raw.get(x)), possible: inst, lanes: () => lanes })
     const x = ruleValue(p, v, get, l.at, env)
     busy.delete(l)
     return x ?? own

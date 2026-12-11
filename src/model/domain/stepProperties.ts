@@ -5,7 +5,7 @@ import { itemsOfKind } from '../project/tree'
 import { and, cmp, eq, ge, implies, is, nameRef, ne, not, num, or, prev, quant, succ, val, variable } from '../expr/build'
 import { walk } from '../expr/walk'
 import { world } from '../lang/scope'
-import { manyEntity, predicateOf } from './relations'
+import { createdEntity, manyEntity, predicateOf } from './relations'
 
 /** Why a property exists: an assumption of role `property`, a relationship's lifetime or cardinality, or a symbolic variable's flag. */
 export type StepWhy = 'property' | 'stays-once-made' | 'fixed' | 'monotonic' | 'sequential' | 'cardinality'
@@ -73,7 +73,10 @@ export function stepProperties(p: Project): StepProperty[] {
     if (!pv) continue
     const { at, params, x } = lane(pv)
     const T = (e: Expr) => eq(e, val('true'))
-    out.push({ source: r.id, why: r.lifetime, params, expr: r.lifetime === 'fixed' ? eq(x, prev(x)) : implies(T(prev(x)), T(x)), variable: pv.id, at })
+    const body = r.lifetime === 'fixed' ? eq(x, prev(x)) : implies(T(prev(x)), T(x))
+    // only between instances that existed in the step before: a new instance starts its links, a deleted one has none
+    const olds = params.filter((q) => createdEntity(p, q.entity)).map((q): Expr => ({ k: 'app', fn: 'prev', args: [{ k: 'member', name: q.name, entity: q.entity }] }))
+    out.push({ source: r.id, why: r.lifetime, params, expr: olds.length ? implies(olds.length === 1 ? olds[0] : and(...olds), body) : body, variable: pv.id, at })
   }
   for (const v of itemsOfKind(p, 'variable')) {
     if (v.type !== 'symbolic') continue

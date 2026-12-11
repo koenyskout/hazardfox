@@ -8,7 +8,8 @@ import { defaultReading, LIFETIMES, LIFETIME_TEXT, readingValid, readRel, type R
 import { endName } from '../../../model/domain/names'
 import { renderText } from '../../../model/project/labels'
 import { addBelief, addSignal, affectable, beliefsAbout, beliefsOf, setLayer, signalsOf } from '../../../model/stpa/processModel'
-import { attributesOf, generalisations, predicateOf, variablesIn, worldVariables } from '../../../model/domain/relations'
+import { attributesOf, createdEntity, generalisations, predicateOf, variablesIn, worldVariables } from '../../../model/domain/relations'
+import { LIFECYCLES, LIFECYCLE_TEXT } from '../../../model/domain/entity'
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
 import { inheritedOperations, operationsOf, opSignature, realizers } from '../../../model/operation/operations'
@@ -148,6 +149,13 @@ function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: SetPatch }) {
       <Field single label="Instances" hint="Tick if the system has several of these. Conditions can then say ‘some’, ‘every’ or ‘no’ instance.">
         <label className="check"><input type="checkbox" checked={it.many} onChange={(e) => set({ many: e.target.checked })} /> several instances</label>
       </Field>
+      {it.many && (
+        <Field single label="Its instances…" hint="Created: an operation with a new parameter creates one (an order is placed), a row ‘delete x’ removes it. Conditions over ‘some’, ‘every’ or ‘no’ instance then mean the ones that exist at the time, and the trace editor greys out an instance before it is created and after it is deleted. A specialisation follows its generalisation.">
+          {it.parent && it.relation === 'specialisation' && createdEntity(p, it.parent)
+            ? <span className="muted">are created by operations (like every {p.items[it.parent]?.title.trim() || 'parent'})</span>
+            : <Select value={it.lifecycle} onChange={(e) => set({ lifecycle: e.target.value as typeof it.lifecycle })}>{LIFECYCLES.map((l) => <option key={l} value={l}>{LIFECYCLE_TEXT[l]}</option>)}</Select>}
+        </Field>
+      )}
       <Field single label="Attributes" hint="Properties of this entity that can change over time (its world variables).">
         <OwnedVars vars={variablesIn(p, 'domain', it.id)} add="+ new attribute" onNew={() => addItemInDialog('variable', { layer: 'domain', parent: it.id })} />
         {generalisations(p, it.id).length > 0 && <div className="reflist"><span className="muted">inherited:</span>{attributesOf(p, it.id).filter((a) => a.inherited).map((a) => <span key={a.v.id} title={`from ${p.items[a.from]?.title}`}><Ref id={a.v.id} /></span>)}{!attributesOf(p, it.id).some((a) => a.inherited) && <span className="muted">none yet</span>}</div>}

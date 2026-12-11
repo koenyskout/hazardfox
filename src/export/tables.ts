@@ -160,7 +160,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const wit = witness(p, s)
     const LAYERS = ['domain', 'signal', 'belief', 'internal']
     const lane = (l: Lane) => {
-      if (l.kind === 'text') return { rank: 0, text: `“${l.text}”` }
+      if (l.kind !== 'var') return { rank: 0, text: l.kind === 'text' ? `“${l.text}”` : l.key }
       const { id, at: names } = l
       const v = p.items[id]
       return v?.kind === 'variable' ? { rank: LAYERS.indexOf(v.layer), text: `${v.layer === 'domain' ? '' : LAYER_SHORT[v.layer] + ' '}${L[id]} ${variableName(p, v) || v.title}${names.length ? ` (${names.join(', ')})` : ''}`.trim() } : { rank: 0, text: DELETED }
@@ -188,7 +188,7 @@ export function buildTables(p: Project, o: ExportOptions, icons = false): Table[
     const rp = replay(p, t)
     const states = t.steps.map((_, i) => rp.state(i))
     const info = (l: Lane) => {
-      if (l.kind === 'text') return { g: 0, group: GROUPS[0], text: `“${l.text}”` }
+      if (l.kind !== 'var') return { g: 0, group: GROUPS[0], text: l.kind === 'text' ? `“${l.text}”` : l.key }
       const { id, at: names } = l
       const v = p.items[id]
       if (v?.kind !== 'variable') return { g: 0, group: GROUPS[0], text: DELETED }

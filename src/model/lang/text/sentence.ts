@@ -66,6 +66,7 @@ export function say(p: Project, e: Expr | null, top = true, units?: Record<strin
       return `${QUANT_LABELS[e.q]} ${c.distinct ? 'different ' : ''}${bs}${t ? ': ' + t : ''}`
     }
     case 'text': return e.text.trim()
+    case 'member': return `${(p.items[e.entity]?.title ?? '').trim() || 'instance'} ${e.name} exists${e.next ? ' afterwards' : ''}`
     case 'call': return `${(p.items[e.def]?.title ?? '').trim() || mention(e.def)}${e.args.length ? `(${e.args.join(', ')})` : ''}`
     case 'hole': case 'const': case 'name': case 'param': case 'event': case 'app': return e.k === 'hole' ? '' : operand(p, e)
     case 'var': return varText(p, e)

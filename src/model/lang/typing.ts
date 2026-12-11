@@ -297,6 +297,14 @@ export function infer(ctx: TypeCtx, e: Expr, path: number[], d: Diag[], expect: 
       })
       return defType(p, d0, ctx.self)
     }
+    case 'member': {
+      const ent = p.items[e.entity], own = ctx.bindings?.[e.name]
+      if (e.next && !ctx.primes) err("an instance after the operation (′) is only meaningful in a postcondition")
+      if (ent?.kind !== 'entity') err('an entity no longer exists')
+      else if (!own) err(`${e.name || '?'} is not introduced by a quantifier or parameter`)
+      else if (!world.isA(p, own, ent.id) && !world.isA(p, ent.id, own)) err(`${e.name} can never be a ${ent.title || 'instance of that entity'}`)
+      return BOOL
+    }
     case 'text': if (!e.text.trim()) err('empty text'); return BOOL
     case 'event': { if (!isEventItem(p.items[e.id])) err('not a control action, feedback, information or operation'); return { t: 'event' } }
     case 'hole': err('incomplete', 'warning'); return expect

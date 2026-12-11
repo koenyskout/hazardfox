@@ -1,7 +1,8 @@
 import { computeLabels, DELETED } from '../project/labels'
 import { linking } from '../project/index'
 import { allParams, commands, effectOf } from '../operation/operations'
-import { assignment } from '../operation/postcondition'
+import { assignment, existence } from '../operation/postcondition'
+import { isA } from '../domain/relations'
 import { opCtx } from '../operation/precondition'
 import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
@@ -242,10 +243,12 @@ async function cardinalitiesPreserved(r: Run): Promise<void> {
   for (const o of itemsOfKind(p, 'operation')) {
     if (!o.post.length) continue
     const oc = opCtx(p, o), touched = new Set(o.post.flatMap((row) => varsOf(row, p)))
+    // creating or deleting an instance at an end can break a cardinality too
+    const lives = new Set([...o.params.filter((x) => x.new).map((x) => x.entity), ...o.post.flatMap((row) => { const ex = existence(row); const x = ex && o.params.find((q) => q.name === ex.name); return x ? [x.entity] : [] })])
     for (const c of cards) {
-      if (!c.variable || !touched.has(c.variable)) continue
       const rel = p.items[c.source], e = closed(c)
-      if (rel?.kind !== 'relationship' || c.end === undefined) continue
+      if (rel?.kind !== 'relationship' || c.end === undefined || !c.variable) continue
+      if (!touched.has(c.variable) && !rel.ends.some((x) => [...lives].some((l) => isA(p, l, x.entity)))) continue
       const res = await satisfiable(p, [{ expr: e, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e }, ctx, after: true }], { ...opts, frame: o })
       if (res.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'rel-cardinality', message: `${L[o.id]}: ${o.title || 'the operation'} can break the cardinality ${rel.ends[c.end].card} of ${p.items[rel.ends[c.end].entity]?.title || 'an end'} in ${L[rel.id]} ${rel.title} (from a state where it held)`, related: [rel.id] })
     }

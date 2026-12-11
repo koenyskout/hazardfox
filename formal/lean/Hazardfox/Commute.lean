@@ -100,9 +100,10 @@ the same value. -/
 theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
     (i : Nat) (hl : ∀ x, x ∈ e.rd false → M.state i ⟨x, []⟩ = M'.state i ⟨x, []⟩)
     (hn : ∀ x, x ∈ e.rd true → M.next i ⟨x, []⟩ = M'.next i ⟨x, []⟩)
-    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord) :
+    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord ∧
+      M.alive = M'.alive ∧ M.aliveNext = M'.aliveNext) :
     ∀ β, eval M β e i = eval M' β e i := by
-  obtain ⟨hI, hR, hP, hT, hO⟩ := hr
+  obtain ⟨hI, hR, hP, hT, hO, hA, hAn⟩ := hr
   induction e with
   | const v => intros; rfl
   | var x ns p =>
@@ -113,6 +114,7 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
     · simpa [eval, readLane] using hl x (by simp [Expr.rd])
     · simpa [eval, readLane] using hn x (by simp [Expr.rd])
   | name n => intros; rfl
+  | member n en p => intros; simp [eval, hI, hA, hAn]
   | param p => intros; simp [eval, hP]
   | text w => intros; simp [eval, hT]
   | since ev => simp [Expr.flat] at hf
@@ -136,13 +138,13 @@ theorem eval_congr {M M' : Model} (e : Expr) (hf : e.flat = true)
       ihb hf.2 (fun x h => hl x (by simp [Expr.rd, h])) (fun x h => hn x (by simp [Expr.rd, h])) β]
   | some n en body ih =>
     intro β
-    have hc : candidates M en β = candidates M' en β := by unfold candidates; rw [hI]
+    have hc : candidates M en β i = candidates M' en β i := by unfold candidates; rw [hI, hA]
     simp only [eval, hc]
     congr 2
     exact List.map_congr_left fun j _ => by rw [ih hf hl hn _]
   | count n en body ih =>
     intro β
-    have hc : candidates M en β = candidates M' en β := by unfold candidates; rw [hI]
+    have hc : candidates M en β i = candidates M' en β i := by unfold candidates; rw [hI, hA]
     simp only [eval, hc]
     have hm : ∀ js : List Inst, js.map (fun j => (eval M ((n, en, j) :: β) body i).asB) = js.map (fun j => (eval M' ((n, en, j) :: β) body i).asB) :=
       fun js => List.map_congr_left fun j _ => by rw [ih hf hl hn _]

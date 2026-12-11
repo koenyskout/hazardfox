@@ -387,6 +387,8 @@ table.plain td { padding: 4px 10px 4px 0; }
 .trace-grid td.mm { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 .trace-grid td.computed select, .trace-grid td.computed .select, .trace-grid td.computed input { color: var(--accent); font-style: italic; }
 .trace-grid td.conflict { box-shadow: inset 0 0 0 2px var(--danger); }
+.trace-grid td.absent { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--muted) 22%, transparent) 5px 6px); }
+.lifetime-tag { font-size: 11px; margin-left: 4px; }
 .trace-grid .act { box-shadow: inset 0 0 0 2px var(--accent); }
 .trace-grid .layer-row th { background: var(--bg); font-size: 11px; padding: 2px 8px; }
 .trace-grid .step-t { width: 70px; font-weight: 600; } .trace-grid .ev { display: flex; gap: 4px; align-items: center; margin-bottom: 3px; }

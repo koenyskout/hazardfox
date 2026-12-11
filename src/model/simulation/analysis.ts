@@ -1,5 +1,5 @@
 import { diagnose, witness } from './diagnosis'
-import { actuationIssues, algorithmIssues, argIssues, stopIssues, emptyUniverses, lawIssues, postIssues, propertyIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
+import { actuationIssues, algorithmIssues, argIssues, existenceIssues, stopIssues, emptyUniverses, lawIssues, postIssues, propertyIssues, ruleConflicts, symbolViolations, unexplained } from './traceChecks'
 import { laneInstanceIssues } from './lanes'
 import { replay } from './replay'
 import { operationOf } from '../operation/operations'
@@ -38,6 +38,8 @@ export type TraceFinding =
   | ({ type: 'algorithm' } & Of<typeof algorithmIssues>)
   /** A step property breaks: a written expected property, a relationship's lifetime, a monotonic or sequential symbolic type. */
   | ({ type: 'property' } & Of<typeof propertyIssues>)
+  /** An instance of a created entity used while it does not exist. */
+  | ({ type: 'existence' } & Of<typeof existenceIssues>)
   /** The trace does not exhibit the UCA at its action step. */
   | { type: 'no-witness'; step: number; why: string }
   /** The trace suggests another causal factor than the scenario's. */
@@ -63,6 +65,7 @@ export function analyzeTrace(p: Project, t: Trace, when: Expr | null = null): Tr
     ...symbolViolations(p, t, r).map((x): TraceFinding => ({ type: 'symbol', ...x })),
     ...propertyIssues(p, t, r).map((x): TraceFinding => ({ type: 'property', ...x })),
     ...algorithmIssues(p, t, r).map((x): TraceFinding => ({ type: 'algorithm', ...x })),
+    ...existenceIssues(p, t, r).map((x): TraceFinding => ({ type: 'existence', ...x })),
   ]
 }
 
@@ -102,6 +105,11 @@ export function describe(p: Project, f: TraceFinding, L: Labels): { text: string
       }
       const text = f.why === 'property' ? `breaks the expected property "${title(f.source, '')}"` : f.why === 'stays-once-made' ? `${what} ends${change}, although the relationship stays once made` : f.why === 'fixed' ? `${what} changes${change}, although the relationship never changes` : f.why === 'monotonic' ? `${what} goes back${change}, although it never decreases` : `${what} skips a value${change}, although it changes one step at a time`
       return { step: f.step, text, items: [f.source] }
+    }
+    case 'existence': {
+      const on = f.on ? title(f.on, L[f.on] ?? 'an operation') : ''
+      const text = f.why === 'absent' ? `${on} acts on ${f.name}, which does not exist here (not created yet, or deleted)` : f.why === 'exists' ? `${on} creates ${f.name}, which already exists` : `${lane(f.lane!)} is set, but ${f.name} does not exist here (not created yet, or deleted)`
+      return { step: f.step, text, items: f.on ? [f.on] : f.lane ? [idOf(f.lane)] : [] }
     }
     case 'no-witness': return { text: f.why, items: [] }
     case 'cause-mismatch': return { text: `trace suggests "${CAUSE_LABELS[f.cause]}" (${f.why})`, items: [] }

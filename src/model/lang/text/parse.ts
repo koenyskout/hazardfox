@@ -47,6 +47,8 @@ function tokens(src: string, names: NameEntry[]): Tok[] {
 class Parser {
   i = 0
   bindings = new Set<string>()
+  /** the entities of the names bound from outside (parameters), for `delete x` */
+  ents: Record<string, Id<'entity'>> = {}
   constructor(readonly p: Project, readonly ts: Tok[]) {}
   bound = -1
   peek = () => { const t = this.ts[this.i]; return (t && t.bol && t.col <= this.bound ? undefined : t) as Tok }
@@ -84,6 +86,12 @@ class Parser {
   not(): Expr {
     if (this.isOp('∧') || this.isOp('∨')) return this.list()
     if (this.isWord('not')) { this.i++; return { k: 'not', e: this.not() } }
+    if (this.isWord('delete') && this.ts[this.i + 1]?.t === 'word' && this.bindings.has(this.ts[this.i + 1].v)) {
+      const n = this.ts[this.i + 1].v, ent = this.ents[n]
+      if (!ent) throw new Error(`delete needs an instance parameter (${n})`)
+      this.i += 2
+      return { k: 'not', e: { k: 'member', name: n, entity: ent, next: true } }
+    }
     if (this.isWord('UNCHANGED')) {
       this.i++
       const x = this.atom()
@@ -131,6 +139,13 @@ class Parser {
     const neg = this.isWord('not') && ['between', 'in'].includes(this.ts[this.i + 1]?.v)
     if (neg) this.i++
     let r: Expr | null = null
+    const et = this.ts[this.i + 1], ent = et?.t === 'ref' ? this.p.items[et.v] : undefined
+    if (l.k === 'name' && this.isWord('in') && ent?.kind === 'entity') {
+      this.i += 2
+      const next = this.isOp("'") ? (this.i++, true) : false
+      const m: Expr = { k: 'member', name: l.name, entity: ent.id, ...(next ? { next } : {}) }
+      return neg ? { k: 'not', e: m } : m
+    }
     if (this.isWord('between')) { this.i++; const lo = this.sum(); if (!this.isWord('and')) throw new Error('expected "and"'); this.i++; r = { k: 'between', e: l, lo, hi: this.sum() } }
     else if (this.isWord('in')) {
       this.i++; this.eat('{')
@@ -314,6 +329,7 @@ export function parseExpr(p: Project, src: string, names: NameEntry[] = namesOf(
   binderWords(p, ts)
   const ps = new Parser(p, ts)
   ps.bindings = new Set(Object.keys(bindings ?? {}))
+  ps.ents = { ...bindings }
   try {
     const e = ps.or()
     if (ps.peek()) throw new Error(`unexpected "${ps.peek().v}"`)

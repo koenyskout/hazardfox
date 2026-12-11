@@ -1,15 +1,15 @@
 import { secs } from '../expr/time'
-import { isA, manyEntity, predicateOf } from '../domain/relations'
+import { createdEntity, isA, isPredicate, manyEntity, predicateOf } from '../domain/relations'
 import { hasPrev } from '../domain/stepProperties'
 import { variableName } from '../domain/names'
 import { idOf, Lane } from '../trace/lane'
 import { compareSymbols, parseInstant } from '../types/symbolic'
 import { setText } from '../types/sets'
 import { allParams } from '../operation/operations'
-import { assignment, choice, quantAssign } from '../operation/postcondition'
+import { assignment, choice, existence, quantAssign } from '../operation/postcondition'
 import { laneFor } from '../lang/eval'
 import { selfBind, selfBindings, withSelf } from '../lang/instances'
-import { isTimeType, type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
+import { isTimeType, ownerEnds, type TypeCtx, type Ty, tyOfSpec, typeOf } from '../lang/typing'
 import type { Expr } from '../expr/ast'
 import { is } from '../expr/build'
 import { unfold } from '../lang/unfold'
@@ -29,6 +29,7 @@ import type { Project } from '../project/item'
  * Two states (before and after an operation): a part marked `after` reads the new state, `x'` in a postcondition always does; with `frame`, every variable that the operation's rows do not assign stays unchanged (TLA+ style).
  * A period is two Ints or, over a time type, two Reals (start ≤ end, `#end` suffix) ranked like symbols; only its functions, = and ≠ lower (no computed / rule / parameter periods).
  * A set of n states is an n-bit vector (bit i = state i); contains / including / excluding / size are bit operations.
+ * An instance of a created entity exists in a state or not (a Bool per instance and state, `ex`): quantifiers range over the existing ones, `o in E` reads it, a relationship never holds for an instance that does not exist; it changes only through an operation's `new` parameters (absent before, present after) and `delete` rows, and every other instance parameter of a created entity exists.
  * `prev(e)` reads the state before (not in the first state). Not lowered (→ `Unsupported`): since, heldFor, events, successor / predecessor, holes.
  */
 
@@ -84,6 +85,10 @@ class Lowering {
   private readonly universes = new Map<Id, string[]>()
   private readonly lanesOfVar: Map<Id, string[]>[] = []
   private readonly framed = new Set<string>()
+  /** the entity of each universe instance */
+  private readonly owner = new Map<string, Id>()
+  /** the existence constants declared per state: instance names */
+  private readonly exAt: Set<string>[] = []
   private cur = 0
 
   constructor(private readonly p: Project, private readonly opts: LowerOpts) {
@@ -138,8 +143,18 @@ class Lowering {
   }
   private universe(entity: Id): string[] {
     let u = this.universes.get(entity)
-    if (!u) { u = Array.from({ length: this.N }, (_, i) => instanceName(this.p, entity, i)); this.universes.set(entity, u) }
+    if (!u) { u = Array.from({ length: this.N }, (_, i) => instanceName(this.p, entity, i)); this.universes.set(entity, u); for (const n of u) if (!this.owner.has(n)) this.owner.set(n, entity) }
     return u
+  }
+  /** Whether instance `inst` (of `entity`, unless the universe says otherwise) exists in state `step`: a Bool constant for a created entity, else true. */
+  private exists(inst: string, entity: Id, step = this.cur): string {
+    const e = this.owner.get(inst) ?? entity
+    if (!inst || !createdEntity(this.p, e)) return 'true'
+    if (!this.owner.has(inst)) this.owner.set(inst, e)
+    const smt = q(`ex${step}:${inst}`)
+    this.declare(smt, 'Bool', { smt, label: `${inst} exists${step ? '′'.repeat(Math.min(step, 1)) + (step > 1 ? step : '') : ''}`, id: null, names: [inst], decode: (r) => r })
+    ;(this.exAt[step] ??= new Set()).add(inst)
+    return smt
   }
   private scaled(v: Variable, t: string) { return v.type === 'range' && secs(v.unit.trim()) !== 1 ? `(* ${t} ${real(secs(v.unit.trim()))})` : t }
   /** The universe instances an operation's instance parameters stand for (one per parameter of the same entity). */
@@ -160,7 +175,18 @@ class Lowering {
         const v = this.p.items[e.id]
         if (v?.kind !== 'variable') throw new Unsupported('a variable no longer exists')
         if (v.type === 'period') throw new Unsupported('a period is only used in comparisons and period functions')
-        return this.scaled(v, this.varLane(v, laneFor(e.id, e.at, bind).key, e.next ? this.cur + 1 : this.cur))
+        const lane = laneFor(e.id, e.at, bind), step = e.next ? this.cur + 1 : this.cur
+        const own = this.scaled(v, this.varLane(v, lane.key, step))
+        if (!isPredicate(this.p, v)) return own
+        // a relationship holds only between instances that exist
+        const ends = ownerEnds(this.p, v), ex = lane.at.flatMap((n, k) => (n && ends[k] ? [this.exists(n, ends[k].entity, step)] : [])).filter((x) => x !== 'true')
+        return ex.length ? `(and ${ex.join(' ')} ${own})` : own
+      }
+      case 'member': {
+        const inst = bind[e.name], ent = (inst && this.owner.get(inst)) || ctx.bindings?.[e.name]
+        if (inst === undefined || !ent) throw new Unsupported('instance outside its quantifier')
+        if (!isA(this.p, ent, e.entity)) { if (isA(this.p, e.entity, ent)) throw new Unsupported('whether an instance is of a specialisation'); return 'false' }
+        return this.exists(inst, ent, e.next ? this.cur + 1 : this.cur)
       }
       case 'param': {
         const t = ctx.params?.[e.name]
@@ -326,7 +352,8 @@ class Lowering {
 
   private lowQuant(ctx: TypeCtx, bind: Bind, e: Extract<Expr, { k: 'quant' | 'count' }>): string {
     const inner: TypeCtx = { ...ctx, bindings: { ...ctx.bindings, [e.name]: e.entity } }
-    const bs = this.universe(e.entity).map((i) => this.low(inner, { ...bind, [e.name]: i }, e.body))
+    // over the instances that exist
+    const bs = this.universe(e.entity).map((i) => { const b = this.low(inner, { ...bind, [e.name]: i }, e.body), ex = this.exists(i, e.entity); return ex === 'true' ? b : e.k === 'count' || e.q !== 'all' ? `(and ${ex} ${b})` : `(=> ${ex} ${b})` })
     if (e.k === 'count') return `(to_real ${sum(bs.map((b) => `(ite ${b} 1 0)`))})`
     if (e.q === 'all') return bs.length === 0 ? 'true' : `(and ${bs.join(' ')})`
     const any = bs.length === 0 ? 'false' : `(or ${bs.join(' ')})`
@@ -377,12 +404,16 @@ class Lowering {
   private assignedBy(): Set<string>[] {
     return this.frames.map(({ op }) => {
       const assigned = new Set<string>()
+      const inst = this.paramInst(op)
+      for (const x of op.params) if (x.new && inst[x.name]) assigned.add('ex:' + inst[x.name])
       if (op.post.length) {
         const identity = { ...Object.fromEntries(allParams(op).filter((x) => x.name).map((x) => [x.name, x.name])), ...this.paramInst(op) }
         for (const row of op.post) {
           const qa = quantAssign(row), a = qa ? null : assignment(row) ?? choice(row)
+          const ex = existence(row)
           if (qa) assigned.add((assignment(qa.inner) ?? choice(qa.inner))!.l.id)
           else if (a) assigned.add(laneFor(a.l.id, a.l.at, identity).key)
+          else if (ex && identity[ex.name]) assigned.add('ex:' + identity[ex.name])
         }
       }
       return assigned
@@ -392,16 +423,39 @@ class Lowering {
   /** Frame of an operation: variables its rows do not assign stay unchanged (for the lanes seen so far). */
   private assertFrames(assignedBy: Set<string>[]) {
     this.frames.forEach(({ op, step }, i) => {
-      if (!op.post.length) return
+      const inst = this.paramInst(op), born = op.params.flatMap((x) => (x.new && inst[x.name] ? [inst[x.name]] : []))
       for (const st of [step, step + 1]) for (const keys of [...this.stepLanes(st).values()]) for (const key of [...keys]) {
         if (this.framed.has(step + ':' + key)) continue
         this.framed.add(step + ':' + key)
         const id = idOf(Lane.parse(key)), v = this.p.items[id]
-        if (v?.kind !== 'variable') continue
+        if (v?.kind !== 'variable' || assignedBy[i].has(key) || assignedBy[i].has(id)) continue
         const b = this.varLane(v, key, step), a = this.varLane(v, key, step + 1)
-        if (!assignedBy[i].has(key) && !assignedBy[i].has(id)) this.asserts.push(v.type === 'period' ? `(and (= ${b} ${a}) (= ${endSmt(b)} ${endSmt(a)}))` : `(= ${b} ${a})`)
+        // a new instance starts without links and with unknown values
+        if (born.some((n) => namesOf(key).includes(n))) { if (isPredicate(this.p, v)) this.asserts.push(`(not ${a})`); continue }
+        if (op.post.length) this.asserts.push(v.type === 'period' ? `(and (= ${b} ${a}) (= ${endSmt(b)} ${endSmt(a)}))` : `(= ${b} ${a})`)
+      }
+      // existence changes only through `new` parameters and `delete` rows (also for an operation without rows: creating is part of its signature)
+      for (const st of [step, step + 1]) for (const n of [...(this.exAt[st] ?? [])]) {
+        if (this.framed.has(step + ':ex:' + n)) continue
+        this.framed.add(step + ':ex:' + n)
+        const ent = this.owner.get(n)
+        if (!ent || assignedBy[i].has('ex:' + n) || (!op.post.length && !born.length)) continue
+        this.asserts.push(`(= ${this.exists(n, ent, step)} ${this.exists(n, ent, step + 1)})`)
       }
     })
+  }
+
+  /** What an operation's signature says about existence: a `new` parameter's instance does not exist before and does after; every other instance parameter of a created entity exists before. */
+  assertExistence() {
+    for (const { op, step } of this.frames) {
+      const inst = this.paramInst(op)
+      for (const x of op.params) {
+        const i = inst[x.name]
+        if (!i || x.data || x.via || this.p.items[x.entity]?.kind !== 'entity' || !createdEntity(this.p, x.entity)) continue
+        if (x.new) this.asserts.push(`(not ${this.exists(i, x.entity, step)})`, this.exists(i, x.entity, step + 1))
+        else this.asserts.push(this.exists(i, x.entity, step))
+      }
+    }
   }
 
   /** Domain rules (`computed`, refinement `rules`) of the variables used, and the operation frames, until nothing new is pulled in. */
@@ -472,6 +526,7 @@ export function lower(p: Project, parts: SmtPart[], opts: LowerOpts = {}): Lower
   const l = new Lowering(p, opts)
   l.assertParts(parts)
   l.assertParamLinks()
+  l.assertExistence()
   l.assertLaws()
   l.assertRulesAndFrames()
   l.assertSymbols()

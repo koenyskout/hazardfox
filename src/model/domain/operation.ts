@@ -23,7 +23,7 @@ export interface Operation extends Base<'operation'>, Has<'event'> {
 }
 
 /** `entity` types an instance parameter; a value parameter has no entity (`''`) and a datatype `data` instead (typed like a control-action parameter). `via` is only the internal form of a `Derived` (see `allParams`). */
-export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> } }
+export interface OpParam { name: string; entity: Id<'entity' | 'relationship'>; data?: TypeSpec; via?: { from: string; rel: Id<'relationship'> }; /** the operation creates this instance (of a created entity): it does not exist before and does after */ new?: boolean }
 
 /** An instance of `entity` found from the instance named `from` (a parameter) by following relationship `rel`: the related one, as the relationship's predicate holds in the state before. */
 export interface Derived { name: string; entity: Id<'entity'>; from: string; rel: Id<'relationship'> }

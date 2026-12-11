@@ -1,6 +1,7 @@
 import { check, type TypeCtx, tyOfSpec } from '../lang/typing'
 import { type Env, evalExpr } from '../lang/eval'
-import { isA, manyEntity, predicateOf } from '../domain/relations'
+import { createdEntity, isA, manyEntity, predicateOf } from '../domain/relations'
+import { Lane } from '../trace/lane'
 import type { Id } from '../base/ids'
 import type { Project } from '../project/item'
 import type { TraceEvent } from '../trace/types'
@@ -36,6 +37,17 @@ export function resolveArgs(p: Project, o: Op, args: Record<string, string> | un
     if (fi < 0 || ti < 0 || !pred || !manyEntity(p, x.entity)) continue
     const hits = (env.lanes()).flatMap((l) => { const { id, at: names } = l.kind === 'var' ? l : { id: '', at: [] as string[] }; return id === pred.id && (names[fi] ?? '') === (out[from.name] ?? '') && names[ti] && env.get(l) === 'true' ? [names[ti]] : [] })
     if (hits.length === 1) out[x.name] = hits[0]
+  }
+  return out
+}
+/** The instances an occurrence uses that are of the wrong existence in the old state: a `new` parameter's instance already exists (`exists`), any other instance parameter's does not (`absent`; only for created entities). Part of what an operation means, not of its written precondition. */
+export function existenceProblems(p: Project, o: Op, args: Record<string, string> | undefined, env: Env): { param: string; name: string; why: 'exists' | 'absent' }[] {
+  const out: { param: string; name: string; why: 'exists' | 'absent' }[] = []
+  for (const x of o.params) {
+    const a = args?.[x.name]
+    if (!a || x.data || x.via || p.items[x.entity]?.kind !== 'entity' || !createdEntity(p, x.entity)) continue
+    const there = env.get(Lane.exists(a)) !== 'false'
+    if (x.new ? there : !there) out.push({ param: x.name, name: a, why: x.new ? 'exists' : 'absent' })
   }
   return out
 }

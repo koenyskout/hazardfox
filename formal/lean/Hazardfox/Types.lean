@@ -47,6 +47,7 @@ inductive HasTy (Γ : Nat → Ty) (Θ : String → Ty) : Expr → Ty → Prop
   | heldGe {a d} : HasTy Γ Θ a .bool → HasTy Γ Θ d .num → HasTy Γ Θ (.heldGe a d) .bool
   | since (ev) : HasTy Γ Θ (.since ev) .num
   | text (w) : HasTy Γ Θ (.text w) .bool
+  | member (n e p) : HasTy Γ Θ (.member n e p) .bool
 
 /-- A model fits the typing when its lanes, parameters and words hold values of their sorts. -/
 structure Fits (Γ : Nat → Ty) (Θ : String → Ty) (M : Model) : Prop where
@@ -54,6 +55,8 @@ structure Fits (Γ : Nat → Ty) (Θ : String → Ty) (M : Model) : Prop where
   next : ∀ i x ns, (M.next i ⟨x, ns⟩).ok (Γ x)
   param : ∀ p, (M.param p).ok (Θ p)
   text : ∀ i w, ((M.text i w).asB.val).ok .bool
+  /-- a relationship (false for an instance that does not exist) is a yes/no variable -/
+  rel : ∀ x, M.isRel x = true → Γ x = .bool
 
 theorem kl_ok (k : Kl) : (Kl.val k).ok .bool := by cases k <;> simp [Kl.val, Val.ok]
 
@@ -70,9 +73,18 @@ theorem eval_ok {Γ Θ} {M : Model} (hM : Fits Γ Θ M) {e : Expr} {t : Ty} (h :
   | const_unk t => intros; simp [eval, Val.ok]
   | var x ns p =>
     intro β i
-    cases p
-    · simpa [eval, readLane] using hM.lane i x _
-    · simpa [eval, readLane] using hM.next i x _
+    cases p <;> simp only [eval, readLane, Bool.false_eq_true, if_false, if_true] <;> split
+    · split
+      · rw [hM.rel x ‹_›]; simp [Val.ok]
+      · simp [Val.ok]
+    · exact hM.lane i x _
+    · split
+      · rw [hM.rel x ‹_›]; simp [Val.ok]
+      · simp [Val.ok]
+    · exact hM.next i x _
+  | member n e p =>
+    intro β i; simp only [eval]
+    cases (β.lookup n) <;> simp [Val.ok]
   | name n =>
     intro β i; simp only [eval]
     cases (β.lookup n) <;> simp [Val.ok]

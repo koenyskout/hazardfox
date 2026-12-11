@@ -33,6 +33,9 @@ structure Refines (M M' : Model) : Prop where
   param : ∀ p, M.param p ⊑ M'.param p
   text : ∀ i w, M.text i w ⊑ M'.text i w
   ord : M.ord = M'.ord
+  alive : M.alive = M'.alive
+  aliveNext : M.aliveNext = M'.aliveNext
+  isRel : M.isRel = M'.isRel
 
 theorem Kl.and_mono {a a' b b' : Kl} (ha : Kl.le a a') (hb : Kl.le b b') : Kl.le (Kl.and a b) (Kl.and a' b') := by
   unfold Kl.le at *
@@ -229,9 +232,14 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) :
   | const v => intro β i; exact Or.inr rfl
   | var x ns p =>
     intro β i
-    cases p
-    · simpa [eval, readLane] using R.state i _
-    · simpa [eval, readLane] using R.next i _
+    cases p <;> simp only [eval, readLane, R.alive, R.aliveNext, R.isRel, Bool.false_eq_true, if_false, if_true] <;> split
+    · exact Or.inr rfl
+    · exact R.state i _
+    · exact Or.inr rfl
+    · exact R.next i _
+  | member n e p =>
+    intro β i
+    simp only [eval, R.known_eq, R.alive, R.aliveNext]; exact Or.inr rfl
   | name n => intro β i; exact Or.inr rfl
   | param p => intro β i; simpa [eval] using R.param p
   | add a b iha ihb | mul a b iha ihb | div a b iha ihb =>
@@ -263,12 +271,12 @@ theorem eval_mono {M M' : Model} (R : Refines M M') (e : Expr) :
                   · exact iha β i
   | some n e body ih =>
     intro β i
-    have : candidates M e β = candidates M' e β := by unfold candidates; rw [R.known_eq]
+    have : candidates M e β i = candidates M' e β i := by unfold candidates; rw [R.known_eq, R.alive]
     simp only [eval, this]
     exact val_mono (Kl.orList_mono _ _ _ fun j => asB_mono (ih _ i))
   | count n e body ih =>
     intro β i
-    have : candidates M e β = candidates M' e β := by unfold candidates; rw [R.known_eq]
+    have : candidates M e β i = candidates M' e β i := by unfold candidates; rw [R.known_eq, R.alive]
     simp only [eval, this]
     exact count_mono _ _ _ fun j => asB_mono (ih _ i)
   | prev a ih =>
@@ -325,7 +333,8 @@ assumption explicit. -/
 def blank : Model :=
   { state := fun _ _ => .unk, next := fun _ _ => .unk, lanes := [], ends := fun _ => [], uses := [],
     time := fun _ => none, since := fun _ _ => none, isA := fun _ _ => false,
-    param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => none }
+    param := fun _ => .unk, text := fun _ _ => .unk, ord := fun _ _ => none,
+    alive := fun _ _ => true, aliveNext := fun _ _ => true, isRel := fun _ => false }
 
 /-- A trace that names one more instance can change `all` from true to false: quantifiers range over the
 instances of the trace. This is not a refinement (the lanes differ): adding an instance is a new question,

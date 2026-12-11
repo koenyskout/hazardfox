@@ -95,6 +95,13 @@ structure Model where
   text : Nat → String → Val
   /-- the order of symbols and ordered enumerations; `none` for symbols that are not ordered -/
   ord : String → String → Option Bool
+  /-- whether instance `n` exists at step `i` (the extent; always true for an instance of a permanent entity, and
+  for a created one from the step that creates it until one deletes it). Never unknown. -/
+  alive : Nat → Inst → Bool
+  /-- the same after an operation from step `i` (postconditions only) -/
+  aliveNext : Nat → Inst → Bool
+  /-- variable `x` is a relationship (its predicate): it never holds for an instance that does not exist -/
+  isRel : Nat → Bool
 
 /-- The instances of entity `e` in the trace: every name it uses at `e` or at a specialisation of `e` (in a lane, or
 in `uses`). An instance name is a typed constant: it belongs to the entities its uses give it and to all above them.
@@ -121,6 +128,8 @@ inductive Expr where
   | ite (c a b : Expr)
   | some (n : Name) (e : Nat) (body : Expr)
   | count (n : Name) (e : Nat) (body : Expr)
+  /-- `n in E` (`n in E'` after an operation): the instance bound to `n` is one of `E` and exists -/
+  | member (n : Name) (e : Nat) (primed : Bool)
   | prev (a : Expr)
   | heldFor (a : Expr)
   | heldGe (a d : Expr)
@@ -141,15 +150,18 @@ def arith (f : Rat → Rat → Option Rat) : Val → Val → Val
   | .num a, .num b => (f a b).elim .unk .num
   | _, _ => .unk
 
-/-- The lane a variable reads: each named end takes the instance bound to its name (an unbound name: `""`). -/
+/-- The lane a variable reads: each named end takes the instance bound to its name (an unbound name: `""`). An
+instance that does not exist has no links and no values: a relationship is false for it, any other variable unknown. -/
 def readLane (M : Model) (i x : Nat) (ns : List Name) (β : Bindings) (primed : Bool) : Val :=
   let l : Lane := ⟨x, ns.map fun n => if n == "" then "" else (β.lookup n).getD ""⟩
-  if primed then M.next i l else M.state i l
+  let live := if primed then M.aliveNext i else M.alive i
+  if l.ns.any (fun n => n != "" && !live n) then (if M.isRel x then .bool false else .unk)
+  else if primed then M.next i l else M.state i l
 
-/-- The instances a quantifier ranges over: all instances of the entity in the trace, whatever other names are
-bound to (two names may stand for the same instance; a condition that needs different ones says `a ≠ b`, or
-`distinct`). With none, `some` is false. -/
-def candidates (M : Model) (e : Nat) (_β : Bindings) : List Inst := M.known e
+/-- The instances a quantifier ranges over at step `i`: the instances of the entity in the trace that exist there,
+whatever other names are bound to (two names may stand for the same instance; a condition that needs different ones
+says `a ≠ b`, or `distinct`). With none, `some` is false. -/
+def candidates (M : Model) (e : Nat) (_β : Bindings) (i : Nat) : List Inst := (M.known e).filter (M.alive i)
 
 /-- Start time of the stretch in which the condition has held, scanning back from step `j` (exclusive) while
 it keeps holding; `none` (unknown) as soon as a step's truth or time is unknown, since that step could lengthen
@@ -203,9 +215,12 @@ def eval (M : Model) : Bindings → Expr → Nat → Val
       | none => .unk
       | some true => eval M β a i
       | some false => eval M β b i
-  | β, .some n e body, i => (Kl.orList ((candidates M e β).map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
+  | β, .member n e p, i => match β.lookup n with
+      | none => .unk
+      | some j => .bool ((M.known e).contains j && (if p then M.aliveNext i j else M.alive i j))
+  | β, .some n e body, i => (Kl.orList ((candidates M e β i).map fun j => (eval M ((n, e, j) :: β) body i).asB)).val
   | β, .count n e body, i =>
-      let rs := (candidates M e β).map fun j => (eval M ((n, e, j) :: β) body i).asB
+      let rs := (candidates M e β i).map fun j => (eval M ((n, e, j) :: β) body i).asB
       if rs.any (· = none) then .unk else .num ((rs.filter (· = some true)).length)
   | β, .prev a, i => match i with | 0 => .unk | j + 1 => eval M β a j
   | β, .heldFor a, i =>

@@ -29,7 +29,7 @@ row skips the instances bound to other names, e.g. the operation's parameters). 
 def Row.defines (M : Model) (i : Nat) : Bindings → Row → List (Nat × List Inst)
   | β, .assign x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
   | β, .choice x ns _ => [(x, ns.map fun n => if n == "" then "" else (β.lookup n).getD "")]
-  | β, .forAll n e r => (candidates M e β).flatMap fun j => r.defines M i ((n, e, j) :: β)
+  | β, .forAll n e r => (candidates M e β i).flatMap fun j => r.defines M i ((n, e, j) :: β)
   | _, .constraint _ => []
 
 structure Op where
@@ -62,6 +62,44 @@ def StepOccurs (os : List (Op × Bindings)) : Prop :=
 /-- A step with one occurrence is that occurrence. -/
 theorem stepOccurs_single (o : Op) : StepOccurs M i [(o, β)] ↔ Occurs M β i o := by
   simp [StepOccurs, Occurs, and_assoc]
+
+/-- Existence for an occurrence (created entities): the `new` parameters, the other instance parameters of
+created entities, and the instances `delete` rows remove. -/
+structure Life where
+  news : List Name
+  olds : List Name
+  dels : List Name
+
+/-- The existence part of an occurrence: the other parameters exist before, a new instance does not exist
+before and does after, a deleted one does not exist after, and no other instance comes or goes (the frame for
+existence). -/
+def Lives (L : Life) : Prop :=
+  (∀ n ∈ L.olds, ∀ j, β.lookup n = some j → M.alive i j = true) ∧
+  (∀ n ∈ L.news, ∀ j, β.lookup n = some j → M.alive i j = false ∧ M.aliveNext i j = true) ∧
+  (∀ n ∈ L.dels, ∀ j, β.lookup n = some j → M.aliveNext i j = false) ∧
+  (∀ j, (∀ n ∈ L.news ++ L.dels, β.lookup n ≠ some j) → M.aliveNext i j = M.alive i j)
+
+/-- An occurrence of an operation with parameters of created entities. -/
+def OccursL (o : Op) (L : Life) : Prop := Occurs M β i o ∧ Lives M β i L
+
+/-- **A new instance is fresh**: before the occurrence `n in E` is false, after it true (for an instance of `E`). -/
+theorem new_fresh (o : Op) (L : Life) (h : OccursL M β i o L) (n : Name) (hn : n ∈ L.news) (j : Inst)
+    (hj : β.lookup n = some j) (e : Nat) (he : j ∈ M.known e) :
+    eval M β (.member n e false) i = .bool false ∧ eval M β (.member n e true) i = .bool true := by
+  obtain ⟨h0, h1⟩ := h.2.2.1 n hn j hj
+  simp [eval, hj, h0, h1, he]
+
+/-- **Instances that are not there have no links**: a relationship read on an instance that does not exist is false. -/
+theorem absent_no_link (x : Nat) (n : Name) (j : Inst) (hn : n ≠ "") (hj : β.lookup n = some j) (hj0 : j ≠ "")
+    (ha : M.alive i j = false) (hr : M.isRel x = true) :
+    eval M β (.var x [n] false) i = .bool false := by
+  simp only [eval, readLane, hj, Option.getD, List.map, beq_iff_eq, hn, if_false]
+  simp [hj0, ha, hr]
+
+/-- **Permanent entities keep the plain reading**: where every instance exists, quantifiers range over all the
+trace's instances. -/
+theorem permanent_candidates (e : Nat) (h : ∀ j, M.alive i j = true) : candidates M e β i = M.known e := by
+  unfold candidates; simp [h]
 
 /-- A defining row `x' = e` that holds fixes the new value to the value of `e`, which is known.
 (`UNCHANGED x` is the row `assign x ns (var x ns false)`, whose formula is `Expr.unchanged x ns`.) -/

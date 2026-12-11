@@ -75,7 +75,7 @@ function formatBlock(e: Expr, name: (id: Id) => string, read: Reader | undefined
 
 /** x' = x, written UNCHANGED x. */
 export const isUnchanged = (e: Expr): boolean => e.k === 'cmp' && e.op === '=' && e.l.k === 'var' && !!e.l.next && e.r.k === 'var' && !e.r.next && e.l.id === e.r.id && (e.l.at ?? []).join('|') === (e.r.at ?? []).join('|')
-const PREC: Record<string, number> = { quant: 0, ite: 0, case: 0, imp: 0, iff: 0.5, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
+const PREC: Record<string, number> = { quant: 0, ite: 0, case: 0, imp: 0, iff: 0.5, or: 1, and: 2, not: 3, cmp: 4, between: 4, in: 4, member: 4, '+': 5, '−': 5, '×': 6, '÷': 6 }
 const precOf = (e: Expr) => (e.k === 'app' ? PREC[e.fn] ?? 7 : PREC[e.k] ?? 7)
 let quoteWords = true
 const constText = (e: Extract<Expr, { k: 'const' }>) => (e.unit && e.v === '' ? `? ${e.unit}` : e.unit ? `${e.v} ${e.unit}` : /^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e.v) || /^-?\d+(\.\d+)?$/.test(e.v) ? e.v : quoteWords ? `"${e.v}"` : e.v)
@@ -111,7 +111,8 @@ export function printExpr(e: Expr, name: (id: Id) => string = mention, parent = 
     case 'iff': s = `${sub(e.a, 1)} ${K('iff')} ${sub(e.b, 1)}`; break
     case 'between': s = `${sub(e.e, 5)} ${K('between')} ${sub(e.lo, 5)} ${K('and')} ${sub(e.hi, 5)}`; break
     case 'in': s = `${sub(e.e, 5)} ${K('in')} {${e.set.map((x) => sub(x, 5)).join(', ')}}`; break
-    case 'not': s = `${K('not')} ${sub(e.e, 4)}`; break
+    case 'member': s = `${e.name} ${K('in')} ${name(e.entity)}${e.next ? "'" : ''}`; break
+    case 'not': if (e.e.k === 'member' && e.e.next) return `${K('delete')} ${e.e.name}`; s = `${K('not')} ${sub(e.e, 4)}`; break
     case 'and': s = e.of.length ? e.of.map((x, i) => sub(x, 3, i === e.of.length - 1)).join(uni ? ' ∧ ' : ` ${K('and')} `) : 'true'; break
     case 'or': s = e.of.length ? e.of.map((x, i) => sub(x, 2, i === e.of.length - 1)).join(uni ? ' ∨ ' : ` ${K('or')} `) : 'false'; break
     case 'call': s = `${name(e.def)}(${e.args.join(', ')})`; break

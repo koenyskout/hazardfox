@@ -4,7 +4,7 @@ import { UNKNOWN, type Trace } from '../trace/types'
 import type { Id, ItemOf } from '../base/ids'
 import { idOf, Lane } from '../trace/lane'
 import { stepProperties, type StepWhy } from '../domain/stepProperties'
-import { asBool, evalExpr } from '../lang/eval'
+import { asBool, bareEnv, evalExpr } from '../lang/eval'
 import { replay, type Replay } from './replay'
 import { allTimed, stepTimes } from './schedule'
 import { applyPost } from '../operation/postcondition'
@@ -18,6 +18,7 @@ import { check } from '../lang/typing'
 import { allParams } from '../operation/operations'
 import { paramCtx } from '../stpa/actionParams'
 import { computedOf, rulesOf } from '../domain/variable'
+import { existenceProblems } from '../operation/precondition'
 
 
 /** Event arguments that name no parameter of the control action or its operation (a typo is otherwise silently ignored), or whose value does not fit the control action's parameter. */
@@ -211,6 +212,21 @@ export function unexplained(p: Project, t: Trace, r: Replay = replay(p, t)): { s
       if (w?.kind !== 'variable' || w.layer !== 'domain' || computedOf(w) || rulesOf(w).length) continue
       if (v !== UNKNOWN && mid.get(lane) !== undefined && mid.get(lane) !== '' && mid.get(lane) !== v && !defined.has(lane)) out.push({ step: i, lane })
     }
+  })
+  return out
+}
+
+/** Instances used while they do not exist: an operation acts on one that is not there (`absent`) or creates one that already is (`exists`), the trace sets a value of one before it is created or after it is deleted (`value`), Only for created entities (a relationship never holds for an instance that does not exist, so a link cannot dangle). */
+export function existenceIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; why: 'absent' | 'exists' | 'value'; name: string; on?: Id; lane?: Lane }[] {
+  const out: ReturnType<typeof existenceIssues> = []
+  r.steps().forEach((s, k) => {
+    const before = k > 0 ? r.state(k - 1) : r.start()
+    const gone = (st: Map<Lane, string>, n: string) => !!n && st.get(Lane.exists(n)) === 'false'
+    for (const e of s.data.events) {
+      const op = e.what === 'occurs' ? operationOf(p, e.on) : null
+      if (op) for (const x of existenceProblems(p, op, e.args, bareEnv((l) => before.get(l)))) out.push({ step: k, why: x.why, name: x.name, on: e.on })
+    }
+    for (const lane of s.data.values.keys()) if (lane.kind === 'var') for (const n of lane.at) if (gone(s.state, n)) out.push({ step: k, why: 'value', name: n, lane })
   })
   return out
 }

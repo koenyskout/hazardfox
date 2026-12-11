@@ -20,7 +20,8 @@ def Ordered : List Nat → List (Nat × Expr) → Prop
 /-- **Unique solution.** Two new states that satisfy the same ordered defining rows, over the same old state,
 agree on every defined variable. (This is why `applyPost` can compute the new state row by row.) -/
 theorem rows_unique {M M' : Model} (hlane : M.state = M'.state)
-    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord)
+    (hr : M.known = M'.known ∧ M.isA = M'.isA ∧ M.param = M'.param ∧ M.text = M'.text ∧ M.ord = M'.ord ∧
+      M.alive = M'.alive ∧ M.aliveNext = M'.aliveNext)
     (β : Bindings) (i : Nat) :
     ∀ (rows : List (Nat × Expr)) (done : List Nat), Ordered done rows →
       (∀ y ∈ done, M.next i ⟨y, []⟩ = M'.next i ⟨y, []⟩) →
