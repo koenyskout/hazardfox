@@ -34,7 +34,7 @@ const KIND_HINT: Record<RowKind, string> = {
   keep: 'The variable keeps its value: x′ = x',
   choose: 'The variable gets one of several values (the trace decides): x′ ∈ {a, b}',
   each: 'Sets the variable for every instance: all x in E: …',
-  delete: 'Removes an instance: it exists before the operation and not after (delete o)',
+  delete: 'The instance no longer exists after the operation',
   require: 'A condition over the values before (x) and after (x′) that must hold',
 }
 /** What a row is: `x′ = …`, `x′ = x`, `x′ ∈ {…}`, a quantified one of those, or any other condition (also a new row that is still empty). */

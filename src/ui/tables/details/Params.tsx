@@ -9,7 +9,6 @@ import type { TypeCtx } from '../../../model/lang/typing'
 import { renderText } from '../../../model/project/labels'
 import { createdEntity, worldVariables } from '../../../model/domain/relations'
 import { updateItem } from '../../../model/project/edit'
-import { Ref } from '../../common/Ref'
 import { derivedOptions, derivedText, newDerivedName, paramText } from '../../../model/operation/operations'
 import { opCtx, preCtx } from '../../../model/operation/precondition'
 import { argError, paramCtx, paramSummary, usesParams } from '../../../model/stpa/actionParams'
@@ -87,14 +86,14 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
             else set({ params })
           }
           const details = x.new && !x.data && (permanent
-            ? <span className="hint warn">A new {title} needs an entity whose instances come and go, but {title}’s are permanent. <button className="link" onClick={() => makeCreated(it.params)}>Make {title}’s instances created</button></span>
-            : <span className="hint">Creates a {title}: it does not exist before the operation and does after.{ent && <> {title}’s instances are created by operations (<Ref id={ent} />).</>}</span>)
+            ? <span className="hint warn">{title}’s instances always exist, so none can be new. <button className="link" onClick={() => makeCreated(it.params)}>Make them created and deleted</button></span>
+            : <span className="hint">Does not exist before the operation; exists after it.</span>)
           return (
             <ParamRow key={i} details={details || undefined}
               onRemove={() => set({ params: it.params.filter((_, j) => j !== i), pre: x.name && it.pre && usesNames(it.pre, [x.name]) ? null : it.pre, post: x.name ? it.post.filter((r) => !usesNames(r, [x.name])) : it.post, interrupt: x.name ? it.interrupt.filter((r) => !usesNames(r, [x.name])) : it.interrupt })}
               cells={[
                 <input placeholder="name" value={x.name} onChange={(e) => { const name = e.target.value; set({ params: it.params.map((y, j) => (j === i ? { ...y, name } : y)), pre: x.name && name && it.pre ? renameName(it.pre, x.name, name) : it.pre, post: x.name && name ? it.post.map((r) => renameName(r, x.name, name)) : it.post, interrupt: x.name && name ? it.interrupt.map((r) => renameName(r, x.name, name)) : it.interrupt }) }} />,
-                <Select value={x.data ? 'value' : x.new ? 'new' : 'of'} title="An existing instance, a new one the operation creates (its entity's instances are then created by operations), or a value" onChange={(e) => kind(e.target.value)}><option value="of">instance of</option>{(!x.entity || ent) && <option value="new">new instance of</option>}<option value="value">value</option></Select>,
+                <Select value={x.data ? 'value' : x.new ? 'new' : 'of'} title="An existing instance, a new instance the operation creates, or a value" onChange={(e) => kind(e.target.value)}><option value="of">instance of</option>{(!x.entity || ent) && <option value="new">new instance of</option>}<option value="value">value</option></Select>,
                 x.data ? <DataTypeSelect x={x.data} onChange={setData} /> : <SingleRef prompt="Which entity or relationship is this parameter?" value={x.entity || null} options={types} onChange={(v) => upd(i, { entity: v ?? '', ...(v && p.items[v]?.kind !== 'entity' ? { new: undefined } : {}) })} />,
               ]} />
           )

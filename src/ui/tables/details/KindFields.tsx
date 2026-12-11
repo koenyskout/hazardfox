@@ -151,12 +151,12 @@ function EntityFields({ it, set }: { it: ItemOf<'entity'>; set: SetPatch }) {
         <label className="check"><input type="checkbox" checked={it.many} onChange={(e) => set({ many: e.target.checked })} /> several instances</label>
       </Field>
       {it.many && (
-        <Field single label="Its instances…" hint="Created: an operation with a new parameter creates one (an order is placed), a row ‘delete x’ removes it. Conditions over ‘some’, ‘every’ or ‘no’ instance then mean the ones that exist at the time, and the trace editor greys out an instance before it is created and after it is deleted. A specialisation follows its generalisation.">
+        <Field single label="Its instances…" hint="Whether each instance exists all the time, or only from the operation that creates it until one that deletes it.">
           {it.parent && it.relation === 'specialisation' && createdEntity(p, it.parent)
-            ? <span className="muted">are created by operations (like every {p.items[it.parent]?.title.trim() || 'parent'})</span>
+            ? <span className="muted">are created and deleted (as for {p.items[it.parent]?.title.trim() || 'the parent'})</span>
             : <Select value={it.lifecycle} onChange={(e) => set({ lifecycle: e.target.value as typeof it.lifecycle })}>{LIFECYCLES.map((l) => <option key={l} value={l}>{LIFECYCLE_TEXT[l]}</option>)}</Select>}
           {createdEntity(p, it.id) && (() => { const { creates, deletes } = lifeOps(p, it.id); return (
-            <div className="reflist"><span className="muted">created by:</span>{creates.map((o) => <Ref key={o} id={o} />)}{!creates.length && <span className="muted">no operation yet (give one a ‘new’ parameter)</span>}
+            <div className="reflist"><span className="muted">created by:</span>{creates.map((o) => <Ref key={o} id={o} />)}{!creates.length && <span className="muted">no operation yet</span>}
               {deletes.length > 0 && <><span className="muted">deleted by:</span>{deletes.map((o) => <Ref key={o} id={o} />)}</>}</div>) })()}
         </Field>
       )}

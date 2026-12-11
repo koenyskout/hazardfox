@@ -20,7 +20,7 @@ export const CARDINALITIES = ['1', '0..1', '*', '1..*'] as const
 /** Whether an entity's instances are there all the time or are created (and maybe deleted) by operations. */
 export const LIFECYCLES = ['permanent', 'created'] as const
 export type Lifecycle = (typeof LIFECYCLES)[number]
-export const LIFECYCLE_TEXT: Record<Lifecycle, string> = { permanent: 'are there all the time', created: 'are created (and maybe deleted) by operations' }
+export const LIFECYCLE_TEXT: Record<Lifecycle, string> = { permanent: 'always exist', created: 'are created and deleted' }
 
 /** What a child entity is to its parent: a `specialisation` (is-a: it inherits the parent's attributes and operations) or a `part` (part-of: composition). Meaningful only for a nested entity; default `specialisation`. */
 const ENTITY_RELATIONS = ['specialisation', 'part'] as const

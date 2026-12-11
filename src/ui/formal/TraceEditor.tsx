@@ -177,7 +177,7 @@ function LaneCells({ s, rp, row, notes, actionAt }: { s: Scenario; rp: Replay; r
       const step = rp.step(i)
       const { value, set } = step.valueAt(lane)
       const gone = missing(step, lane)
-      if (gone.length && !set) return <td key={i} className="absent" title={`${gone.join(' and ')} does not exist here (not created yet, or deleted): no values, and no relationship holds for it`} />
+      if (gone.length && !set) return <td key={i} className="absent" title={`${gone.join(' and ')} does not exist at this step: no values, no relationships`} />
       const m = step.mismatches().find((x) => x.lane === lane)
       const c = notes.conflict(i, lane), sv = notes.symbol(i, lane)
       const symText = sv && describe(p, sv, labels).text
@@ -265,7 +265,7 @@ function TraceGrid({ s }: { s: Scenario }) {
             return rows.length > 0 && (
               <Fragment key={layer}>
                 {section(<LayerTag layer={layer} />)}
-                {rows.map((l) => { const life = l.names.map((n) => lifeOf(rp, t, n)).filter(Boolean).join('; '); return laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} />{life && <span className="muted lifetime-tag" title="This instance is created (and maybe deleted) by operations in this trace">{life}</span>}</>) })}
+                {rows.map((l) => { const life = l.names.map((n) => lifeOf(rp, t, n)).filter(Boolean).join('; '); return laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} />{life && <span className="muted lifetime-tag" title="Where this instance is created and deleted in this trace">{life}</span>}</>) })}
               </Fragment>
             )
           })}
