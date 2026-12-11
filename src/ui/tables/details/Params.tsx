@@ -97,7 +97,7 @@ export function OpParamsSummary({ p, it, set }: { p: Project; it: ItemOf<'operat
           const cur = `${d.from}|${d.rel}|${d.entity}`
           const upd2 = (patch: Partial<Derived>) => set({ derived: it.derived.map((y, j) => (j === i ? { ...y, ...patch } : y)) })
           return (
-            <ParamRow key={'d' + i}
+            <ParamRow key={'d' + i} param={false}
               onRemove={() => set({ derived: it.derived.filter((_, j) => j !== i), pre: it.pre && usesNames(it.pre, [d.name]) ? null : it.pre, post: it.post.filter((r) => !usesNames(r, [d.name])), interrupt: it.interrupt.filter((r) => !usesNames(r, [d.name])) })}
               cells={[
                 <input placeholder="name" value={d.name} onChange={(e) => { const name = e.target.value; set({ derived: it.derived.map((y, j) => (j === i ? { ...y, name } : y)), pre: d.name && name && it.pre ? renameName(it.pre, d.name, name) : it.pre, post: d.name && name ? it.post.map((r) => renameName(r, d.name, name)) : it.post, interrupt: d.name && name ? it.interrupt.map((r) => renameName(r, d.name, name)) : it.interrupt }) }} />,
