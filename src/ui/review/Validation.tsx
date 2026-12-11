@@ -65,6 +65,14 @@ const ACTIONS: Partial<Record<RuleId, { label: string; icon?: 'plus' | 'trash'; 
   'ca-no-scenarios': { label: 'Add scenario', run: (id) => { const n = addItem('scenario', { scenarioType: 'ca', ca: id }); useStore.getState().goto('scenarios', n) } },
 }
 
+/** The operation parameter a finding is about: its icon and name, and what it is an instance of. */
+function ParamTag({ item, param }: { item: Id; param?: string }) {
+  const p = useProject()
+  const o = p.items[item], x = o?.kind === 'operation' ? o.params.find((q) => q.name === param) : undefined
+  if (!param) return null
+  return <span className="param-tag"><span className="name-chip param"><Icon name="param" size={13} />{param}</span>{x && p.items[x.entity] && <span className="muted">: {p.items[x.entity].title}</span>}</span>
+}
+
 function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) {
   const p = useProject()
   const goto = useStore((s) => s.goto)
@@ -76,6 +84,7 @@ function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) 
       {showItem && <><Ref id={f.item} /> <span className="ftitle">{text || <i className="muted">untitled</i>}</span></>}
       {f.related && f.related.length > 0 && <span className="reflist">links to {f.related.map((r) => <Ref key={r} id={r} />)}</span>}
       {f.detail && <span className="muted">{f.detail}</span>}
+      <ParamTag item={f.item} param={f.param} />
       {f.p !== undefined && (
         <span className="meter" title={`Probability that this mistake is present: ${pct(f.p)}%`}><i style={{ width: `${pct(f.p)}%` }} /></span>
       )}
@@ -117,7 +126,7 @@ export function Validation({ details }: { details?: boolean }) {
     for (const i of rules) {
       if (!i.item || !p.items[i.item] || !i.rule) continue
       const r = RULES[i.rule]
-      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, guard: i.guard, param: i.param, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine', 'op-param-redundant'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
+      out.push({ severity: i.severity, group: i.rule, title: r.title, why: r.why, fix: r.fix, item: i.item, kind: p.items[i.item].kind, rule: i.rule, related: i.related?.filter((x) => p.items[x]), draft: i.draft, guard: i.guard, param: i.param, detail: ['ca-na-conflict', 'op-hazard', 'uca-gap', 'uca-dilemma', 'uca-redundant', 'hazard-refine'].includes(i.rule) ? i.message.split(': ').slice(1).join(': ') : undefined })
     }
     for (const a of ai)
       for (const c of a.review.checks) {
@@ -195,6 +204,7 @@ export function Validation({ details }: { details?: boolean }) {
                         {f.p !== undefined && <span className="ai-tag" title="From the AI review">AI {pct(f.p)}%</span>}
                         {f.related && f.related.length > 0 && <span className="reflist">links to {f.related.map((r) => <Ref key={r} id={r} />)}</span>}
                         {f.detail && <span className="muted">{f.detail}</span>}
+                        <ParamTag item={f.item} param={f.param} />
                         <span className="spacer" />
                         {f.rule && ACTIONS[f.rule] && <button onClick={() => ACTIONS[f.rule!]!.run(f.item, f.related ?? [], f.draft, f.guard, f.param)}><Icon name={ACTIONS[f.rule]!.icon ?? 'plus'} size={13} /> {ACTIONS[f.rule]!.label}</button>}
                       </div>

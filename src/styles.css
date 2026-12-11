@@ -819,3 +819,4 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .param-ent { display: flex; align-items: center; gap: 8px; min-width: 0; } .param-ent > :first-child { flex: 1; min-width: 0; } .param-ent .check { flex: none; white-space: nowrap; }
 .op-args { margin: 4px 0 8px; font-size: 13px; }
 .name-chip { display: inline-flex; align-items: center; gap: 3px; } .name-chip.param { color: var(--accent-2); font-weight: 600; }
+.param-tag { display: inline-flex; align-items: center; gap: 2px; }
