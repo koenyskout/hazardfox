@@ -5,7 +5,7 @@ import { PUBLISHED_EXAMPLES } from './projects/publishedExamples'
 import { deserialize, serialize } from '../project/serialize'
 import { validate } from '../validation/validate'
 
-const ids = ['pump', 'medication', 'crossing', 'eshop', 'alarm', 'monitoring', ...HANDBOOK_EXAMPLES.map((e) => e.id), ...PUBLISHED_EXAMPLES.map((e) => e.id)]
+const ids = ['pump', 'medication', 'crossing', 'eshop', 'alarm', 'monitoring', 'boom', ...HANDBOOK_EXAMPLES.map((e) => e.id), ...PUBLISHED_EXAMPLES.map((e) => e.id)]
 
 describe.each(ids)('example %s', (id) => {
   const p = loadExample(id)

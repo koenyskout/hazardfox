@@ -103,6 +103,7 @@ export default function App() {
           <option value="eshop">E-shop (STPA-Sec lecture example)</option>
           <option value="alarm">Burglary alarm</option>
           <option value="monitoring">Patient monitoring platform</option>
+          <option value="boom">Aerial refueling, tanker boom (Thomas tutorial)</option>
           <optgroup label="STPA Handbook, appendices">
             {HANDBOOK_EXAMPLES.map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
           </optgroup>

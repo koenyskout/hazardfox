@@ -4,6 +4,7 @@ import { crossingExampleProject } from './projects/crossingExample'
 import { eshopExampleProject } from './projects/eshopExample'
 import { alarmExampleProject } from './projects/alarmExample'
 import { monitoringExampleProject } from './projects/monitoringExample'
+import { boomExampleProject } from './projects/boomExample'
 import { handbookExampleProject } from './projects/handbookExamples'
 import { publishedExampleProject } from './projects/publishedExamples'
 import { FORMALIZED_HAZARD_EXAMPLES, formalizeHazardExample } from './formalize/hazards'
@@ -37,6 +38,7 @@ function buildExample(id: string): Project {
   if (id === 'eshop') return eshopExampleProject()
   if (id === 'alarm') return alarmExampleProject()
   if (id === 'monitoring') return monitoringExampleProject()
+  if (id === 'boom') return boomExampleProject()
   if (id.startsWith('pub-')) {
     const p = publishedExampleProject(id)
     if (id === 'pub-aeb' || id === 'pub-thomas-msiv') return formalizeAebMsiv(id, p)
