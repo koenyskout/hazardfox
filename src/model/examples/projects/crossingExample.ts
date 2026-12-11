@@ -22,7 +22,7 @@ export function crossingExampleProject(): Project {
   const crossing = b.entity('Crossing')
   const gate = b.entity('Gate', { parent: crossing, relation: 'part' })
   const vPos = b.variable(train, 'Position', { states: ['far', 'approaching', 'on crossing'], definition: 'Where the train is relative to the crossing.' })
-  const rel = b.relationship('approaches', train, crossing, '*', '1')
+  const rel = b.relationship('approaches', train, crossing, '*', '0..1')
   const vNear = predicateOf(b.project, rel)!.id
   const track = b.entity('Track', { many: true })
   const vOcc = b.variable(track, 'Occupied', { type: 'boolean', definition: 'A train is on the crossing part of this track.' })

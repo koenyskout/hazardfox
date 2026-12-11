@@ -95,6 +95,11 @@ export function describe(p: Project, f: TraceFinding, L: Labels): { text: string
     case 'algorithm': return { step: f.step, text: `${L[f.ca]} is sent although its control algorithm says not to (the controller's beliefs and state here do not call for it)`, items: [f.ca] }
     case 'property': {
       const what = f.lane ? lane(f.lane) : title(f.source, L[f.source] ?? 'the property'), change = f.lane ? ` (from ${f.previous || '?'} to ${f.value || '?'})` : ''
+      const rel = p.items[f.source], others = Object.values(f.bind).join(', ')
+      if (f.why === 'cardinality' && rel?.kind === 'relationship' && f.end !== undefined) {
+        const e = rel.ends[f.end], what = p.items[e.entity]?.title || 'instances'
+        return { step: f.step, text: `${others ? `for ${others}, ` : ''}${title(f.source, 'the relationship')} relates a number of ${what} other than its cardinality ${e.card} allows`, items: [f.source] }
+      }
       const text = f.why === 'property' ? `breaks the expected property "${title(f.source, '')}"` : f.why === 'stays-once-made' ? `${what} ends${change}, although the relationship stays once made` : f.why === 'fixed' ? `${what} changes${change}, although the relationship never changes` : f.why === 'monotonic' ? `${what} goes back${change}, although it never decreases` : `${what} skips a value${change}, although it changes one step at a time`
       return { step: f.step, text, items: [f.source] }
     }

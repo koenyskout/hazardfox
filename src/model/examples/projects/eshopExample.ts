@@ -93,17 +93,17 @@ export function eshopExampleProject(): Project {
   const bool = { type: 'boolean' as const }
   const address = { type: 'symbolic' as const, symbolicType: 'Address' }
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
-  const vPlacedBy = rP(b.relationship('placed by', order, customer, '*', '1', { reading: '{1} was placed by {2}' }))
+  const vPlacedBy = rP(b.relationship('placed by', order, customer, '*', '0..1', { reading: '{1} was placed by {2}' }))
   const vIncludes = rP(b.relationship('includes', order, product, '*', '*', { description: 'The items the customer ordered.' }))
   const vFul = rP(b.relationship('fulfils', shipment, order, '*', '1'))
   const vContains = rP(b.relationship('contains', shipment, product, '*', '*'))
   const vPays = rP(b.relationship('pays for', payment, order, '*', '1'))
-  const vCharged = rP(b.relationship('charged to', payment, customer, '*', '1', { description: 'The customer whose money is taken.', reading: '{1} is charged to {2}' }))
+  const vCharged = rP(b.relationship('charged to', payment, customer, '*', '0..1', { description: 'The customer whose money is taken.', reading: '{1} is charged to {2}' }))
   const vOperated = rP(b.relationship('operated by', session, customer, '*', '0..1', { description: 'The person actually using the session (none: a visitor without an account). Ground truth, not what the shop believes.', reading: '{1} is used by {2}' }))
   const vAuth = rP(b.relationship('authenticated as', session, customer, '*', '0..1', { description: 'The customer the shop recorded for the session (none: not logged in).', reading: '{1} is authenticated as {2}' }))
   const vSeen = rP(b.relationship('has seen details of', session, customer, '*', '*', { description: 'The personal details (name, address, orders) of the customer were shown in the session.', reading: '{1} has shown the details of {2}' }))
   const vRefunds = rP(b.relationship('refunds', refund, payment, '*', '1'))
-  const vPaidTo = rP(b.relationship('paid out to', refund, customer, '*', '1', { description: 'The customer whose account receives the money.', reading: '{1} is paid out to {2}' }))
+  const vPaidTo = rP(b.relationship('paid out to', refund, customer, '*', '0..1', { description: 'The customer whose account receives the money.', reading: '{1} is paid out to {2}' }))
   const vReturns = rP(b.relationship('returns an item of', ret, order, '*', '1'))
   /** Relationships that are records: once made, they stay (checked by `rel-lifetime`). */
   const stays = (...vs: Id<'variable'>[]) => b.update((p) => vs.reduce((q, v) => updateItem(q, (q.items[v] as { parent: Id }).parent as Id<'relationship'>, { lifetime: 'stays-once-made' }), p))
@@ -186,13 +186,13 @@ export function eshopExampleProject(): Project {
   const payP = { name: 'payment', entity: payment }, refP = { name: 'refund', entity: refund }, retP = { name: 'ret', entity: ret }, shpP = { name: 'shipment', entity: shipment }
   const fresh = (name: string, ent: Id<'entity'>, r: Id<'variable'>) => none('x', ent, is(r, 'true', name, 'x'))
   const shippedPre = some('x', shipment, is(vFul, 'true', 'x', O))
-  const opPlace = op('Place order', [ordP, custP, prodP, valP('address', address)], is(oStatus, 'being composed', O), [
+  const opPlace = op('Place order', [ordP, custP, prodP, valP('address', address)], and(is(oStatus, 'being composed', O), fresh(O, customer, vPlacedBy)), [
     eq(primed(oStatus, O), val('placed')),
     eq(primed(vPlacedBy, O, C), val('true')),
     eq(primed(vIncludes, O, P), val('true')),
     eq(primed(oAddr, O), param('address')),
   ])
-  const opPay = op('Initiate payment', [ordP, payP, custP, valP('amount', eur), dataP], fresh('payment', order, vPays), [
+  const opPay = op('Initiate payment', [ordP, payP, custP, valP('amount', eur), dataP], and(fresh('payment', order, vPays), fresh('payment', customer, vCharged)), [
     eq(primed(vPays, 'payment', O), val('true')),
     eq(primed(vCharged, 'payment', C), val('true')),
     eq(primed(pAmt, 'payment'), param('amount')),
@@ -206,7 +206,7 @@ export function eshopExampleProject(): Project {
     eq(primed(cShared, C), leaks),
   ])
   const opStatus = op('Update order status', [ordP, valP('status', { type: 'enum', states: ['being composed', 'placed', 'closed', 'cancelled'], enumType: 'Order status' })], null, [eq(primed(oStatus, O), param('status'))])
-  const opRefund = op('Issue refund', [refP, payP, custP, valP('amount', eur)], fresh('refund', payment, vRefunds), [
+  const opRefund = op('Issue refund', [refP, payP, custP, valP('amount', eur)], and(fresh('refund', payment, vRefunds), fresh('refund', customer, vPaidTo)), [
     eq(primed(vRefunds, 'refund', 'payment'), val('true')),
     eq(primed(rAmt, 'refund'), param('amount')),
     eq(primed(vPaidTo, 'refund', C), val('true')),

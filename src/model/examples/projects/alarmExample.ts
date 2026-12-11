@@ -62,9 +62,9 @@ export function alarmExampleProject(): Project {
   const opening = b.entity('Opening', { many: true, parent: house, relation: 'part', description: 'A door or window through which a person can get in.' })
   const person = b.entity('Person', { many: true, description: 'Anyone who can be in or near the house: resident, guest, technician, intruder, delivery person.' })
   const rP = (r: Id<'relationship'>) => predicateOf(b.project, r)!.id as Id<'variable'>
-  const vLives = rP(b.relationship('lives in', person, house, '*', '1', { description: 'The person is a resident of the house.', reading: '{1} lives in {2}' }))
-  const vMay = rP(b.relationship('may enter', person, house, '*', '1', { description: 'The owner agrees that the person may be in the house unaccompanied (residents, invited guests, a technician during a visit). Ground truth, whatever anybody believes.', reading: '{1} may enter {2}' }))
-  const vInside = rP(b.relationship('inside', person, house, '*', '1', { description: 'The person is in the house.', reading: '{1} is inside {2}' }))
+  const vLives = rP(b.relationship('lives in', person, house, '*', '0..1', { description: 'The person is a resident of the house.', reading: '{1} lives in {2}' }))
+  const vMay = rP(b.relationship('may enter', person, house, '*', '0..1', { description: 'The owner agrees that the person may be in the house unaccompanied (residents, invited guests, a technician during a visit). Ground truth, whatever anybody believes.', reading: '{1} may enter {2}' }))
+  const vInside = rP(b.relationship('inside', person, house, '*', '0..1', { description: 'The person is in the house.', reading: '{1} is inside {2}' }))
   b.update((p) => defineType(p, 'enum', 'Position', { states: ['closed', 'open'] }))
   b.update((p) => defineType(p, 'enum', 'Arming mode', { states: ['away', 'stay'] }))
   b.update((p) => defineType(p, 'enum', 'User role', { states: ['resident', 'guest'] }))

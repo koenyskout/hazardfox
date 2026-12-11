@@ -79,9 +79,9 @@ function autohold(p: Project): Project {
   const wheelTorque = b.range(drive, 'Propulsive torque', 'Nm', { definition: 'Torque at the wheels from the engine / drive train.' })
   const torqueNeeded = b.range(vehicle, 'Torque needed to hold', 'Nm', { definition: 'Wheel torque needed to keep the vehicle from rolling back; depends on inclination and mass (not derived here).' })
   const dangerous = b.boolean(area, 'Dangerous', { definition: 'Entering this region is unsafe (e.g. crossing, oncoming lane, a drop).' })
-  const near = b.relationship('is near', vehicle, object, '1', '*')
+  const near = b.relationship('is near', vehicle, object, '0..1', '*')
   const distance = b.range(near, 'Distance', 'm')
-  const locatedIn = b.relationship('is located in', vehicle, area, '1', '*')
+  const locatedIn = b.relationship('is located in', vehicle, area, '0..1', '*')
 
   // --- control structure ------------------------------------------------------------------------------------
   const node = { ah: b.find('node', 'Auto-Hold (AH) Module'), driver: b.find('node', 'Driver'), vehicle: b.find('node', 'Physical Vehicle'), env: b.find('node', 'Environment & Other Drivers') }

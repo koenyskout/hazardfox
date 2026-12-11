@@ -7,7 +7,7 @@ import type { Id, ItemOf } from '../base/ids'
 import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './satisfiable'
 import { lawsOf, propertiesOf, stepLawsOf, type SmtPart } from './lowering'
-import { hasPrev } from '../domain/stepProperties'
+import { cardinalityProperties, hasPrev } from '../domain/stepProperties'
 import { and, eq, is, or, quant, val, variable } from '../expr/build'
 import { paramCtx } from '../stpa/actionParams'
 import { children, mapChildren } from '../expr/walk'
@@ -29,6 +29,7 @@ const rules = defineRules({
   'property-preserved': { title: 'Operation breaks an expected property', why: 'An expected property says what the model should guarantee in every state or every step. There is a state where the operation is possible and its effect breaks the property (a state property: from a state where it held).', fix: 'Add the missing precondition or postcondition rows, or correct the property.' },
   'hazard-initial': { title: 'System can start in a hazard state', why: 'The initial condition (plus the domain laws) does not exclude a state in which the hazard condition holds.', fix: 'Strengthen the initial condition, or check whether a domain law is missing.' },
   'hazard-path': { title: 'Hazard reachable from the initial state', why: 'From the initial condition, a short sequence of possible operations leads to a state where the hazard condition holds.', fix: 'Add a precondition to one of the operations, or a UCA / constraint for it; if the sequence cannot happen in practice, a domain law is missing.' },
+  'rel-cardinality': { title: 'Operation breaks a cardinality', why: 'A relationship end with cardinality 1 or 0..1 (or another bound) says how many instances may be related at a time. From a state where every cardinality held, this operation can leave one where it fails: it makes a new link without ending the old one, or ends the only one.', fix: 'Add the missing row (end the old link) or a precondition (only when not yet linked). If the result can really happen, the cardinality is wrong: make it * or 0..1; if it is dangerous, it is a hazard.' },
   'constraint-initial': { title: 'Initial state may violate a system constraint', why: 'The initial condition (plus the domain laws) does not exclude a state in which the formal constraint is false.', fix: 'Strengthen the initial condition, or check whether the constraint states too much.' },
   'constraint-path': { title: 'System constraint can be violated', why: 'From the initial condition, a short sequence of possible operations leads to a state where the formal constraint is false: this is what the controls have to prevent.', fix: 'Make sure a control (a UCA, a requirement, a control algorithm) covers each step of the sequence; if the sequence cannot happen in practice, a domain law or precondition is missing.' },
   'constraint-weak': { title: 'System constraint does not exclude its hazard', why: 'A system constraint is usually the negation of its hazards. There is a state where the formal constraint holds and the linked hazard does too, so meeting the constraint does not prevent that hazard.', fix: 'Strengthen the constraint, or link it only to the hazards it prevents.' },
@@ -232,6 +233,25 @@ async function initialHazards(r: Run): Promise<void> {
   }
 }
 
+/** Every operation that changes a relationship must keep its cardinalities: from a state where every cardinality held, can it leave one where it fails (two patients attached to one pump)? A cardinality is a declaration: checked, never assumed (a physical one may also be written as a law). */
+async function cardinalitiesPreserved(r: Run): Promise<void> {
+  const { p, L, ctx, opts, out } = r
+  const cards = cardinalityProperties(p)
+  if (!cards.length) return
+  const closed = (c: (typeof cards)[number]) => c.params.reduceRight<Expr>((e, x) => quant('all', x.name, x.entity as Id<'entity'>, e), c.expr)
+  for (const o of itemsOfKind(p, 'operation')) {
+    if (!o.post.length) continue
+    const oc = opCtx(p, o), touched = new Set(o.post.flatMap((row) => varsOf(row, p)))
+    for (const c of cards) {
+      if (!c.variable || !touched.has(c.variable)) continue
+      const rel = p.items[c.source], e = closed(c)
+      if (rel?.kind !== 'relationship' || c.end === undefined) continue
+      const res = await satisfiable(p, [{ expr: e, ctx }, ...(o.pre ? [{ expr: o.pre, ctx: oc }] : []), ...o.post.map((expr) => ({ expr, ctx: oc })), { expr: { k: 'not', e }, ctx, after: true }], { ...opts, frame: o })
+      if (res.status === 'sat') out.push({ severity: 'warning', item: o.id, rule: 'rel-cardinality', message: `${L[o.id]}: ${o.title || 'the operation'} can break the cardinality ${rel.ends[c.end].card} of ${p.items[rel.ends[c.end].entity]?.title || 'an end'} in ${L[rel.id]} ${rel.title} (from a state where it held)`, related: [rel.id] })
+    }
+  }
+}
+
 /** A formal system constraint: it can hold at all, it excludes the hazards it is for, and which operations can break it (from a state where it held: those are what control has to prevent). */
 async function constraintChecks(r: Run): Promise<void> {
   const { p, L, ctx, opts, out } = r
@@ -372,6 +392,6 @@ async function operationHazards(r: Run): Promise<void> {
 export async function smtIssues(p: Project, opts: { instances?: number; laws?: boolean } = {}): Promise<Issue[]> {
   const ctx = { p }, inits = itemsOfKind(p, 'assumption').filter((a) => a.role === 'initial' && a.when)
   const r: Run = { p, L: computeLabels(p), ctx, opts, out: [], laws: lawsOf(p), inits, initParts: inits.map((a) => ({ expr: a.when!, ctx })) }
-  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, propertiesPreserved, constraintChecks, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
+  for (const check of [lawsConsistent, initialConsistent, conditionsNeverHold, lawsPreserved, propertiesPreserved, cardinalitiesPreserved, constraintChecks, initialHazards, subHazardsRefine, subHazardsCover, ucaPairs, operationHazards]) await check(r)
   return r.out
 }

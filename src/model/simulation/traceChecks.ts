@@ -85,7 +85,7 @@ export function symbolViolations(p: Project, t: Trace, r: Replay = replay(p, t))
 }
 
 /** Steps where a trace breaks a step property (`stepProperties`: written properties, relationship lifetimes, monotonic / sequential symbolic types), for each instance of its parameters; `lane`, `value`, `previous` for those about one variable. Unknown is not reported, so a property with `prev` is not checked at the first step. */
-export function propertyIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; source: Id; why: StepWhy; lane?: Lane; value?: string; previous?: string }[] {
+export function propertyIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; source: Id; why: StepWhy; end?: number; bind: Record<string, string>; lane?: Lane; value?: string; previous?: string }[] {
   const props = stepProperties(p)
   const out: ReturnType<typeof propertyIssues> = []
   if (!props.length) return out
@@ -96,8 +96,8 @@ export function propertyIssues(p: Project, t: Trace, r: Replay = replay(p, t)): 
       const binds = q.params.reduce<Record<string, string>[]>((bs, x) => bs.flatMap((b) => env.instances(x.entity).map((j) => ({ ...b, [x.name]: j }))), [{}])
       for (const bind of binds) {
         if (asBool(evalExpr(ctx, q.expr, env, bind)) !== false) continue
-        const lane = q.variable ? Lane.variable(q.variable, (q.at ?? []).map((n) => (n ? bind[n] : ''))) : undefined
-        out.push({ step: i, source: q.source, why: q.why, ...(lane ? { lane, value: st.state.get(lane), previous: i ? r.step(i - 1).state.get(lane) : undefined } : {}) })
+        const lane = q.variable && q.at ? Lane.variable(q.variable, q.at.map((n) => (n ? bind[n] : ''))) : undefined
+        out.push({ step: i, source: q.source, why: q.why, bind, ...(q.end !== undefined ? { end: q.end } : {}), ...(lane ? { lane, value: st.state.get(lane), previous: i ? r.step(i - 1).state.get(lane) : undefined } : {}) })
       }
     }
   }
