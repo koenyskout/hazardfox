@@ -726,6 +726,7 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .post-editor .post-set { gap: 6px 10px; } .post-editor .post-member { display: inline-flex; align-items: center; gap: 2px; }
 .post-editor .post-acts { display: flex; align-items: center; gap: 0; padding-top: 3px; } .post-editor .post-acts .x { margin: 0; }
 .post-editor .post-body select, .post-editor .post-body .select, .post-editor .post-body .picker-btn, .post-editor .post-body input:not([type=range]) { width: auto; min-width: 90px; max-width: 240px; min-height: 30px; font-size: 13px; border-radius: 6px; border: 1px solid var(--line); padding: 4px 8px; }
+.post-editor .post-body select, .post-editor .post-body .select { padding-right: 24px; }
 .post-editor .post-body .picker-btn { display: inline-flex; align-items: center; }
 .post-editor .post-body textarea { width: 100%; }
 .post-editor .post-body .hold-btn { margin-left: 4px; }
