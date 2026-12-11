@@ -74,14 +74,14 @@ export function EditPopup({ title, lines, empty, button, children, view, check }
 }
 
 /** One parameter: cells in a grid (name, type, …), remove button, and the type details underneath. */
-/** One line of a parameter editor, led by the parameter icon (`param={false}` for lines that are not parameters). */
-export function ParamRow({ cells, cols = cells.length, details, onRemove, param = true }: { cells: ReactNode[]; cols?: number; details?: ReactNode; onRemove: () => void; param?: boolean }) {
+/** One line of a parameter editor, led by the parameter icon (`derived` for a value computed from the parameters). */
+export function ParamRow({ cells, cols = cells.length, details, onRemove, derived }: { cells: ReactNode[]; cols?: number; details?: ReactNode; onRemove: () => void; derived?: boolean }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: `${param ? 'auto ' : ''}repeat(${cols}, minmax(0, 1fr)) auto`, gap: '6px 8px', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #e5e5e5)' }}>
-      {param && <span className="name-chip param" title="Parameter"><Icon name="param" size={13} /></span>}
+    <div style={{ display: 'grid', gridTemplateColumns: `auto repeat(${cols}, minmax(0, 1fr)) auto`, gap: '6px 8px', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border, #e5e5e5)' }}>
+      <span className="name-chip param" title={derived ? 'Derived value' : 'Parameter'}><Icon name={derived ? 'derived' : 'param'} size={13} /></span>
       {cells.map((c, i) => <Fragment key={i}>{c}</Fragment>)}
       <button className="x" title="Remove" onClick={onRemove}><Icon name="x" size={12} /></button>
-      {details && <div style={{ gridColumn: '1 / -1', paddingLeft: param ? 22 : 4 }}>{details}</div>}
+      {details && <div style={{ gridColumn: '1 / -1', paddingLeft: 22 }}>{details}</div>}
     </div>
   )
 }
