@@ -1,11 +1,11 @@
 import { manyEntity } from '../domain/relations'
 import { applyPost } from '../operation/postcondition'
-import { operationOf } from '../operation/operations'
+import { commands, operationOf, realizers } from '../operation/operations'
 import { preHolds } from '../operation/precondition'
 import { itemsOfKind } from '../project/tree'
 import type { Expr } from '../expr/ast'
 import { stateEnv, stateInstances, traceInstances, whenHolds, type Instances } from './env'
-import type { Env } from '../lang/eval'
+import { holds, type Env } from '../lang/eval'
 import { settle } from './derived'
 import { traceState } from './replay'
 import { setAll, type State } from '../trace/lane'
@@ -47,6 +47,15 @@ function occurrences(p: Project, st: State, inst: Instances, op: ItemOf<'operati
   return combos.map((c) => ({ on: op.id, what: 'occurs', ...(c.length ? { args: Object.fromEntries(c.filter(([, v]) => v !== '')) } : {}) }))
 }
 
+/** The control loop: an operation that is not spontaneous and that only control actions with a formal control algorithm realize (ideal actuation) occurs only as one of those commands, sent where its algorithm holds; the event is then on that control action. One that feedback or information realizes (sensing) is an event on that arrow. Otherwise the occurrence as it is. */
+function commanded(p: Project, op: ItemOf<'operation'>, e: TraceEvent, env: Env): TraceEvent[] {
+  const by = realizers(p, op.id), cmds = commands(p, op)
+  if (cmds) return cmds.flatMap((c) => (holds({ p }, c.algorithm!, env) === true ? [{ ...e, on: c.id }] : []))
+  if (op.spontaneous) return [e]
+  const arrow = by.find((c) => c.kind !== 'ca')
+  return [arrow ? { ...e, on: arrow.id } : e]
+}
+
 /** The states reached when `e` occurs in `s` (settled: `st`): none when its precondition fails or its rows cannot be applied; one per allowed value of a choice row (at most `maxChoices`). */
 function successors(p: Project, s: State, st: State, inst: Instances, op: ItemOf<'operation'>, e: TraceEvent, maxChoices: number): { ns: State; pick: State }[] {
   const env = stateEnv(p, st, { instances: inst })
@@ -78,7 +87,8 @@ export function reach(p: Project, start: State, target: Expr, o: ReachOptions = 
     const next: typeof layer = []
     for (const { s, path, chosen } of layer) {
       const st = settle(p, s, inst)
-      for (const op of ops) for (const e of occurrences(p, st, inst, op)) for (const { ns, pick } of successors(p, s, st, inst, op, e, maxChoices)) {
+      const here = env(s)
+      for (const op of ops) for (const e of occurrences(p, st, inst, op).flatMap((x) => commanded(p, op, x, here))) for (const { ns, pick } of successors(p, s, st, inst, op, e, maxChoices)) {
         const k = keyOf(ns)
         if (seen.has(k)) continue
         seen.add(k); explored++

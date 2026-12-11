@@ -1,7 +1,8 @@
 import { Base, defineKind, Has, hasTrait, Id, type ItemOf, type KindsWith } from '../base/ids'
 import { Offset } from '../base/geometry'
 import { TypeSpec } from '../types/typeSpec'
-import { dropNames, renameName } from '../expr/walk'
+import { dropNames, refsOf, renameName, reref } from '../expr/walk'
+import type { Expr } from '../expr/ast'
 
 
 /** Control structure node; `parent` nests nodes (hierarchy / subsystems). */
@@ -37,6 +38,8 @@ export interface ControlAction extends Base<'ca'>, Has<'event' | 'arrow'> {
   latency: string
   /** Actuator that carries this control action out (name; an attribute of the arrow, not a node) */
   actuator: string
+  /** The control algorithm, formally: when the issuing controller sends it, over its beliefs and internal variables (null: not formalized). Optional; reachability then only sends it where it holds, and a trace that sends it elsewhere is flagged. */
+  algorithm: Expr | null
   /** Guide words that make no sense for this control action (with a reason); not to be analysed */
   notApplicable: { guide: GuideWord; reason: string }[]
   bend: Offset | null
@@ -50,6 +53,8 @@ export interface Feedback extends Base<'feedback'>, Has<'event' | 'arrow'> {
   to: Id<'node'>
   /** Sensor that produces this feedback (name; an attribute of the arrow, not a node) */
   sensor: string
+  /** Optional operation this feedback realizes (sensing: its rows set the signals, a controller's beliefs or internal state); its occurrence is that operation occurring */
+  operation: Id<'operation'> | null
   bend: Offset | null
   labelShift: Offset | null
 }
@@ -59,6 +64,8 @@ export interface Information extends Base<'information'>, Has<'event' | 'arrow'>
   kind: 'information'
   from: Id<'node'>
   to: Id<'node'>
+  /** Optional operation this information realizes (like a feedback's) */
+  operation: Id<'operation'> | null
   bend: Offset | null
   labelShift: Offset | null
 }
@@ -94,8 +101,10 @@ declare module '../base/ids' {
 defineKind<'node'>({ kind: 'node', name: 'Control structure element', targets: { entities: ['entity'] }, enums: { role: NODE_ROLES }, tree: true, prefix: 'CS', defaults: () => ({ role: 'controller', entities: [], nudge: null, wide: 0, tall: 0 }), list: ['entities'] })
 defineKind<'ca'>({
   kind: 'ca', name: 'Control action', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'], affects: ['variable'], operation: ['operation'] }, enums: { duration: DURATIONS, actuation: ACTUATIONS }, prefix: 'CA',
-  defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', notApplicable: [], bend: null, labelShift: null }),
+  defaults: () => ({ from: '', to: '', duration: 'continuous', affects: [], params: [], operation: null, actuation: 'ideal', latency: '', actuator: '', algorithm: null, notApplicable: [], bend: null, labelShift: null }),
   required: ['from', 'to'], optional: ['operation'], list: ['affects'],
+  refs: (c) => (c.algorithm ? refsOf(c.algorithm) : []),
+  rewrite: (c, from, to) => { if (c.algorithm) c.algorithm = reref(c.algorithm, from, to) },
   // renaming a parameter renames it in the UCAs' parameter conditions, removing one drops the comparisons that mention it
   onUpdate: (d, ca, before, patch) => {
     if (!('params' in patch)) return
@@ -108,8 +117,8 @@ defineKind<'ca'>({
     }
   },
 })
-defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', bend: null, labelShift: null }), required: ['from', 'to'] })
-defineKind<'information'>({ kind: 'information', name: 'Information', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'] }, prefix: 'INF', defaults: () => ({ from: '', to: '', bend: null, labelShift: null }), required: ['from', 'to'] })
+defineKind<'feedback'>({ kind: 'feedback', name: 'Feedback', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'], operation: ['operation'] }, prefix: 'FB', defaults: () => ({ from: '', to: '', sensor: '', operation: null, bend: null, labelShift: null }), required: ['from', 'to'], optional: ['operation'] })
+defineKind<'information'>({ kind: 'information', name: 'Information', traits: { event: true, arrow: true }, targets: { from: ['node'], to: ['node'], operation: ['operation'] }, prefix: 'INF', defaults: () => ({ from: '', to: '', operation: null, bend: null, labelShift: null }), required: ['from', 'to'], optional: ['operation'] })
 
 export const GUIDE_WORDS = [
   'not-provided',

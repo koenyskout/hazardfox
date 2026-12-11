@@ -1,6 +1,6 @@
 import { computeLabels, DELETED } from '../project/labels'
 import { linking } from '../project/index'
-import { allParams, effectOf } from '../operation/operations'
+import { allParams, commands, effectOf } from '../operation/operations'
 import { assignment } from '../operation/postcondition'
 import { opCtx } from '../operation/precondition'
 import type { Id, ItemOf } from '../base/ids'
@@ -8,7 +8,7 @@ import type { Project } from '../project/item'
 import { satisfiable, type SmtResult } from './satisfiable'
 import { lawsOf, propertiesOf, stepLawsOf, type SmtPart } from './lowering'
 import { hasPrev } from '../domain/stepProperties'
-import { and, eq, is, quant, val, variable } from '../expr/build'
+import { and, eq, is, or, quant, val, variable } from '../expr/build'
 import { paramCtx } from '../stpa/actionParams'
 import { children, mapChildren } from '../expr/walk'
 import { laneFor } from '../lang/eval'
@@ -199,7 +199,7 @@ async function initialHazards(r: Run): Promise<void> {
     const ops = itemsOfKind(p, 'operation').filter((o) => o.post.length)
     const K = 3, budget = { n: 150 }
     const seqParts = (seq: typeof ops): { parts: SmtPart[]; frames: { op: (typeof ops)[number]; step: number }[] } => ({
-      parts: [...initParts, ...seq.flatMap((o, i) => { const oc = opCtx(p, o); return [...(o.pre ? [{ expr: o.pre, ctx: oc, step: i }] : []), ...o.post.map((expr) => ({ expr, ctx: oc, step: i }))] })],
+      parts: [...initParts, ...seq.flatMap((o, i) => { const oc = opCtx(p, o), cmds = commands(p, o); return [...(o.pre ? [{ expr: o.pre, ctx: oc, step: i }] : []), ...(cmds ? [{ expr: or(...cmds.map((c) => c.algorithm!)), ctx, step: i }] : []), ...o.post.map((expr) => ({ expr, ctx: oc, step: i }))] })],
       frames: seq.map((op, step) => ({ op, step })),
     })
     let level: (typeof ops)[] = [[]]

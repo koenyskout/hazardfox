@@ -1,6 +1,5 @@
 import { elideAt } from '../../../model/lang/instances'
 import { Fragment } from 'react'
-import { linking } from '../../../model/project/index'
 import { aboutOf, isWorld, VARIABLE_LAYER_LABELS, VARIABLE_LAYERS, VARIABLE_OWNER, type VariableLayer } from '../../../model/domain/variable'
 import { ControllerEditorButton } from '../../formal/VariableMap'
 import { Select } from '../../common/Select'
@@ -12,7 +11,7 @@ import { addBelief, addSignal, affectable, beliefsAbout, beliefsOf, setLayer, si
 import { attributesOf, generalisations, predicateOf, variablesIn, worldVariables } from '../../../model/domain/relations'
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
-import { inheritedOperations, operationsOf, opSignature } from '../../../model/operation/operations'
+import { inheritedOperations, operationsOf, opSignature, realizers } from '../../../model/operation/operations'
 import { opCtx } from '../../../model/operation/precondition'
 import { type Actuation, ACTUATION_LABELS, ACTUATIONS, DURATION_LABELS, GUIDE_WORD_LABELS, GUIDE_WORDS } from '../../../model/stpa/controlStructure'
 import { type Cause, CAUSES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, setScenarioType, STRIDE } from '../../../model/stpa/scenario'
@@ -183,7 +182,7 @@ function OperationFields({ it, set }: { it: ItemOf<'operation'>; set: SetPatch }
           <PostSummary it={it} set={set} field="interrupt" />
         </Field>
       )}
-      <Field label="Realized by"><div className="reflist">{linking(p, 'ca', 'operation', it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!itemsOfKind(p, 'ca').some((c) => c.operation === it.id) && <span className="muted">no control action</span>}</div></Field>
+      <Field label="Realized by"><div className="reflist">{realizers(p, it.id).map((c) => <Ref key={c.id} id={c.id} />)}{!realizers(p, it.id).length && <span className="muted">no control action, feedback or information</span>}</div></Field>
     </>
   )
 }
@@ -350,6 +349,20 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
       )}
       {it.kind === 'ca' && (
         <LinkField it={it} f="affects" set={set} label="Affects (controlled variables)" hint="Variables this action changes: world variables, or the beliefs and internal state of the receiving controller." options={[...worldVariables(p), ...affectable(p, it.to)]} />
+      )}
+      {(it.kind === 'feedback' || it.kind === 'information') && (
+        <Field label="Operation" hint="Optional: the operation this arrow is (sensing or reporting). Its rows set the signals, or a controller's beliefs or internal state; a trace event on the arrow is that operation occurring, and the search for ways to a hazard can take it.">
+          <Select value={it.operation ?? ''} onChange={(e) => set({ operation: (e.target.value || null) as Id<'operation'> | null })}>
+            <option value="">— none —</option>
+            {itemsOfKind(p, 'operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
+          </Select>
+        </Field>
+      )}
+      {it.kind === 'ca' && (
+        <Field label="Control algorithm" hint="Optional: when the controller sends this action, as a condition over its beliefs and internal variables (what it knows). The search for ways to a hazard then sends it only where this holds, and a trace that sends it elsewhere is flagged.">
+          <ConditionPopup title="Edit control algorithm" e={it.algorithm} onChange={(algorithm) => set({ algorithm })} vars={affectable(p, it.from)}
+            note={<p className="muted">Only what the controller knows: its beliefs and internal variables. A wrong belief that makes this true at the wrong time is a causal scenario.</p>} />
+        </Field>
       )}
       {it.kind === 'ca' && (
         <Field label="Domain operation">

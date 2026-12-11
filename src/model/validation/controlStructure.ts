@@ -5,8 +5,11 @@ import { parseTime } from '../expr/time'
 import { unnamedType } from '../types/typeSpec'
 import { allParams, operationOfCa } from '../operation/operations'
 import { defineCheck, defineRules } from './rules'
+import { check } from '../lang/typing'
+import { varsOf } from '../lang/literals'
 
 const rules = defineRules({
+  'ca-algorithm': { title: 'Control algorithm reads what the controller cannot know', why: 'A control algorithm decides from the controller\'s beliefs and internal state. A world variable in it pretends the controller knows the truth, which hides exactly the scenarios where its beliefs are wrong.', fix: 'Use the controller\'s belief about the world variable (add one if missing), or fix the condition.' },
   'ca-instantaneous-stsoon': { title: 'Instantaneous control action with "stopped too soon / applied too long" UCA', why: 'This guide word only applies to continuous control actions; an instantaneous one cannot be stopped or applied for too long.', fix: 'Delete the UCA, or change the duration of the control action to continuous if that is wrong.' },
   'ca-na-conflict': { title: 'Guide word marked not applicable but has UCAs', why: 'The control action says a guide word cannot apply, yet UCAs exist for it. One of the two is wrong.', fix: 'Remove the "not applicable" mark, or delete the UCAs.' },
   'ca-no-scenarios': { title: 'No scenarios for improper execution of the control action', why: 'Besides why a UCA happens, STPA asks why a control action is not executed properly (actuator, delay, controlled process).', fix: 'Add scenarios of type "control action not executed properly" for this control action.' },
@@ -20,6 +23,13 @@ const rules = defineRules({
 declare module './rules' { interface Rules extends Record<keyof typeof rules, Rule> {} }
 
 defineCheck(({ p, L, add, nm }) => {
+  for (const ca of itemsOfKind(p, 'ca')) {
+    if (!ca.algorithm) continue
+    for (const d of check({ p }, ca.algorithm)) add(d.level, ca, 'expr-type', `${nm(ca)}: control algorithm: ${d.msg}`)
+    const own = new Set(affectable(p, ca.from).map((v) => v.id))
+    const foreign = varsOf(ca.algorithm, p).filter((v) => !own.has(v))
+    if (foreign.length) add('warning', ca, 'ca-algorithm', `${nm(ca)}: the control algorithm reads ${foreign.map((v) => L[v] ?? v).join(', ')}, which is not a belief or internal variable of the controller`, foreign)
+  }
   const ucas = itemsOfKind(p, 'uca')
   for (const ca of itemsOfKind(p, 'ca')) {
     if (!guideApplies(ca, 'stopped-too-soon') && ucas.some((u) => u.ca === ca.id && u.guide === 'stopped-too-soon')) add('warning', ca, 'ca-instantaneous-stsoon', `${L[ca.id]} ${ca.title}: instantaneous control action has "stopped too soon / applied too long" UCAs`)

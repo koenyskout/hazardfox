@@ -146,6 +146,15 @@ theorem reachS_state {law : State → Prop} {s : State} : ReachS init step law (
     | start hi hl => exact .start hi hl
     | next _ hs hl ih => exact .next ih hs hl trivial
 
+/-- Fewer steps, fewer reachable states. A control algorithm only lets a command's operation occur where the
+algorithm holds, so it restricts the step relation: what the search finds with it is reachable without it. -/
+theorem reachS_step_anti {step2 : State → State → Prop} (h21 : ∀ s s', step2 s s' → step s s')
+    {law : State → Prop} {slaw : State → State → Prop} {s : State} (h : ReachS init step2 law slaw s) :
+    ReachS init step law slaw s := by
+  induction h with
+  | start hi hl => exact .start hi hl
+  | next _ hs hl ht ih => exact .next ih (h21 _ _ hs) hl ht
+
 /-- An expected state property that holds initially and that every lawful step keeps holds in every reachable state. -/
 theorem property_inductive {law : State → Prop} {slaw : State → State → Prop} {q : State → Prop}
     (hi : ∀ s, init s → law s → q s) (hs : ∀ s s', q s → law s → step s s' → law s' → slaw s s' → q s')

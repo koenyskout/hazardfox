@@ -279,6 +279,9 @@
     "domain/assumption.ts:when": {
       "role": "domain law / initial condition / expected property (with prev: about every two consecutive steps)"
     },
+    "stpa/controlStructure.ts:algorithm": {
+      "role": "control algorithm: when the controller sends a control action, over its beliefs and internal variables"
+    },
     "domain/stepProperties.ts:expr": {
       "role": "step property: written, or declared by a relationship lifetime or a monotonic / sequential symbolic type"
     },

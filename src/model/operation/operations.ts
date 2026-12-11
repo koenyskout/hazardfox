@@ -1,4 +1,5 @@
 import { itemsOfKind } from '../project/tree'
+import { linking } from '../project/index'
 import { readRel } from '../domain/relationship'
 import { paramSummary } from '../stpa/actionParams'
 import { generalisations, isA } from '../domain/relations'
@@ -23,10 +24,19 @@ export const paramText = (p: Project, x: OpParam) => (x.data ? paramSummary(p, {
 /** "Lower(gate: Gate)" with the parameter types as plain text. */
 export const opSignature = (p: Project, o: ItemOf<'operation'>) => `${o.title || 'operation'}(${o.params.map((x) => `${paramText(p, x)}`).join(', ')})`
 
-/** The operation a control action realizes, if it exists. */
+/** What realizes operation `o`: control actions (commands), feedback and information (sensing, reporting). */
+export const realizers = (p: Project, o: Id): (ItemOf<'ca'> | ItemOf<'feedback'> | ItemOf<'information'>)[] => [...linking(p, 'ca', 'operation', o), ...linking(p, 'feedback', 'operation', o), ...linking(p, 'information', 'operation', o)]
+
+/** The control loop's guard on an operation: when it is not spontaneous and only control actions with a formal control algorithm realize it (ideal actuation), those commands with their algorithms (it occurs only where one holds); null: unguarded. */
+export function commands(p: Project, o: ItemOf<'operation'>): ItemOf<'ca'>[] | null {
+  const by = realizers(p, o.id)
+  return !o.spontaneous && by.length && by.every((c) => c.kind === 'ca' && c.algorithm && c.actuation === 'ideal') ? (by as ItemOf<'ca'>[]) : null
+}
+
+/** The operation a control action, feedback or information realizes, if it exists. */
 export const operationOfCa = (p: Project, ca: Id): ItemOf<'operation'> | null => {
   const c = p.items[ca]
-  const o = c?.kind === 'ca' && c.operation ? p.items[c.operation] : undefined
+  const o = (c?.kind === 'ca' || c?.kind === 'feedback' || c?.kind === 'information') && c.operation ? p.items[c.operation] : undefined
   return o?.kind === 'operation' ? o : null
 }
 

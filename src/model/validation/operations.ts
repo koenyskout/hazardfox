@@ -1,4 +1,4 @@
-import { allParams, viaError } from '../operation/operations'
+import { allParams, viaError, realizers } from '../operation/operations'
 import { changesOf, mentions } from '../operation/effects'
 import { predicateOf } from '../domain/relations'
 import { LIFETIME_TEXT } from '../domain/relationship'
@@ -27,7 +27,7 @@ defineCheck(({ p, add, nm }) => {
   for (const o of itemsOfKind(p, 'operation')) for (const d of postDiags(p, o)) add(d.level, o, 'op-post', `${nm(o)}: row ${d.row + 1}: ${d.msg}`)
   for (const o of itemsOfKind(p, 'operation')) {
     for (const d of postDiags(p, o, o.interrupt)) add(d.level, o, 'op-post', `${nm(o)}: interrupted outcome, row ${d.row + 1}: ${d.msg}`)
-    if (!o.spontaneous && itemsOfKind(p, 'ca').length && !itemsOfKind(p, 'ca').some((c) => c.operation === o.id)) add('info', o, 'op-unrealized', `${nm(o)}: not spontaneous, but no control action realizes it`)
+    if (!o.spontaneous && itemsOfKind(p, 'ca').length && !realizers(p, o.id).length) add('info', o, 'op-unrealized', `${nm(o)}: not spontaneous, but no control action, feedback or information realizes it`)
     if (o.duration.trim() && !parseTime(o.duration)) add('warning', o, 'op-duration', `${nm(o)}: duration "${o.duration}" is not a positive time`)
   }
   for (const op of itemsOfKind(p, 'operation')) {

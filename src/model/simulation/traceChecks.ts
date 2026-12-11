@@ -104,6 +104,18 @@ export function propertyIssues(p: Project, t: Trace, r: Replay = replay(p, t)): 
   return out
 }
 
+/** Steps where a control action with a formal control algorithm is sent although the algorithm is false there (the controller's beliefs and internal state at that step say not to send it). Unknown is not reported. */
+export function algorithmIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; ca: Id<'ca'> }[] {
+  const out: { step: number; ca: Id<'ca'> }[] = []
+  t.steps.forEach((s, i) => {
+    for (const e of s.events) {
+      const ca = p.items[e.on]
+      if (e.what === 'occurs' && ca?.kind === 'ca' && ca.algorithm && r.step(i).holds(ca.algorithm) === false) out.push({ step: i, ca: ca.id })
+    }
+  })
+  return out
+}
+
 /** Domain laws (assumptions of role `law`) that a trace state breaks: the first step and law that fail. A law that is unknown in a state is not reported. */
 export function lawIssues(p: Project, t: Trace, r: Replay = replay(p, t)): { step: number; law: Id<'assumption'> }[] {
   const laws = itemsOfKind(p, 'assumption').filter((a) => a.role === 'law' && a.when)
