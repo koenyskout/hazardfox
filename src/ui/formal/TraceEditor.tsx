@@ -93,7 +93,7 @@ function TbMenu({ label, title, children }: { label: ReactNode; title?: string; 
 const pickLane = (e: React.ChangeEvent<HTMLSelectElement>, add: (lane: Lane) => void) => { const x = e.target.value; if (x && x !== '*') add(Lane.parse(x)) }
 
 /** Adds rows, instances, steps and drafted or searched steps to a trace. */
-function TraceToolbar({ s, notes, setNotes, side }: { s: Scenario; notes: boolean; setNotes: (b: boolean) => void; side?: { open: boolean; toggle: () => void } }) {
+function TraceToolbar({ s, side }: { s: Scenario; side?: { open: boolean; toggle: () => void } }) {
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
@@ -157,7 +157,6 @@ function TraceToolbar({ s, notes, setNotes, side }: { s: Scenario; notes: boolea
           {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
         </Select>}
       </TbMenu>
-      <button className={notes ? 'on' : ''} title="Show or hide the note of each step" onClick={() => setNotes(!notes)}>Notes</button>
       {found && <span className="hint found">{found}</span>}
       <span className="hint info" title="A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).">ⓘ</span>
     </div>
@@ -251,7 +250,7 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
 }
 
 /** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
-function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: boolean; sel: number; setSel: (i: number) => void }) {
+function TraceGrid({ s, notes: showNotes, setNotes, sel, setSel }: { s: Scenario; notes: boolean; setNotes: (b: boolean) => void; sel: number; setSel: (i: number) => void }) {
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const [showConst, setShowConst] = useState(false)
   const fold = (k: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(k)) n.add(k); return n })
@@ -295,8 +294,8 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
           </tr>
         </thead>
         <tbody>
-          {showNotes && <tr>
-            <th className="muted">What happens</th>
+          {!showNotes ? <tr className="layer-row"><th colSpan={t.steps.length + 1}><button type="button" className="fold" title="Show what happens in each step" onClick={() => setNotes(true)}>▸ What happens <span className="muted">{t.steps.filter((x) => x.note).length}</span></button></th></tr> : <tr>
+            <th><button type="button" className="fold" title="Hide the notes" onClick={() => setNotes(false)}>▾ What happens</button></th>
             {t.steps.map((st, i) => (
               <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} compact /></td>
             ))}
@@ -353,9 +352,9 @@ export function TraceEditor({ s, context }: { s: Scenario; context?: ContextEdit
     <div className={'trace' + (has && side ? ' with-side' : '')}>
       {has && side && <UcaSide s={s} sel={sel} Context={context!} />}
       <div className="trace-main">
-        <TraceToolbar s={s} notes={notes} setNotes={setNotes} side={has ? { open: side, toggle: () => setSide(!side) } : undefined} />
+        <TraceToolbar s={s} side={has ? { open: side, toggle: () => setSide(!side) } : undefined} />
         <TraceChecks s={s} showWhen={false} />
-        {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} notes={notes} sel={sel} setSel={setPicked} />}
+        {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} notes={notes} setNotes={setNotes} sel={sel} setSel={setPicked} />}
       </div>
     </div>
   )
