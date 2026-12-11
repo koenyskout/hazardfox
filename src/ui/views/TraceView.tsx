@@ -12,14 +12,36 @@ export function Trace() {
   const labels = useLabels()
   const rows = flatten(p, 'hazard')
   const ucas = itemsOfKind(p, 'uca').sort(byLabel(labels))
-  const [matrix, setMatrix] = useState(false)
+  const [tab, setTab] = useState<'hazard' | 'matrix' | 'scenario'>('hazard')
+  const matrix = tab === 'matrix'
+  const scenarios = itemsOfKind(p, 'scenario').sort(byLabel(labels))
+  const reqs = itemsOfKind(p, 'requirement')
   return (
     <div className="page">
       <div className="tabs">
-        <button className={!matrix ? 'on' : ''} onClick={() => setMatrix(false)}>Per hazard</button>
-        <button className={matrix ? 'on' : ''} onClick={() => setMatrix(true)}>Hazard × UCA matrix</button>
+        <button className={tab === 'hazard' ? 'on' : ''} onClick={() => setTab('hazard')}>Per hazard</button>
+        <button className={matrix ? 'on' : ''} onClick={() => setTab('matrix')}>Hazard × UCA matrix</button>
+        <button className={tab === 'scenario' ? 'on' : ''} onClick={() => setTab('scenario')}>Scenarios → requirements</button>
       </div>
-      {!matrix ? (
+      {tab === 'scenario' ? (
+        <>
+        <p className="hint">Tinted cells mark scenarios without a requirement or mitigation yet.</p>
+        <table className="grid left">
+          <thead><tr><th>Scenario</th><th>Requirements</th></tr></thead>
+          <tbody>
+            {scenarios.map((s) => {
+              const rs = reqs.filter((r) => r.sources.includes(s.id)).map((r) => r.id)
+              return (
+                <tr key={s.id}>
+                  <td><Ref id={s.id} /> {s.title}</td>
+                  <td className={!rs.length ? 'gap' : ''}>{chips(rs, labels)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        </>
+      ) : !matrix ? (
         <>
         <p className="hint">Tinted cells mark hazards without a constraint or UCA yet.</p>
         <table className="grid left">
