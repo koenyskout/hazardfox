@@ -16,6 +16,7 @@ import { relationshipOperation } from '../../model/operation/relationshipOperati
 import { entityOperation } from '../../model/operation/entityOperation'
 import { askConfirm } from '../common/dialogs'
 import { addBelief } from '../../model/stpa/processModel'
+import { NAMED } from '../common/Picker'
 import { updateItem } from '../../model/project/edit'
 import { and } from '../../model/expr/build'
 import { draftTrace } from '../../model/simulation/traceDraft'
@@ -87,7 +88,7 @@ function FindingRow({ f, showItem = true }: { f: Finding; showItem?: boolean }) 
   const dismiss = f.rule && DISMISS[f.rule]
   return (
     <li className="finding-row">
-      {showItem && <><Ref id={f.item} /> <span className="ftitle">{text || <i className="muted">untitled</i>}</span></>}
+      {showItem && <><Ref id={f.item} /> {!NAMED.has(it.kind) && <span className="ftitle">{text || <i className="muted">untitled</i>}</span>}</>}
       {f.related && f.related.length > 0 && <span className="reflist">links to {f.related.map((r) => <Ref key={r} id={r} />)}</span>}
       {f.detail && <span className="muted">{f.detail}</span>}
       <ParamTag item={f.item} param={f.param} />
@@ -193,7 +194,7 @@ export function Validation({ details }: { details?: boolean }) {
             <details key={g.key} className={'finding-group sev-' + g.severity} open={groups.length <= 6 || g.severity !== 'info'}>
               <summary>
                 <SevIcon s={g.severity} />
-                {by === 'rule' ? <b>{g.title}</b> : <><Ref id={g.key} /> <b>{p.items[g.key].title || (p.items[g.key].kind === 'uca' ? '' : 'untitled')}</b> <small className="muted">{kindName(p.items[g.key].kind)}</small></>}
+                {by === 'rule' ? <b>{g.title}</b> : <><Ref id={g.key} /> {!NAMED.has(p.items[g.key].kind) && <b>{p.items[g.key].title || (p.items[g.key].kind === 'uca' ? '' : 'untitled')}</b>} <small className="muted">{kindName(p.items[g.key].kind)}</small></>}
                 {g.ai && by === 'rule' && <span className="ai-tag" title="From the AI review: a hint, not a verdict">AI</span>}
                 <span className="count">{g.rows.length}</span>
               </summary>
