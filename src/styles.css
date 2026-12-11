@@ -875,3 +875,10 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .trace-grid td.chg { background-color: color-mix(in srgb, var(--accent-2) 11%, transparent); background-image: linear-gradient(to right, var(--accent-2) 4px, transparent 4px); }
 .trace-grid td.chg :is(select, .select, input) { font-weight: 700; font-style: normal; color: var(--text); border-color: color-mix(in srgb, var(--accent-2) 45%, var(--line)); }
 .trace-grid td.chg.mm, .trace-grid td.chg.conflict { background-color: color-mix(in srgb, var(--danger) 14%, transparent); background-image: linear-gradient(to right, var(--danger) 4px, transparent 4px); }
+
+/* The note of a step explains it: always readable under the header; the toolbar of the editor only while editing. */
+.trace-grid td.note .rich-tools { display: none; } .trace-grid td.note:focus-within .rich-tools { display: flex; }
+.trace-grid td.note > *, .trace-grid td.note .rich { max-height: 9em; overflow: auto; }
+.trace-grid td.note .rich-edit { border-color: transparent; background: transparent; font-size: 12px; line-height: 1.35; padding: 2px 4px; }
+.trace-grid td.note .rich-edit:hover, .trace-grid td.note .rich-edit:focus { border-color: var(--line); background: var(--panel); }
+.trace-grid td.note { vertical-align: top; }

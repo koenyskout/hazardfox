@@ -295,6 +295,12 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
           </tr>
         </thead>
         <tbody>
+          {showNotes && <tr>
+            <th className="muted">What happens</th>
+            {t.steps.map((st, i) => (
+              <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} compact /></td>
+            ))}
+          </tr>}
           {section(<span title="Events happen at the step; the rows below show the state after them">Events at this step</span>)}
           <tr>
             <th className="muted">Events</th>
@@ -313,12 +319,6 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
           {constRows.length > 0 && <tr className="const-row"><th colSpan={t.steps.length + 1}>{showConst ? 'All rows shown. ' : `${constRows.length} row${constRows.length > 1 ? 's' : ''} never change${constRows.length > 1 ? '' : 's'} and ${constRows.length > 1 ? 'are' : 'is'} hidden: ${[...new Set(constRows.map((l) => (l.v.title || '').trim()).filter(Boolean))].slice(0, 4).join(', ')}${new Set(constRows.map((l) => (l.v.title || '').trim())).size > 4 ? '…' : ''}. `}<button type="button" onClick={() => setShowConst(!showConst)}>{showConst ? 'Hide the unchanging rows' : 'Show them'}</button></th></tr>}
           {words.length > 0 && section('In words')}
           {words.map((w) => laneRow(w, <span className="lane-words">{w.v.title}</span>))}
-          {showNotes && <tr>
-            <th className="muted">Note</th>
-            {t.steps.map((st, i) => (
-              <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} /></td>
-            ))}
-          </tr>}
         </tbody>
       </table>
     </div>
@@ -344,7 +344,7 @@ function UcaSide({ s, sel, Context }: { s: Scenario; sel: number; Context: Conte
 
 export function TraceEditor({ s, context }: { s: Scenario; context?: ContextEditor }) {
   const p = useProject()
-  const [notes, setNotes] = useState(false)
+  const [notes, setNotes] = useState(true)
   const [side, setSide] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
   const has = !!context && !!ucaItem(p, s)
