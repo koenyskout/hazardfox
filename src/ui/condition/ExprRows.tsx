@@ -128,7 +128,7 @@ function Row({ env, x, path, onRemove, move }: { env: Env; x: Expr; path: number
 
 function QuantRow({ env, x, path, remove }: { env: Env; x: Q; path: number[]; remove: ReactNode }) {
   const { p, edit } = env
-  const entities = itemsOfKind(p, 'entity').filter((e) => manyEntity(p, e.id))
+  const entities = itemsOfKind(p, 'entity').filter((e) => manyEntity(p, e.id) || e.id === x.entity) // an end of a relationship may be many by its cardinality only
   const body = x.body
   const multi = body.k === 'and' || body.k === 'or'
   return (
