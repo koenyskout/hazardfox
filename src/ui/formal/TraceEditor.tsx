@@ -286,6 +286,12 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
           </tr>
         </thead>
         <tbody>
+          {section(<span title="Events happen at the step; the rows below show the state after them">Events at this step</span>)}
+          <tr>
+            <th className="muted">Events</th>
+            {t.steps.map((_, i) => <EventsCell key={i} s={s} i={i} notes={notes} actionAt={actionAt} />)}
+          </tr>
+          {section(<span className="muted" title="Values after the events of the step took effect; a faint value just continues">State after the events</span>)}
           {VARIABLE_LAYERS.map((layer) => {
             const rows = vars.filter((l) => l.v.layer === layer)
             return rows.length > 0 && (
@@ -297,11 +303,6 @@ function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: b
           })}
           {words.length > 0 && section('In words')}
           {words.map((w) => laneRow(w, <span className="lane-words">{w.v.title}</span>))}
-          {section('Events')}
-          <tr>
-            <th className="muted">Events</th>
-            {t.steps.map((_, i) => <EventsCell key={i} s={s} i={i} notes={notes} actionAt={actionAt} />)}
-          </tr>
           {showNotes && <tr>
             <th className="muted">Note</th>
             {t.steps.map((st, i) => (
