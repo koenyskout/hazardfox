@@ -7,7 +7,7 @@ import type { Project } from '../project/item'
 
 /** Lowers conditions to SMT-LIB and runs them on the SMT backend (z3 unless `setSmtBackend` says otherwise). */
 export type SmtResult =
-  | { status: 'sat'; witness: { label: string; value: string; id?: Id<'variable'>; names?: string[] }[]; /** values of the `$parameters` the conditions mention */ params: Record<string, string>; /** an SMT assertion excluding this state's values of the variables in `opts.blockOn` (to ask for another example) */ block: string }
+  | { status: 'sat'; witness: { label: string; value: string; id?: Id<'variable'>; names?: string[] }[]; /** values of the `$parameters` the conditions mention */ params: Record<string, string>; /** an SMT assertion excluding this state's values of the yes/no, enumeration and set variables in `opts.blockOn` (to ask for another example) */ block: string }
   | { status: 'unsat' }
   | { status: 'unknown'; reason: string }
 
@@ -34,7 +34,9 @@ export async function satisfiable(p: Project, parts: SmtPart[], opts: { instance
   const known = v.model.flatMap((d) => { const lane = byName.get(`|${d.name}|`); return lane && lane.id !== null ? [{ lane, d }] : [] })
   const witness = known.map(({ lane, d }): Extract<SmtResult, { status: 'sat' }>['witness'][number] => ({ label: lane.label, id: lane.id!, names: lane.names, value: periodValue(lane, d, v.model) }))
   const params = Object.fromEntries(v.model.flatMap((d) => { const lane = byName.get(`|${d.name}|`); return lane && lane.id === null && lane.label.startsWith('$') ? [[lane.label.slice(1), lane.decode(d.value)] as const] : [] }))
-  const eqs = known.flatMap(({ lane, d }) => (opts.blockOn?.has(lane.id!) ? [`(= ${lane.smt} ${d.raw})`, ...(lane.end ? [`(= ${lane.end} ${endOf(lane, v.model)?.raw})`] : [])] : []))
+  // another example must differ in a yes/no, enumeration or set value: numbers and symbols have endless values, so a new one is no new example
+  const finite = (id: string) => { const t = (p.items[id] as { type?: string } | undefined)?.type; return t === 'boolean' || t === 'enum' || t === 'set' }
+  const eqs = known.flatMap(({ lane, d }) => (opts.blockOn?.has(lane.id!) && finite(lane.id!) ? [`(= ${lane.smt} ${d.raw})`, ...(lane.end ? [`(= ${lane.end} ${endOf(lane, v.model)?.raw})`] : [])] : []))
   return { status: 'sat', witness, params, block: eqs.length ? `(not (and ${eqs.join(' ')}))` : 'false' }
 }
 
