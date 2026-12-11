@@ -1,4 +1,4 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Select } from '../common/Select'
 import { ucaItem } from '../../model/stpa/hazards'
 import { updateItem } from '../../model/project/edit'
@@ -72,10 +72,23 @@ function freshName(p: Project, t: Trace, entity: Id): string {
   return base + k
 }
 
+/** A toolbar button with a small panel of controls under it; closes on an outside click (not on the pickers it opens). */
+function TbMenu({ label, title, children }: { label: ReactNode; title?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const h = (e: MouseEvent) => { const t = e.target as Element; if (!box.current?.contains(t) && !t.closest('.select-pop, .picker-pop')) setOpen(false) }
+    window.addEventListener('mousedown', h)
+    return () => window.removeEventListener('mousedown', h)
+  }, [open])
+  return <span className="tb-menu" ref={box}><button type="button" className={open ? 'on' : ''} title={title} onClick={() => setOpen(!open)}>{label} <span className="muted">▾</span></button>{open && <div className="tb-pop">{children}</div>}</span>
+}
+
 const pickLane = (e: React.ChangeEvent<HTMLSelectElement>, add: (lane: Lane) => void) => { const x = e.target.value; if (x && x !== '*') add(Lane.parse(x)) }
 
 /** Adds rows, instances, steps and drafted or searched steps to a trace. */
-function TraceToolbar({ s }: { s: Scenario }) {
+function TraceToolbar({ s, notes, setNotes }: { s: Scenario; notes: boolean; setNotes: (b: boolean) => void }) {
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
@@ -119,10 +132,8 @@ function TraceToolbar({ s }: { s: Scenario }) {
   }
   return (
     <div className="toolbar">
-      {(uca?.when || uca?.argsWhen) && <button onClick={solveContext} title="Find world values (and parameter values) for which the UCA context holds and add them as a step">Find a context state</button>}
-      <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
       <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
-      <span className="tb-group"><span className="muted">Rows:</span>
+      <TbMenu label="Add row" title="Add a variable, an instance of a variable or a condition in words as a row">
         <Picker prompt="Add a row for which variable?" options={lanePick} onPick={(id) => id && addLane(Lane.variable(id))}><span className="muted">+ variable lane…</span></Picker>
         {(instPick.length > 0 || manyVars.length > 0) && <Select value="" title="Add a row for one instance of a variable that exists several times" onChange={(e) => pickLane(e, addLane)}>
           <option value="">+ instance lane…</option>
@@ -131,12 +142,17 @@ function TraceToolbar({ s }: { s: Scenario }) {
         {manyVars.length > 0 && <Picker prompt="Add a row for an instance of which variable?" options={manyVars} onPick={addCustom}><span className="muted">+ other instance…</span></Picker>}
         {narrow.length > 0 && <Select value="" title={`Instances of this trace: ${instText}. Each is the most specific kind its rows use; say here when one is more specific.`} onChange={(e) => e.target.value && setSort(e.target.value)}><option value="">kind of an instance…</option>{narrow.map((o) => <option key={o.key} value={o.key}>{o.text}</option>)}</Select>}
         {wordPick.length > 0 && <Select value="" onChange={(e) => pickLane(e, addLane)}><option value="">+ condition in words…</option>{wordPick.map((k) => <option key={k.key} value={k.key}>{renderText(labels, (k as Extract<Lane, { kind: 'text' }>).text)}</option>)}</Select>}
-      </span>
-      {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value)}>
-        <option value="">Find a way to a hazard…</option>
-        {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
-      </Select>}
-      {found && <span className="hint">{found}</span>}
+      </TbMenu>
+      <TbMenu label="Generate steps" title="Let the tool propose steps">
+        {(uca?.when || uca?.argsWhen) && <button onClick={solveContext} title="Find world values (and parameter values) for which the UCA context holds and add them as a step">Find a context state</button>}
+        <button onClick={draft} title="Generate steps from the UCA context (or the control action) and the causal factor">Draft trace</button>
+        {goals.length > 0 && itemsOfKind(p, 'operation').some((o) => o.post.length) && <Select value="" title="Search for operations that lead from the last step to the hazard, and add them as steps" onChange={(e) => e.target.value && findPath(e.target.value)}>
+          <option value="">Find a way to a hazard…</option>
+          {goals.map((h) => <option key={h.id} value={h.id}>{labels[h.id]} {h.title}</option>)}
+        </Select>}
+      </TbMenu>
+      <button className={notes ? 'on' : ''} title="Show or hide the note of each step" onClick={() => setNotes(!notes)}>Notes</button>
+      {found && <span className="hint found">{found}</span>}
       <span className="hint info" title="A trace is a sequence of steps; a value stays until a later step changes it. Red marks a signal or belief that differs from the world; the outlined step is where the unsafe control action happens (the witness).">ⓘ</span>
     </div>
   )
@@ -227,7 +243,9 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
 }
 
 /** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
-function TraceGrid({ s }: { s: Scenario }) {
+function TraceGrid({ s, notes: showNotes }: { s: Scenario; notes: boolean }) {
+  const [folded, setFolded] = useState<Set<string>>(new Set())
+  const fold = (k: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(k)) n.add(k); return n })
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
@@ -255,6 +273,8 @@ function TraceGrid({ s }: { s: Scenario }) {
               <th key={i} className={i === actionAt ? 'act' : ''}>
                 <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
                 <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
+                {uca && (() => { const h = rp.step(i).holds(uca.when) ?? true; return h ? <div className="ctx-badge" title={`The context of ${labels[uca.id]} holds in this step`}>context holds</div> : null })()}
+                {!showNotes && st.note && <div className="ctx-badge note-dot" title={renderText(labels, st.note)}>note</div>}
               </th>
             ))}
           </tr>
@@ -264,8 +284,8 @@ function TraceGrid({ s }: { s: Scenario }) {
             const rows = vars.filter((l) => l.v.layer === layer)
             return rows.length > 0 && (
               <Fragment key={layer}>
-                {section(<LayerTag layer={layer} />)}
-                {rows.map((l) => { const life = l.names.map((n) => lifeOf(rp, t, n)).filter(Boolean).join('; '); return laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} />{life && <span className="muted lifetime-tag" title="Where this instance is created and deleted in this trace">{life}</span>}</>) })}
+                {section(<button type="button" className="fold" onClick={() => fold(layer)}>{folded.has(layer) ? '▸' : '▾'} <LayerTag layer={layer} /> <span className="muted">{rows.length}</span></button>)}
+                {!folded.has(layer) && rows.map((l) => { const life = l.names.map((n) => lifeOf(rp, t, n)).filter(Boolean).join('; '); return laneRow(l, <><Ref id={l.v.id} /> <InstTag l={l} /> <Owner v={l.v} />{life && <span className="muted lifetime-tag" title="Where this instance is created and deleted in this trace">{life}</span>}</>) })}
               </Fragment>
             )
           })}
@@ -276,21 +296,12 @@ function TraceGrid({ s }: { s: Scenario }) {
             <th className="muted">Events</th>
             {t.steps.map((_, i) => <EventsCell key={i} s={s} i={i} notes={notes} actionAt={actionAt} />)}
           </tr>
-          {uca && (
-            <tr>
-              <th className="muted">Context of {labels[uca.id]}</th>
-              {t.steps.map((_, i) => {
-                const h = rp.step(i).holds(uca.when) ?? true
-                return <td key={i} className={'ctx ' + (h ? 'ok' : h === false ? 'no' : 'unk') + (i === actionAt ? ' act' : '')}>{h ? 'holds' : h === false ? 'does not hold' : 'unknown'}</td>
-              })}
-            </tr>
-          )}
-          <tr>
+          {showNotes && <tr>
             <th className="muted">Note</th>
             {t.steps.map((st, i) => (
               <td key={i} className="note"><RichText value={st.note} onChange={(v) => save(s, setStep(t, i, () => ({ note: v })), `${i}:note`)} rows={2} /></td>
             ))}
-          </tr>
+          </tr>}
         </tbody>
       </table>
     </div>
@@ -298,11 +309,12 @@ function TraceGrid({ s }: { s: Scenario }) {
 }
 
 export function TraceEditor({ s }: { s: Scenario }) {
+  const [notes, setNotes] = useState(false)
   return (
     <div className="trace">
-      <TraceToolbar s={s} />
+      <TraceToolbar s={s} notes={notes} setNotes={setNotes} />
       <TraceChecks s={s} />
-      {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} />}
+      {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} notes={notes} />}
     </div>
   )
 }
