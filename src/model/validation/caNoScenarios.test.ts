@@ -5,7 +5,7 @@ import { validate } from './validate'
 
 it('declaring that a control action needs no scenarios silences the finding', () => {
   const b = projectBuilder()
-  const c = b.node('Controller', { role: 'controller' }), pr = b.node('Process', { role: 'process' })
+  const c = b.node('Controller', 'controller'), pr = b.node('Process', 'process')
   const ca = b.ca('Start', c, pr)
   const found = (p = b.project) => validate(p).filter((i) => i.rule === 'ca-no-scenarios')
   expect(found()).toHaveLength(1)
