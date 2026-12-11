@@ -10,7 +10,7 @@ import { lifeOps } from '../../../model/operation/postcondition'
 import { LIFECYCLES, LIFECYCLE_TEXT } from '../../../model/domain/entity'
 import { isLeaf, itemsOfKind } from '../../../model/project/tree'
 import { generateUcaText, guideApplies } from '../../../model/uca/ucaText'
-import { inheritedOperations, operationsOf, opSignature, realizers } from '../../../model/operation/operations'
+import { inheritedOperations, operationsOf, realizers } from '../../../model/operation/operations'
 import { type Actuation, ACTUATION_LABELS, ACTUATIONS, DURATION_LABELS, GUIDE_WORD_LABELS, GUIDE_WORDS } from '../../../model/stpa/controlStructure'
 import { type Cause, CAUSES, SCENARIO_TYPE_LABELS, SCENARIO_TYPES, type ScenarioType, setScenarioType, STRIDE } from '../../../model/stpa/scenario'
 import type { Id, Item, ItemOf, Patch } from '../../../model/base/ids'
@@ -364,10 +364,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
       )}
       {(it.kind === 'feedback' || it.kind === 'information') && (
         <Field label="Operation" hint="Optional: the operation this arrow is (sensing or reporting). Its rows set the signals, or a controller's beliefs or internal state; a trace event on the arrow is that operation occurring, and the search for ways to a hazard can take it.">
-          <Select value={it.operation ?? ''} onChange={(e) => set({ operation: (e.target.value || null) as Id<'operation'> | null })}>
-            <option value="">— none —</option>
-            {itemsOfKind(p, 'operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
-          </Select>
+          <SingleRef prompt="Which operation is this sensing or reporting?" value={it.operation} options={itemsOfKind(p, 'operation')} onChange={(operation) => set({ operation })} none="— none —" />
         </Field>
       )}
       {it.kind === 'ca' && (
@@ -384,11 +381,7 @@ function LinkFields({ it, set }: { it: ItemOf<'ca' | 'feedback' | 'information'>
       )}
       {it.kind === 'ca' && (
         <Field label="Domain operation">
-          <Select value={it.operation ?? ''} onChange={(e) => set({ operation: e.target.value || null })}>
-            <option value="">— none —</option>
-            {itemsOfKind(p, 'operation').map((o) => <option key={o.id} value={o.id}>{opSignature(p, o)}</option>)}
-          </Select>
-          {it.operation && p.items[it.operation]?.kind === 'operation' && <div className="reflist"><Ref id={it.operation} /></div>}
+          <SingleRef prompt="Which operation does this control action realize?" value={it.operation} options={itemsOfKind(p, 'operation')} onChange={(operation) => set({ operation })} none="— none —" />
         </Field>
       )}
       {it.kind === 'ca' && (
