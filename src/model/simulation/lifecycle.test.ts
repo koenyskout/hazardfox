@@ -7,6 +7,7 @@ import { replay } from './replay'
 import { reach } from './reach'
 import { smtIssues } from '../solver/issues'
 import { validate } from '../validation/validate'
+import { checkOperation } from '../solver/feasibility'
 import { entityOperation } from '../operation/entityOperation'
 import { createItem, deleteItems } from '../project/edit'
 import { parseExpr } from '../lang/text/parse'
@@ -57,6 +58,20 @@ describe('created entities', () => {
     expect(o.params).toEqual([{ name: 'order', entity: order, new: true }])
     expect(rule(createItem(q, 'operation', o).project)).toEqual([])
   })
+  it('the before/after example draws a new instance only after and a deleted one only before', async () => {
+    const { p, place, cancel } = shop()
+    const boxes = (l: { boxes: { head: string; mark?: string }[] }) => l.boxes.map((b) => `${b.head.split(' : ')[0]}${b.mark ? ':' + b.mark : ''}`).sort()
+    const pl = await checkOperation(p, p.items[place] as never)
+    if (pl.status !== 'sat') throw new Error(pl.status)
+    expect(boxes(pl.before)).not.toContain('o')
+    expect(boxes(pl.after)).toContain('o:add')
+    expect(pl.changes[0]).toBe('o is created')
+    const ca = await checkOperation(p, p.items[cancel] as never)
+    if (ca.status !== 'sat') throw new Error(ca.status)
+    expect(boxes(ca.before)).toContain('o:del')
+    expect(boxes(ca.after)).not.toContain('o')
+    expect(ca.changes).toContain('o is deleted')
+  }, 30000)
   it('reads and writes o in Order and delete o', () => {
     const { p, order, cancel } = shop()
     const c = p.items[cancel] as never as { post: Expr[] }

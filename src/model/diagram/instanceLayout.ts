@@ -38,7 +38,7 @@ export type Witness = { label: string; value: string; id?: string; names?: strin
  * one box per named instance (`name : Entity`) with the attribute values found, and a labelled link per relationship that holds between two instances.
  * Only the variables in `only` are shown (when given). `rename` gives instances the names the condition uses for them.
  */
-export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, forbidden: Forbidden[] = []): Promise<DomainLayout> {
+export async function instanceLayout(p: Project, witness: Witness, only?: Set<string>, rename: Record<string, string> = {}, forbidden: Forbidden[] = [], /** instances drawn even when no lane mentions them */ force: { entity: Id; name: string }[] = []): Promise<DomainLayout> {
   const pre = symPrefixes(p)
   const objs = new Map<string, { entity: Id; name: string; attrs: { title: string; value: string }[] }>()
   const links: { rel: Id; label: string; a: string; b: string; extra: string; absent?: boolean; ghost?: boolean }[] = []
@@ -65,6 +65,7 @@ export async function instanceLayout(p: Project, witness: Witness, only?: Set<st
       else if (keys[0] && keys[1]) links.push({ rel: owner.id, label: owner.title.trim(), a: keys[0], b: keys[1], extra: `${v.title} = ${value}` })
     } else if (owner?.kind === 'entity') { if (!names[0] && manyEntity(p, owner.id) && named.has(owner.id)) continue; objs.get(obj(owner.id, names[0] ?? ''))!.attrs.push({ title: v.title, value }) }
   }
+  for (const f of force) obj(f.entity, f.name)
   const list = [...objs.entries()]
   const boxes: DomainBox[] = list.map(([key, o]) => {
     const head = `${o.name} : ${p.items[o.entity]?.title ?? ''}`.trim()

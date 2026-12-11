@@ -14,7 +14,7 @@ import { varsOf } from '../lang/literals'
 import { computeLabels } from '../project/labels'
 import { because, conflict } from './issues'
 import { allParams } from '../operation/operations'
-import { assignment } from '../operation/postcondition'
+import { assignment, existence } from '../operation/postcondition'
 import { opCtx, preCtx } from '../operation/precondition'
 import { manyEntity, predicateOf } from '../domain/relations'
 import { itemsOfKind } from '../project/tree'
@@ -144,11 +144,19 @@ export async function checkOperation(p: Project, o: ItemOf<'operation'>, stopped
       // a variable the operation sets is always shown before it; "?" when the solver left its old value open (it does not matter)
       for (const w of r.witness) if (w.label.includes('\u2032') && set.has(w.id ?? '') && !old.has(key(w))) before.push({ ...w, label: w.label.replace('\u2032', ''), value: '?' })
       const after = r.witness.filter((w) => w.label.includes('′') || !newer.has(key(w))).map((w) => ({ ...w, label: w.label.replace('′', '') }))
-      const seen = new Map<string, number>(), named: Record<string, string> = {}
-      for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); named[`${x.entity}:${manyEntity(p, x.entity) ? instanceName(p, x.entity, k % n) : ''}`] ??= x.name }
-      const [b, a] = await Promise.all([instanceLayout(p, before, used, named), instanceLayout(p, after, used, named)])
+      const seen = new Map<string, number>(), named: Record<string, string> = {}, inst = new Map<string, string>()
+      for (const x of allParams(o)) if (x.entity && !x.data && x.name) { const k = seen.get(x.entity) ?? 0; seen.set(x.entity, k + 1); const i = manyEntity(p, x.entity) ? instanceName(p, x.entity, k % n) : ''; named[`${x.entity}:${i}`] ??= x.name; if (i) inst.set(x.name, i) }
+      // a new instance does not exist before the operation, a deleted one not after: neither is drawn there
+      const created = o.params.filter((x) => x.new && inst.has(x.name)).map((x) => x.name)
+      const deleted = o.post.flatMap((row) => { const ex = existence(row); return ex && !ex.exists && inst.has(ex.name) ? [ex.name] : [] })
+      const without = (ws: typeof before, names: string[]) => { const gone = new Set(names.map((x) => inst.get(x)!)); return ws.filter((w) => !(w.names ?? []).some((x) => gone.has(x))) }
+      // the instances shown on one side are there on the other too, unless the operation creates or deletes them
+      const mentioned = new Set([...before, ...after].flatMap((w) => w.names ?? []))
+      const shownParams = [...inst.keys()].filter((x) => mentioned.has(inst.get(x)!) || created.includes(x) || deleted.includes(x))
+      const box = (names: string[]) => names.map((x) => ({ entity: allParams(o).find((q) => q.name === x)!.entity as Id, name: inst.get(x)! }))
+      const [b, a] = await Promise.all([instanceLayout(p, without(before, created), used, named, [], box(shownParams.filter((x) => !created.includes(x)))), instanceLayout(p, without(after, deleted), used, named, [], box(shownParams.filter((x) => !deleted.includes(x))))])
       markDiff(b, a)
-      return { status: 'sat', instances: n, before: b, after: a, changes: diffLayouts(b, a), block: r.block }
+      return { status: 'sat', instances: n, before: b, after: a, changes: [...created.map((x) => `${x} is created`), ...deleted.map((x) => `${x} is deleted`), ...diffLayouts(b, a)], block: r.block }
     }
   }
   if (stopped()) return { status: 'unknown', reason: 'stopped' }
