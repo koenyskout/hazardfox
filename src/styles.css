@@ -848,3 +848,12 @@ button.primary.danger { background: var(--danger); border-color: var(--danger); 
 .trace .toolbar .hint.found { flex: 0 1 auto; margin-left: 4px; }
 .ctx-badge { font-size: 10.5px; color: var(--danger); font-weight: 600; line-height: 1.2; } .ctx-badge.note-dot { color: var(--muted); font-weight: 500; }
 .trace-grid .fold { border: 0; background: none; padding: 0; font-size: 11px; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+.trace.with-side { flex-direction: row; gap: 12px; } .trace-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; } .trace:not(.with-side) { }
+.uca-side { flex: none; width: 300px; overflow: auto; border-right: 1px solid var(--line); padding-right: 12px; font-size: 13px; }
+.uca-sent { margin-bottom: 6px; line-height: 1.4; } .uca-at { font-size: 12px; margin-bottom: 4px; }
+.trace-grid thead th.sel { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); cursor: pointer; } .trace-grid thead th { cursor: pointer; }
+.trace.with-side { flex-direction: row; gap: 12px; } .trace-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.uca-side { flex: none; width: 300px; overflow: auto; border-right: 1px solid var(--line); padding-right: 12px; font-size: 13px; }
+.uca-sent { margin-bottom: 6px; line-height: 1.4; } .uca-at { font-size: 12px; margin-bottom: 4px; }
+.trace-grid thead th.sel { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); } .trace-grid thead th { cursor: pointer; }
+.modal.full .trace.with-side { flex-direction: row; } .modal.full .uca-side { max-height: 100%; }

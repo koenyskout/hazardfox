@@ -13,6 +13,7 @@ import { Field, RichText } from '../../common/Fields'
 import { LinkField } from './KindField'
 import { Ref } from '../../common/Ref'
 import { ConditionPopup } from './ConditionPopup'
+import type { Verdict } from '../../common/WhenView'
 import { SetPatch } from './detailsShared'
 
 
@@ -27,11 +28,11 @@ function conditionSetup(p: Project, it: ItemOf<'uca' | 'hazard'>, labels: Record
   return { vars, head }
 }
 
-export function ContextSummary({ it, set }: { it: ItemOf<'uca'>; set: SetPatch }) {
+export function ContextSummary({ it, set, verdict }: { it: ItemOf<'uca'>; set: SetPatch; verdict?: Verdict }) {
   const p = useProject()
   const labels = useLabels()
   return (
-    <ConditionPopup title="Edit context" empty="No context yet" button="Edit context…" e={it.when} onChange={(when) => set({ when })} {...conditionSetup(p, it, labels)}
+    <ConditionPopup title="Edit context" empty="No context yet" button="Edit context…" verdict={verdict} e={it.when} onChange={(when) => set({ when })} {...conditionSetup(p, it, labels)}
       summaryExtra={it.context && <ul><li>{renderText(labels, it.context)}</li></ul>}
       extra={<Field label="Additional context (free text)"><RichText value={it.context} onChange={(v) => set({ context: v }, 'context')} rows={3} placeholder="Additional context (free text)" /></Field>} />
   )

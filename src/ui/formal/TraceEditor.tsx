@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { Select } from '../common/Select'
 import { ucaItem } from '../../model/stpa/hazards'
 import { updateItem } from '../../model/project/edit'
@@ -25,8 +25,10 @@ import { CAUSE_LABELS, type Scenario } from '../../model/stpa/scenario'
 import { paramSummary } from '../../model/stpa/actionParams'
 import type { Project } from '../../model/project/item'
 import { type Trace, UNKNOWN, TRACE_EVENT_LABELS, TRACE_EVENTS, type TraceEventKind } from '../../model/trace/types'
-import type { Id, ItemOf } from '../../model/base/ids'
+import type { Id, ItemOf, Patch } from '../../model/base/ids'
 import { Ref } from '../common/Ref'
+import type { Verdict } from '../common/WhenView'
+import { generateUcaText } from '../../model/uca/ucaText'
 import { RichText } from '../common/Fields'
 import { WhenView } from '../common/WhenView'
 import { commit, useLabels, useProject } from '../common/projectHooks'
@@ -38,10 +40,13 @@ import { InstTag, type LaneRow, lanesOf, Owner } from './traceParts'
 import { extendToGoal } from '../../model/simulation/reach'
 import { unansweredCommands } from '../../model/simulation/traceChecks'
 
+/** The editor of a UCA's context, supplied by the view (it lives in a layer above). */
+export type ContextEditor = ComponentType<{ it: ItemOf<'uca'>; set: (patch: Patch, key?: string) => void; verdict?: Verdict }>
+
 const save = (s: Scenario, trace: Trace, key?: string) => commit((q) => updateItem(q, s.id, { trace }), key && `${s.id}:trace:${key}`)
 
 /** Checks of a trace against its scenario: does it witness the UCA, and does it point at the chosen causal factor? */
-function TraceChecks({ s }: { s: Scenario }) {
+function TraceChecks({ s, showWhen = true }: { s: Scenario; showWhen?: boolean }) {
   const p = useProject()
   const w = witness(p, s)
   const d = diagnose(p, s)
@@ -50,7 +55,7 @@ function TraceChecks({ s }: { s: Scenario }) {
   return (
     <div className="trace-checks">
       {w && <span title="Witness: the step where the UCA's context holds as the action is sent or withheld, so the trace shows the unsafe control action actually happening" className={w.ok ? 'ok' : w.ok === false ? 'bad' : 'unk'}>{w.ok ? '✓' : w.ok === false ? '✗' : '?'} Witness: {w.why}</span>}
-      {w && uca?.when && <WhenView e={uca.when} verdict={(x) => replay(p, s.trace).step(w.step).holds(x)} />}
+      {showWhen && w && uca?.when && <WhenView e={uca.when} verdict={(x) => replay(p, s.trace).step(w.step).holds(x)} />}
       {d && <span className={!s.cause || d.cause === s.cause ? 'ok' : 'bad'}>{!s.cause || d.cause === s.cause ? '✓' : '✗'} Trace points at <b>{CAUSE_LABELS[d.cause]}</b> ({d.why}){s.cause && d.cause !== s.cause && <> but the causal factor is {CAUSE_LABELS[s.cause]}</>}</span>}
     </div>
   )
@@ -88,7 +93,7 @@ function TbMenu({ label, title, children }: { label: ReactNode; title?: string; 
 const pickLane = (e: React.ChangeEvent<HTMLSelectElement>, add: (lane: Lane) => void) => { const x = e.target.value; if (x && x !== '*') add(Lane.parse(x)) }
 
 /** Adds rows, instances, steps and drafted or searched steps to a trace. */
-function TraceToolbar({ s, notes, setNotes }: { s: Scenario; notes: boolean; setNotes: (b: boolean) => void }) {
+function TraceToolbar({ s, notes, setNotes, side }: { s: Scenario; notes: boolean; setNotes: (b: boolean) => void; side?: { open: boolean; toggle: () => void } }) {
   const p = useProject()
   const labels = useLabels()
   const t = s.trace
@@ -132,6 +137,7 @@ function TraceToolbar({ s, notes, setNotes }: { s: Scenario; notes: boolean; set
   }
   return (
     <div className="toolbar">
+      {side && <button className={side.open ? 'on' : ''} title="Show or hide the UCA and its context" onClick={side.toggle}>UCA &amp; context</button>}
       <button onClick={() => save(s, addStep(t))}><Icon name="plus" size={12} /> step</button>
       <TbMenu label="Add row" title="Add a variable, an instance of a variable or a condition in words as a row">
         <Picker prompt="Add a row for which variable?" options={lanePick} onPick={(id) => id && addLane(Lane.variable(id))}><span className="muted">+ variable lane…</span></Picker>
@@ -243,7 +249,7 @@ function EventsCell({ s, i, notes, actionAt }: { s: Scenario; i: number; notes: 
 }
 
 /** Lanes (variables) × steps grid; empty cells carry the previous value forward. */
-function TraceGrid({ s, notes: showNotes }: { s: Scenario; notes: boolean }) {
+function TraceGrid({ s, notes: showNotes, sel, setSel }: { s: Scenario; notes: boolean; sel: number; setSel: (i: number) => void }) {
   const [folded, setFolded] = useState<Set<string>>(new Set())
   const fold = (k: string) => setFolded((f) => { const n = new Set(f); if (!n.delete(k)) n.add(k); return n })
   const p = useProject()
@@ -270,7 +276,7 @@ function TraceGrid({ s, notes: showNotes }: { s: Scenario; notes: boolean }) {
           <tr>
             <th />
             {t.steps.map((st, i) => (
-              <th key={i} className={i === actionAt ? 'act' : ''}>
+              <th key={i} className={(i === actionAt ? 'act' : '') + (uca && i === sel ? ' sel' : '')} onClick={() => setSel(i)} title={uca ? 'Click to check the UCA context at this step' : undefined}>
                 <input className="step-t" value={st.t} onChange={(e) => save(s, setStep(t, i, () => ({ t: e.target.value })), `${i}:t`)} />
                 <button className="x" title="Remove step" onClick={() => save(s, delStep(t, i))}><Icon name="x" size={12} /></button>
                 {uca && (() => { const h = rp.step(i).holds(uca.when) ?? true; return h ? <div className="ctx-badge" title={`The context of ${labels[uca.id]} holds in this step`}>context holds</div> : null })()}
@@ -308,13 +314,38 @@ function TraceGrid({ s, notes: showNotes }: { s: Scenario; notes: boolean }) {
   )
 }
 
-export function TraceEditor({ s }: { s: Scenario }) {
-  const [notes, setNotes] = useState(false)
+/** The UCA a trace is about and its context (editable), with each part marked as holding or not at the selected step. */
+function UcaSide({ s, sel, Context }: { s: Scenario; sel: number; Context: ContextEditor }) {
+  const p = useProject()
+  const labels = useLabels()
+  const uca = ucaItem(p, s)
+  if (!uca) return null
+  const step = s.trace.steps[sel] ? replay(p, s.trace).step(sel) : null
+  const set = (patch: Patch, key?: string) => commit((q) => updateItem(q, uca.id, patch), key && `${uca.id}:${key}`)
   return (
-    <div className="trace">
-      <TraceToolbar s={s} notes={notes} setNotes={setNotes} />
-      <TraceChecks s={s} />
-      {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} notes={notes} />}
+    <aside className="uca-side">
+      <div className="uca-sent"><Ref id={uca.id} /> {generateUcaText(p, labels, uca)}</div>
+      <div className="muted uca-at">{step ? <>Context at <b>{s.trace.steps[sel].t || `step ${sel + 1}`}</b> <span title="Click a step header in the grid">(click a step to change)</span></> : 'Context'}</div>
+      <Context it={uca} set={set} verdict={step ? (x) => step.holds(x) : undefined} />
+    </aside>
+  )
+}
+
+export function TraceEditor({ s, context }: { s: Scenario; context?: ContextEditor }) {
+  const p = useProject()
+  const [notes, setNotes] = useState(false)
+  const [side, setSide] = useState(true)
+  const [picked, setPicked] = useState<number | null>(null)
+  const has = !!context && !!ucaItem(p, s)
+  const sel = Math.min(picked ?? witness(p, s)?.step ?? 0, Math.max(0, s.trace.steps.length - 1))
+  return (
+    <div className={'trace' + (has && side ? ' with-side' : '')}>
+      {has && side && <UcaSide s={s} sel={sel} Context={context!} />}
+      <div className="trace-main">
+        <TraceToolbar s={s} notes={notes} setNotes={setNotes} side={has ? { open: side, toggle: () => setSide(!side) } : undefined} />
+        <TraceChecks s={s} showWhen={false} />
+        {s.trace.steps.length === 0 ? <p className="empty">No trace yet. “Draft trace” builds one from the {s.scenarioType === 'uca' ? 'UCA context and causal factor' : 'control action'}.</p> : <TraceGrid s={s} notes={notes} sel={sel} setSel={setPicked} />}
+      </div>
     </div>
   )
 }
@@ -346,7 +377,7 @@ function ValueInput({ v, value, carried, onChange }: { v: Variable; value: strin
 
 let lastTab: 'play' | 'edit' = 'play'
 /** Trace editor and animation for the selected scenario (remembers the last tab). */
-export function ScenarioTrace({ s }: { s: Scenario }) {
+export function ScenarioTrace({ s, context }: { s: Scenario; context?: ContextEditor }) {
   const [tab, setTabState] = useState<'play' | 'edit'>(s.trace.steps.length ? lastTab : 'edit')
   const setTab = (t: 'play' | 'edit') => { lastTab = t; setTabState(t) }
   return (
@@ -355,7 +386,7 @@ export function ScenarioTrace({ s }: { s: Scenario }) {
         <button className={tab === 'play' ? 'on' : ''} onClick={() => setTab('play')} disabled={!s.trace.steps.length}>Animation</button>
         <button className={tab === 'edit' ? 'on' : ''} onClick={() => setTab('edit')}>Steps <i>{s.trace.steps.length}</i></button>
       </div>
-      {tab === 'play' && s.trace.steps.length ? <><TraceChecks s={s} /><ScenarioPlayer s={s} /></> : <TraceEditor s={s} />}
+      {tab === 'play' && s.trace.steps.length ? <><TraceChecks s={s} /><ScenarioPlayer s={s} /></> : <TraceEditor s={s} context={context} />}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { FlatTable } from '../tables/FlatTable'
 import type { ItemOf } from '../../model/base/ids'
 import { Modal } from '../common/Modal'
 import { ScenarioTrace } from '../formal/TraceEditor'
+import { ContextSummary } from '../tables/details/Conditions'
 
 
 
@@ -41,7 +42,7 @@ export function Scenarios() {
         ]} />
       {traced?.kind === 'scenario' && (
         <Modal title={`${labels[traced.id]} trace`} onClose={() => setTraceOf(null)} full>
-          <ScenarioTrace key={traced.id} s={traced} />
+          <ScenarioTrace key={traced.id} s={traced} context={ContextSummary} />
         </Modal>
       )}
     </div>
